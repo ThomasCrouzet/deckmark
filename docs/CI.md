@@ -587,8 +587,8 @@ cancels every open run, its own run last. These rules apply:
 - `pr-body` is not a cause and is never cancelled: it checks the body text.
 - A run is never cancelled once a publication job is queued, in progress or
   succeeded: `deploy`, `deploy-cloudflare`, `verify-public`, `release-please`,
-  `plan-release`, `build-desktop`, `verify-packaging`, `publish-desktop-beta`,
-  `cli-package` and `cli-verify`.
+  `plan-release`, `build-desktop`, `sign-macos`, `verify-packaging`,
+  `publish-desktop-beta`, `update-homebrew-tap`, `cli-package` and `cli-verify`.
 - A run created more than 5 minutes before the sentinel run belongs to an earlier
   event on the same commit, such as a draft run. It is ignored.
 - On a re-run attempt, a failure that completed before the attempt started is
@@ -657,7 +657,7 @@ native and Web validation
   -> desktop-validation
   -> release-please
   -> plan-release
-  -> build-desktop -> publish-desktop-beta
+  -> build-desktop -> sign-macos -> publish-desktop-beta -> update-homebrew-tap
   -> cli-package -> cli-verify
 ```
 
@@ -676,22 +676,89 @@ existing `release_tag`, or use `packaging_only` to build and verify without
 publication. Run it from the intended source revision. Tag pushes alone do not
 start packaging.
 
-`build-desktop` produces four installers from three operating systems:
+`build-desktop` produces four installers from three operating systems. The macOS
+runner builds the unsigned application only. `sign-macos` builds the signed and
+notarized disk image from that application:
 
-| Runner | Bundles | Installer |
+| Runner | Build bundles | Output of the build job |
 | --- | --- | --- |
-| `macos-15` | `dmg`, target `aarch64-apple-darwin` | macOS ARM64 DMG |
+| `macos-15` | `app`, target `aarch64-apple-darwin` | Unsigned `DeckMark.app` archive for `sign-macos` |
 | `windows-2022` | `nsis` | Windows x64 NSIS EXE |
 | `ubuntu-24.04` | `deb,appimage` | Linux x64 deb and AppImage |
 
-`scripts/desktop-release-policy.mjs` holds the accepted bundle set.
-`scripts/collect-desktop-assets.mjs` reads the same policy and refuses a missing,
-extra, misplaced, duplicated or foreign artifact. It also verifies the recorded
-source identity before checksums. `sha256sum --check SHA256SUMS` runs from the
-release directory. Publication writes to a distinct `desktop-v<version>` release,
-marks it as a prerelease, targets the source SHA and refuses a removed `.msi` or
-`.rpm` name. `packaging_only` runs the same collection and checksum path without
-a tag, release or attestation.
+`scripts/desktop-release-policy.mjs` holds the accepted bundle set for the
+delivery stage and for the build stage. `scripts/collect-desktop-assets.mjs`
+reads the delivery policy and refuses a missing, extra, misplaced, duplicated or
+foreign artifact. It also verifies the recorded source identity before
+checksums. `sha256sum --check SHA256SUMS` runs from the release directory.
+Publication writes to a distinct `desktop-v<version>` release, marks it as a
+prerelease, targets the source SHA and refuses a removed `.msi` or `.rpm` name.
+`packaging_only` runs the same collection and checksum path without a tag,
+release or attestation.
+
+### macOS signing, notarization and the Homebrew tap
+
+The repository is public. The signing material therefore sits in the GitHub
+environment `release` only, and two jobs declare that environment:
+
+| Job | Runner | Scope |
+| --- | --- | --- |
+| `sign-macos` | `macos-15`, GitHub-hosted | Signs and notarizes the macOS disk image, then replaces the macOS installer artifact |
+| `update-homebrew-tap` | `ubuntu-24.04` | Renders and pushes the cask after publication |
+
+`build-desktop` installs the npm dependency tree, runs the Tauri build and holds
+no secret and no environment. On macOS it produces `DeckMark.app` with
+`--bundles app` and uploads it as `desktop-unsigned-app-macos-15` with
+`ditto -c -k --keepParent`, which keeps symlinks, permissions and extended
+attributes.
+
+`sign-macos` downloads that artifact, checks its recorded source SHA and tag,
+and runs these steps. It runs no npm command, no cargo command, no cache action
+and no script from this repository, so a compromised dependency cannot read the
+key material:
+
+- Import the certificate into a temporary keychain in `RUNNER_TEMP` with a
+  random password, an idle timeout and the codesign partition list. The
+  certificate and the notarization key are written with `umask 077`.
+- Sign nested code first, then the bundle, with
+  `--options runtime --timestamp`. The build signed the application ad hoc, so
+  the forced signature replaces that ad hoc signature. The application needs no
+  entitlements file: a Tauri v2 application hosts its content in the system
+  WKWebView process.
+- Build the disk image with `hdiutil` (`DeckMark.app` plus an `Applications`
+  symlink, UDZO) and sign it.
+- Submit it with `xcrun notarytool submit --wait`. The job fails when the status
+  is not `Accepted` and prints the notarization log, which holds no secret.
+- Staple the ticket to the application and to the disk image.
+- Gate every check: `codesign --verify --deep --strict`, `TeamIdentifier` and
+  the runtime flag in `codesign -dv`, `spctl -a -vvv -t exec` on the application
+  and `spctl -a -vvv -t open --context context:primary-signature` on the disk
+  image, both with source `Notarized Developer ID`, and `stapler validate`.
+- Upload `desktop-installers-macos-15` with the signed
+  `DeckMark_<version>_aarch64.dmg` and the source manifest. The collector renames
+  it to `DeckMark_<version>_macOS_Apple-Silicon.dmg`.
+- An `if: always()` step deletes the keychain, restores the keychain search list
+  and removes the certificate and the key.
+
+`verify-packaging` and `publish-desktop-beta` need `sign-macos` and its
+`success` result. Publication computes `SHA256SUMS` and the provenance
+attestation after signing, so both cover the signed disk image.
+
+`update-homebrew-tap` runs only after a successful publication. It downloads
+the published disk image and `SHA256SUMS` with the run token, checks the SHA-256
+value of the disk image, and renders `.github/homebrew/deckmark.rb.template`
+into `Casks/deckmark.rb`. The template holds `@VERSION@` and `@SHA256@`, and the
+job fails when a placeholder survives the render. The job clones
+`ThomasCrouzet/homebrew-tap` over SSH with a deploy key that can write to that
+repository only. It pins the Ed25519 host key of `github.com` in a private
+`known_hosts` file and sets `StrictHostKeyChecking=yes`, `IdentitiesOnly=yes`
+and `BatchMode=yes`. It disables Git hooks, executes nothing from the tap
+repository, and commits nothing when the cask is unchanged. The key is deleted
+on every path.
+
+The default branch of the tap receives the commit as `github-actions[bot]`. A
+pull request run cannot start either job: both read `plan-release` outputs, and
+that job does not run for a pull request.
 
 The callable CLI workflow emits three exact-source build archives only when the
 release caller requests them. `cli-verify` checks the run, source, version and

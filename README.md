@@ -182,14 +182,19 @@ select the newest one, and download from **Assets**:
 | Linux, Debian and Ubuntu | `DeckMark_<version>_amd64.deb` |
 | Linux, portable | `DeckMark_<version>_amd64.AppImage` |
 
-The installers are not signed yet, so Gatekeeper and SmartScreen can warn on first
-launch. Compare each download against `SHA256SUMS` first.
+The macOS disk image is signed with a Developer ID certificate and notarized by Apple,
+so Gatekeeper accepts it without a warning. The Windows installer is not signed, so
+SmartScreen can warn on first launch. Compare each download against `SHA256SUMS` first.
 
-- **macOS:** choose **Open Anyway** in **System Settings > Privacy & Security**, or run
-  `xattr -dr com.apple.quarantine /Applications/DeckMark.app`.
+- **macOS, Homebrew:** `brew install --cask thomascrouzet/tap/deckmark`.
+- **macOS, disk image:** open the DMG and copy DeckMark to **Applications**.
 - **Windows:** choose **More info > Run anyway**.
 - **Linux:** install the `.deb` with your package manager, or mark the `.AppImage`
   executable.
+
+Releases published before the first signed macOS build are unsigned. For those files
+only, choose **Open Anyway** in **System Settings > Privacy & Security**, or run
+`xattr -dr com.apple.quarantine /Applications/DeckMark.app`.
 
 The app does not update itself; install each release manually. See the
 [Desktop guide](docs/USER_GUIDE.md#desktop-complete-app).

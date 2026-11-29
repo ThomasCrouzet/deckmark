@@ -84,7 +84,7 @@ A rename accepts a filename in the same approved directory. It rejects traversal
 
 Native file operations reject relative paths, parent traversal, unsupported extensions, and symlink substitutions. Writes use a same-directory temporary file, file synchronization, permission preservation, a final content-revision conflict check, atomic replacement, and directory synchronization where supported. An external edit requires an explicit user decision. Windows uses the native replace API for an existing target.
 
-These boundaries reduce the impact of a WebView compromise but do not make an already compromised local operating-system account safe. Desktop installers remain unsigned beta artifacts until platform signing and notarization are available. Update delivery is on standby. The app does not check for or install updates. Install new releases manually.
+These boundaries reduce the impact of a WebView compromise but do not make an already compromised local operating-system account safe. The macOS installer is signed with a Developer ID certificate and notarized by Apple. The Windows installer is not signed. Update delivery is on standby. The app does not check for or install updates. Install new releases manually.
 
 Path and revision checks do not lock out external processes. A noncooperating
 writer can change an entry after the final check. See the remaining race window
@@ -108,6 +108,43 @@ changes, runs CodeQL, scans Git history for secrets, and verifies third-party
 notices. Tests and bundle budgets are blocking. Release builds have no write
 credentials. A separate final job publishes Desktop Beta artifacts. It includes
 SHA-256 checksums and GitHub build provenance.
+
+### macOS signing secrets
+
+The repository is public, so the signing material is stored as environment
+secrets of the GitHub environment `release`. That environment accepts the `main`
+branch and the `v*` and `desktop-v*` tags, requires the owner as reviewer, and
+blocks administrator bypass. A job that declares the environment holds the
+secrets for that job only.
+
+The release chain keeps the secrets away from the dependency build:
+
+- `build-desktop` installs the npm dependency tree and runs the Tauri build. It
+  declares no environment, reads no secret and produces the unsigned macOS
+  application only.
+- `sign-macos` runs on a GitHub-hosted macOS runner. It downloads the unsigned
+  application, signs it, builds the disk image, notarizes it, verifies it and
+  uploads the signed installer. It runs no npm command, no cargo command, no
+  cache action and no script from this repository.
+- Each secret appears on the `env:` of the one step that uses it. No secret is
+  set at job level and no secret is written into a `run:` body. Command tracing
+  is off.
+- The certificate and the notarization key are written to `RUNNER_TEMP` with
+  owner-only permissions. The identity is imported into a temporary keychain
+  with a random password, an idle timeout and the codesign partition list. An
+  `if: always()` step deletes the keychain, restores the keychain search list and
+  removes the files.
+- Publication computes the checksums and the provenance attestation after
+  signing, so they cover the signed disk image.
+- `update-homebrew-tap` reads the published disk image, compares its SHA-256
+  value with the release `SHA256SUMS`, and pushes the rendered cask with a
+  deploy key that can write only to `ThomasCrouzet/homebrew-tap`. The job pins
+  the Ed25519 host key of `github.com` in a private `known_hosts` file, uses
+  `StrictHostKeyChecking=yes` and `IdentitiesOnly=yes`, and executes nothing from
+  the tap repository. The key is deleted on every path.
+
+The certificate, the notarization key and the deploy key are not in this
+repository and are not available to pull request runs. A fork cannot read them.
 
 The Linux Tauri GTK3 toolchain still requires `glib 0.18.5`. The project applies the official fix for `GHSA-wrw7-89jp-8q8g` and `RUSTSEC-2024-0429` in a local copy. It does not change the version or licenses. The repository contains the [provenance and patch](patches/glib/README.md). CI and Desktop publishing verify the official archive with SHA256. They apply the canonical patch, then compare each byte with the local copy. Six optimized Linux tests cover the affected iterators. The unpatched version causes SIGSEGV failures on nonempty paths. The `scripts/annotate-cargo-sbom.mjs` tool can add the backport and its origin to a Cargo SBOM without changing the recorded version.
 

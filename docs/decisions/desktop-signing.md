@@ -1,8 +1,13 @@
 # Desktop signing decision
 
 - Date: 2026-10-31
-- Status: accepted for version 2.1.0
+- Status: superseded on 2026-11-29 by macOS Developer ID signing and notarization
 - Owner: Thomas Crouzet
+
+The revisit trigger 1 of this decision is met: an Apple Developer ID certificate is
+available. The Desktop workflow now signs and notarizes the macOS disk image and
+publishes a Homebrew cask. The Windows installer stays unsigned. The sections below
+record the earlier decision and the reason for it.
 
 ## Current state
 

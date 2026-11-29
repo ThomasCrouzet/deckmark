@@ -110,16 +110,17 @@ passes on every device.
 | Linux x64 | `DeckMark_<version>_amd64.deb` or `DeckMark_<version>_amd64.AppImage` | WebKitGTK 4.1 and the packaged native libraries. |
 
 The Desktop workflow builds these targets from the same source tag as the stable
-release. The installers are unsigned beta artifacts. macOS can show a Gatekeeper
-warning, and Windows can show a SmartScreen warning. Compare each file with
-`SHA256SUMS` and check the GitHub build provenance attestation before you install.
+release. The macOS disk image is signed with a Developer ID certificate and
+notarized by Apple. The Windows installer is not signed, so SmartScreen can show a
+warning. Compare each file with `SHA256SUMS` and check the GitHub build provenance
+attestation before you install.
 
 The Beta channel publishes these four installers from three operating-system
 builds. A managed MSI package and a Fedora or openSUSE native package are not
 part of this channel. `scripts/desktop-release-policy.mjs` is the single format
 policy for the build, the collector and the download table in the release notes.
 
-DeckMark Desktop installers are unsigned. Update delivery is on standby: the
+The Windows Desktop installer is unsigned. Update delivery is on standby: the
 application does not check for updates, does not contact an update server, and
 never installs an update by itself. Download and install a new release
 manually, and keep your JSON backups and exported files when you change
@@ -298,8 +299,8 @@ does not publish Desktop installers.
 - Browser tests cover Chromium desktop and mobile workflows. Firefox and Safari
   cover selected workflows. The test scope is not a guarantee for every device,
   extension, input method, or network condition.
-- Desktop installers are unsigned. The project cannot claim a warning-free
-  installation.
+- The Windows installer is unsigned. The macOS disk image is signed and
+  notarized, so Gatekeeper accepts it without a warning.
 - DeckMark Desktop has no update check. Update delivery is on standby, and the
   user installs every new release manually.
 - A browser or operating-system kill can lose text inside the 400 ms save delay.
