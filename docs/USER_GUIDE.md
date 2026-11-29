@@ -494,16 +494,22 @@ See the [edition matrix](EDITIONS.md) for the full comparison.
 
 The macOS disk image is signed with a Developer ID certificate and notarized by Apple, so Gatekeeper accepts it without a warning. The Windows installer is not signed, so SmartScreen can show a warning. Download files only from the `desktop-v<version>` prerelease for the applicable version. Compare their checksums with `SHA256SUMS`. The workflow also creates a GitHub build provenance attestation.
 
-Install DeckMark on macOS with Homebrew:
+Install DeckMark on macOS with Homebrew (Apple Silicon, macOS 14 or later):
 
 ```sh
 brew install --cask thomascrouzet/tap/deckmark
 ```
 
+Use the full name for the first install: Homebrew then adds the
+[ThomasCrouzet/homebrew-tap](https://github.com/ThomasCrouzet/homebrew-tap) tap and
+trusts the cask. Update with `brew upgrade --cask deckmark`. Remove the app with
+`brew uninstall --cask deckmark`. Add `--zap` to also delete settings, caches and
+WebKit data; export a backup first.
+
 Or open the DMG and copy DeckMark to **Applications**. The cask and the DMG install the
-same application. Releases published before the first signed build are unsigned: for
-those files only, open **System Settings > Privacy & Security** and choose **Open
-Anyway**, or run `xattr -dr com.apple.quarantine /Applications/DeckMark.app`.
+same application. Desktop 2.8.0 is the first signed macOS release. Earlier disk images
+are unsigned: for those files only, open **System Settings > Privacy & Security** and
+choose **Open Anyway**, or run `xattr -dr com.apple.quarantine /Applications/DeckMark.app`.
 On Windows, choose **More info > Run anyway** in the SmartScreen prompt. On Linux,
 install the `.deb` with your package manager, or mark the `.AppImage` executable.
 Compare every file with `SHA256SUMS` before you trust it.
