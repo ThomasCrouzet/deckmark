@@ -1013,7 +1013,7 @@ jobs:
           umask 077
           mkdir -p signed
           ditto -x -k unsigned/DeckMark-unsigned.app.zip signed/
-          app=$(cd signed && /bin/ls -d ./*.app | head -n 1)
+          app=$(find signed -mindepth 1 -maxdepth 1 -type d -name '*.app' | head -n 1)
           test -d "$app"
           # Nested code first, then the bundle.
           if [ -d "$app/Contents/Frameworks" ]; then
@@ -1038,7 +1038,7 @@ jobs:
         run: |
           set -euo pipefail
           umask 077
-          app=$(cd signed && /bin/ls -d ./*.app | head -n 1)
+          app=$(find signed -mindepth 1 -maxdepth 1 -type d -name '*.app' | head -n 1)
           version=$(jq -r '.version' unsigned/desktop-source.json)
           # A prerelease version keeps its hyphen and its dot-separated parts.
           case "$version" in
@@ -1091,7 +1091,7 @@ jobs:
       - name: Staple the ticket
         run: |
           set -euo pipefail
-          app=$(cd signed && /bin/ls -d ./*.app | head -n 1)
+          app=$(find signed -mindepth 1 -maxdepth 1 -type d -name '*.app' | head -n 1)
           dmg=$(/bin/ls out/*.dmg)
           xcrun stapler staple "$app"
           xcrun stapler validate "$app"
@@ -1105,7 +1105,7 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           set -euo pipefail
-          app=$(cd signed && /bin/ls -d ./*.app | head -n 1)
+          app=$(find signed -mindepth 1 -maxdepth 1 -type d -name '*.app' | head -n 1)
           dmg=$(/bin/ls out/*.dmg)
           codesign --verify --deep --strict --verbose=2 "$app"
           codesign --verify --strict --verbose=2 "$dmg"
