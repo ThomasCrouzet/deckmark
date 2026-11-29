@@ -186,19 +186,42 @@
 	let disposed = false;
 	let focusFrame: number | null = null;
 	let focusedViewportHeight = $state<number | undefined>();
+	function focusedControl() {
+		const field = document.activeElement;
+		if (
+			disposed ||
+			!root ||
+			!(field instanceof HTMLElement) ||
+			!root.contains(field) ||
+			field === root
+		)
+			return null;
+		return field;
+	}
+	// Move the focused control into the part of the editor that a pointer can
+	// reach: the editor box inside the visual viewport. The caller decides when
+	// to run it, because a resize already changed the layout in this frame.
+	function scrollFocusedControlIntoView() {
+		const field = focusedControl();
+		const element = root;
+		if (!field || !element) return;
+		const view = window.visualViewport;
+		const bounds = element.getBoundingClientRect();
+		const top = Math.max(bounds.top, view?.offsetTop ?? 0) + 4;
+		const bottom =
+			Math.min(bounds.bottom, (view?.offsetTop ?? 0) + (view?.height ?? window.innerHeight)) - 4;
+		if (bottom <= top) return;
+		const box = field.getBoundingClientRect();
+		const delta = box.top < top ? box.top - top : box.bottom > bottom ? box.bottom - bottom : 0;
+		if (delta) element.scrollBy({ top: delta, behavior: 'instant' });
+	}
 	function keepFocusedControlVisible() {
 		if (focusFrame !== null) return;
 		focusFrame = window.requestAnimationFrame(() => {
 			focusFrame = null;
 			void tick().then(async () => {
-				const field = document.activeElement;
-				if (
-					disposed ||
-					!root ||
-					!(field instanceof HTMLElement) ||
-					!root.contains(field) ||
-					field === root
-				) {
+				const field = focusedControl();
+				if (!field || !root) {
 					focusedViewportHeight = undefined;
 					return;
 				}
@@ -209,16 +232,8 @@
 						? Math.max(0, view.offsetTop + view.height - root.getBoundingClientRect().top)
 						: undefined;
 				await tick();
-				if (disposed || !root || document.activeElement !== field) return;
-				const bounds = root.getBoundingClientRect();
-				const top = Math.max(bounds.top, view?.offsetTop ?? 0) + 4;
-				const bottom =
-					Math.min(bounds.bottom, (view?.offsetTop ?? 0) + (view?.height ?? window.innerHeight)) -
-					4;
-				if (bottom <= top) return;
-				const box = field.getBoundingClientRect();
-				const delta = box.top < top ? box.top - top : box.bottom > bottom ? box.bottom - bottom : 0;
-				if (delta) root.scrollBy({ top: delta, behavior: 'instant' });
+				if (disposed || document.activeElement !== field) return;
+				scrollFocusedControlIntoView();
 			});
 		});
 	}
@@ -444,7 +459,14 @@
 		};
 		document.addEventListener('fullscreenchange', onFullscreenChange);
 		const visualViewport = window.visualViewport;
-		const resizeObserver = new ResizeObserver(keepFocusedControlVisible);
+		const resizeObserver = new ResizeObserver(() => {
+			// ResizeObserver callbacks run after layout and before paint. Correct
+			// the scroll in this frame, so a shrink of the editor box cannot leave
+			// the focused control under the status bar where a tap reaches the
+			// wrong element.
+			scrollFocusedControlIntoView();
+			keepFocusedControlVisible();
+		});
 		if (root) resizeObserver.observe(root);
 		window.addEventListener('resize', keepFocusedControlVisible);
 		visualViewport?.addEventListener('resize', keepFocusedControlVisible);

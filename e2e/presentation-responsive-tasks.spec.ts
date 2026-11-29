@@ -828,3 +828,80 @@ for (const locale of ['en', 'fr'] as const) {
 		);
 	}
 }
+
+test('keeps the focused notes field reachable when the editor box shrinks', async ({
+	page,
+	browserName,
+	isMobile,
+	hasTouch
+}) => {
+	test.skip(browserName !== 'chromium' || !isMobile || !hasTouch, 'Chromium mobile emulation.');
+	test.setTimeout(60000);
+	await resetAppState(page);
+	await page.evaluate(() => localStorage.setItem('mdsh:locale', 'fr'));
+	await page.reload();
+	await page.locator('.mdsh-shell[aria-busy="false"]:not([inert])').waitFor();
+	const editor = await createPresentation(page);
+	await editor.getByTestId('slide-add-text').tap();
+	await editor.getByTestId('slide-edit-text').tap();
+	const input = editor.getByTestId('slide-text-editor');
+	await expect(input).toBeFocused();
+	await input.fill('');
+	await page.keyboard.insertText('# Keyboard-height text café');
+	await expect(input).toHaveValue('# Keyboard-height text café');
+	await editor.getByTestId('slide-text-done').tap();
+	const notes = editor.getByTestId('slide-notes');
+	await notes.tap();
+	await expect(notes).toBeFocused();
+	const original = page.viewportSize()!;
+	const reduced = { width: original.width, height: Math.max(320, original.height - 300) };
+	await page.setViewportSize(reduced);
+	// The status bar wraps when its text changes, so the editor box can shrink
+	// again after the editor already scrolled the focused field into view. The
+	// editor must correct the scroll inside that layout: a correction queued for
+	// a later frame paints the field under the status bar, where a tap reaches
+	// the status bar instead of the field.
+	const frames = await page.evaluate(async (iterations: number) => {
+		const field = document.querySelector<HTMLTextAreaElement>('[data-testid="slide-notes"]')!;
+		const root = field.closest<HTMLElement>('[data-testid="presentation-editor"]')!;
+		const status = document.querySelector<HTMLElement>('#app-statusbar')!;
+		const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+		const records: Array<{ hit: boolean; scrollTop: number }> = [];
+		let armed = false;
+		// The editor observes its own box. This observer runs in the same layout
+		// phase, after the editor's observer, so it records the state that the
+		// frame paints.
+		const observer = new ResizeObserver(() => {
+			if (!armed) return;
+			armed = false;
+			const box = field.getBoundingClientRect();
+			const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+			records.push({ hit: hit === field, scrollTop: root.scrollTop });
+		});
+		observer.observe(root);
+		try {
+			for (let index = 0; index < iterations; index += 1) {
+				status.style.height = '';
+				await frame();
+				await frame();
+				// Put the field at the bottom of the editor band, the position the
+				// editor scrolls it to after the shrink.
+				const band = root.getBoundingClientRect();
+				const box = field.getBoundingClientRect();
+				const delta = box.bottom - (band.bottom - 4);
+				if (delta) root.scrollTop += delta;
+				armed = true;
+				status.style.height = `${status.getBoundingClientRect().height + 25}px`;
+				await frame();
+				await frame();
+			}
+		} finally {
+			status.style.height = '';
+			observer.disconnect();
+		}
+		return records;
+	}, 6);
+	// A missing record would make the check below pass without a measured frame.
+	expect(frames).toHaveLength(6);
+	expect(frames.filter((record) => !record.hit)).toEqual([]);
+});
