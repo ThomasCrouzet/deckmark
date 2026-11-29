@@ -37,7 +37,7 @@ SELF_CANCEL_WAIT_SECONDS="${SELF_CANCEL_WAIT_SECONDS:-60}"
 API_RETRY_SECONDS="${API_RETRY_SECONDS:-2}"
 
 AGGREGATES='^(e2e|check|desktop-validation|codeql \(rust, none\)|fail-fast)$'
-PUBLICATION='^(deploy|deploy-cloudflare|verify-public / .*|release-please|plan-release|build-desktop( \(.*\))?|verify-packaging|publish-desktop-beta|cli-package / .*|cli-verify)$'
+PUBLICATION='^(deploy|deploy-cloudflare|verify-public / .*|release-please|plan-release|build-desktop( \(.*\))?|sign-macos|verify-packaging|publish-desktop-beta|update-homebrew-tap|cli-package / .*|cli-verify)$'
 EXCLUDED_WORKFLOW='^\.github/workflows/pr-body\.yml(@.*)?$'
 
 if [[ ! "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]] || [[ ! "$SELF_RUN_ID" =~ ^[0-9]+$ ]]; then

@@ -173,7 +173,7 @@ export function renderBetaReleaseNotes({ tag, version, sha, repository, assets }
 	return [
 		`## Desktop Beta installers`,
 		'',
-		`Unsigned beta build of DeckMark ${version} from source ${sha.slice(0, 7)}.`,
+		`Desktop Beta build of DeckMark ${version} from source ${sha.slice(0, 7)}.`,
 		'',
 		'| File | Build |',
 		'| --- | --- |',
@@ -185,7 +185,7 @@ export function renderBetaReleaseNotes({ tag, version, sha, repository, assets }
 		'sha256sum --check SHA256SUMS',
 		'```',
 		'',
-		'Check the GitHub build provenance attestation before you install. macOS Gatekeeper and Windows SmartScreen can show a warning for an unsigned build.',
+		'Check the GitHub build provenance attestation before you install. The macOS disk image is signed with a Developer ID certificate and notarized by Apple. Windows SmartScreen can show a warning for the unsigned Windows installer.',
 		'',
 		'This prerelease is the Desktop Beta channel. It is not the stable Web Light release.',
 		'',

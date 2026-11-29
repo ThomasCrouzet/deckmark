@@ -5,6 +5,8 @@ const desktopPatterns = [
 	/^scripts\//,
 	// Shared CI helpers and composite actions change the native environment.
 	/^\.github\/(?:ci|actions|scripts)\//,
+	// The Homebrew cask template belongs to the desktop release channel.
+	/^\.github\/homebrew\//,
 	/^\.github\/workflows\/desktop\.yml$/,
 	/^(?:\.node-version|\.npmrc|package(?:-lock)?\.json|rust-toolchain\.toml|svelte\.config\.js|tsconfig\.json|vite\.config\.ts)$/
 ];

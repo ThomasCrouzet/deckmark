@@ -144,7 +144,8 @@ test('the Beta notes list every accepted download and the exact source', () => {
 	]) {
 		assert.ok(notes.includes(name), name);
 	}
-	assert.match(notes, /unsigned/);
+	assert.match(notes, /signed with a Developer ID certificate and notarized/);
+	assert.match(notes, /unsigned Windows installer/);
 	assert.match(notes, /prerelease/);
 	assert.match(notes, /SHA256SUMS/);
 	assert.doesNotMatch(notes, /[\u2013\u2014]/);

@@ -760,6 +760,8 @@ jobs:
     # Three operating-system builds produce the four accepted installers.
     # The bundle selection is explicit for each runner. scripts/collect-desktop-assets.mjs
     # reads the same policy and refuses a missing, extra, misplaced or foreign artifact.
+    # macOS produces the unsigned application only. This job runs a large
+    # third-party dependency tree, so it never receives a signing secret.
     # The explicit status function is required: a skipped release-please job is
     # in this job's dependency chain, and the implicit success() check would
     # skip the build on every manual packaging run.
@@ -770,14 +772,17 @@ jobs:
       matrix:
         include:
           - platform: macos-15
-            bundles: 'dmg'
-            args: '--bundles dmg --target aarch64-apple-darwin'
+            bundles: 'app'
+            args: '--bundles app --target aarch64-apple-darwin'
+            artifact: 'desktop-unsigned-app-macos-15'
           - platform: ubuntu-24.04
             bundles: 'deb,appimage'
             args: '--bundles deb,appimage'
+            artifact: 'desktop-installers-ubuntu-24.04'
           - platform: windows-2022
             bundles: 'nsis'
             args: '--bundles nsis'
+            artifact: 'desktop-installers-windows-2022'
     runs-on: ${{ matrix.platform }}
     timeout-minutes: 45
     steps:
@@ -833,8 +838,24 @@ jobs:
           args: ${{ matrix.args }}
           uploadWorkflowArtifacts: false
 
+      - name: Archive the unsigned application
+        # ditto keeps symlinks, permissions and extended attributes, so the
+        # signing job receives the same bundle the build produced.
+        if: runner.os == 'macOS'
+        shell: bash
+        env:
+          ARTIFACT_PATHS: ${{ steps.build.outputs.artifactPaths }}
+        run: |
+          set -euo pipefail
+          app=$(jq -r '[.[] | select(endswith(".app"))][0] // empty' <<< "$ARTIFACT_PATHS")
+          test -n "$app"
+          test -d "$app"
+          ditto -c -k --keepParent "$app" DeckMark-unsigned.app.zip
+          test -f DeckMark-unsigned.app.zip
+
       - name: Select desktop installers
         id: installers
+        if: runner.os != 'macOS'
         shell: bash
         env:
           ARTIFACT_PATHS: ${{ steps.build.outputs.artifactPaths }}
@@ -889,24 +910,247 @@ jobs:
           writeFileSync('desktop-source.json', JSON.stringify({ sha: process.env.SOURCE_SHA, tag, version }, null, 2));
           JS
 
-      - name: Upload desktop installers
+      - name: Upload the unsigned macOS application
+        if: runner.os == 'macOS'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: desktop-installers-${{ matrix.platform }}
+          name: ${{ matrix.artifact }}
+          path: |
+            DeckMark-unsigned.app.zip
+            desktop-source.json
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Upload desktop installers
+        if: runner.os != 'macOS'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.artifact }}
           path: |
             ${{ steps.installers.outputs.paths }}
             desktop-source.json
           if-no-files-found: error
           retention-days: 1
 
+  sign-macos:
+    # This is the only job that holds the Apple signing keys. GitHub-hosted macOS
+    # only. It runs no npm command, no cargo command, no cache action and no
+    # script from this repository, so a compromised dependency cannot read the
+    # certificate, the key or the notarization key. The unsigned application
+    # arrives as an artifact from build-desktop.
+    name: sign-macos
+    needs: [plan-release, build-desktop]
+    if: ${{ !cancelled() && needs.plan-release.result == 'success' && needs.plan-release.outputs.build == 'true' && needs.build-desktop.result == 'success' }}
+    runs-on: macos-15
+    timeout-minutes: 45
+    environment: release
+    permissions:
+      contents: read
+    steps:
+      - name: Verify the runner and the Apple tools
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = 'arm64'
+          test -x /usr/bin/codesign
+          test -x /usr/bin/security
+          xcrun --find notarytool
+          xcrun --find stapler
+          command -v jq
+          command -v hdiutil
+          command -v spctl
+
+      - name: Download the unsigned application
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: desktop-unsigned-app-macos-15
+          path: unsigned
+
+      - name: Verify the artifact source identity
+        env:
+          SOURCE_SHA: ${{ needs.plan-release.outputs.sha }}
+          SOURCE_TAG: ${{ needs.plan-release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          manifest='unsigned/desktop-source.json'
+          test -f "$manifest"
+          test "$(jq -r '.sha' "$manifest")" = "$SOURCE_SHA"
+          test "$(jq -r '.tag' "$manifest")" = "$SOURCE_TAG"
+          test -f unsigned/DeckMark-unsigned.app.zip
+
+      - name: Import the signing identity
+        # The keychain lives only in RUNNER_TEMP. Every file is owner-only, the
+        # keychain has an idle timeout, and the cleanup step removes both.
+        env:
+          CERTIFICATE_P12: ${{ secrets.APPLE_CERTIFICATE }}
+          CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          keychain="$RUNNER_TEMP/deckmark-signing.keychain-db"
+          password=$(openssl rand -base64 32)
+          printf '%s' "$CERTIFICATE_P12" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security list-keychains -d user > "$RUNNER_TEMP/keychains.before"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" \
+            -P "$CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          # codesign reads the private key without a prompt only after this list.
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" > /dev/null
+          # shellcheck disable=SC2046 # one argument per keychain path
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          security find-identity -v -p codesigning "$keychain" | grep -F -- "$APPLE_SIGNING_IDENTITY"
+
+      - name: Sign the application
+        # No entitlements file. A Tauri v2 application hosts its content in the
+        # system WKWebView process, so it needs no entitlement of its own. The
+        # hardened runtime with the default set is enough.
+        env:
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p signed
+          ditto -x -k unsigned/DeckMark-unsigned.app.zip signed/
+          app=$(cd signed && /bin/ls -d ./*.app | head -n 1)
+          test -d "$app"
+          # Nested code first, then the bundle.
+          if [ -d "$app/Contents/Frameworks" ]; then
+            find "$app/Contents/Frameworks" -type f \( -name '*.dylib' -o -name '*.so' \) -print0 |
+              while IFS= read -r -d '' nested; do
+                codesign --force --options runtime --timestamp --sign "$APPLE_SIGNING_IDENTITY" "$nested"
+              done
+            find "$app/Contents/Frameworks" -mindepth 1 -maxdepth 1 -type d -name '*.framework' -print0 |
+              while IFS= read -r -d '' nested; do
+                codesign --force --options runtime --timestamp --sign "$APPLE_SIGNING_IDENTITY" "$nested"
+              done
+          fi
+          # The build signed the application ad hoc. The forced signature
+          # replaces it with the Developer ID signature and the runtime flag.
+          codesign --force --options runtime --timestamp --sign "$APPLE_SIGNING_IDENTITY" "$app"
+          echo "Signed $app"
+
+      - name: Build the disk image
+        # The installer name keeps the Tauri form with the aarch64 suffix. The
+        # collector renames it to DeckMark_<version>_macOS_Apple-Silicon.dmg,
+        # which is the published name.
+        run: |
+          set -euo pipefail
+          umask 077
+          app=$(cd signed && /bin/ls -d ./*.app | head -n 1)
+          version=$(jq -r '.version' unsigned/desktop-source.json)
+          # A prerelease version keeps its hyphen and its dot-separated parts.
+          case "$version" in
+            '' | *[!0-9A-Za-z.-]*) echo "Invalid version: $version" >&2; exit 1 ;;
+          esac
+          dmg="DeckMark_${version}_aarch64.dmg"
+          stage="$RUNNER_TEMP/dmg-stage"
+          rm -rf "$stage"
+          mkdir -p "$stage" out
+          ditto "$app" "$stage/$(basename "$app")"
+          ln -s /Applications "$stage/Applications"
+          hdiutil create -volname 'DeckMark' -srcfolder "$stage" -fs HFS+ -format UDZO -ov "$dmg" > /dev/null
+          test -f "$dmg"
+          cp "$dmg" out/
+          cp unsigned/desktop-source.json out/
+
+      - name: Sign and notarize the disk image
+        env:
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          dmg=$(/bin/ls out/*.dmg)
+          test -n "$dmg"
+          codesign --force --timestamp --sign "$APPLE_SIGNING_IDENTITY" "$dmg"
+          printf '%s' "$APPLE_API_KEY_P8" > "$RUNNER_TEMP/AuthKey.p8"
+          key="$RUNNER_TEMP/AuthKey.p8"
+          submit() {
+            xcrun notarytool submit "$dmg" --key "$key" --key-id "$APPLE_API_KEY" \
+              --issuer "$APPLE_API_ISSUER" --wait --timeout 30m --output-format json
+          }
+          if ! submit > "$RUNNER_TEMP/notary.json"; then
+            echo 'The notarization request failed.' >&2
+            xcrun notarytool log "$(jq -r '.id // empty' "$RUNNER_TEMP/notary.json" 2>/dev/null)" \
+              --key "$key" --key-id "$APPLE_API_KEY" --issuer "$APPLE_API_ISSUER" || true
+            exit 1
+          fi
+          status=$(jq -r '.status' "$RUNNER_TEMP/notary.json")
+          id=$(jq -r '.id' "$RUNNER_TEMP/notary.json")
+          echo "notarytool status: $status, submission $id"
+          if [ "$status" != 'Accepted' ]; then
+            # The log lists the rejected files and the reasons. It holds no secret.
+            xcrun notarytool log "$id" --key "$key" --key-id "$APPLE_API_KEY" --issuer "$APPLE_API_ISSUER"
+            exit 1
+          fi
+
+      - name: Staple the ticket
+        run: |
+          set -euo pipefail
+          app=$(cd signed && /bin/ls -d ./*.app | head -n 1)
+          dmg=$(/bin/ls out/*.dmg)
+          xcrun stapler staple "$app"
+          xcrun stapler validate "$app"
+          xcrun stapler staple "$dmg"
+          xcrun stapler validate "$dmg"
+
+      - name: Verify the signature and the notarization
+        # Every gate is blocking. A skipped gate publishes an application that
+        # Gatekeeper rejects.
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          app=$(cd signed && /bin/ls -d ./*.app | head -n 1)
+          dmg=$(/bin/ls out/*.dmg)
+          codesign --verify --deep --strict --verbose=2 "$app"
+          codesign --verify --strict --verbose=2 "$dmg"
+          codesign -dv --verbose=4 "$app" 2> "$RUNNER_TEMP/app-signature.txt"
+          cat "$RUNNER_TEMP/app-signature.txt"
+          grep -q "^TeamIdentifier=$APPLE_TEAM_ID$" "$RUNNER_TEMP/app-signature.txt"
+          grep -Eq '^CodeDirectory .*flags=0x[0-9a-f]+\(runtime' "$RUNNER_TEMP/app-signature.txt"
+          app_assessment=$(spctl -a -vvv -t exec "$app" 2>&1 || true)
+          printf '%s\n' "$app_assessment"
+          grep -q 'source=Notarized Developer ID' <<< "$app_assessment"
+          dmg_assessment=$(spctl -a -vvv -t open --context context:primary-signature "$dmg" 2>&1 || true)
+          printf '%s\n' "$dmg_assessment"
+          grep -q 'source=Notarized Developer ID' <<< "$dmg_assessment"
+
+      - name: Upload the signed macOS installer
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-installers-macos-15
+          path: |
+            out/*.dmg
+            out/desktop-source.json
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Remove the signing material
+        if: always()
+        run: |
+          set -uo pipefail
+          keychain="$RUNNER_TEMP/deckmark-signing.keychain-db"
+          if [ -f "$RUNNER_TEMP/keychains.before" ]; then
+            # shellcheck disable=SC2046 # one argument per keychain path
+            security list-keychains -d user -s $(tr -d '"' < "$RUNNER_TEMP/keychains.before") || true
+          fi
+          security delete-keychain "$keychain" 2>/dev/null || true
+          rm -f "$RUNNER_TEMP/certificate.p12" "$RUNNER_TEMP/AuthKey.p8" "$RUNNER_TEMP/keychains.before"
+          test ! -e "$keychain"
+
   verify-packaging:
     # Nonpublishing check for a release packaging change. It applies the same
     # collector policy and checksum verification as publication, and it creates
     # no tag, no release and no attestation.
-    # It needs a successful plan and a successful build. A stored true output
-    # alone cannot start it.
-    needs: [plan-release, build-desktop]
-    if: ${{ !cancelled() && needs.plan-release.result == 'success' && needs.plan-release.outputs.packaging == 'true' && needs.build-desktop.result == 'success' }}
+    # It needs a successful plan, a successful build and a successful signing
+    # job. A stored true output alone cannot start it.
+    needs: [plan-release, build-desktop, sign-macos]
+    if: ${{ !cancelled() && needs.plan-release.result == 'success' && needs.plan-release.outputs.packaging == 'true' && needs.build-desktop.result == 'success' && needs.sign-macos.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -949,9 +1193,10 @@ jobs:
           cat desktop-beta-notes.md
 
   publish-desktop-beta:
-    # Publication needs a successful plan and a successful build.
-    needs: [plan-release, build-desktop]
-    if: ${{ !cancelled() && needs.plan-release.result == 'success' && needs.plan-release.outputs.publish == 'true' && needs.build-desktop.result == 'success' }}
+    # Publication needs a successful plan, a successful build and a successful
+    # signing job. The macOS installer in the artifacts is the signed DMG.
+    needs: [plan-release, build-desktop, sign-macos]
+    if: ${{ !cancelled() && needs.plan-release.result == 'success' && needs.plan-release.outputs.publish == 'true' && needs.build-desktop.result == 'success' && needs.sign-macos.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -994,7 +1239,7 @@ jobs:
       - name: Publish distinct Desktop Beta release
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           SOURCE_TAG: ${{ needs.plan-release.outputs.tag }}
           DESKTOP_TAG: desktop-${{ needs.plan-release.outputs.tag }}
@@ -1037,6 +1282,110 @@ jobs:
             gh release upload "$DESKTOP_TAG" "release-assets/$name"
           done < upload.txt
 
+  update-homebrew-tap:
+    # The cask in ThomasCrouzet/homebrew-tap is updated from the published
+    # release only, after its checksum matched the release SHA256SUMS. The job
+    # holds one write deploy key for that repository and executes nothing from
+    # it. The key and the pinned host key live in RUNNER_TEMP, and the cleanup
+    # step removes both.
+    name: update-homebrew-tap
+    needs: [plan-release, publish-desktop-beta]
+    if: ${{ !cancelled() && needs.plan-release.result == 'success' && needs.plan-release.outputs.publish == 'true' && needs.publish-desktop-beta.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout the cask template
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan-release.outputs.sha }}
+          persist-credentials: false
+          sparse-checkout: .github/homebrew
+
+      - name: Download the published installer and its checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SOURCE_TAG: ${{ needs.plan-release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p downloaded
+          gh release download "desktop-$SOURCE_TAG" \
+            --pattern 'SHA256SUMS' \
+            --pattern '*_macOS_Apple-Silicon.dmg' \
+            --dir downloaded
+          grep '  [^ ]*_macOS_Apple-Silicon\.dmg$' downloaded/SHA256SUMS > downloaded/dmg.sha256
+          test "$(wc -l < downloaded/dmg.sha256)" = '1'
+          (cd downloaded && sha256sum --check --strict dmg.sha256)
+
+      - name: Render the cask
+        env:
+          SOURCE_TAG: ${{ needs.plan-release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          version="${SOURCE_TAG#v}"
+          case "$version" in
+            '' | *[!0-9A-Za-z.-]*) echo "Invalid release version: $version" >&2; exit 1 ;;
+          esac
+          sha=$(cut -d' ' -f1 downloaded/dmg.sha256)
+          case "$sha" in
+            '' | *[!0-9a-f]*) echo "Invalid checksum: $sha" >&2; exit 1 ;;
+          esac
+          test "${#sha}" = '64'
+          mkdir -p tap-out/Casks
+          sed -e "s/@VERSION@/$version/g" -e "s/@SHA256@/$sha/g" \
+            .github/homebrew/deckmark.rb.template > tap-out/Casks/deckmark.rb
+          grep -q "version \"$version\"" tap-out/Casks/deckmark.rb
+          # A placeholder that survives the render would ship a broken cask.
+          if grep -q '@[A-Z0-9_]*@' tap-out/Casks/deckmark.rb; then
+            echo 'An unresolved placeholder remains in the cask.' >&2
+            exit 1
+          fi
+          cat tap-out/Casks/deckmark.rb
+
+      - name: Update the tap repository
+        env:
+          TAP_DEPLOY_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
+          SOURCE_TAG: ${{ needs.plan-release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key="$RUNNER_TEMP/tap_deploy_key"
+          known_hosts="$RUNNER_TEMP/tap_known_hosts"
+          version="${SOURCE_TAG#v}"
+          printf '%s\n' "$TAP_DEPLOY_KEY" > "$key"
+          # The Ed25519 host key of github.com from the GitHub SSH key
+          # fingerprints page. StrictHostKeyChecking=yes accepts no other key.
+          printf '%s\n' 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' > "$known_hosts"
+          export GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$known_hosts -o BatchMode=yes"
+          export GIT_TERMINAL_PROMPT=0
+          git clone --depth 1 git@github.com:ThomasCrouzet/homebrew-tap.git tap
+          test "$(git -C tap remote get-url origin)" = 'git@github.com:ThomasCrouzet/homebrew-tap.git'
+          mkdir -p tap/Casks
+          cp tap-out/Casks/deckmark.rb tap/Casks/deckmark.rb
+          # The tap repository contributes no executable content.
+          git -C tap -c core.hooksPath=/dev/null add -- Casks/deckmark.rb
+          if git -C tap diff --cached --quiet; then
+            echo 'The cask is unchanged. The job commits nothing.'
+            exit 0
+          fi
+          branch=$(git -C tap rev-parse --abbrev-ref HEAD)
+          git -C tap -c core.hooksPath=/dev/null \
+            -c user.name='github-actions[bot]' \
+            -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m "deckmark $version"
+          git -C tap push origin "HEAD:$branch"
+
+      - name: Remove the deploy key
+        if: always()
+        run: |
+          set -uo pipefail
+          rm -f "$RUNNER_TEMP/tap_deploy_key" "$RUNNER_TEMP/tap_known_hosts"
+          test ! -e "$RUNNER_TEMP/tap_deploy_key"
+          test ! -e "$RUNNER_TEMP/tap_known_hosts"
+
   cli-package:
     # The reusable CLI workflow uploads its three standalone archives only for
     # this callable path. The call runs once, in the release run, for the same
@@ -1078,7 +1427,7 @@ jobs:
           path: downloaded-cli
           merge-multiple: false
           run-id: ${{ github.run_id }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
+          github-token: ${{ github.token }}
       - name: Verify the CLI archives and record their checksums
         run: |
           node scripts/ci-release-coordinator.mjs verify-cli \

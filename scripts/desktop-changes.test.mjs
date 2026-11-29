@@ -26,6 +26,7 @@ test('shared frontend, build inputs and shared CI helpers request native coverag
 		'scripts/ci-changes.mjs',
 		'scripts/desktop-changes.mjs',
 		'.github/workflows/desktop.yml',
+		'.github/homebrew/deckmark.rb.template',
 		'.github/ci/playwright-image.json',
 		'.github/actions/setup-node-cache/action.yml',
 		'.github/scripts/configure-ubuntu-apt.sh',
