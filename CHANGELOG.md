@@ -5,6 +5,19 @@ All notable changes to **DeckMark** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.8.0](https://github.com/ThomasCrouzet/deckmark/compare/v2.7.0...v2.8.0) (2026-11-29)
+
+
+### Features
+
+* **desktop:** sign and notarize the macOS installer and publish a Homebrew cask ([8311be4](https://github.com/ThomasCrouzet/deckmark/commit/8311be40aad068e94084ce2908758fec5e03cd5e))
+
+
+### Bug Fixes
+
+* **desktop:** find the signed application from the job directory ([81b2f09](https://github.com/ThomasCrouzet/deckmark/commit/81b2f09e2580eced58900cfb3f3cdce954e1b08f))
+* **desktop:** update curve25519-dalek to 5.1.0 for RUSTSEC-2026-0620 ([c01d0a1](https://github.com/ThomasCrouzet/deckmark/commit/c01d0a1709d23bd372612d0d6d22493ccbd8fecf))
+
 ## [2.7.0](https://github.com/ThomasCrouzet/deckmark/compare/v2.6.1...v2.7.0) (2026-11-28)
 
 
