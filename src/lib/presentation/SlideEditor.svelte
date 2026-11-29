@@ -198,6 +198,19 @@
 			return null;
 		return field;
 	}
+	// A pointer click reaches an edited control such as the notes field. A
+	// selected object is not a click target for this correction: its own key
+	// handling keeps it in view, and measuring it inside a resize callback
+	// forces a layout that delays the canvas resize.
+	function isEditedControl(field: HTMLElement | null) {
+		return (
+			!!field &&
+			(field instanceof HTMLInputElement ||
+				field instanceof HTMLTextAreaElement ||
+				field instanceof HTMLSelectElement ||
+				field.isContentEditable)
+		);
+	}
 	// Move the focused control into the part of the editor that a pointer can
 	// reach: the editor box inside the visual viewport. The caller decides when
 	// to run it, because a resize already changed the layout in this frame.
@@ -462,9 +475,9 @@
 		const resizeObserver = new ResizeObserver(() => {
 			// ResizeObserver callbacks run after layout and before paint. Correct
 			// the scroll in this frame, so a shrink of the editor box cannot leave
-			// the focused control under the status bar where a tap reaches the
+			// an edited control under the status bar where a tap reaches the
 			// wrong element.
-			scrollFocusedControlIntoView();
+			if (isEditedControl(focusedControl())) scrollFocusedControlIntoView();
 			keepFocusedControlVisible();
 		});
 		if (root) resizeObserver.observe(root);
