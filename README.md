@@ -69,7 +69,13 @@ See [PWA installation](docs/USER_GUIDE.md#install-the-pwa).
 
 **On the desktop.** [DeckMark Desktop (Beta)](https://github.com/ThomasCrouzet/deckmark/releases?q=desktop&expanded=true)
 adds native file access, in-place saves, an optional local Git panel, and OS integration
-on macOS, Windows, and Linux. See [Install the desktop app](#install-the-desktop-app).
+on macOS, Windows, and Linux. On a Mac, install it with Homebrew:
+
+```sh
+brew install --cask thomascrouzet/tap/deckmark
+```
+
+Other platforms and the manual downloads: [Install the desktop app](#install-the-desktop-app).
 
 **Coming from Obsidian or Notion.** Open **Projects**, then import your vault as a ZIP or a
 folder. DeckMark detects an Obsidian vault by its `.obsidian` folder and a Notion export by
@@ -183,20 +189,36 @@ select the newest one, and download from **Assets**:
 | Linux, portable | `DeckMark_<version>_amd64.AppImage` |
 
 The macOS disk image is signed with a Developer ID certificate and notarized by Apple,
-so Gatekeeper accepts it without a warning. The Windows installer is not signed, so
+so Gatekeeper opens it without a warning. The Windows installer is not signed, so
 SmartScreen can warn on first launch. Compare each download against `SHA256SUMS` first.
 
-- **macOS, Homebrew:** `brew install --cask thomascrouzet/tap/deckmark`.
+**macOS with Homebrew** (Apple Silicon, macOS 14 Sonoma or later):
+
+```sh
+brew install --cask thomascrouzet/tap/deckmark   # install
+brew upgrade --cask deckmark                     # update to the newest release
+brew uninstall --cask deckmark                   # remove the app
+brew uninstall --cask --zap deckmark             # also remove settings and caches
+```
+
+Use the full `thomascrouzet/tap/deckmark` name for the first install. Homebrew then
+adds the [tap](https://github.com/ThomasCrouzet/homebrew-tap) and trusts the cask. The
+release workflow updates the cask after each desktop release, so `brew upgrade` finds
+new versions. The zap step deletes local app data: export a backup first.
+
+**Other platforms:**
+
 - **macOS, disk image:** open the DMG and copy DeckMark to **Applications**.
 - **Windows:** choose **More info > Run anyway**.
 - **Linux:** install the `.deb` with your package manager, or mark the `.AppImage`
   executable.
 
-Releases published before the first signed macOS build are unsigned. For those files
-only, choose **Open Anyway** in **System Settings > Privacy & Security**, or run
-`xattr -dr com.apple.quarantine /Applications/DeckMark.app`.
+DeckMark Desktop 2.8.0 is the first signed macOS release. Earlier disk images are
+unsigned. For those files only, choose **Open Anyway** in **System Settings > Privacy &
+Security**, or run `xattr -dr com.apple.quarantine /Applications/DeckMark.app`.
 
-The app does not update itself; install each release manually. See the
+The app does not update itself. Use `brew upgrade --cask deckmark`, or install each
+release manually. See the
 [Desktop guide](docs/USER_GUIDE.md#desktop-complete-app).
 
 </details>
