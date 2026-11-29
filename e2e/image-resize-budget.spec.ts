@@ -68,9 +68,15 @@ async function openVisualEditor(page: Page) {
 	if (await dialog.isVisible().catch(() => false)) {
 		await dialog.getByRole('button', { name: /Render document/ }).click();
 	}
-	await expect(page.locator('.ProseMirror')).toHaveAttribute('contenteditable', 'true', {
-		timeout: 60_000
-	});
+	const editor = page.locator('.ProseMirror');
+	// The visual editor mounts asynchronously: a dynamic import plus a parse of the
+	// 600 KB note. Wait for the element before the assertion. An assertion that
+	// starts on an empty locator makes Playwright build a whole-page ARIA snapshot
+	// for its failure message. On this document that snapshot overflows the Firefox
+	// stack ("too much recursion") and ends the test in about two seconds. The
+	// waitFor call polls the same selector and builds no snapshot.
+	await editor.waitFor({ state: 'visible', timeout: 60_000 });
+	await expect(editor).toHaveAttribute('contenteditable', 'true', { timeout: 60_000 });
 }
 
 async function installMutationProbe(page: Page) {
