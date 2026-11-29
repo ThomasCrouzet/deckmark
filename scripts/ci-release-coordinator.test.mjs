@@ -636,8 +636,10 @@ function jobBlock(workflow, job) {
  */
 const RELEASE_JOBS = [
 	'build-desktop',
+	'sign-macos',
 	'verify-packaging',
 	'publish-desktop-beta',
+	'update-homebrew-tap',
 	'cli-package',
 	'cli-verify'
 ];
@@ -684,7 +686,9 @@ function releaseState({ plan = {}, results = {} } = {}) {
 		if (value === undefined) delete outputs['plan-release'][key];
 	}
 	const jobResults = Object.fromEntries(
-		['plan-release', 'build-desktop', 'cli-package'].map((job) => [job, 'success'])
+		['plan-release', 'build-desktop', 'sign-macos', 'publish-desktop-beta', 'cli-package'].map(
+			(job) => [job, 'success']
+		)
 	);
 	for (const [job, value] of Object.entries(results)) {
 		if (value === undefined) delete jobResults[job];
@@ -742,6 +746,36 @@ test('a failed or missing CLI package stops CLI verification', () => {
 	}
 });
 
+test('a failed, missing or skipped signing job stops verification and publication', () => {
+	for (const value of ['failure', 'skipped', 'cancelled', undefined]) {
+		const state = releaseState({ results: { 'sign-macos': value } });
+		state.outputs['plan-release'].packaging = 'true';
+		assert.equal(releaseJobRuns('verify-packaging', state), false, `sign ${value}`);
+		assert.equal(releaseJobRuns('publish-desktop-beta', state), false, `sign ${value}`);
+	}
+});
+
+test('the tap update runs only after a successful publication', () => {
+	assert.equal(releaseJobRuns('update-homebrew-tap', releaseState()), true);
+	for (const value of ['failure', 'skipped', 'cancelled', undefined]) {
+		assert.equal(
+			releaseJobRuns(
+				'update-homebrew-tap',
+				releaseState({ results: { 'publish-desktop-beta': value } })
+			),
+			false,
+			`publish ${value}`
+		);
+	}
+	const packaging = releaseState({ plan: { publish: 'false', packaging: 'true' } });
+	assert.equal(releaseJobRuns('update-homebrew-tap', packaging), false);
+	// A pull request run has no plan, so neither new job can start there.
+	const cancelled = releaseState();
+	cancelled.cancelled = true;
+	assert.equal(releaseJobRuns('sign-macos', cancelled), false);
+	assert.equal(releaseJobRuns('update-homebrew-tap', cancelled), false);
+});
+
 test('a valid packaging run builds and verifies without publishing', () => {
 	const state = releaseState({ plan: { publish: 'false', packaging: 'true' } });
 	assert.equal(releaseJobRuns('build-desktop', state), true);
@@ -772,8 +806,10 @@ test('the Desktop workflow owns validation, release creation and publication', (
 		'release-please',
 		'plan-release',
 		'build-desktop',
+		'sign-macos',
 		'verify-packaging',
 		'publish-desktop-beta',
+		'update-homebrew-tap',
 		'cli-package',
 		'cli-verify'
 	]) {
@@ -833,11 +869,11 @@ test('the Desktop workflow owns validation, release creation and publication', (
 	assert.match(build, /SOURCE_TAG: \$\{\{ needs\.plan-release\.outputs\.tag \}\}/);
 
 	const verify = jobBlock(DESKTOP_WORKFLOW, 'verify-packaging');
-	assert.match(verify, /needs: \[plan-release, build-desktop\]/);
+	assert.match(verify, /needs: \[plan-release, build-desktop, sign-macos\]/);
 	assert.match(verify, /needs\.plan-release\.outputs\.packaging == 'true'/);
 
 	const publish = jobBlock(DESKTOP_WORKFLOW, 'publish-desktop-beta');
-	assert.match(publish, /needs: \[plan-release, build-desktop\]/);
+	assert.match(publish, /needs: \[plan-release, build-desktop, sign-macos\]/);
 	assert.match(publish, /needs\.plan-release\.outputs\.publish == 'true'/);
 	assert.match(publish, /SOURCE_TAG: \$\{\{ needs\.plan-release\.outputs\.tag \}\}/);
 	assert.match(publish, /SOURCE_SHA: \$\{\{ needs\.plan-release\.outputs\.sha \}\}/);

@@ -1,7 +1,7 @@
 // Signed desktop update checks.
 //
-// The project still ships unsigned installers, so every path stays closed
-// until a public signing key is configured. The native layer verifies the
+// The project publishes no signed update manifest yet, so every path stays
+// closed until a public signing key is configured. The native layer verifies the
 // ed25519 signature, the platform and the version; this module only drives the
 // user-triggered check and never installs anything.
 

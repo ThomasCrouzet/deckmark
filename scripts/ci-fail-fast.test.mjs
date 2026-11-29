@@ -221,6 +221,27 @@ test('a run that is publishing is never cancelled', () => {
 	assert.deepEqual(result.cancelled, [300]);
 });
 
+test('a run that is signing or updating the tap is never cancelled', () => {
+	const result = sentinel({
+		runs: [webRun(), run(200, 'desktop.yml'), run(300, 'security.yml')],
+		jobs: {
+			[SELF]: [job('fail-fast'), job('deploy', 'in_progress')],
+			200: [
+				job('build-desktop (macos-15, app, --bundles app)', 'completed', 'success'),
+				job('sign-macos', 'completed', 'success'),
+				job('publish-desktop-beta', 'completed', 'success'),
+				job('update-homebrew-tap')
+			],
+			300: [
+				job('dependency-audit', 'completed', 'failure', at(4)),
+				job('codeql (javascript-typescript, none)')
+			]
+		}
+	});
+	assert.match(result.output, /run 200 \(desktop\) is publishing/);
+	assert.deepEqual(result.cancelled, [300]);
+});
+
 test('an API error stops the sentinel with a warning and a zero exit', () => {
 	for (const omit of ['own', 'runs']) {
 		const result = sentinel({

@@ -2,6 +2,8 @@
 //
 // Three operating-system builds produce four installers:
 // macOS ARM64 DMG, Windows x64 NSIS, and Linux x64 deb plus AppImage.
+// The build stage of macOS produces the unsigned application only. A separate
+// signing job builds, signs and notarizes the DMG.
 // The collector, the Tauri bundle configuration and the workflow selection
 // read this file. scripts/desktop-release-policy.test.mjs checks that the
 // published documentation and the configuration still agree with it.
@@ -18,7 +20,23 @@ export const DESKTOP_PLATFORM_BUNDLES = Object.freeze({
 	'windows-2022': Object.freeze(['nsis'])
 });
 
+/**
+ * Bundle targets of the build stage for each operating-system runner.
+ * macOS builds the unsigned `.app` only. The `sign-macos` job builds the DMG
+ * after it signs and notarizes the application, so the build stage never needs
+ * a signing identity. Linux and Windows build their installer directly.
+ * @type {Readonly<Record<string, readonly string[]>>}
+ */
+export const DESKTOP_BUILD_BUNDLES = Object.freeze({
+	'macos-15': Object.freeze(['app']),
+	'ubuntu-24.04': Object.freeze(['deb', 'appimage']),
+	'windows-2022': Object.freeze(['nsis'])
+});
+
 export const DESKTOP_ARTIFACT_PREFIX = 'desktop-installers-';
+
+/** Workflow artifact that carries the unsigned macOS application. */
+export const DESKTOP_UNSIGNED_APP_PREFIX = 'desktop-unsigned-app-';
 
 /** Installer-like names that the policy does not accept. */
 const UNSUPPORTED_INSTALLER_PATTERN = /\.(?:msi|rpm|exe|dmg|deb|appimage)$/i;
@@ -127,12 +145,32 @@ export function bundleTargets(platform) {
 }
 
 /**
+ * Comma-separated Tauri `--bundles` value of the build stage for one runner.
+ * @param {string} platform
+ */
+export function buildBundleTargets(platform) {
+	const bundles = DESKTOP_BUILD_BUNDLES[platform];
+	if (!bundles) throw new Error(`Unknown desktop platform: ${platform}`);
+	return bundles.join(',');
+}
+
+/**
  * Workflow artifact name for one runner.
  * @param {string} platform
  */
 export function artifactName(platform) {
 	if (!DESKTOP_PLATFORM_BUNDLES[platform]) throw new Error(`Unknown desktop platform: ${platform}`);
 	return `${DESKTOP_ARTIFACT_PREFIX}${platform}`;
+}
+
+/**
+ * Artifact that carries the unsigned macOS application to the signing job.
+ * @param {string} platform
+ */
+export function unsignedAppArtifactName(platform) {
+	if (platform !== 'macos-15')
+		throw new Error(`Only macOS publishes an unsigned application: ${platform}`);
+	return `${DESKTOP_UNSIGNED_APP_PREFIX}${platform}`;
 }
 
 /**

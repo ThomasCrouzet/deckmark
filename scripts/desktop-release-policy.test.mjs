@@ -60,6 +60,16 @@ test('bundle targets are explicit for each operating system', () => {
 	assert.equal(policy.bundleTargets('ubuntu-24.04'), 'deb,appimage');
 	assert.equal(policy.bundleTargets('windows-2022'), 'nsis');
 	assert.throws(() => policy.bundleTargets('linux-386'), /Unknown desktop platform/);
+	// The build stage of macOS produces the application only. The signing job
+	// builds the DMG, so the dependency build never holds an identity.
+	assert.equal(policy.buildBundleTargets('macos-15'), 'app');
+	assert.equal(policy.buildBundleTargets('ubuntu-24.04'), 'deb,appimage');
+	assert.equal(policy.buildBundleTargets('windows-2022'), 'nsis');
+	assert.throws(() => policy.buildBundleTargets('linux-386'), /Unknown desktop platform/);
+	assert.deepEqual(
+		Object.keys(policy.DESKTOP_BUILD_BUNDLES).sort(),
+		Object.keys(policy.DESKTOP_PLATFORM_BUNDLES).sort()
+	);
 });
 
 test('the Tauri configuration selects the policy targets and never target all', () => {
@@ -82,17 +92,32 @@ test('the Desktop workflow builds and collects exactly the policy formats', () =
 	for (const entry of matrix) {
 		assert.deepEqual(
 			entry.bundles,
-			policy.DESKTOP_PLATFORM_BUNDLES[entry.platform].join(','),
+			policy.DESKTOP_BUILD_BUNDLES[entry.platform].join(','),
 			`${entry.platform} bundles`
 		);
 		assert.match(entry.args, /--bundles/, `${entry.platform} args keep the explicit selection`);
+		const artifact =
+			entry.platform === 'macos-15'
+				? policy.unsignedAppArtifactName(entry.platform)
+				: policy.artifactName(entry.platform);
+		assert.equal(entry.artifact, artifact, `${entry.platform} artifact`);
 	}
 	assert.equal(matrix.length, Object.keys(policy.DESKTOP_PLATFORM_BUNDLES).length);
-	assert.equal(
-		workflow.jobs['build-desktop'].steps.find((step) => step.uses?.includes('upload-artifact')).with
-			.name,
-		`${policy.DESKTOP_ARTIFACT_PREFIX}\${{ matrix.platform }}`
+	const uploads = workflow.jobs['build-desktop'].steps.filter((step) =>
+		step.uses?.includes('upload-artifact')
 	);
+	assert.equal(uploads.length, 2, 'one upload for macOS, one for the other runners');
+	for (const upload of uploads) {
+		assert.equal(upload.with.name, '${{ matrix.artifact }}');
+	}
+	assert.deepEqual(uploads.map((upload) => upload.if).sort(), [
+		"runner.os != 'macOS'",
+		"runner.os == 'macOS'"
+	]);
+	const signed = workflow.jobs['sign-macos'].steps.find((step) =>
+		step.uses?.includes('upload-artifact')
+	);
+	assert.equal(signed.with.name, policy.artifactName('macos-15'));
 });
 
 test('the native test application stays debug-only and out of packaging', () => {
@@ -147,4 +172,135 @@ test('published install tables describe the accepted formats only', () => {
 		assert.doesNotMatch(text, /\.rpm\b/i, path);
 		assert.match(text, /x64-setup\.exe/, `${path} lists the NSIS installer`);
 	}
+});
+
+test('the signing job isolates the Apple secrets from the dependency build', () => {
+	const workflow = load(read('.github/workflows/desktop.yml'));
+	const build = workflow.jobs['build-desktop'];
+	assert.equal(build.environment, undefined, 'the dependency build has no environment');
+	assert.equal(
+		JSON.stringify(build).includes('secrets.'),
+		false,
+		'the dependency build reads no secret'
+	);
+
+	const sign = workflow.jobs['sign-macos'];
+	assert.equal(sign.environment, 'release');
+	assert.equal(sign['runs-on'], 'macos-15', 'the Apple tools need a GitHub-hosted macOS runner');
+	assert.deepEqual(sign.permissions, { contents: 'read' });
+	assert.deepEqual(sign.needs, ['plan-release', 'build-desktop']);
+	const condition = sign.if.replace(/^\$\{\{|\}\}$/g, '').trim();
+	assert.match(condition, /^!cancelled\(\) &&/);
+	assert.match(condition, /needs\.plan-release\.outputs\.build == 'true'/);
+	assert.match(condition, /needs\.build-desktop\.result == 'success'/);
+
+	// The job runs no dependency command, no cache action and no repository
+	// script. Only pinned artifact actions are allowed.
+	for (const step of sign.steps) {
+		if (step.uses) {
+			assert.match(step.uses, /^actions\/(?:download|upload)-artifact@[0-9a-f]{40}/, step.uses);
+		}
+		if (!step.run) continue;
+		assert.doesNotMatch(
+			step.run,
+			/npm |npx |cargo |scripts\/|actions\/cache/,
+			'no project dependency'
+		);
+		assert.doesNotMatch(step.run, /secrets\./, 'no secret in a run body');
+		assert.doesNotMatch(step.run, /set -x/, 'no command tracing');
+	}
+
+	// Every secret sits on the env of one step, never at job level.
+	assert.equal(sign.env, undefined);
+	const referenced = new Set();
+	for (const step of sign.steps) {
+		for (const value of Object.values(step.env ?? {})) {
+			for (const match of String(value).matchAll(/secrets\.([A-Za-z0-9_]+)/g)) {
+				referenced.add(match[1]);
+			}
+		}
+	}
+	assert.deepEqual(
+		[...referenced].sort(),
+		[
+			'APPLE_API_ISSUER',
+			'APPLE_API_KEY',
+			'APPLE_API_KEY_P8',
+			'APPLE_CERTIFICATE',
+			'APPLE_CERTIFICATE_PASSWORD',
+			'APPLE_SIGNING_IDENTITY',
+			'APPLE_TEAM_ID'
+		].sort()
+	);
+
+	// The temporary keychain is created, isolated and removed on every path.
+	const text = JSON.stringify(sign.steps);
+	assert.match(text, /security create-keychain/);
+	assert.match(text, /set-key-partition-list/);
+	assert.match(text, /umask 077/);
+	const cleanup = sign.steps.at(-1);
+	assert.equal(cleanup.if, 'always()', 'the last step always removes the keychain');
+	assert.match(cleanup.run, /security delete-keychain/);
+	assert.match(cleanup.run, /rm -f/);
+
+	// The release chain consumes the signed installer only after the job.
+	for (const job of ['verify-packaging', 'publish-desktop-beta']) {
+		const block = workflow.jobs[job];
+		assert.ok(block.needs.includes('sign-macos'), job);
+		assert.match(block.if, /needs\.sign-macos\.result == 'success'/, job);
+	}
+	const tap = workflow.jobs['update-homebrew-tap'];
+	assert.equal(tap.environment, 'release');
+	assert.deepEqual(tap.needs, ['plan-release', 'publish-desktop-beta']);
+	assert.match(tap.if, /needs\.publish-desktop-beta\.result == 'success'/);
+	assert.match(tap['runs-on'], /^ubuntu-/);
+});
+
+test('the Homebrew cask template agrees with the application bundle', () => {
+	const tauri = JSON.parse(read('src-tauri/tauri.conf.json'));
+	const version = '2.7.0';
+	const sha = 'a'.repeat(64);
+	const template = read('.github/homebrew/deckmark.rb.template');
+	const cask = template.replaceAll('@VERSION@', version).replaceAll('@SHA256@', sha);
+	assert.doesNotMatch(cask, /@[A-Z0-9_]+@/, 'the render replaces every placeholder');
+	assert.match(cask, /^cask "deckmark" do$/m);
+	assert.match(cask, /^ {2}version "2\.7\.0"$/m);
+	assert.match(cask, new RegExp(`^ {2}sha256 "${sha}"$`, 'm'));
+	assert.ok(
+		cask.includes(
+			'releases/download/desktop-v#{version}/DeckMark_#{version}_macOS_Apple-Silicon.dmg'
+		),
+		'the url reads the installer of the desktop prerelease'
+	);
+	assert.match(cask, new RegExp(`^ {2}name "${tauri.productName}"$`, 'm'));
+	assert.match(cask, /^ {2}homepage "https:\/\/www\.deckmark\.dev\/"$/m);
+	assert.match(cask, new RegExp(`^ {2}app "${tauri.productName}\\.app"$`, 'm'));
+	assert.match(cask, /^ {2}depends_on arch: :arm64$/m);
+	assert.match(cask, /strategy :github_releases/);
+	// The minimum system version of the bundle selects the cask macOS value.
+	const minimum = JSON.parse(read('src-tauri/tauri.macos.conf.json')).bundle.macOS
+		.minimumSystemVersion;
+	const names = { 11: 'big_sur', 12: 'monterey', 13: 'ventura', 14: 'sonoma', 15: 'sequoia' };
+	// brew style requires the bare symbol form: it means this release or later.
+	const expected = `:${names[Number(minimum.split('.')[0])]}`;
+	assert.match(cask, new RegExp(`^ {2}depends_on macos: ${expected}$`, 'm'), minimum);
+	// Every data path of the bundle id is removed by zap.
+	const zap = /^ {2}zap trash: \[([\s\S]*?)^ {2}\]$/m.exec(cask)?.[1] ?? '';
+	const paths = [...zap.matchAll(/"([^"]+)"/g)].map((match) => match[1]);
+	assert.equal(paths.length, 5);
+	for (const path of paths) assert.ok(path.includes(tauri.identifier), path);
+	for (const suffix of [
+		'Library/Application Support/',
+		'Library/Caches/',
+		'Library/WebKit/',
+		'Library/Preferences/',
+		'Library/Saved Application State/'
+	]) {
+		assert.ok(
+			paths.some((path) => path.includes(suffix)),
+			suffix
+		);
+	}
+	assert.ok(paths.some((path) => path.endsWith('.plist')));
+	assert.ok(paths.some((path) => path.endsWith('.savedState')));
 });

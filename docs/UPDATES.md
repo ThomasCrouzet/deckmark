@@ -1,7 +1,6 @@
 # Desktop update delivery
 
-Update delivery is on standby. DeckMark publishes unsigned Desktop installers,
-and the application does not check for updates. This document records the
+Update delivery is on standby. The application does not check for updates. This document records the
 policy, the manifest contract, and the steps that must happen before a future
 release can reactivate the feature.
 

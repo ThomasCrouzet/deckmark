@@ -492,10 +492,18 @@ and document formats as DeckMark Web. It adds native in-place file editing, nati
 folder access, file associations, native menus, and the macOS print panel.
 See the [edition matrix](EDITIONS.md) for the full comparison.
 
-Desktop installers are unsigned beta artifacts. macOS can show a Gatekeeper warning, and Windows can show a SmartScreen warning. Download files only from the `desktop-v<version>` prerelease for the applicable version. Compare their checksums with `SHA256SUMS`. The workflow also creates a GitHub build provenance attestation.
+The macOS disk image is signed with a Developer ID certificate and notarized by Apple, so Gatekeeper accepts it without a warning. The Windows installer is not signed, so SmartScreen can show a warning. Download files only from the `desktop-v<version>` prerelease for the applicable version. Compare their checksums with `SHA256SUMS`. The workflow also creates a GitHub build provenance attestation.
 
-If macOS blocks the app, open **System Settings > Privacy & Security** and choose
-**Open Anyway**, or run `xattr -dr com.apple.quarantine /Applications/DeckMark.app`.
+Install DeckMark on macOS with Homebrew:
+
+```sh
+brew install --cask thomascrouzet/tap/deckmark
+```
+
+Or open the DMG and copy DeckMark to **Applications**. The cask and the DMG install the
+same application. Releases published before the first signed build are unsigned: for
+those files only, open **System Settings > Privacy & Security** and choose **Open
+Anyway**, or run `xattr -dr com.apple.quarantine /Applications/DeckMark.app`.
 On Windows, choose **More info > Run anyway** in the SmartScreen prompt. On Linux,
 install the `.deb` with your package manager, or mark the `.AppImage` executable.
 Compare every file with `SHA256SUMS` before you trust it.

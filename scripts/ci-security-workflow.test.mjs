@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+	copyFileSync,
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	writeFileSync
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -164,6 +172,43 @@ test('the secret scan keeps the secrets job, weekly full scan, and no credential
 	assert.match(GITLEAKS, /scripts\/ci-security-gitleaks-range\.sh/);
 	assert.doesNotMatch(GITLEAKS, /upload-artifact|upload-sarif|security-events:\s*write/);
 	assert.doesNotMatch(GITLEAKS, /secrets\.[A-Za-z]|NODE_AUTH_TOKEN|GITHUB_TOKEN/);
+});
+
+test('no workflow reads a secret from a run body or a job environment', async () => {
+	// A secret in a run body becomes command text. A secret at job level
+	// reaches every step, including the dependency install and its scripts.
+	// Only a step env or a step with block may read a secret.
+	const { load } = await import('js-yaml');
+	const directory = join(ROOT, '.github', 'workflows');
+	const files = readdirSync(directory).filter((name) => name.endsWith('.yml'));
+	assert.ok(files.length > 0);
+	for (const name of files) {
+		const text = readFileSync(join(directory, name), 'utf8');
+		const workflow = load(text);
+		const allowed = new Set();
+		for (const [jobName, job] of Object.entries(workflow.jobs ?? {})) {
+			assert.doesNotMatch(
+				JSON.stringify(job.env ?? {}),
+				/secrets\./,
+				`${name}: job ${jobName} sets a secret at job level`
+			);
+			for (const step of job.steps ?? []) {
+				assert.doesNotMatch(
+					String(step.run ?? ''),
+					/secrets\./,
+					`${name}: job ${jobName} interpolates a secret into a run body`
+				);
+				for (const value of [...Object.values(step.env ?? {}), ...Object.values(step.with ?? {})]) {
+					for (const match of String(value).matchAll(/secrets\.[A-Za-z0-9_]+/g)) {
+						allowed.add(match[0]);
+					}
+				}
+			}
+		}
+		for (const match of text.matchAll(/secrets\.[A-Za-z0-9_]+/g)) {
+			assert.ok(allowed.has(match[0]), `${name}: ${match[0]} is not on a step env or with`);
+		}
+	}
 });
 
 function sanitizedGitEnv(home) {
