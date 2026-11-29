@@ -281,8 +281,9 @@ test('the Homebrew cask template agrees with the application bundle', () => {
 	const minimum = JSON.parse(read('src-tauri/tauri.macos.conf.json')).bundle.macOS
 		.minimumSystemVersion;
 	const names = { 11: 'big_sur', 12: 'monterey', 13: 'ventura', 14: 'sonoma', 15: 'sequoia' };
-	const expected = `>= :${names[Number(minimum.split('.')[0])]}`;
-	assert.match(cask, new RegExp(`^ {2}depends_on macos: "${expected}"$`, 'm'), minimum);
+	// brew style requires the bare symbol form: it means this release or later.
+	const expected = `:${names[Number(minimum.split('.')[0])]}`;
+	assert.match(cask, new RegExp(`^ {2}depends_on macos: ${expected}$`, 'm'), minimum);
 	// Every data path of the bundle id is removed by zap.
 	const zap = /^ {2}zap trash: \[([\s\S]*?)^ {2}\]$/m.exec(cask)?.[1] ?? '';
 	const paths = [...zap.matchAll(/"([^"]+)"/g)].map((match) => match[1]);

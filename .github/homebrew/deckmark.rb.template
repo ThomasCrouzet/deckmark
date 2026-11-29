@@ -1,8 +1,8 @@
 # Homebrew cask template for ThomasCrouzet/homebrew-tap.
 #
-# The update-homebrew-tap job of .github/workflows/desktop.yml replaces
-# @VERSION@ and @SHA256@ and writes the result to Casks/deckmark.rb in the tap
-# repository. Do not edit the cask in the tap repository by hand.
+# The update-homebrew-tap job of .github/workflows/desktop.yml fills in the
+# version and the checksum and writes the result to Casks/deckmark.rb in the
+# tap repository. Do not edit the cask in the tap repository by hand.
 #
 # The release tag is a prerelease that carries the installers. The cask reads
 # the disk image from that prerelease, and livecheck matches the same
@@ -30,15 +30,15 @@ cask "deckmark" do
   end
 
   depends_on arch: :arm64
-  depends_on macos: ">= :sonoma"
+  depends_on macos: :sonoma
 
   app "DeckMark.app"
 
   zap trash: [
     "~/Library/Application Support/io.github.thomascrouzet.deckmark",
     "~/Library/Caches/io.github.thomascrouzet.deckmark",
-    "~/Library/WebKit/io.github.thomascrouzet.deckmark",
     "~/Library/Preferences/io.github.thomascrouzet.deckmark.plist",
     "~/Library/Saved Application State/io.github.thomascrouzet.deckmark.savedState",
+    "~/Library/WebKit/io.github.thomascrouzet.deckmark",
   ]
 end
