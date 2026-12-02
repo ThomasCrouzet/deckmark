@@ -148,10 +148,18 @@ Retain local input latency at both ends of a 5 MB note. Keep each raw
 beforeinput-to-second-frame sample, not only the last position. This measures
 browser frame scheduling, not physical display latency. Record warmup input
 and navigation tasks separately from steady input and its final save. Keep the
-100 ms p95 input budget and the 250 ms long-task budget. Disable Playwright DOM
+130 ms p95 input budget and the 250 ms long-task budget. Disable Playwright DOM
 tracing for timing runs. Retain JSON samples and screenshots instead.
 The 1 MB slow-input case includes publication and the 400 ms draft save between
 keys. Compare saved source bytes after edits and immediate mode changes.
+
+The 5 MB case has its own budget because a GitHub-hosted runner changes its
+median by 45%. Main run 46162123881 measured p50 50 ms and p95 74. Main run
+46313676377 measured p50 49 ms and p95 67. Main run 46320669992 measured p50
+72 ms and p95 101, then p50 71 ms and p95 100 on its retry. The same commit
+therefore passed and failed on the runner, and the failed shard stopped before
+its deployment. Keep the budget at 130 ms until the runner spread narrows. A
+doubling of the keystroke cost still fails it.
 
 The 1 MB autosave case separates the first (cold) key from the nine warm keys.
 The cold key has a 200 ms budget. The warm keys keep the 100 ms p95 budget. The
