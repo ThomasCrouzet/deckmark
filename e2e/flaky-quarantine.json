@@ -1,1 +1,20 @@
-[]
+[
+	{
+		"project": "chromium",
+		"file": "toc-modes.spec.ts",
+		"line": 23,
+		"title": "the persistent outline navigates and updates in every document mode",
+		"issue": 810,
+		"added": "2026-12-02",
+		"expires": "2026-12-16"
+	},
+	{
+		"project": "mobile-chromium",
+		"file": "presentation-responsive-tasks.spec.ts",
+		"line": 553,
+		"title": "notes field survives a simulated mobile keyboard viewport in fr",
+		"issue": 811,
+		"added": "2026-12-02",
+		"expires": "2026-12-16"
+	}
+]

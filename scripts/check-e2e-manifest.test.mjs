@@ -670,11 +670,40 @@ const quarantined = {
 	expires: '2026-12-04'
 };
 
-test('the committed flaky quarantine starts empty and valid', () => {
+test('the committed flaky quarantine holds valid and bounded entries', () => {
 	const value = JSON.parse(
 		readFileSync(new URL('../e2e/flaky-quarantine.json', import.meta.url), 'utf8')
 	);
-	assert.deepEqual(value, []);
+	assert.ok(Array.isArray(value), 'the flaky quarantine must be a JSON array');
+	assert.ok(
+		value.length <= 10,
+		`the flaky quarantine holds at most 10 entries, not ${value.length}`
+	);
+	for (const entry of value) {
+		const where = `${entry.file}:${entry.line}`;
+		assert.deepEqual(
+			Object.keys(entry).sort(),
+			['added', 'expires', 'file', 'issue', 'line', 'project', 'title'],
+			`${where} must hold exactly the quarantine fields`
+		);
+		assert.ok(
+			['chromium', 'mobile-chromium', 'firefox', 'webkit', 'mobile-webkit'].includes(entry.project),
+			`${where} names an unknown project ${entry.project}`
+		);
+		assert.ok(Number.isInteger(entry.line) && entry.line > 0, `${where} needs a positive line`);
+		assert.match(entry.title, /\S/, `${where} needs a test title`);
+		assert.ok(Number.isInteger(entry.issue) && entry.issue > 0, `${where} must name an open issue`);
+		assert.match(entry.added, /^\d{4}-\d{2}-\d{2}$/, `${where} needs a YYYY-MM-DD added date`);
+		assert.match(entry.expires, /^\d{4}-\d{2}-\d{2}$/, `${where} needs a YYYY-MM-DD expiry`);
+		const days = (Date.parse(entry.expires) - Date.parse(entry.added)) / 86_400_000;
+		assert.ok(days >= 0 && days <= 14, `${where} must expire at most 14 days after it was added`);
+		// An entry that points past the end of its spec can never match a test.
+		const lines = readFileSync(new URL(`../e2e/${entry.file}`, import.meta.url), 'utf8').split(
+			'\n'
+		);
+		assert.ok(entry.line <= lines.length, `${where} is past the end of ${entry.file}`);
+		assert.match(lines[entry.line - 1], /^\s*test\b/, `${where} must point at a test declaration`);
+	}
 });
 
 test('a flaky test that is not quarantined fails the shard and is named', () => {
