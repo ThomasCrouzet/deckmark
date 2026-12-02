@@ -16,5 +16,23 @@
 		"issue": 811,
 		"added": "2026-12-02",
 		"expires": "2026-12-16"
+	},
+	{
+		"project": "firefox",
+		"file": "editor-state.spec.ts",
+		"line": 340,
+		"title": "history eviction keeps failed-save content available for retry",
+		"issue": 817,
+		"added": "2026-12-02",
+		"expires": "2026-12-16"
+	},
+	{
+		"project": "firefox",
+		"file": "presentation-editor.spec.ts",
+		"line": 609,
+		"title": "opens a complete visual deck without changing its Markdown bytes",
+		"issue": 818,
+		"added": "2026-12-02",
+		"expires": "2026-12-16"
 	}
 ]
