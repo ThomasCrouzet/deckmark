@@ -451,7 +451,7 @@ attempt. The uploads are:
 | Job | Artifact | Content |
 | --- | --- | --- |
 | `e2e-shard` | `e2e-failure-<shard>-attempt-<n>` | `trace.zip`, screenshots, `error-context.md`, `test-results/results.json`, the expected shard list |
-| `web-benchmark` | `web-benchmark-failure-<browser>-attempt-<n>` | The benchmark JSON report with the page state of the failure |
+| `web-benchmark` | `web-benchmark-failure-<browser>-attempt-<n>` | The benchmark JSON report with the page state of the failure, the failed and pending requests, and the state of the failed export sample |
 | `native-smoke` | `native-smoke-failure-<platform>-attempt-<n>` | `native-test-results/` (page dumps and smoke results, never the application) |
 | `native-benchmark` | `native-benchmark-failure-<platform>-attempt-<n>` | The benchmark JSON report and `native-test-results/` |
 
