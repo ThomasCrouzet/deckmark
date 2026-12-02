@@ -5,6 +5,15 @@ All notable changes to **DeckMark** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.8.1](https://github.com/ThomasCrouzet/deckmark/compare/v2.8.0...v2.8.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* **e2e:** wait for the visual editor element before asserting its state ([cfbc6f8](https://github.com/ThomasCrouzet/deckmark/commit/cfbc6f8b60aa890c008b601b0e1f481add921c9f))
+* **presentation:** correct the scroll only for an edited control ([cfbc6f8](https://github.com/ThomasCrouzet/deckmark/commit/cfbc6f8b60aa890c008b601b0e1f481add921c9f))
+* **presentation:** keep the focused field reachable after a box shrink ([cfbc6f8](https://github.com/ThomasCrouzet/deckmark/commit/cfbc6f8b60aa890c008b601b0e1f481add921c9f))
+
 ## [2.8.0](https://github.com/ThomasCrouzet/deckmark/compare/v2.7.0...v2.8.0) (2026-11-29)
 
 
