@@ -4595,6 +4595,7 @@ The project explorer keeps its expansion state in `mdsh:project-expanded`.
 - A document switch or reload can lose the expanded folder state.
 - A project document can appear twice or receive a new identity when it opens.
 - A drop can place a file in the wrong folder or steal an operating system drop.
+- An accepted drop can leave the editor overlay in place. `e2e/drop-overlay-projects.spec.ts` drops one Markdown file on a project row and expects the overlay to go and the file to join the project. The row stops the drop event, so the window handler never sees it, and only a capture-phase clear removes the overlay.
 - A name conflict can overwrite an existing document.
 - A folder move can break Markdown links, wiki links, or image paths.
 - A cancelled conflict can leave a partial move.
