@@ -246,14 +246,18 @@
 		runtime?.dispose();
 		runtime = null;
 	});
-	let saveLabel = $derived.by(() => {
+	// A derived block does not see a later write to the saved-time Map on
+	// svelte 5.59, so the label keeps its first value. The template reads the
+	// same store again on every render and stays correct there, so compute the
+	// label on render instead of inside a derived.
+	const saveLabel = () => {
 		const active = filesStore.active;
 		if (!active) return '';
 		const savedAt = filesStore.savedAtFor(active.id);
 		// §731 - Each document shows its own write time. A restored draft is
 		// durable before this session records a save for it.
 		return savedAt === 0 ? t('stats.saved') : formatSaveAge(savedAt, now);
-	});
+	};
 </script>
 
 {#if filesStore.active || filesStore.saveErrorIds.length > 0}
@@ -322,7 +326,7 @@
 			{:else if filesStore.hasPendingSave}
 				<span class="text-accent" aria-live="off">{t('statusBar.saving')}</span>
 			{:else}
-				<span data-testid="save-state">{t('statusBar.local', { state: saveLabel })}</span>
+				<span data-testid="save-state">{t('statusBar.local', { state: saveLabel() })}</span>
 			{/if}
 		</div>
 	</footer>

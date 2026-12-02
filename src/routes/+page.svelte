@@ -872,6 +872,12 @@
 <svelte:window
 	bind:innerWidth={viewportWidth}
 	onkeydown={handleWindowKeydown}
+	ondropcapture={() => {
+		// A project row stops the drop event before it reaches the window, and
+		// its import consumes the files. Clear the overlay in the capture phase
+		// so no accepted drop can leave it on screen.
+		dragOver = false;
+	}}
 	ondrop={(event) => {
 		// A child drop handler may call preventDefault before the event reaches the
 		// window. Clear the overlay anyway so it never stays after a drop.
