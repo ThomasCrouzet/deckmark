@@ -5,6 +5,13 @@ All notable changes to **DeckMark** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.8.2](https://github.com/ThomasCrouzet/deckmark/compare/v2.8.1...v2.8.2) (2026-12-02)
+
+
+### Bug Fixes
+
+* **deps:** apply the current dependency proposals and two security updates ([f3fcdbe](https://github.com/ThomasCrouzet/deckmark/commit/f3fcdbeb21da81a15304b346a7014e13914a29b7))
+
 ## [2.8.1](https://github.com/ThomasCrouzet/deckmark/compare/v2.8.0...v2.8.1) (2026-12-02)
 
 
