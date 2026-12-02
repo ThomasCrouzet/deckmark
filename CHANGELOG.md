@@ -5,6 +5,14 @@ All notable changes to **DeckMark** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.8.3](https://github.com/ThomasCrouzet/deckmark/compare/v2.8.2...v2.8.3) (2026-12-02)
+
+
+### Bug Fixes
+
+* **projects:** clear the drop overlay when a project row accepts the files ([#794](https://github.com/ThomasCrouzet/deckmark/issues/794)) ([f816d98](https://github.com/ThomasCrouzet/deckmark/commit/f816d98e5e04aa4b801ec5f0f35cfbf9de25ca46))
+* **statusbar:** keep the save age label current on svelte 5.59 ([#797](https://github.com/ThomasCrouzet/deckmark/issues/797)) ([f816d98](https://github.com/ThomasCrouzet/deckmark/commit/f816d98e5e04aa4b801ec5f0f35cfbf9de25ca46))
+
 ## [2.8.2](https://github.com/ThomasCrouzet/deckmark/compare/v2.8.1...v2.8.2) (2026-12-02)
 
 
