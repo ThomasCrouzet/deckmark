@@ -343,6 +343,17 @@ async function typeAndSample(page: Page, characters: number): Promise<void> {
 
 const detail = (width: number, height: number): ImageSpec => ({ width, height, variant: 'detail' });
 
+// Issue 808: one shared 100 ms gate sat inside the WebKit runner spread, so a
+// slow runner failed the shard with a one-unit miss (p95 100 against < 100).
+// Six CI runs of this spec record these p95 maxima on WebKit: inline-1-small
+// 92, text-only 79, near-limit-1 77, inline-4 76, inline-12 73, project-4 61,
+// and the slow-runner case reached 100 with a median of 72. The medians of
+// inline-1-small stay between 48 and 69. Chromium stays at 31 to 32 on every
+// run and keeps the 100 ms gate. The WebKit budget covers the recorded spread
+// and still fails a doubling of the largest WebKit median (69 x 2 = 138).
+const TYPING_BUDGET_MS = 100;
+const WEBKIT_TYPING_BUDGET_MS = 130;
+
 const scenarios: Scenario[] = [
 	{ name: 'text-only', images: [], project: null, textBytes: 1_000_000 },
 	{ name: 'inline-1-small', images: [detail(320, 240)], project: null, textBytes: 1_000_000 },
@@ -373,7 +384,7 @@ const scenarios: Scenario[] = [
 ];
 
 for (const scenario of scenarios) {
-	test(`image typing attribution: ${scenario.name}`, async ({ page }, info) => {
+	test(`image typing attribution: ${scenario.name}`, async ({ page, browserName }, info) => {
 		test.setTimeout(420_000);
 		await installCounters(page);
 		await resetAppState(page, { mode: 'source' });
@@ -519,6 +530,7 @@ for (const scenario of scenarios) {
 					longTasks: probe.longTasks,
 					p50,
 					p95,
+					typingBudgetMs: browserName === 'webkit' ? WEBKIT_TYPING_BUDGET_MS : TYPING_BUDGET_MS,
 					samplesAtOrAbove100,
 					longestTask,
 					stages: stageSummary,
@@ -534,7 +546,10 @@ for (const scenario of scenarios) {
 		});
 		expect(probe.samples.length).toBeGreaterThanOrEqual(60);
 		await info.attach('saved-note.md', { body: saved, contentType: 'text/markdown' });
-		expect(p95, 'image typing must stay inside the visual typing budget').toBeLessThan(100);
+		const typingBudget = browserName === 'webkit' ? WEBKIT_TYPING_BUDGET_MS : TYPING_BUDGET_MS;
+		expect(p95, 'image typing must stay inside the visual typing budget').toBeLessThan(
+			typingBudget
+		);
 		expect(longestTask, 'image work must not create a long main-thread task').toBeLessThan(250);
 		const savedImages = (saved.match(/data:image\/png;base64,/g) ?? []).length;
 		const savedProjects = (saved.match(/\.\.\/assets\/benchmark-\d+\.png/g) ?? []).length;

@@ -416,7 +416,15 @@ has status `flaky`. The shard check prints each one as
 the shard when the test is not in `e2e/flaky-quarantine.json`. A quarantine entry
 names the project, file, line, title, the open issue, the date it was added and an
 expiry date at most 14 days later. The list holds at most 10 entries. An expired
-entry and a malformed file also fail. The list starts empty and must shrink.
+entry, a malformed file and an entry that points past the end of its spec also
+fail.
+
+A listed flake keeps the shard green under issue #809, because a known test with an
+owner and a fix date must not stop the deployment. The gate still reports it, so
+the shard log and the summary name every retry pass. The list is a debt ledger and
+must shrink: every entry names an open issue and expires within 14 days. A retry
+pass is evidence of a flake, never proof of a pass. Fix the flake, then remove its
+entry. A flake that blocks a shard twice without a listing is a defect to fix now.
 
 CI also stops a shard at its first hard failure (`maxFailures: 1`). Playwright
 counts a test as failed only after its last retry, so a flaky pass does not stop
@@ -443,7 +451,7 @@ attempt. The uploads are:
 | Job | Artifact | Content |
 | --- | --- | --- |
 | `e2e-shard` | `e2e-failure-<shard>-attempt-<n>` | `trace.zip`, screenshots, `error-context.md`, `test-results/results.json`, the expected shard list |
-| `web-benchmark` | `web-benchmark-failure-<browser>-attempt-<n>` | The benchmark JSON report with the page state of the failure |
+| `web-benchmark` | `web-benchmark-failure-<browser>-attempt-<n>` | The benchmark JSON report with the page state of the failure, the failed and pending requests, and the state of the failed export sample |
 | `native-smoke` | `native-smoke-failure-<platform>-attempt-<n>` | `native-test-results/` (page dumps and smoke results, never the application) |
 | `native-benchmark` | `native-benchmark-failure-<platform>-attempt-<n>` | The benchmark JSON report and `native-test-results/` |
 

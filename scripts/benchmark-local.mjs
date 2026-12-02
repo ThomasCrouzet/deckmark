@@ -1389,14 +1389,22 @@ async function measurePresentation(page, runs, loadRuns = Math.min(runs, 3)) {
  */
 const downloadBurstLimit = 10;
 const downloadBurstWindowMs = 1_000;
+// Bound the request diagnostics that a failure report keeps.
+const requestFailureLimit = 20;
 
 function trackDownloadBurst(page) {
 	const startedAt = [];
+	let total = 0;
 	page.on('download', () => {
+		total += 1;
 		startedAt.push(performance.now());
 		if (startedAt.length > downloadBurstLimit) startedAt.shift();
 	});
 	return {
+		/** Returns the number of download events the page produced. */
+		total() {
+			return total;
+		},
 		/** Returns the number of download events in the last burst window. */
 		recent() {
 			const since = performance.now() - downloadBurstWindowMs;
@@ -1427,9 +1435,21 @@ async function measureExport(page, runs, downloadBurst) {
 		const [result] = await Promise.all([
 			page.waitForEvent('download'),
 			domClick(page, selector)
-		]).catch((error) => {
+		]).catch(async (error) => {
 			// Record the sample index and the download rate before the click in the report.
 			error.message += `\nHTML export sample ${run + 1} of ${runs}; ${recentDownloads} downloads in the ${downloadBurstWindowMs} ms before the click.`;
+			// Issue 780: the wait can time out with the palette still open and no
+			// download event. Keep the sample state and the download count.
+			error.exportFailure = {
+				sample: run + 1,
+				runs,
+				downloadsBeforeClick: recentDownloads,
+				downloadsTotal: downloadBurst.total(),
+				paletteVisible: await page
+					.getByRole('dialog', { name: 'Command palette' })
+					.isVisible()
+					.catch(() => null)
+			};
 			throw error;
 		});
 		values.push(performance.now() - startedAt);
@@ -1484,6 +1504,8 @@ async function runWebBenchmark(options, fixtures) {
 	const browser = await browserType.launch();
 	const failures = [];
 	const browserErrors = [];
+	const failedRequests = [];
+	const pendingRequests = new Map();
 	let page;
 	// A p95 over five samples is the maximum, so one browser stall fails the
 	// gate. Twenty samples make p95 the second-worst value: a systematic slowdown
@@ -1504,6 +1526,24 @@ async function runWebBenchmark(options, fixtures) {
 		page.on('pageerror', (error) => browserErrors.push(error.stack ?? error.message));
 		page.on('console', (message) => {
 			if (message.type() === 'error') browserErrors.push(message.text());
+		});
+		// Issue 780: a failed export wait needs the request state. Chromium can
+		// drop a download request without a download event or a console message,
+		// and a stuck worker request shows here.
+		page.on('request', (request) => pendingRequests.set(request, request.url()));
+		page.on('requestfinished', (request) => pendingRequests.delete(request));
+		page.on('requestfailed', (request) => {
+			pendingRequests.delete(request);
+			if (failedRequests.length >= requestFailureLimit) return;
+			failedRequests.push({
+				url: request.url(),
+				method: request.method(),
+				failure: request.failure()?.errorText ?? 'unknown'
+			});
+		});
+		page.on('response', (response) => {
+			if (response.status() < 400 || failedRequests.length >= requestFailureLimit) return;
+			failedRequests.push({ url: response.url(), status: response.status() });
 		});
 		await page.goto(url);
 		await waitForShell(page);
@@ -1738,7 +1778,17 @@ async function runWebBenchmark(options, fixtures) {
 						source: gitRevision(projectRoot),
 						environment: environmentIdentity(),
 						fixtures: fixtures.descriptors,
-						failures: [{ message: error.message, stack: error.stack, browserState, browserErrors }]
+						failures: [
+							{
+								message: error.message,
+								stack: error.stack,
+								exportFailure: error.exportFailure ?? null,
+								failedRequests: failedRequests.slice(0, requestFailureLimit),
+								pendingRequests: [...pendingRequests.values()].slice(0, requestFailureLimit),
+								browserState,
+								browserErrors
+							}
+						]
 					},
 					null,
 					2
