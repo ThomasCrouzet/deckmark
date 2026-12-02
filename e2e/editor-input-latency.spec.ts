@@ -15,6 +15,14 @@ const mixedTableMarker = MIXED_MARKERS.table;
 // 45887085504 records 63 to 69 ms. The budget is close to twice the largest
 // value. Warm keys keep the 100 ms p95 budget.
 const COLD_KEY_BUDGET_MS = 200;
+// The 5 MB start and end case keeps its own warm budget. GitHub-hosted runners
+// change its median by 45%: main run 46162123881 measured p50 50 ms and p95 74,
+// main run 46313676377 measured p50 49 ms and p95 67, while main run 46320669992
+// measured p50 72 ms and p95 101, then p50 71 ms and p95 100 on its retry. A
+// 100 ms gate therefore failed for the runner, not for the application, and it
+// stopped the e2e shard before the deployment. The budget covers that runner
+// spread with a margin, and it still fails when a keystroke cost doubles.
+const LARGE_NOTE_P95_BUDGET_MS = 130;
 
 // DOM trace snapshots distort input timings on multi-megabyte documents.
 test.use({ locale: 'en-US', reducedMotion: 'reduce', trace: 'off' });
@@ -875,7 +883,9 @@ test('large rendered note keeps keystrokes interactive at the start and end', as
 		contentType: 'application/json'
 	});
 	expect(probe.samples.length).toBeGreaterThanOrEqual(72);
-	expect(p95, 'rendered keystrokes must stay interactive on a 5 MB note').toBeLessThan(100);
+	expect(p95, 'rendered keystrokes must stay interactive on a 5 MB note').toBeLessThan(
+		LARGE_NOTE_P95_BUDGET_MS
+	);
 	expect(
 		longestTask,
 		'autosave and reconciliation must not add long main-thread tasks'
