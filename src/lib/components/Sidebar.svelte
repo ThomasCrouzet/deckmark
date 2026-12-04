@@ -561,7 +561,7 @@
 				if (isMobile) onClose();
 				onHome?.();
 			}}
-			aria-label={t('sidebar.homeLabel')}
+			aria-label={`${t('brand.localWorkspace')}, ${t('sidebar.homeLabel')}`}
 			title={t('sidebar.homeLabel')}
 			data-testid="home-logo"
 		>
