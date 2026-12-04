@@ -142,7 +142,9 @@ and validation. Import images and annotate them, or view imported PDFs.
 
 **Scriptable.** A Node [CLI](docs/CLI.md) validates links, anchors, and front matter
 and exports projects from scripts and CI. A local [MCP server](docs/MCP.md) exposes
-read, search, check, and patch-proposal tools. Both run from a source checkout.
+read, search, check, and patch-proposal tools. Both are contributor tools: they need a
+source checkout and `npm ci`, and no npm package serves them. A packaged install is
+planned, with no date.
 
 <!-- readme:section privacy -->
 <a id="privacy-and-limits"></a>
