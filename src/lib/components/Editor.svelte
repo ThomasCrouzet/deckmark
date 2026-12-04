@@ -328,6 +328,7 @@
 				withPlainTextLanguage,
 				wikiLinkAt,
 				wikiLinkPlugins,
+				installCompositionEnter,
 				installTableBreaks,
 				installTableParagraph,
 				installTableClipboard,
@@ -1167,6 +1168,7 @@
 		await instance.editor.remove(syncHeadingIdPlugin);
 		instance.editor.use(incrementalHeadingIds);
 		instance.editor.use(wikiLinkPlugins);
+		installCompositionEnter(instance.editor);
 		installTableBreaks(instance.editor);
 		installTableParagraph(instance.editor);
 		installTableClipboard(instance.editor);
