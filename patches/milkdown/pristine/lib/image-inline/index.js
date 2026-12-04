@@ -46,6 +46,31 @@ withMeta(inlineImageConfig, {
   group: "ImageInline"
 });
 
+function createSrcBinder(src, proxyDomURL) {
+  let boundSrc;
+  return (nodeSrc) => {
+    if (nodeSrc === boundSrc) return true;
+    if (boundSrc) return false;
+    boundSrc = nodeSrc;
+    if (!proxyDomURL || !nodeSrc) {
+      src.value = nodeSrc;
+      return true;
+    }
+    const proxiedURL = proxyDomURL(nodeSrc);
+    if (typeof proxiedURL === "string") {
+      src.value = proxiedURL;
+      return true;
+    }
+    proxiedURL.then((url) => {
+      src.value = url;
+    }).catch((error) => {
+      console.error(error);
+      src.value = nodeSrc;
+    });
+    return true;
+  };
+}
+
 function keepAlive(..._args) {
 }
 
@@ -324,29 +349,19 @@ const inlineImageView = $view(
           dom.classList.remove("selected");
         }
       });
-      const proxyDomURL = config.proxyDomURL;
+      const bindSrc = createSrcBinder(src, config.proxyDomURL);
       const bindAttrs = (node) => {
-        if (!proxyDomURL) {
-          src.value = node.attrs.src;
-        } else {
-          const proxiedURL = proxyDomURL(node.attrs.src);
-          if (typeof proxiedURL === "string") {
-            src.value = proxiedURL;
-          } else {
-            proxiedURL.then((url) => {
-              src.value = url;
-            }).catch(console.error);
-          }
-        }
         alt.value = node.attrs.alt;
         title.value = node.attrs.title;
       };
+      bindSrc(initialNode.attrs.src);
       bindAttrs(initialNode);
       app.mount(dom);
       return {
         dom,
         update: (updatedNode) => {
           if (updatedNode.type !== initialNode.type) return false;
+          if (!bindSrc(updatedNode.attrs.src)) return false;
           bindAttrs(updatedNode);
           return true;
         },

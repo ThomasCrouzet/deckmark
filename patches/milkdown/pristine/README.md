@@ -1,6 +1,6 @@
 # Pristine Milkdown files
 
-These files are the unmodified contents of the `@milkdown/components` 7.23.0
+These files are the unmodified contents of the `@milkdown/components` 7.23.1
 npm package. `scripts/patch-milkdown-images.mjs` copies them over a cached
 `node_modules` tree before it applies `image-proxy-race.patch`.
 
@@ -12,8 +12,8 @@ a workflow change.
 Do not edit these files. To refresh them, extract the published package:
 
 ```sh
-npm pack @milkdown/components@7.23.0
-tar -xzf milkdown-components-7.23.0.tgz
+npm pack @milkdown/components@7.23.1
+tar -xzf milkdown-components-7.23.1.tgz
 ```
 
 Then copy the seven files from `package/` into this directory with the same

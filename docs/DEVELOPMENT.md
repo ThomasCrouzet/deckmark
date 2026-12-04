@@ -182,12 +182,16 @@ The visual editor loads its Milkdown plugin imports through one deferred module.
 
 ### Milkdown image proxy patch
 
-Milkdown 7.23.0 initializes each image view with the raw Markdown source.
+Milkdown 7.23.1 initializes each image view with the raw Markdown source.
 The view mounts before an asynchronous image proxy resolves.
 A relative project path can therefore cause a request to the application origin.
+Milkdown 7.23.1 also rebinds the source only while the bound source is empty,
+and it answers a later source change with a new view.
 
 `patches/milkdown/image-proxy-race.patch` initializes block and inline image views with an empty source.
 The existing proxy then supplies a data URI or the blocked-image placeholder.
+The patch adds `crossorigin="anonymous"` and `referrerpolicy="no-referrer"` to the image elements.
+It also writes an image height only when the value changes.
 The patch changes the published JavaScript files that Vite imports.
 It also changes their TypeScript source files for inspection.
 

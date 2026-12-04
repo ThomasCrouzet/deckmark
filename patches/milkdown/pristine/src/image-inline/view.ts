@@ -7,6 +7,7 @@ import DOMPurify from 'dompurify'
 import { createApp, ref, watchEffect } from 'vue'
 
 import { withMeta } from '../__internal__/meta'
+import { createSrcBinder } from '../__internal__/src-binder'
 import { MilkdownImageInline } from './components/image-inline'
 import { inlineImageConfig } from './config'
 
@@ -52,25 +53,12 @@ export const inlineImageView = $view(
           dom.classList.remove('selected')
         }
       })
-      const proxyDomURL = config.proxyDomURL
+      const bindSrc = createSrcBinder(src, config.proxyDomURL)
       const bindAttrs = (node: Node) => {
-        if (!proxyDomURL) {
-          src.value = node.attrs.src
-        } else {
-          const proxiedURL = proxyDomURL(node.attrs.src)
-          if (typeof proxiedURL === 'string') {
-            src.value = proxiedURL
-          } else {
-            proxiedURL
-              .then((url) => {
-                src.value = url
-              })
-              .catch(console.error)
-          }
-        }
         alt.value = node.attrs.alt
         title.value = node.attrs.title
       }
+      bindSrc(initialNode.attrs.src)
       bindAttrs(initialNode)
       app.mount(dom)
 
@@ -78,6 +66,7 @@ export const inlineImageView = $view(
         dom,
         update: (updatedNode) => {
           if (updatedNode.type !== initialNode.type) return false
+          if (!bindSrc(updatedNode.attrs.src)) return false
 
           bindAttrs(updatedNode)
           return true

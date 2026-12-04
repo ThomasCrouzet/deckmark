@@ -20,14 +20,14 @@ const patches = [
 	{
 		name: 'Milkdown image patch',
 		packageDirectory: 'node_modules/@milkdown/components',
-		expectedVersion: '7.23.0',
+		expectedVersion: '7.23.1',
 		patchPath: resolve(root, 'patches/milkdown/image-proxy-race.patch'),
 		pristineDirectory: resolve(root, 'patches/milkdown/pristine')
 	},
 	{
 		name: 'Milkdown deferred KaTeX patch',
 		packageDirectory: 'node_modules/@milkdown/crepe',
-		expectedVersion: '7.23.0',
+		expectedVersion: '7.23.1',
 		patchPath: resolve(root, 'patches/milkdown/deferred-katex.patch')
 	}
 ];
