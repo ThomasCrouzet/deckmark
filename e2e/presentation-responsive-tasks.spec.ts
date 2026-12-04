@@ -625,6 +625,8 @@ for (const locale of ['en', 'fr'] as const) {
 					const before = await fieldViewport(field);
 					await page.setViewportSize(reduced);
 					try {
+						// The same node must still hold the focus after the layout change.
+						expect(await field.evaluate((element) => element.isConnected)).toBe(true);
 						await expect(field).toBeFocused();
 						await expect
 							.poll(async () => (await fieldViewport(field)).visible, {
@@ -904,4 +906,64 @@ test('keeps the focused notes field reachable when the editor box shrinks', asyn
 	// A missing record would make the check below pass without a measured frame.
 	expect(frames).toHaveLength(6);
 	expect(frames.filter((record) => !record.hit)).toEqual([]);
+});
+
+test('the save label keeps one status bar line so the editor box stays still in fr', async ({
+	page,
+	browserName,
+	isMobile,
+	hasTouch
+}, info) => {
+	test.skip(browserName !== 'chromium' || !isMobile || !hasTouch, 'Chromium mobile emulation.');
+	test.setTimeout(60000);
+	await resetAppState(page);
+	await page.evaluate(() => localStorage.setItem('mdsh:locale', 'fr'));
+	await page.reload();
+	await page.locator('.mdsh-shell[aria-busy="false"]:not([inert])').waitFor();
+	const viewport = page.viewportSize()!;
+	const measure = () =>
+		page.evaluate(() => {
+			const bar = document.getElementById('app-statusbar')!;
+			const root = document.querySelector<HTMLElement>('[data-testid="presentation-editor"]')!;
+			const box = root.getBoundingClientRect();
+			const barBox = bar.getBoundingClientRect();
+			return {
+				label: (bar.textContent ?? '').replace(/\s+/g, ' ').trim(),
+				barHeight: Math.round(barBox.height * 100) / 100,
+				barTop: Math.round(barBox.top * 100) / 100,
+				editorTop: Math.round(box.top * 100) / 100,
+				editorHeight: Math.round(box.height * 100) / 100
+			};
+		});
+	const editor = await createPresentation(page);
+	// A new text object leaves a write pending, so the label leaves the saving
+	// text and settles on the saved text, the longest French label of the bar.
+	await editor.getByTestId('slide-add-text').tap();
+	await editor.getByTestId('slide-text-done').tap();
+	const pending = await measure();
+	await expect(editor.locator('.save-state')).toHaveText('enregistré', { timeout: 10_000 });
+	const settled = await measure();
+	await info.attach('status-bar-height.json', {
+		body: JSON.stringify(
+			{
+				method:
+					'Measure the editor box and the status bar before and after the save label settles. A wrapped second line of the bar moves every view above it.',
+				viewport,
+				locale: 'fr',
+				pending,
+				settled
+			},
+			null,
+			2
+		),
+		contentType: 'application/json'
+	});
+	// Both measurements must describe a different label, otherwise the case
+	// would prove nothing about the layout.
+	expect(pending.label).not.toBe(settled.label);
+	expect(settled.label).toContain('enregistré');
+	expect(settled.barHeight).toBeCloseTo(pending.barHeight, 0);
+	expect(settled.barTop).toBeCloseTo(pending.barTop, 0);
+	expect(settled.editorTop).toBeCloseTo(pending.editorTop, 0);
+	expect(settled.editorHeight).toBeCloseTo(pending.editorHeight, 0);
 });
