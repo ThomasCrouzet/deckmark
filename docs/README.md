@@ -10,7 +10,7 @@
 - [Presentation editor](presentation-editor.md): build, present, and export a slide deck.
 - [Presentation format](presentation-format.md): the Markdown file contract and failure limits.
 - [Command-line interface](CLI.md): local check, search, render, export, and inspect commands.
-- [Installed CLI and MCP package](CLI-MCP-INSTALLATION.md): install the CLI and local MCP server and handle usage errors.
+- [CLI and MCP package plan](CLI-MCP-INSTALLATION.md): the planned packaged install of the contributor CLI and MCP server, and its usage errors.
 - [Local MCP server](MCP.md): client setup, approved roots, and read-only tools.
 - [Support](../SUPPORT.md): report a problem or request help.
 - [Security policy](../SECURITY.md): privacy boundaries and private reports.

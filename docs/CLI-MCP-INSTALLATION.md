@@ -1,9 +1,30 @@
-# Installed CLI and MCP package
+# CLI and MCP package (planned)
 
 This document defines the installed-user package for the existing DeckMark CLI
 and local MCP server. It does not change a CLI command or an MCP tool
 permission, the Desktop application, or the release workflow. It adds one usage
 error path to the installed MCP entry point.
+
+## Status
+
+The package is not available today. No release carries the archive, and no
+registry serves it. The CLI and the MCP server are contributor tools that need a
+source checkout:
+
+```sh
+git clone https://github.com/ThomasCrouzet/deckmark.git
+cd deckmark
+npm ci
+node bin/deckmark.mjs --help
+node bin/deckmark-mcp.mjs --root /path/to/notes
+```
+
+`npm link` also installs the `deckmark` command from the checkout. The commands,
+limits, and exit codes are in [CLI](CLI.md) and [Local MCP server](MCP.md).
+
+A packaged install is planned, with no date. The rest of this document is the
+design record of that package. Do not read a command below as a download that
+exists.
 
 ## Decision
 
@@ -156,7 +177,7 @@ corruption and an accidental file change. They do not prove that a deliberate
 attacker did not replace the payload and the hashes together. Compare the
 archive hash with the value that the build record gives.
 
-## Install and uninstall
+## Install and uninstall (planned package)
 
 Extract the archive in a directory that the user owns. The examples use
 `~/.local/opt`, which is a convention, not a system requirement.
