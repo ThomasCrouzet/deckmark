@@ -107,7 +107,7 @@ test('uses the reported keyboard platform before a Safari-compatible user agent'
 	await expect(page.getByRole('dialog', { name: 'Réglages', exact: true })).toBeVisible();
 	await page.getByRole('button', { name: 'Fermer', exact: true }).click();
 	await expect(
-		page.locator('aside').getByRole('button', { name: /Nouveau fichier, raccourci Ctrl\+N/ })
+		page.locator('aside').getByRole('button', { name: /Nouveau fichier, Ctrl\+N/ })
 	).toBeVisible();
 	await testInfo.attach('keyboard-platform', {
 		body: JSON.stringify(

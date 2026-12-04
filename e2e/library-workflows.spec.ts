@@ -352,6 +352,27 @@ test('actions expose the library and renaming repairs incoming links', async ({ 
 	await expect(page.locator('.cm-content')).toContainText('[[gamma|Label]]');
 });
 
+test('the library card is one keyboard stop and Enter opens the document', async ({ page }) => {
+	await seedFiles(page, [{ name: 'keyboard', content: 'Keyboard card target' }]);
+	await page.getByRole('button', { name: 'Actions', exact: true }).click();
+	await page.getByRole('button', { name: 'Bibliothèque de documents', exact: true }).click();
+	const library = page.getByRole('dialog', { name: 'Bibliothèque de documents' });
+	await expect(library.getByRole('textbox')).toBeFocused();
+	const focusedLabel = () =>
+		page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? '');
+	// The card keeps one open control in the tab order. The text of the card
+	// sits behind that control, so no extra stop stands in front of it.
+	let reached = false;
+	for (let press = 0; press < 12 && !reached; press += 1) {
+		await page.keyboard.press('Tab');
+		reached = (await focusedLabel()) === 'Ouvrir keyboard.md';
+	}
+	expect(reached, 'Tab must reach the open control of the card').toBe(true);
+	await page.keyboard.press('Enter');
+	await expect(library).toHaveCount(0);
+	await expect(page.locator('.cm-content')).toContainText('Keyboard card target');
+});
+
 test('outline navigation and reading search keep the selected mode', async ({ page }) => {
 	await seedFiles(page, [
 		{

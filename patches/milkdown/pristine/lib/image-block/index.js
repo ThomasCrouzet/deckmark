@@ -82,6 +82,42 @@ withMeta(remarkImageBlockPlugin.options, {
   group: "ImageBlock"
 });
 
+const DEFAULT_RATIO = 1;
+const WRITTEN_DEFAULT_RATIO = DEFAULT_RATIO.toFixed(2);
+const WHOLE_ALT_RATIO = /^\d+\.\d+$/;
+const WRITTEN_RATIO = /^\d+\.\d{2}$/;
+function formatRatio(ratio) {
+  const formatted = ratio.toFixed(2);
+  return WRITTEN_RATIO.test(formatted) && Number(formatted) > 0 ? formatted : null;
+}
+function isDefaultRatio(ratio) {
+  const written = formatRatio(ratio);
+  return written === null || written === WRITTEN_DEFAULT_RATIO;
+}
+function parseImageBlockAlt(value) {
+  if (WHOLE_ALT_RATIO.test(value)) {
+    const written = formatRatio(Number(value));
+    return {
+      alt: null,
+      ratio: written === null ? DEFAULT_RATIO : Number(written)
+    };
+  }
+  const index = value.lastIndexOf("|");
+  if (index !== -1) {
+    const suffix = value.slice(index + 1);
+    if (WRITTEN_RATIO.test(suffix) && formatRatio(Number(suffix)) !== null)
+      return { alt: value.slice(0, index), ratio: Number(suffix) };
+  }
+  return { alt: value, ratio: DEFAULT_RATIO };
+}
+function serializeImageBlockAlt({ alt, ratio }) {
+  var _a;
+  const written = (_a = formatRatio(ratio)) != null ? _a : WRITTEN_DEFAULT_RATIO;
+  if (alt === null) return written;
+  if (written !== WRITTEN_DEFAULT_RATIO) return `${alt}|${written}`;
+  return parseImageBlockAlt(alt).alt === alt ? alt : `${alt}|${WRITTEN_DEFAULT_RATIO}`;
+}
+
 var __defProp$1 = Object.defineProperty;
 var __getOwnPropSymbols$1 = Object.getOwnPropertySymbols;
 var __hasOwnProp$1 = Object.prototype.hasOwnProperty;
@@ -111,6 +147,7 @@ const imageBlockSchema = $nodeSchema("image-block", () => {
     priority: 100,
     attrs: {
       src: { default: "", validate: "string" },
+      alt: { default: null, validate: "string|null" },
       caption: { default: "", validate: "string" },
       ratio: { default: 1, validate: "number" }
     },
@@ -122,6 +159,7 @@ const imageBlockSchema = $nodeSchema("image-block", () => {
           if (!(dom instanceof HTMLElement)) throw expectDomTypeError(dom);
           return {
             src: dom.getAttribute("src") || "",
+            alt: dom.getAttribute("alt"),
             caption: dom.getAttribute("caption") || "",
             ratio: Number((_a = dom.getAttribute("ratio")) != null ? _a : 1)
           };
@@ -132,13 +170,15 @@ const imageBlockSchema = $nodeSchema("image-block", () => {
     parseMarkdown: {
       match: ({ type }) => type === "image-block",
       runner: (state, node, type) => {
-        var _a;
+        var _a, _b;
         const src = node.url;
         const caption = (_a = node.title) != null ? _a : "";
-        let ratio = Number(node.alt || 1);
-        if (Number.isNaN(ratio) || ratio === 0) ratio = 1;
+        const { alt, ratio } = parseImageBlockAlt(
+          (_b = node.alt) != null ? _b : ""
+        );
         state.addNode(type, {
           src,
+          alt,
           caption,
           ratio
         });
@@ -151,7 +191,10 @@ const imageBlockSchema = $nodeSchema("image-block", () => {
         state.addNode("image", void 0, void 0, {
           title: node.attrs.caption,
           url: node.attrs.src,
-          alt: `${Number.parseFloat(node.attrs.ratio).toFixed(2)}`
+          alt: serializeImageBlockAlt({
+            alt: node.attrs.alt,
+            ratio: Number.parseFloat(node.attrs.ratio)
+          })
         });
         state.closeNode();
       }
@@ -162,6 +205,31 @@ withMeta(imageBlockSchema.node, {
   displayName: "NodeSchema<image-block>",
   group: "ImageBlock"
 });
+
+function createSrcBinder(src, proxyDomURL) {
+  let boundSrc;
+  return (nodeSrc) => {
+    if (nodeSrc === boundSrc) return true;
+    if (boundSrc) return false;
+    boundSrc = nodeSrc;
+    if (!proxyDomURL || !nodeSrc) {
+      src.value = nodeSrc;
+      return true;
+    }
+    const proxiedURL = proxyDomURL(nodeSrc);
+    if (typeof proxiedURL === "string") {
+      src.value = proxiedURL;
+      return true;
+    }
+    proxiedURL.then((url) => {
+      src.value = url;
+    }).catch((error) => {
+      console.error(error);
+      src.value = nodeSrc;
+    });
+    return true;
+  };
+}
 
 function keepAlive(..._args) {
 }
@@ -341,6 +409,10 @@ const ImageViewer = defineComponent({
       type: Object,
       required: true
     },
+    alt: {
+      type: Object,
+      required: true
+    },
     caption: {
       type: Object,
       required: true
@@ -366,7 +438,7 @@ const ImageViewer = defineComponent({
       required: true
     }
   },
-  setup({ src, caption, ratio, readonly, setAttr, config }) {
+  setup({ src, alt, caption, ratio, readonly, setAttr, config }) {
     var _a;
     const imageRef = ref();
     const resizeHandle = ref();
@@ -458,7 +530,7 @@ const ImageViewer = defineComponent({
           "data-type": IMAGE_DATA_TYPE,
           onLoad: onImageLoad,
           src: src.value,
-          alt: caption.value,
+          alt: alt.value || caption.value,
           onError: (e) => {
             var _a2;
             return Promise.resolve((_a2 = config.onImageLoadError) == null ? void 0 : _a2.call(config, e)).catch(() => {
@@ -512,6 +584,10 @@ keepAlive(h, Fragment);
 const MilkdownImageBlock = defineComponent({
   props: {
     src: {
+      type: Object,
+      required: true
+    },
+    alt: {
       type: Object,
       required: true
     },
@@ -571,6 +647,7 @@ const imageBlockView = $view(
   (ctx) => {
     return (initialNode, view, getPos) => {
       const src = ref(initialNode.attrs.src);
+      const alt = ref(initialNode.attrs.alt);
       const caption = ref(initialNode.attrs.caption);
       const ratio = ref(initialNode.attrs.ratio);
       const selected = ref(false);
@@ -579,17 +656,21 @@ const imageBlockView = $view(
         if (!view.editable) return;
         const pos = getPos();
         if (pos == null) return;
-        view.dispatch(
-          view.state.tr.setNodeAttribute(
-            pos,
-            attr,
-            attr === "src" ? DOMPurify.sanitize(value) : value
-          )
+        const node = view.state.doc.nodeAt(pos);
+        if (attr === "ratio" && (node == null ? void 0 : node.attrs.ratio) === value) return;
+        const tr = view.state.tr.setNodeAttribute(
+          pos,
+          attr,
+          attr === "src" ? DOMPurify.sanitize(value) : value
         );
+        if (attr === "ratio" && (node == null ? void 0 : node.attrs.alt) === "" && !isDefaultRatio(value))
+          tr.setNodeAttribute(pos, "alt", null);
+        view.dispatch(tr);
       };
       const config = ctx.get(imageBlockConfig.key);
       const app = createApp(MilkdownImageBlock, {
         src,
+        alt,
         caption,
         ratio,
         selected,
@@ -607,30 +688,21 @@ const imageBlockView = $view(
           dom.classList.remove("selected");
         }
       });
-      const proxyDomURL = config.proxyDomURL;
+      const bindSrc = createSrcBinder(src, config.proxyDomURL);
       const bindAttrs = (node) => {
-        if (!proxyDomURL) {
-          src.value = node.attrs.src;
-        } else {
-          const proxiedURL = proxyDomURL(node.attrs.src);
-          if (typeof proxiedURL === "string") {
-            src.value = proxiedURL;
-          } else {
-            proxiedURL.then((url) => {
-              src.value = url;
-            }).catch(console.error);
-          }
-        }
         ratio.value = node.attrs.ratio;
+        alt.value = node.attrs.alt;
         caption.value = node.attrs.caption;
         readonly.value = !view.editable;
       };
+      bindSrc(initialNode.attrs.src);
       bindAttrs(initialNode);
       app.mount(dom);
       return {
         dom,
         update: (updatedNode) => {
           if (updatedNode.type !== initialNode.type) return false;
+          if (!bindSrc(updatedNode.attrs.src)) return false;
           bindAttrs(updatedNode);
           return true;
         },
