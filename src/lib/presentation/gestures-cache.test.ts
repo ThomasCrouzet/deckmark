@@ -73,16 +73,24 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
-function legacySnap(editor: PresentationEditor, values: number[], axis: 'x' | 'y', scale: number) {
-	const dimension = axis === 'x' ? editor.deck.width : editor.deck.height;
-	const candidates = [0, dimension / 2, dimension];
+/**
+ * Snap targets that the legacy scan reads from the stationary geometry. A drag
+ * of a grouped element moves its group, so the scan runs again on every frame.
+ * One box read serves both axes.
+ */
+function legacyCandidates(editor: PresentationEditor): { x: number[]; y: number[] } {
+	const x = [0, editor.deck.width / 2, editor.deck.width];
+	const y = [0, editor.deck.height / 2, editor.deck.height];
 	for (const element of editor.slide.elements) {
 		if (editor.selected.includes(element.id)) continue;
 		const box = presentationElementBox(element, editor.slide);
-		const start = axis === 'x' ? box.left : box.top;
-		const size = axis === 'x' ? box.width : box.height;
-		candidates.push(start, (start + (start + size)) / 2, start + size);
+		x.push(box.left, (box.left + (box.left + box.width)) / 2, box.left + box.width);
+		y.push(box.top, (box.top + (box.top + box.height)) / 2, box.top + box.height);
 	}
+	return { x, y };
+}
+
+function legacySnap(candidates: readonly number[], values: number[], scale: number) {
 	let best = 8 / scale + 1;
 	let correction = 0;
 	let guide: number | null = null;
@@ -213,16 +221,15 @@ describe('gesture snapping cache regression 317', () => {
 					]).toEqual(before);
 					continue;
 				}
+				const candidates = legacyCandidates(run.editor);
 				const x = legacySnap(
-					run.editor,
+					candidates.x,
 					[200 + dx / factor, 245 + dx / factor, 290 + dx / factor],
-					'x',
 					factor
 				);
 				const y = legacySnap(
-					run.editor,
+					candidates.y,
 					[180 + dy / factor, 210 + dy / factor, 240 + dy / factor],
-					'y',
 					factor
 				);
 				run.move(dx, dy);
