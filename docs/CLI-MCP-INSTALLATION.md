@@ -42,10 +42,10 @@ workflow adds no release trigger, no registry login, no npm publication, and no
 credential.
 
 The release run verifies its three CLI build deliverables and keeps them as run
-artifacts. It does not attach them to a release. The Desktop Beta release stays
-an installer channel and the source release stays a source channel. Publication
-as a release asset needs a separate approval and a separate release-asset
-policy, so this document promises no CLI release archive.
+artifacts. It does not attach them to a release. The stable release carries the
+source and the desktop installers. Publication of a CLI archive as a release
+asset needs a separate approval and a separate release-asset policy, so this
+document promises no CLI release archive.
 
 The validation run and the release build are separate. A green validation run
 is not a published download. The source checkout build command remains the

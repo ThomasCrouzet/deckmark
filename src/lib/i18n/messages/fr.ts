@@ -113,7 +113,7 @@ export const fr: Record<MessageKey, string> = {
 	'properties.kind_date': 'date',
 	'properties.kind_other': 'autre',
 	'settings.editionWeb': 'Web',
-	'settings.editionDesktop': 'Desktop (Beta)',
+	'settings.editionDesktop': 'Desktop',
 	'settings.editionCapabilities': 'Capacités incluses : {features}',
 	'settings.feature.notes': 'Notes',
 	'settings.feature.presentations': 'Présentations',

@@ -27,7 +27,7 @@ const copy = {
 		title: /notes and slides/,
 		h1: 'Markdown notes and slides, on your device',
 		facts: ['No account', 'Works offline', 'Free and open source'],
-		desktop: 'Desktop app (Beta)',
+		desktop: 'Desktop app',
 		lead: /^Write notes and build slide decks in one library\./,
 		demo: 'Open a demo document',
 		slides: 'Slides, not just notes',
@@ -38,7 +38,7 @@ const copy = {
 		title: /présentations Markdown/,
 		h1: 'Notes et présentations Markdown, sur votre appareil',
 		facts: ['Sans compte', 'Hors ligne', 'Gratuit et open source'],
-		desktop: 'Application Desktop (Beta)',
+		desktop: 'Application Desktop',
 		lead: /^Rédigez vos notes et créez vos présentations dans une même bibliothèque\./,
 		demo: 'Ouvrir un document de démo',
 		slides: 'Des présentations aussi',
@@ -107,7 +107,7 @@ for (const locale of ['en', 'fr'] as const) {
 			await expect(panel).not.toContainText(text.noFile);
 			await expect(desktop).toHaveAttribute(
 				'href',
-				/github\.com\/ThomasCrouzet\/deckmark\/releases\?q=desktop/
+				/github\.com\/ThomasCrouzet\/deckmark\/releases\/latest$/
 			);
 			await expect(desktop).toHaveAttribute('target', '_blank');
 			await expect(desktop).toHaveAttribute('rel', /noopener/);

@@ -215,11 +215,12 @@ Do not raise a budget to hide an unintended eager import.
 2. Push reviewed Conventional Commits and wait for the applicable CI checks.
 3. Review and merge the release-please version and changelog pull request.
 4. Verify the stable `v*` source release and its exact Pages deployment.
-5. Verify the separate `desktop-v*` prerelease, installers, checksums, and provenance.
+5. Verify the `v*` release: installers, `SHA256SUMS`, its Sigstore signature and the
+   provenance attestation.
 
 Each release note must identify the changed edition, the tested platforms, and
-the test limits. Link DeckMark Web and the applicable `desktop-v<version>`
-prerelease. State the installer signing status and any format or schema
+the test limits. Link DeckMark Web and the stable release that carries the
+installers. State the installer signing status and any format or schema
 migration. Describe DeckMark Web as a complete free edition, not a trial. See the
 [release note checklist](EDITIONS.md#release-note-checklist).
 

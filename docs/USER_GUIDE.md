@@ -2,7 +2,7 @@
 
 ## Editions
 
-DeckMark has two editions: **DeckMark Web** and **DeckMark Desktop (Beta)**.
+DeckMark has two editions: **DeckMark Web** and **DeckMark Desktop**.
 DeckMark Web is the complete browser edition. It is free and it is not a trial.
 DeckMark Desktop uses the same editor and adds native file access, local Git
 tools, scheduled backups, global quick capture, and a native API key vault.
@@ -12,9 +12,9 @@ capabilities, system requirements, and support boundaries.
 Open the [web app](https://www.deckmark.dev/) to use DeckMark Web. If the custom
 domain is not available, open the
 [GitHub Pages fallback](https://thomascrouzet.github.io/deckmark/).
-Desktop installers are separate `desktop-v<version>` prereleases on
-[GitHub Releases, filtered to desktop](https://github.com/ThomasCrouzet/deckmark/releases?q=desktop&expanded=true).
-The stable `v<version>` release has no installers.
+The desktop installers are on the
+[latest stable release](https://github.com/ThomasCrouzet/deckmark/releases/latest),
+beside the source, `SHA256SUMS` and the signature bundle.
 **Settings > About** shows the installed version. Include that version when you
 report a defect.
 
@@ -485,14 +485,14 @@ remain available.
 <a id="desktop-beta-app"></a>
 <a id="desktop-complete-app"></a>
 
-## DeckMark Desktop app (Beta)
+## DeckMark Desktop app
 
 DeckMark Desktop is the native edition. It uses the same editor, storage model,
 and document formats as DeckMark Web. It adds native in-place file editing, native
 folder access, file associations, native menus, and the macOS print panel.
 See the [edition matrix](EDITIONS.md) for the full comparison.
 
-The macOS disk image is signed with a Developer ID certificate and notarized by Apple, so Gatekeeper accepts it without a warning. The Windows installer is not signed, so SmartScreen can show a warning. Download files only from the `desktop-v<version>` prerelease for the applicable version. Compare their checksums with `SHA256SUMS`. The workflow also creates a GitHub build provenance attestation.
+The macOS disk image is signed with a Developer ID certificate and notarized by Apple, so Gatekeeper accepts it without a warning. The Windows installer is not signed, so SmartScreen can show a warning. Download files only from the stable release of the version that you want. Compare their checksums with `SHA256SUMS`, check the Sigstore signature of `SHA256SUMS`, and check the GitHub build provenance attestation. The commands are in [the download steps](#deckmark-desktop-app).
 
 Install DeckMark on macOS with Homebrew (Apple Silicon, macOS 14 or later):
 
@@ -520,9 +520,22 @@ Compare every file with `SHA256SUMS` before you trust it.
 | Windows x64 | `DeckMark_<version>_x64-setup.exe` | WebView2. The installer can add WebView2 if it is absent. |
 | Linux x64 | `DeckMark_<version>_amd64.deb` or `DeckMark_<version>_amd64.AppImage` | WebKitGTK 4.1 and the packaged native libraries. |
 
-The Beta release provides these four installers. Choose the NSIS installer on
+The release provides these four installers. Choose the NSIS installer on
 Windows. Choose the deb package or the portable AppImage on Linux. A managed MSI
 package and an RPM package are not published.
+
+Check the downloads of a release before you install:
+
+```sh
+sha256sum --check SHA256SUMS
+cosign verify-blob --bundle SHA256SUMS.sigstore.json \
+  --certificate-identity https://github.com/ThomasCrouzet/deckmark/.github/workflows/desktop.yml@refs/heads/main \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  SHA256SUMS
+gh attestation verify DeckMark_<version>_amd64.deb --repo ThomasCrouzet/deckmark
+```
+
+`gh attestation verify` accepts the deb, the AppImage or the disk image.
 
 Earlier releases use the previous `mdsh_` filename prefix.
 Desktop update delivery is on standby. The app does not check for or install

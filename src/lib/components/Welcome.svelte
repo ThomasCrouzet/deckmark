@@ -47,9 +47,8 @@
 	// The desktop app has no use for a link to its own installers. The edition
 	// check covers a Desktop build that runs outside the native shell.
 	const showDesktopLink = !IS_DESKTOP_EDITION && !isDesktop();
-	// Installers live on the `desktop-v<version>` pre-releases, not on the stable release.
-	const DESKTOP_RELEASES_URL =
-		'https://github.com/ThomasCrouzet/deckmark/releases?q=desktop&expanded=true';
+	// The stable release carries the installers, so the link targets it.
+	const DESKTOP_RELEASES_URL = 'https://github.com/ThomasCrouzet/deckmark/releases/latest';
 	const GITHUB_URL = 'https://github.com/ThomasCrouzet/deckmark';
 </script>
 
