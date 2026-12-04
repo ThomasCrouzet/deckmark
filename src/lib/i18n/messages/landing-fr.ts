@@ -21,7 +21,7 @@ export const landingFr = {
 	'landing.previewItemOne': 'Publier la version 1.0',
 	'landing.previewItemTwo': 'Recueillir les retours',
 	'landing.previewNext': 'Ensuite',
-	'landing.desktopLink': 'Application Desktop (Beta)',
+	'landing.desktopLink': 'Application Desktop',
 	'landing.desktopHint':
 		'Pour macOS, Windows et Linux. Les installateurs ne sont pas signés. S’ouvre dans un nouvel onglet GitHub.',
 	'landing.githubLink': 'Code source sur GitHub',

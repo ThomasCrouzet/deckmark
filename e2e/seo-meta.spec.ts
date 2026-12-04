@@ -50,6 +50,7 @@ test.describe('Served HTML metadata', () => {
 		// A crawler and a reader without JavaScript get this static home content.
 		const shell = /<div id="seo-shell"[\s\S]*?<\/nav>/i.exec(html)?.[0] ?? '';
 		expect(shell).toMatch(/<h1[^>]*>[^<]*slides[^<]*<\/h1>/i);
-		expect(shell).toMatch(/releases\?q=desktop/);
+		// The static shell links the stable release, which carries the installers.
+		expect(shell).toMatch(/releases\/latest/);
 	});
 });

@@ -114,7 +114,7 @@ export const en = {
 	'properties.kind_date': 'date',
 	'properties.kind_other': 'other',
 	'settings.editionWeb': 'Web',
-	'settings.editionDesktop': 'Desktop (Beta)',
+	'settings.editionDesktop': 'Desktop',
 	'settings.editionCapabilities': 'Included capabilities: {features}',
 	'settings.feature.notes': 'Notes',
 	'settings.feature.presentations': 'Presentations',

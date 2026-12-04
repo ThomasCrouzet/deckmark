@@ -21,7 +21,7 @@ export const landingEn = {
 	'landing.previewItemOne': 'Ship version 1.0',
 	'landing.previewItemTwo': 'Collect feedback',
 	'landing.previewNext': 'Next',
-	'landing.desktopLink': 'Desktop app (Beta)',
+	'landing.desktopLink': 'Desktop app',
 	'landing.desktopHint':
 		'For macOS, Windows and Linux. The installers are unsigned. Opens GitHub in a new tab.',
 	'landing.githubLink': 'Source code on GitHub',
