@@ -628,6 +628,10 @@ test('opens a complete visual deck without changing its Markdown bytes', async (
 	await editor.getByTestId('slide-source-cancel').click();
 	await editor.getByTestId('slide-thumbnail').last().click();
 	await expect(objects(editor)).toHaveCount(0);
+	// The store writes a draft 400 ms after the last change. A reload during that
+	// window loses the deck, because an unload cannot finish the write. Wait for
+	// the saved label the footer shows when no write is pending.
+	await expectSaved(editor);
 	await page.reload();
 	const reloaded = await waitForPresentation(page);
 	await expect(reloaded.getByTestId('slide-thumbnail')).toHaveCount(3);
