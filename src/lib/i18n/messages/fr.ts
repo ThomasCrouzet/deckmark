@@ -926,6 +926,7 @@ export const fr: Record<MessageKey, string> = {
 	'palette.linksGraph': 'Graphe des liens',
 	'palette.linksGraphHint': 'Visualiser les wiki-links entre fichiers',
 	'palette.listboxLabel': 'Commandes disponibles',
+	'palette.loading': 'Chargement de la palette de commandes...',
 	'palette.loadWorkspace': 'Charger un espace de travail…',
 	'palette.loadWorkspaceHint': 'Ouvre la liste des espaces de travail sauvegardés',
 	'palette.loadWorkspaceNamed': 'Charger l’espace de travail « {name} »',

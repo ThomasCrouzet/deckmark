@@ -903,6 +903,7 @@ export const en = {
 	'palette.linksGraph': 'Links graph',
 	'palette.linksGraphHint': 'Visualize the wiki-links between files',
 	'palette.listboxLabel': 'Available commands',
+	'palette.loading': 'Loading the command palette...',
 	'palette.loadWorkspace': 'Load a workspace…',
 	'palette.loadWorkspaceHint': 'Opens the list of saved workspaces',
 	'palette.loadWorkspaceNamed': 'Load the "{name}" workspace',
