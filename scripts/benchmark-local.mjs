@@ -1381,41 +1381,80 @@ async function measurePresentation(page, runs, loadRuns = Math.min(runs, 3)) {
  * the request is the eleventh in a burst that began less than one second ago
  * (`LocalFrame::ShouldThrottleDownload`, `kBurstDownloadLimit`). On a fast
  * runner the export loop starts ten exports in less than one second, so the
- * eleventh export never downloads. Record the time of each download event and
- * start the next export only after the tenth previous download is more than one
- * second old. Then no burst can hold eleven downloads. The event time is not
- * earlier than the time that the browser records, so the wait is sufficient.
- * The wait is outside the measured sample.
+ * eleventh export never downloads. Then the harness waits 30 s for an event
+ * that never arrives.
+ *
+ * Record the time of each download event and start the next export only after
+ * the previous download is `downloadSpacingMs` old. At 150 ms of spacing, one
+ * second holds at most seven downloads, so no window can hold eleven. The count
+ * check also covers a browser that counts from an older download. The wait is
+ * outside the measured sample.
+ *
+ * The spacing is wider than 100 ms. A download event reaches the harness a few
+ * ms after the browser starts the download, and eleven events fit in one second
+ * at exact 100 ms spacing. A probe of issue 780 dropped 1 of 20 downloads with
+ * the earlier tenth-previous rule in three of three host runs and in two of
+ * three runs of the CI image at one CPU.
  */
 const downloadBurstLimit = 10;
 const downloadBurstWindowMs = 1_000;
+/** Spacing between two download starts. 1000 / 10 = 100 ms is not enough. */
+const downloadSpacingMs = downloadBurstWindowMs / downloadBurstLimit + 50;
 // Bound the request diagnostics that a failure report keeps.
 const requestFailureLimit = 20;
+// Bound the download events that a failure report keeps.
+const downloadEventLimit = 32;
 
 function trackDownloadBurst(page) {
-	const startedAt = [];
+	const events = [];
 	let total = 0;
+	let releasedAt = Number.NEGATIVE_INFINITY;
 	page.on('download', () => {
 		total += 1;
-		startedAt.push(performance.now());
-		if (startedAt.length > downloadBurstLimit) startedAt.shift();
+		events.push(performance.now());
+		if (events.length > downloadEventLimit) events.shift();
 	});
 	return {
 		/** Returns the number of download events the page produced. */
 		total() {
 			return total;
 		},
+		/**
+		 * Returns the kept download event times in ms from the first kept event.
+		 * Issue 780: the timing of a dropped download shows the burst rate.
+		 */
+		timeline() {
+			const first = events[0];
+			if (first === undefined) return [];
+			return events.map((time) => Math.round(time - first));
+		},
 		/** Returns the number of download events in the last burst window. */
 		recent() {
 			const since = performance.now() - downloadBurstWindowMs;
-			return startedAt.filter((time) => time >= since).length;
+			return events.filter((time) => time >= since).length;
 		},
 		/** Resolves when the frame can start one more download. */
 		async ready() {
-			if (startedAt.length < downloadBurstLimit) return;
-			const remaining = startedAt[0] + downloadBurstWindowMs + 1 - performance.now();
-			if (remaining > 0)
+			for (;;) {
+				const now = performance.now();
+				const lastEvent = events[events.length - 1];
+				// Space from the last download event and from the last release,
+				// because an event can arrive after the next sample starts.
+				const last = lastEvent === undefined ? releasedAt : Math.max(lastEvent, releasedAt);
+				const spaced = last + downloadSpacingMs - now;
+				const inside = events.filter((time) => now - time <= downloadBurstWindowMs);
+				// One more download must keep the window at or below the limit.
+				const crowded =
+					inside.length < downloadBurstLimit
+						? 0
+						: inside[inside.length - downloadBurstLimit] + downloadBurstWindowMs + 1 - now;
+				const remaining = Math.max(spaced, crowded);
+				if (remaining <= 0) {
+					releasedAt = now;
+					return;
+				}
 				await new Promise((resolvePromise) => setTimeout(resolvePromise, remaining));
+			}
 		}
 	};
 }
@@ -1439,12 +1478,14 @@ async function measureExport(page, runs, downloadBurst) {
 			// Record the sample index and the download rate before the click in the report.
 			error.message += `\nHTML export sample ${run + 1} of ${runs}; ${recentDownloads} downloads in the ${downloadBurstWindowMs} ms before the click.`;
 			// Issue 780: the wait can time out with the palette still open and no
-			// download event. Keep the sample state and the download count.
+			// download event. Keep the sample state, the download count and the
+			// download timing.
 			error.exportFailure = {
 				sample: run + 1,
 				runs,
 				downloadsBeforeClick: recentDownloads,
 				downloadsTotal: downloadBurst.total(),
+				downloadTimeline: downloadBurst.timeline(),
 				paletteVisible: await page
 					.getByRole('dialog', { name: 'Command palette' })
 					.isVisible()
@@ -1503,7 +1544,8 @@ async function runWebBenchmark(options, fixtures) {
 	const browserType = browserTypes[options.browser];
 	const browser = await browserType.launch();
 	const failures = [];
-	const browserErrors = [];
+	const consoleErrors = [];
+	const pageErrors = [];
 	const failedRequests = [];
 	const pendingRequests = new Map();
 	let page;
@@ -1523,9 +1565,9 @@ async function runWebBenchmark(options, fixtures) {
 		const context = await browser.newContext({ locale: 'en-US', acceptDownloads: true });
 		page = await context.newPage();
 		const downloadBurst = trackDownloadBurst(page);
-		page.on('pageerror', (error) => browserErrors.push(error.stack ?? error.message));
+		page.on('pageerror', (error) => pageErrors.push(error.stack ?? error.message));
 		page.on('console', (message) => {
-			if (message.type() === 'error') browserErrors.push(message.text());
+			if (message.type() === 'error') consoleErrors.push(message.text());
 		});
 		// Issue 780: a failed export wait needs the request state. Chromium can
 		// drop a download request without a download event or a console message,
@@ -1744,26 +1786,43 @@ async function runWebBenchmark(options, fixtures) {
 			failures
 		};
 	} catch (error) {
+		const browserState = page
+			? await page
+					.evaluate(() => ({
+						url: location.href,
+						title: document.title,
+						activeElement: document.activeElement?.outerHTML,
+						documentName: document.querySelector('header input')?.value,
+						paletteQuery: document.querySelector('[role="combobox"]')?.value,
+						selectedCommand: document.querySelector('[role="option"][aria-selected="true"]')
+							?.outerHTML,
+						dialogs: [...document.querySelectorAll('[role="dialog"]')].map((element) =>
+							element.outerHTML.slice(0, 2_000)
+						),
+						// Issue 780: a toast or a status bar message explains a blocked
+						// export, and the command palette is not a toast.
+						toasts: [...document.querySelectorAll('[role="alert"], [role="status"]')]
+							.map((element) => element.textContent?.replace(/\s+/g, ' ').trim() ?? '')
+							.filter((text) => text.length > 0),
+						statusBar: document.querySelector('#app-statusbar')?.textContent ?? null
+					}))
+					.catch((captureError) => ({ captureError: String(captureError) }))
+			: null;
+		const failure = {
+			message: error.message,
+			stack: error.stack,
+			exportFailure: error.exportFailure ?? null,
+			failedRequests: failedRequests.slice(0, requestFailureLimit),
+			pendingRequests: [...pendingRequests.values()].slice(0, requestFailureLimit),
+			consoleErrors: consoleErrors.slice(0, requestFailureLimit),
+			pageErrors: pageErrors.slice(0, requestFailureLimit),
+			browserState
+		};
+		// Issue 780: print the state on stderr. The Desktop job keeps the output
+		// file only with --output, and a failed job log shows these lines without
+		// a workflow change.
+		printFailureDiagnostics(failure);
 		if (options.output) {
-			const browserState = page
-				? await page
-						.evaluate(() => ({
-							url: location.href,
-							title: document.title,
-							activeElement: document.activeElement?.outerHTML,
-							documentName: document.querySelector('header input')?.value,
-							paletteQuery: document.querySelector('[role="combobox"]')?.value,
-							selectedCommand: document.querySelector('[role="option"][aria-selected="true"]')
-								?.outerHTML,
-							dialogs: [...document.querySelectorAll('[role="dialog"]')].map(
-								(element) => element.outerHTML
-							),
-							messages: [...document.querySelectorAll('[role="alert"], [role="status"]')].map(
-								(element) => element.textContent
-							)
-						}))
-						.catch((captureError) => ({ captureError: String(captureError) }))
-				: null;
 			await writeFile(
 				options.output,
 				`${JSON.stringify(
@@ -1778,17 +1837,7 @@ async function runWebBenchmark(options, fixtures) {
 						source: gitRevision(projectRoot),
 						environment: environmentIdentity(),
 						fixtures: fixtures.descriptors,
-						failures: [
-							{
-								message: error.message,
-								stack: error.stack,
-								exportFailure: error.exportFailure ?? null,
-								failedRequests: failedRequests.slice(0, requestFailureLimit),
-								pendingRequests: [...pendingRequests.values()].slice(0, requestFailureLimit),
-								browserState,
-								browserErrors
-							}
-						]
+						failures: [failure]
 					},
 					null,
 					2
@@ -1802,6 +1851,74 @@ async function runWebBenchmark(options, fixtures) {
 		server?.closeAllConnections();
 		server?.close();
 	}
+}
+
+// Keep one diagnostic string, one list and the whole stderr block bounded.
+const diagnosticTextLimit = 400;
+const diagnosticListLimit = 8;
+
+/** Collapse one diagnostic string to one bounded line. */
+function clipDiagnostic(value, limit = diagnosticTextLimit) {
+	if (typeof value !== 'string') return '';
+	const flat = value.replace(/\s+/g, ' ').trim();
+	return flat.length > limit ? `${flat.slice(0, limit)}...` : flat;
+}
+
+/**
+ * Print the page state of a failed benchmark run on stderr.
+ *
+ * Issue 780: the HTML export wait can expire with no download event and no
+ * browser error, so the page state is the only evidence. The lines appear
+ * before the error leaves main, and they do not need --output or a workflow
+ * step. Each line uses a fixed label and bounded values.
+ * @param {Record<string, any>} failure
+ */
+function printFailureDiagnostics(failure) {
+	/** @type {string[]} */
+	const lines = [];
+	const add = (label, value) => {
+		const text = clipDiagnostic(value);
+		lines.push(`${label}: ${text.length > 0 ? text : 'none'}`);
+	};
+	add('Benchmark failure', clipDiagnostic(failure.message, 600));
+	const exportFailure = failure.exportFailure;
+	if (exportFailure && typeof exportFailure === 'object') {
+		const timeline = Array.isArray(exportFailure.downloadTimeline)
+			? exportFailure.downloadTimeline
+			: [];
+		lines.push(
+			`Export wait: sample=${exportFailure.sample ?? 'na'} runs=${exportFailure.runs ?? 'na'} downloads-before-click=${exportFailure.downloadsBeforeClick ?? 'na'} downloads-total=${exportFailure.downloadsTotal ?? 'na'} palette-visible=${exportFailure.paletteVisible ?? 'na'} timeline-ms=${timeline.length > 0 ? timeline.join(',') : 'none'}`
+		);
+	}
+	const state = failure.browserState;
+	if (state && typeof state === 'object') {
+		if (state.captureError) add('Page state error', state.captureError);
+		add('Status bar', state.statusBar);
+		add('Active element', state.activeElement);
+		add('Document name', state.documentName);
+		add('Palette query', state.paletteQuery);
+		add('Selected command', state.selectedCommand);
+		add('Page title', state.title);
+		add('Page URL', state.url);
+	}
+	for (const [label, values] of [
+		['Dialog', state?.dialogs],
+		['Toast', state?.toasts],
+		['Console error', failure.consoleErrors],
+		['Page error', failure.pageErrors]
+	]) {
+		if (!Array.isArray(values)) continue;
+		for (const value of values.slice(0, diagnosticListLimit)) add(label, value);
+		if (values.length > diagnosticListLimit)
+			lines.push(`${label} count: ${values.length} entries, ${diagnosticListLimit} printed`);
+	}
+	for (const request of (failure.failedRequests ?? []).slice(0, diagnosticListLimit)) {
+		add('Failed request', typeof request === 'string' ? request : JSON.stringify(request));
+	}
+	for (const url of (failure.pendingRequests ?? []).slice(0, diagnosticListLimit)) {
+		add('Pending request', url);
+	}
+	process.stderr.write(`${lines.join('\n')}\n`);
 }
 
 const failureSampleLimit = 64;
