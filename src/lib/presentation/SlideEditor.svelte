@@ -211,6 +211,15 @@
 				field.isContentEditable)
 		);
 	}
+	// The slide source panel keeps its action row at the bottom of the scroll
+	// box. The row stays over the content that scrolls under it, so the
+	// correction below must reserve its height. Without the reserve a narrow or
+	// short viewport leaves the focused control under the row.
+	function stickyActionRowHeight(field: HTMLElement) {
+		const row = field.closest('.source-panel')?.querySelector('.source-actions');
+		if (!(row instanceof HTMLElement) || row.contains(field)) return 0;
+		return row.offsetHeight;
+	}
 	// Move the focused control into the part of the editor that a pointer can
 	// reach: the editor box inside the visual viewport. The caller decides when
 	// to run it, because a resize already changed the layout in this frame.
@@ -222,7 +231,9 @@
 		const bounds = element.getBoundingClientRect();
 		const top = Math.max(bounds.top, view?.offsetTop ?? 0) + 4;
 		const bottom =
-			Math.min(bounds.bottom, (view?.offsetTop ?? 0) + (view?.height ?? window.innerHeight)) - 4;
+			Math.min(bounds.bottom, (view?.offsetTop ?? 0) + (view?.height ?? window.innerHeight)) -
+			4 -
+			stickyActionRowHeight(field);
 		if (bottom <= top) return;
 		const box = field.getBoundingClientRect();
 		const delta = box.top < top ? box.top - top : box.bottom > bottom ? box.bottom - bottom : 0;
