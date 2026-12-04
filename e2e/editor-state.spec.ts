@@ -682,9 +682,7 @@ test.describe('Editor state isolation and restoration', () => {
 		await expect.poll(() => savedPositionContent(page)).toBe(content);
 	});
 
-	test('keeps the WYSIWYG instance and restores positions in visual and reading modes', async ({
-		page
-	}) => {
+	test('keeps the WYSIWYG instance across a language change', async ({ page }) => {
 		await resetAppState(page, { mode: 'wysiwyg' });
 		await createFirstFile(page);
 		await renameActiveFile(page, 'Visual A.md');
@@ -718,16 +716,24 @@ test.describe('Editor state isolation and restoration', () => {
 		const slashMenu = page.locator('.milkdown-slash-menu');
 		await expect(slashMenu).toBeVisible();
 		await expect(slashMenu.locator('.tab-group li')).toHaveText(['Text', 'Lists', 'Advanced']);
-		await page.keyboard.press('Escape');
-		await proseMirror.fill('Base locale');
+	});
 
+	test('restores the visual caret position when a note returns', async ({ page }) => {
+		await resetAppState(page, { mode: 'wysiwyg' });
+		await createFirstFile(page);
+		await renameActiveFile(page, 'Visual A.md');
+		const proseMirror = page.locator('.ProseMirror');
+		await expect(proseMirror).toBeVisible({ timeout: 20_000 });
+		await proseMirror.fill('Base locale');
+		await page.waitForTimeout(600);
+		await proseMirror.click();
 		await page.keyboard.press('ControlOrMeta+a');
 		await page.keyboard.press('ArrowLeft');
 		for (let index = 0; index < 4; index++) await page.keyboard.press('ArrowRight');
 		await page.keyboard.press('ControlOrMeta+n');
 		await page.getByTestId('create-note').click();
 		await expect(page.locator('.ProseMirror')).toBeVisible({ timeout: 20_000 });
-		const fileName = page.locator('input[aria-label^="File name"]');
+		const fileName = page.locator('input[aria-label^="Nom du fichier"]');
 		await fileName.fill('Visual B.md');
 		await fileName.press('Enter');
 		await openDraft(page, 'Visual A');
@@ -735,14 +741,24 @@ test.describe('Editor state isolation and restoration', () => {
 		await page.locator('.ProseMirror').focus();
 		await page.keyboard.insertText('X');
 		await expect(page.locator('.ProseMirror')).toContainText('BaseX locale');
+	});
 
-		await switchToSource(page);
+	test('restores the reading position when a note returns', async ({ page }) => {
+		await resetAppState(page, { mode: 'source' });
+		await createFirstFile(page);
+		await renameActiveFile(page, 'Visual A.md');
+		// Blank lines make separate paragraphs, so the preview scrolls past 500.
 		await writeSourceContent(
 			page,
-			Array.from({ length: 120 }, (_, index) => `Reading line ${index}`).join('\n')
+			Array.from({ length: 60 }, (_, index) => `Reading line ${index}`).join('\n\n')
 		);
+		// A second note gives the reading check a file to return from.
+		await page.locator('aside button[aria-label^="Nouveau fichier"]').first().click();
+		await page.getByTestId('create-note').click();
+		await renameActiveFile(page, 'Visual B.md');
+		await openDraft(page, 'Visual A');
 		await page.locator('button[data-mode="read"]').click();
-		await expect(page.locator('.mdsh-preview')).toContainText('Reading line 119');
+		await expect(page.locator('.mdsh-preview')).toContainText('Reading line 59');
 		await page.locator('.mdsh-read').evaluate((element) => (element.scrollTop = 500));
 		await openDraft(page, 'Visual B');
 		await openDraft(page, 'Visual A');
