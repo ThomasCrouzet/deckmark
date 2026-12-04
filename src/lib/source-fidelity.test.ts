@@ -76,6 +76,36 @@ describe('source span preservation', () => {
 		);
 	});
 
+	it('appends new blocks at the last block end, before the file newline', () => {
+		// A publication without an edit hint keeps the whole-document route. The
+		// appended block owns the separator only, so the file keeps its own
+		// newline and the previous block does not gain a blank line.
+		const fidelity = editor('First.\n\nThe last paragraph stays.\n');
+		expect(
+			fidelity.restore(
+				'First.\n\nThe last paragraph stays.\n\nAdded alpha.\n\nAdded bravo.\n\nAdded charlie.\n'
+			)
+		).toBe(
+			'First.\n\nThe last paragraph stays.\n\nAdded alpha.\n\nAdded bravo.\n\nAdded charlie.\n'
+		);
+	});
+
+	it('removes appended blocks and keeps the file newline', () => {
+		// Undo of an append runs the whole-document route again. The removed run
+		// takes its own separator with it, so no blank line and no second final
+		// newline stay behind.
+		const source = 'First.\n\nThe last paragraph stays.\n';
+		const fidelity = editor(source);
+		expect(
+			fidelity.restore(
+				'First.\n\nThe last paragraph stays.\n\nAdded alpha.\n\nAdded bravo.\n\nAdded charlie.\n'
+			)
+		).toBe(
+			'First.\n\nThe last paragraph stays.\n\nAdded alpha.\n\nAdded bravo.\n\nAdded charlie.\n'
+		);
+		expect(fidelity.restore(source)).toBe(source);
+	});
+
 	it('adds delimiters for a new mark', () => {
 		const fidelity = editor('Keep _this_.\n\nA small bird.\n');
 		expect(fidelity.restore('Keep *this*.\n\nA **small** bird.\n')).toBe(

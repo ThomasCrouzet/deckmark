@@ -1617,11 +1617,21 @@ export class SourceFidelity {
 					this.patchNode(originals[index]!, before[index]!, after[index]!, markdown, patches);
 				}
 			} else {
-				const from = oldCount
-					? start(originals[prefix]!)
-					: prefix < originals.length
-						? start(originals[prefix]!)
-						: this.source.length;
+				// A changed top-level span owns the separator before it. New blocks
+				// at the end go after the last block, not after the trailing gap, so
+				// the file keeps its own final newline. A removed run takes the
+				// separator of its first block with it, so no blank line stays.
+				const removedRun = oldCount > 0 && !newCount;
+				const from =
+					removedRun && prefix > 0
+						? end(originals[prefix - 1]!)
+						: oldCount
+							? start(originals[prefix]!)
+							: prefix < originals.length
+								? start(originals[prefix]!)
+								: originals.length > 0
+									? end(originals[originals.length - 1]!)
+									: this.source.length;
 				const to = oldCount ? end(originals[prefix + oldCount - 1]!) : from;
 				let value = newCount
 					? markdown.slice(start(after[prefix]!), end(after[prefix + newCount - 1]!))
