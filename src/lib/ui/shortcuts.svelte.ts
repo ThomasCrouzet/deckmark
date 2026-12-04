@@ -8,7 +8,6 @@
 
 import { keyboardStore } from './keyboard.svelte';
 import type { EditMode } from '#lib/types.js';
-import { isMac } from '#lib/platform.js';
 
 export interface ShortcutCallbacks {
 	// Files
@@ -55,24 +54,27 @@ export function buildKeydownHandler(cb: ShortcutCallbacks) {
 			target?.isContentEditable;
 		if (editable && !target?.closest?.('.cm-editor, .milkdown, .ProseMirror, .presentation-editor'))
 			return;
+		// App commands use the platform primary modifier. On macOS this is
+		// Command. Control-only keys keep their native text navigation in the
+		// browser and in the native WebView, whether the edition is web or
+		// desktop. On Windows and Linux the primary modifier is Control.
+		// The key is read before the dialog guard: the guard scans the whole
+		// document, and a key without a command must not pay that scan. A long
+		// note pays it inside the input task that the paste budget measures.
+		const fileMove = e.ctrlKey && !e.metaKey && e.key === 'Tab' && Boolean(cb.getActiveId());
+		const command = fileMove ? undefined : keyboardStore.match(e);
+		if (!fileMove && !command) return;
 		if (
 			typeof document !== 'undefined' &&
 			document.querySelector('[role="dialog"][aria-modal="true"]')
 		) {
 			return;
 		}
-		if (e.ctrlKey && !e.metaKey && e.key === 'Tab' && cb.getActiveId()) {
+		if (fileMove) {
 			e.preventDefault();
 			cb.onNavigateFile(e.shiftKey ? -1 : 1);
 			return;
 		}
-
-		// App commands use the platform primary modifier. On macOS this is
-		// Command. Control-only keys keep their native text navigation in the
-		// browser and in the native WebView, whether the edition is web or
-		// desktop. On Windows and Linux the primary modifier is Control.
-		if (isMac() ? !e.metaKey : !e.ctrlKey) return;
-		const command = keyboardStore.match(e);
 		if (!command) return;
 		const activeId = cb.getActiveId();
 		if (command.document && !activeId) return;

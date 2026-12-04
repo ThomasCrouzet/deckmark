@@ -356,6 +356,33 @@ async function attachEvidence(info: TestInfo, payload: Record<string, unknown>):
 	});
 }
 
+/**
+ * Count the document-wide dialog scans that the global shortcut guard makes.
+ * The scan visits every element of the note, so a key that the guard does not
+ * act on must not pay it: the cost lands inside the paste input task that this
+ * case measures.
+ */
+async function installShortcutScanProbe(page: Page): Promise<void> {
+	await page.evaluate(() => {
+		const state = { scans: 0 };
+		const original = Document.prototype.querySelector;
+		Document.prototype.querySelector = function (
+			this: Document,
+			selectors: string
+		): Element | null {
+			if (typeof selectors === 'string' && selectors.includes('aria-modal')) state.scans += 1;
+			return original.call(this, selectors);
+		};
+		(window as unknown as { __mdshScanProbe: typeof state }).__mdshScanProbe = state;
+	});
+}
+
+async function readShortcutScans(page: Page): Promise<number> {
+	return page.evaluate(
+		() => (window as unknown as { __mdshScanProbe?: { scans: number } }).__mdshScanProbe?.scans ?? 0
+	);
+}
+
 /** Seed the mixed-format note, open the visual editor and place the caret. */
 async function prepareBaseline(page: Page): Promise<Fixture> {
 	await resetAppState(page, { mode: 'source' });
@@ -663,10 +690,12 @@ test('attributes a paste and a structural split', async ({ page, context }, info
 	await resetProbe(page);
 
 	const pasted = 'pasted words';
+	await installShortcutScanProbe(page);
 	await page.evaluate((text) => navigator.clipboard.writeText(text), pasted);
 	await page.keyboard.press('ControlOrMeta+v');
 	const expectedPaste = fixture.content.replace(targetLine, `${targetLine}${pasted}`);
 	await expect.poll(() => storedContent(page), { timeout: 60_000 }).toBe(expectedPaste);
+	const shortcutScans = await readShortcutScans(page);
 	const paste = await readProbe(page);
 	const pasteFrames = paste.keys
 		.map((key) => key.frame)
@@ -722,6 +751,7 @@ test('attributes a paste and a structural split', async ({ page, context }, info
 				longTasks,
 				unattributedLongTasks: uncovered,
 				nearMissLongTasks: nearMisses(longTasks, stages),
+				shortcutDialogScans: shortcutScans,
 				counters,
 				pasteStages: summarizeStages(paste.stages),
 				splitStages: summarizeStages(split.stages),
@@ -735,6 +765,10 @@ test('attributes a paste and a structural split', async ({ page, context }, info
 	});
 
 	expect(uncovered, 'each long task above the budget must overlap a stage').toEqual([]);
+	// The global shortcut guard must read the key before it scans the document
+	// for an open dialog: a paste key matches no command, and the scan of every
+	// element of a long note lands inside the paste input task.
+	expect(shortcutScans, 'a paste key must not scan the document for a dialog').toBe(0);
 	expect(publications.length, 'the paste and the split must publish').toBeGreaterThan(0);
 	expect(unexplained, 'a publication above the budget must fall inside the restore stage').toEqual(
 		[]
