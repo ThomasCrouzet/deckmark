@@ -1339,7 +1339,6 @@
 								data-testid="slide-thumbnail"
 								data-slide-id={slide.id}
 								data-slide-index={index}
-								aria-label={t('slides.slide', { n: index + 1 })}
 								aria-current={index === editor.index ? 'true' : undefined}
 								draggable="true"
 								onclick={() => go(index)}
@@ -1356,8 +1355,14 @@
 								}}
 								ondrop={(event) => dropThumbnail(event, index)}
 							>
-								<span class="slide-number">{index + 1}</span><span
+								<span class="sr-only">{t('slides.slide', { n: index + 1 })}</span><span
+									class="slide-number"
+									aria-hidden="true"
+								>
+									{index + 1}
+								</span><span
 									class="thumbnail-preview"
+									aria-hidden="true"
 									style:aspect-ratio={editor.deck.width / editor.deck.height}
 									style:background={slide.background}
 								>
