@@ -32,6 +32,8 @@ function releaseEnterAfterComposition(view: EditorView): () => void {
 	};
 	const onKeyDown = (event: KeyboardEvent) => {
 		if (event.key !== 'Enter' || event.isComposing || !view.editable) return;
+		// The listener is on the document: leave the Enter of another editor alone.
+		if (!(event.target instanceof Node) || !view.dom.contains(event.target)) return;
 		const input = (view as unknown as { input?: ViewInput }).input;
 		const endedAt = input?.compositionEndedAt;
 		if (typeof endedAt !== 'number' || endedAt <= Date.now() - compositionEnterWindow) return;
