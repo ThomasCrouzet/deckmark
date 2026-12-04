@@ -56,6 +56,19 @@ Finding DATA-04: `src/lib/export-zip.test.ts` is an isolated test. The
 edition is a build constant, so a browser run of the Web build cannot observe the
 Desktop budget of 3,000 documents and 256 MiB.
 
+## Source fallback bytes at the end of a note
+
+Risk: the whole-document source route can append or remove top-level blocks at
+the end of a note. The browser case needs a publication without an incremental
+hint, which a loaded runner produces and an idle one does not, so
+`e2e/editor-large-note-visibility.spec.ts` detects the wrong bytes only some of
+the time.
+
+`src/lib/source-fidelity.test.ts` holds the exact byte rule for both cases: a new
+end block starts at the end of the last block and keeps the final newline of the
+file, and a removed end run takes its own separator with it. The parse check
+cannot detect either fault, because a blank line parses to the same tree.
+
 ## Documentation site active content
 
 Finding SEC-01: a static host runs XML, XSLT and SVGZ files as active documents.
