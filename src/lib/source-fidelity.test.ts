@@ -518,6 +518,53 @@ describe('bounded paragraph reconciliation', () => {
 		).toBeLessThan(64 * 1024);
 	});
 
+	it('keeps a prose line after a padded table when the editor widens its row', () => {
+		// A prose line directly after a padded table, with no blank separator,
+		// is a one-cell table row for the GFM parser. The source keeps that
+		// line as plain text, and the serializer now keeps the short row, so
+		// the mount form matches the source. The first table transaction adds
+		// the four missing empty cells, as prosemirror-tables repairs a short
+		// row. The route must not turn the prose line into padded cells.
+		const gfm = remark().use(remarkGfm);
+		const gfmParse = (value: string) => gfm.parse(value);
+		const gfmNormalize = (value: string) => String(gfm.processSync(value));
+		const header = ['Key', 'Owner', 'Recorded value', 'Note', 'State'];
+		const cell = (row: string[]) => `| ${row.join(' | ')} |`;
+		const rows = [
+			cell(header),
+			cell(header.map((name) => '-'.repeat(name.length))),
+			cell(['1', 'team 1', '1.4', 'stable cell target words', 'open']),
+			cell(['2', 'team 2', '2.4', 'row 2 detail 14', 'done'])
+		];
+		const prose = 'Values in the table above come from the same review pass.';
+		const source = ['Wide table', '', ...rows, prose, '', 'Tail paragraph.', ''].join('\n');
+		const baseline = gfmNormalize(source);
+		expect(baseline, 'the mount form keeps the short row').toContain(`${prose} |`);
+		const widened = [
+			`| ${prose.padEnd(prose.length)} |        |                |                            |       |`
+		].join('');
+		const nextTable = baseline
+			.replace(`| ${prose} |`, widened)
+			.replace('stable cell target words', 'stable cell target wordsA');
+		expect(nextTable, 'the repaired row holds five cells').not.toBe(baseline);
+		const fidelity = new SourceFidelity(source, baseline, gfmParse, gfmNormalize);
+		const tree = gfmParse(baseline);
+		const block = (tree.children ?? []).find((node) => node.type === 'table')!;
+		const from = block.position!.start.offset!;
+		const to = block.position!.end.offset!;
+		const delta = nextTable.length - baseline.length;
+		expect(
+			fidelity.restore(nextTable, true, {
+				previousFrom: from,
+				previousTo: to,
+				nextFrom: from,
+				nextTo: to + delta
+			}),
+			'the prose line must keep its source bytes'
+		).toBe(source.replace('stable cell target words', 'stable cell target wordsA'));
+		expect(paths.at(-1), 'a changed table cell must stay local').toBe('fastPath');
+	});
+
 	it('names the changed block when a distant container rejects the change', () => {
 		// The changed paragraph sits just above the 256 KiB block limit, so the
 		// scoped route refuses it. The table stays distant and unchanged.
