@@ -237,8 +237,13 @@
 								: kind === 'image'
 									? Image
 									: FileText}
-				<li class="flex items-center border-b border-border px-2" data-document-id={file.id}>
-					<label class="flex min-h-11 min-w-11 cursor-pointer items-center justify-center">
+				<li
+					class="group relative flex items-center border-b border-border px-2"
+					data-document-id={file.id}
+				>
+					<label
+						class="relative z-10 flex min-h-11 min-w-11 cursor-pointer items-center justify-center"
+					>
 						<input
 							type="checkbox"
 							class="size-4 accent-accent"
@@ -252,12 +257,18 @@
 							}}
 						/>
 					</label>
+					<!-- The open control is an empty overlay. The card text stays
+						 visible and not interactive, so the accessible name holds only
+						 the document label and the whole card stays one click target. -->
 					<button
-						class="flex min-w-0 flex-1 flex-col gap-1 p-3 text-left hover:bg-bg-2"
+						class="absolute inset-0 z-0 cursor-pointer focus-visible:z-20 disabled:cursor-default"
 						onclick={() => open(file.id)}
 						disabled={filesStore.trashBusy}
 						aria-label={t('library.openDocument', { name: file.relativePath ?? file.name })}
 						aria-describedby={`library-type-${file.id}`}
+					></button>
+					<div
+						class="pointer-events-none relative flex min-w-0 flex-1 flex-col gap-1 p-3 text-left group-hover:bg-bg-2"
 					>
 						<span class="flex max-w-full items-center gap-2 text-sm font-medium">
 							<TypeIcon size={14} class="shrink-0" aria-hidden="true" />
@@ -280,9 +291,9 @@
 							)}{#each filesStore.getTags(file.id) as tag (tag)}
 								· #{tag}{/each}
 						</span>
-					</button>
+					</div>
 					<button
-						class="rounded p-3 text-fg-muted hover:text-danger"
+						class="relative z-10 rounded p-3 text-fg-muted hover:text-danger"
 						onclick={() => void remove(file.id)}
 						disabled={filesStore.trashBusy}
 						aria-label={`${t('palette.deleteFile')}: ${file.name}`}
