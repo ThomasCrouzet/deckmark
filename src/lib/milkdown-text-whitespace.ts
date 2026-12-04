@@ -10,6 +10,10 @@ const lineEnd = /(\r\n|\r|\n)/;
 const leadingRun = /^[ \t]+/;
 /** The spaces and tabs at the end of a segment. */
 const trailingRun = /[ \t]+$/;
+/** Two spaces before a line end: Markdown reads them as a hard break. */
+const hardBreakRun = / {2,}$/;
+/** A run that opens a paragraph as an indented code block. */
+const codeIndentRun = /\t| {4}/;
 
 function isLineEnd(value: string | undefined): boolean {
 	return value !== undefined && lineEnd.test(value);
@@ -54,15 +58,23 @@ export function byteFaithfulTextHandler(upstream: TextHandler | undefined): Text
 			const rest = part.slice(lead.length);
 			const trail = trailingRun.exec(rest)?.[0] ?? '';
 			const core = rest.slice(0, rest.length - trail.length);
-			const after = trail + (index < lastIndex ? '\n' : (info.after ?? ''));
 			// A run at the start of a line, or at the end of one, stays literal. The
 			// core then starts at a line start, so it keeps the break context and a
-			// leading `#` or `>` still escapes.
-			if (lead && (index > 0 || isLineEnd(before))) {
+			// leading `#` or `>` still escapes. Two exceptions keep the package
+			// escape, because the literal bytes would change the document: a run that
+			// opens a paragraph and is 4 columns or wider (or holds a tab) would
+			// start an indented code block, and two spaces before a line end would
+			// make a hard break.
+			const keepTrail = trail !== '' && !hardBreakRun.test(trail);
+			const tail = keepTrail ? '' : trail;
+			const after = (keepTrail ? trail : '') + (index < lastIndex ? '\n' : (info.after ?? ''));
+			const keepLead =
+				lead !== '' && (index > 0 || (isLineEnd(before) && !codeIndentRun.test(lead)));
+			if (keepLead) {
 				result += lead;
-				result += delegate(core, '\n', after);
-			} else result += delegate(lead + core, before, after);
-			result += trail;
+				result += delegate(core + tail, '\n', after);
+			} else result += delegate(lead + core + tail, before, after);
+			if (keepTrail) result += trail;
 		}
 		return result;
 	};

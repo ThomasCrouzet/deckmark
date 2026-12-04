@@ -75,4 +75,17 @@ describe('text whitespace at a line end', () => {
 			);
 		});
 	});
+	it('keeps the escape when literal bytes would change the document', async () => {
+		await withEditor('First line.\nSecond line.\n\nThird paragraph.\n', (serialize, view) => {
+			// Two spaces before the soft break would read back as a hard break.
+			view.dispatch(view.state.tr.insertText('  ', 12));
+			// Four spaces at the paragraph start would read back as a code block.
+			const third = view.state.doc.child(0).nodeSize + 1;
+			view.dispatch(view.state.tr.insertText('    ', third));
+			const saved = serialize(view.state.doc);
+			const reparsed = parse(saved);
+			expect(reparsed.children.map((node) => node.type)).toEqual(['paragraph', 'paragraph']);
+			expect(JSON.stringify(reparsed)).not.toContain('"break"');
+		});
+	});
 });
