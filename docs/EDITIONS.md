@@ -1,6 +1,6 @@
 # Editions, requirements, and support
 
-DeckMark has two editions: **DeckMark Web** and **DeckMark Desktop (Beta)**.
+DeckMark has two editions: **DeckMark Web** and **DeckMark Desktop**.
 Both editions use the same local-first client, document format, and storage model.
 DeckMark Web is a complete browser product. It is free, open source, and not a trial.
 It has no time limit, feature paywall, account, or server component.
@@ -15,14 +15,14 @@ The earlier edition names were Web Light and Desktop Complete.
 | Edition | Delivery | Use it when |
 | --- | --- | --- |
 | **DeckMark Web** | Install-free web app or installed PWA | You want notes, presentations, projects, search, history, backups, and exports in a browser. |
-| **DeckMark Desktop (Beta)** | Tauri installer from GitHub Releases | You need native in-place file editing, native folder access, file associations, or the macOS print panel. |
+| **DeckMark Desktop** | Tauri installer from GitHub Releases | You need native in-place file editing, native folder access, file associations, or the macOS print panel. |
 
 - DeckMark Web: [https://www.deckmark.dev/](https://www.deckmark.dev/)
 - GitHub Pages fallback: [https://thomascrouzet.github.io/deckmark/](https://thomascrouzet.github.io/deckmark/)
-- Desktop installers: [desktop releases](https://github.com/ThomasCrouzet/deckmark/releases?q=desktop&expanded=true) (the `desktop-v<version>` pre-releases)
+- Desktop installers: [GitHub Releases](https://github.com/ThomasCrouzet/deckmark/releases/latest) (the installers of the stable release)
 
 Cloudflare Pages and GitHub Pages publish DeckMark Web as independent sites. The
-separate Desktop release channel publishes DeckMark Desktop. DeckMark Web needs no
+GitHub release publishes the DeckMark Desktop installers. DeckMark Web needs no
 application server.
 
 ## Build each edition
@@ -44,7 +44,7 @@ and excluded capabilities.
 
 ## Feature matrix
 
-| Capability | Web | Desktop (Beta) |
+| Capability | Web | Desktop |
 | --- | --- | --- |
 | Notes in Edit, Source, and Read modes | Yes | Yes |
 | Markdown presentations with slides, presenter notes, and Present mode | Yes | Yes |
@@ -102,7 +102,7 @@ The browser support table in the [README](../README.md#browser-and-desktop-suppo
 describes the test scope. The configured suites do not prove that every workflow
 passes on every device.
 
-### DeckMark Desktop (Beta)
+### DeckMark Desktop
 | Platform | Release artifact | Requirement |
 | --- | --- | --- |
 | macOS | `DeckMark_<version>_macOS_Apple-Silicon.dmg` | macOS 14 or later on an Apple Silicon Mac. |
@@ -115,10 +115,10 @@ notarized by Apple. The Windows installer is not signed, so SmartScreen can show
 warning. Compare each file with `SHA256SUMS` and check the GitHub build provenance
 attestation before you install.
 
-The Beta channel publishes these four installers from three operating-system
-builds. A managed MSI package and a Fedora or openSUSE native package are not
-part of this channel. `scripts/desktop-release-policy.mjs` is the single format
-policy for the build, the collector and the download table in the release notes.
+The release publishes these four installers from three operating-system builds.
+A managed MSI package and a Fedora or openSUSE native package are not part of this
+release. `scripts/desktop-release-policy.mjs` is the single format policy for the
+build, the collector and the download table in the release notes.
 
 The Windows Desktop installer is unsigned. Update delivery is on standby: the
 application does not check for updates, does not contact an update server, and
@@ -284,9 +284,9 @@ origin and restore it on the other to move local data. See
 [hosting checks](TESTING.md#edition-and-hosting-checks) for verification.
 
 ### DeckMark Desktop
-Desktop artifacts use the separate `desktop-v<version>` prerelease. The release
-page also lists the stable source releases. Select the `desktop-v<version>`
-prerelease for the installers, `SHA256SUMS`, and provenance records.
+Each stable `v<version>` release carries the source, the four installers,
+`SHA256SUMS`, its Sigstore signature bundle, and the provenance records. Open the
+latest release and select the installer for your platform.
 
 The Desktop release workflow does not publish to GitHub Pages. The Web workflow
 does not publish Desktop installers.
@@ -346,7 +346,7 @@ Each release note must:
 
 - identify the edition that changed;
 - list the tested platforms and the known test limits;
-- link to DeckMark Web and the applicable `desktop-v<version>` prerelease;
+- link to DeckMark Web and the stable release that carries the installers;
 - state the installer signing status;
 - state any document, project, backup, or schema migration;
 - describe DeckMark Web as a complete free edition, not a trial.

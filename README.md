@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="https://www.deckmark.dev/"><strong>Open the web app</strong></a> ·
-  <a href="https://github.com/ThomasCrouzet/deckmark/releases?q=desktop&expanded=true">Download for desktop</a> ·
+  <a href="https://github.com/ThomasCrouzet/deckmark/releases/latest">Download for desktop</a> ·
   <a href="docs/USER_GUIDE.md">User guide</a>
 </p>
 
@@ -67,7 +67,7 @@
 search, and export then work without a connection.
 See [PWA installation](docs/USER_GUIDE.md#install-the-pwa).
 
-**On the desktop.** [DeckMark Desktop (Beta)](https://github.com/ThomasCrouzet/deckmark/releases?q=desktop&expanded=true)
+**On the desktop.** [DeckMark Desktop](https://github.com/ThomasCrouzet/deckmark/releases/latest)
 adds native file access, in-place saves, an optional local Git panel, and OS integration
 on macOS, Windows, and Linux. On a Mac, install it with Homebrew:
 
@@ -166,7 +166,7 @@ Data flows and controls: [SECURITY.md](SECURITY.md).
 | --- | --- | --- |
 | **Web**, Chromium | Full desktop suite and mobile workflows | File System Access API |
 | **Web**, Firefox and Safari | Selected workflows | Download fallback |
-| **Desktop (Beta)**, macOS, Windows, Linux | Tauri app with native WebView tests | Native in-place saves |
+| **Desktop**, macOS, Windows, Linux | Tauri app with native WebView tests | Native in-place saves |
 
 DeckMark Web is stable and free, not a trial. Web and Desktop share one portable format.
 Out of scope today: cloud sync, shared editing, accounts, and plugins. The hard limit in
@@ -176,10 +176,9 @@ DeckMark Web is 300 documents per project; the working target is about 200 to 30
 <details>
 <summary><strong>Install the desktop app</strong></summary>
 
-Each desktop release ships four installers, each with `SHA256SUMS` and build provenance.
-The installers are on the `desktop-v<version>` pre-release, not on the stable `v<version>`
-release. [Open the desktop releases](https://github.com/ThomasCrouzet/deckmark/releases?q=desktop&expanded=true),
-select the newest one, and download from **Assets**:
+Each release ships the four installers, `SHA256SUMS` and its Sigstore signature bundle
+beside the source. [Open the latest release](https://github.com/ThomasCrouzet/deckmark/releases/latest)
+and download from **Assets**:
 
 | Platform | File |
 | --- | --- |
@@ -190,7 +189,19 @@ select the newest one, and download from **Assets**:
 
 The macOS disk image is signed with a Developer ID certificate and notarized by Apple,
 so Gatekeeper opens it without a warning. The Windows installer is not signed, so
-SmartScreen can warn on first launch. Compare each download against `SHA256SUMS` first.
+SmartScreen can warn on first launch. Check each download before you install:
+
+```sh
+sha256sum --check SHA256SUMS
+cosign verify-blob --bundle SHA256SUMS.sigstore.json \
+  --certificate-identity https://github.com/ThomasCrouzet/deckmark/.github/workflows/desktop.yml@refs/heads/main \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  SHA256SUMS
+gh attestation verify DeckMark_<version>_macOS_Apple-Silicon.dmg --repo ThomasCrouzet/deckmark
+```
+
+The same three commands check `DeckMark_<version>_amd64.deb` and
+`DeckMark_<version>_amd64.AppImage`.
 
 **macOS with Homebrew** (Apple Silicon, macOS 14 Sonoma or later):
 
