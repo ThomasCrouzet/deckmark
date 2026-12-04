@@ -138,14 +138,22 @@ async function tabTo(page: Page, target: Locator) {
 async function reachable(target: Locator) {
 	await target.scrollIntoViewIfNeeded();
 	await expect(target).toBeInViewport({ ratio: 1 });
-	expect(
-		await target.evaluate((node) => {
-			const rect = node.getBoundingClientRect();
-			return node.contains(
-				document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)
-			);
+	// A notice that arrives inside the dialog moves the controls below it. The
+	// stored viewport ratio and the hit test below are separate reads, so a
+	// notice can land between them and the second read then names an element
+	// that the first read had already accepted. Scroll and hit-test in one
+	// retried step so both describe the same instant.
+	await expect
+		.poll(async () => {
+			await target.scrollIntoViewIfNeeded();
+			return target.evaluate((node) => {
+				const rect = node.getBoundingClientRect();
+				return node.contains(
+					document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)
+				);
+			});
 		})
-	).toBe(true);
+		.toBe(true);
 }
 
 test.afterEach(async ({ page }, info) => {
@@ -389,6 +397,11 @@ for (const locale of ['en', 'fr'] as const) {
 		const all = library.getByRole('checkbox', { name: text.all, exact: true });
 		await tabTo(page, all);
 		await expect(all).toBeFocused();
+		// A browser scrolls a newly focused control only far enough to touch the
+		// scrollport, so a control on the edge starts partly visible on Firefox and
+		// fully visible on Chromium. Pin the start position here, so the late
+		// notice below is the only thing that can move the control.
+		await all.scrollIntoViewIfNeeded();
 		await expect(all).toBeInViewport({ ratio: 1 });
 		const before = await all.boundingBox();
 		await info.attach('focused-before-notice.png', {

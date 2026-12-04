@@ -29,6 +29,27 @@ async function readOpfsFile(page: Page, name: string): Promise<string> {
 	}, name);
 }
 
+/**
+ * Waits until the stored bytes of an OPFS file equal `expected`.
+ *
+ * A save replaces the file in one atomic step. A read that starts inside that
+ * step fails with `NotReadableError` or `NotFoundError`, so the poll treats the
+ * two states as "the write is not durable yet" and keeps the exact comparison.
+ */
+async function waitForOpfsBytes(page: Page, name: string, expected: string) {
+	await expect
+		.poll(async () => {
+			try {
+				return await readOpfsFile(page, name);
+			} catch (error) {
+				const message = (error as Error).message;
+				if (/NotReadableError|NotFoundError/.test(message)) return message;
+				throw error;
+			}
+		})
+		.toBe(expected);
+}
+
 async function mockOpenPicker(page: Page, name: string) {
 	await page.evaluate(async (name) => {
 		const root = await navigator.storage.getDirectory();
@@ -138,7 +159,7 @@ test('a linked file saves in place and detects an external change', async ({ pag
 
 	await writeSourceContent(page, '# Local\n\nWritten in place');
 	await page.keyboard.press('ControlOrMeta+s');
-	await expect.poll(() => readOpfsFile(page, 'workflow.md')).toBe('# Local\n\nWritten in place');
+	await waitForOpfsBytes(page, 'workflow.md', '# Local\n\nWritten in place');
 	await expect(toolbarStatus(page)).toHaveAttribute('data-sync', 'saved');
 
 	await writeOpfsFile(page, 'workflow.md', '# External\n\nChanged outside');

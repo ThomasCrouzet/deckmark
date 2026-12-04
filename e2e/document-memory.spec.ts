@@ -1,6 +1,6 @@
 import { test, expect, type Page, type TestInfo } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { resetAppState, seedFiles } from './helpers';
+import { resetAppState, seedFiles, openPalette } from './helpers';
 
 // Retained source owners of a closed durable document: the FileItem body, the
 // document revision snapshot, the save-queue baseline, the metadata index
@@ -462,8 +462,15 @@ test.describe('closed document source owners', () => {
 			.toBeGreaterThanOrEqual(8);
 
 		const download = page.waitForEvent('download');
-		await page.getByRole('button', { name: 'Palette de commandes' }).click();
-		await page.keyboard.type('Exporter tous les fichiers');
+		await openPalette(page);
+		// The palette mounts on demand. Type only after the dialog is ready and
+		// wait for the exact command, or the keystrokes and the Enter land on the
+		// page and no export starts.
+		await page.getByRole('combobox').fill('Exporter tous les fichiers');
+		const exportCommand = page
+			.getByRole('dialog', { name: 'Palette de commandes' })
+			.getByRole('option', { name: 'Exporter tous les fichiers' });
+		await expect(exportCommand).toHaveAttribute('aria-selected', 'true');
 		await page.keyboard.press('Enter');
 
 		// The export pins every library body before it reads the rows. A close or
