@@ -349,6 +349,12 @@ test.describe('Editor state isolation and restoration', () => {
 			const originalPut = IDBObjectStore.prototype.put;
 			IDBObjectStore.prototype.put = function (...args: Parameters<typeof originalPut>) {
 				if (this.name === 'drafts' && !sessionStorage.getItem('cache-allow-save')) {
+					// Record the content of the refused write. The 400 ms save delay keeps
+					// one write queued for the typing, and a write that succeeds dismisses
+					// the warning that carries the retry action. The spec waits for this
+					// record before it stops the failures.
+					const row = args[0] as { content?: string } | undefined;
+					sessionStorage.setItem('cache-blocked-write', row?.content ?? '');
 					throw new DOMException('History pressure write failure', 'QuotaExceededError');
 				}
 				return originalPut.apply(this, args);
@@ -362,6 +368,12 @@ test.describe('Editor state isolation and restoration', () => {
 		await expect(warning).toBeVisible({ timeout: 10_000 });
 		await openDraft(page, 'failure-a.txt');
 		await expect(page.locator('.cm-content')).toContainText('UNSAVED');
+		// Wait until the failed write of the typed text is refused. A write that
+		// succeeds dismisses the warning, so stopping the failures while the save
+		// delay still holds that write removes the retry button under the click.
+		await expect
+			.poll(() => page.evaluate(() => sessionStorage.getItem('cache-blocked-write') ?? ''))
+			.toContain('UNSAVED');
 		await page.evaluate(() => sessionStorage.setItem('cache-allow-save', '1'));
 		await warning.getByRole('button', { name: "Réessayer l'enregistrement" }).click();
 		await expect.poll(() => storedByName(page, 'failure-a.txt')).toBe(original + 'UNSAVED');

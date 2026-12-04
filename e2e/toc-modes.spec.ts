@@ -59,6 +59,11 @@ test('the persistent outline navigates and updates in every document mode', asyn
 				await page.keyboard.insertText('Edited ');
 				await expect(toc.getByRole('button', { name: 'Edited Last', exact: true })).toBeVisible();
 				await page.keyboard.press('ControlOrMeta+z');
+				// Every later mode lists this heading from the document projection, and
+				// the next iteration clicks the entry by its exact name. Wait for the undo
+				// to reach the outline, so a lost undo cannot leave the read outline
+				// without "Last" and turn that click into a 30 s wait.
+				await expect(toc.getByRole('button', { name: 'Last', exact: true })).toBeVisible();
 			}
 		}
 		await testInfo.attach(`outline-${mode}`, {
