@@ -32,6 +32,13 @@
 	let previousMode: EditMode | undefined;
 	let previousRoot: HTMLElement | null = null;
 
+	// Outline length above which the observer stops watching every heading.
+	const OBSERVED_FULL_LIMIT = 200;
+	// Screens kept observed above and below the viewport. One screen above also
+	// covers a text edit that moves the headings by a few lines.
+	const OBSERVED_SCREENS_ABOVE = 1;
+	const OBSERVED_SCREENS_BELOW = 2;
+
 	$effect(() => {
 		if (mode === 'source') {
 			activeIndex = headingIndexForLine(items, sourceLine);
@@ -65,6 +72,98 @@
 			}
 		}
 		publishRenderedVisibility();
+		// A long note can hold thousands of headings. An intersection observer
+		// that watches every heading recomputes every intersection on each
+		// layout change, and a typed character changes the layout. The observer
+		// therefore watches the headings that can reach the active band: the
+		// viewport, one screen above it and two screens below it. A short
+		// outline keeps the whole list, so a small note does no extra work.
+		let tops: number[] = [];
+		let measuredFrom = 0;
+		let measuredTo = Number.NEGATIVE_INFINITY;
+		let observedStart = 0;
+		let observedEnd = -1;
+		let observedItems: readonly DocumentHeading[] = [];
+		let scrollFrame = 0;
+		// The rendered document scrolls inside its own region, so the window
+		// reads that region instead of the editor column around it.
+		const scroller = (): HTMLElement | null =>
+			root?.querySelector<HTMLElement>(selectedMode === 'read' ? '.mdsh-read' : '.mdsh-editor') ??
+			root ??
+			null;
+		const measureTops = (list: readonly DocumentHeading[], region: HTMLElement): number[] => {
+			// Read the scroll origin once. Each heading then needs one rect read,
+			// and a skipped content-visibility block keeps its estimated box.
+			const origin = region.getBoundingClientRect().top - region.scrollTop;
+			return list.map((item) =>
+				item.element?.isConnected
+					? item.element.getBoundingClientRect().top - origin
+					: Number.POSITIVE_INFINITY
+			);
+		};
+		/**
+		 * Measures the heading offsets only when the cached positions stop
+		 * covering the viewport. The cache covers several screens in each
+		 * direction, so a text edit or one screen of scrolling reuses it.
+		 * The measurement reads rects, and the first read lays the document out
+		 * again, so a rebuild of the labels must not measure on every key.
+		 */
+		const ensureTops = (region: HTMLElement): void => {
+			const scrolled = region.scrollTop;
+			const height = region.clientHeight || 1;
+			const covered =
+				tops.length === items.length && scrolled >= measuredFrom && scrolled + height <= measuredTo;
+			if (covered) return;
+			tops = measureTops(items, region);
+			measuredFrom = scrolled - height * OBSERVED_SCREENS_ABOVE * 2;
+			measuredTo = scrolled + height * (1 + OBSERVED_SCREENS_BELOW * 2);
+		};
+		const firstAtOrAfter = (offset: number): number => {
+			let low = 0;
+			let high = tops.length;
+			while (low < high) {
+				const middle = (low + high) >> 1;
+				if ((tops[middle] ?? Number.POSITIVE_INFINITY) < offset) low = middle + 1;
+				else high = middle;
+			}
+			return low;
+		};
+		const observeWindow = () => {
+			if (!intersection) return;
+			const region = scroller();
+			if (!region) return;
+			let start = 0;
+			let end = items.length;
+			if (items.length > OBSERVED_FULL_LIMIT) {
+				ensureTops(region);
+				const height = region.clientHeight || 1;
+				start = firstAtOrAfter(region.scrollTop - height * OBSERVED_SCREENS_ABOVE);
+				end = firstAtOrAfter(region.scrollTop + height * (1 + OBSERVED_SCREENS_BELOW));
+			}
+			if (start === observedStart && end === observedEnd) return;
+			observedStart = start;
+			observedEnd = end;
+			const previous = new Set(observedItems);
+			const next: DocumentHeading[] = [];
+			for (let index = start; index < end; index += 1) {
+				const item = items[index];
+				if (!item?.element) continue;
+				next.push(item);
+				if (!previous.has(item)) intersection.observe(item.element);
+			}
+			const kept = new Set(next);
+			for (const item of observedItems) {
+				if (!kept.has(item) && item.element) intersection.unobserve(item.element);
+			}
+			observedItems = next;
+		};
+		const followScroll = () => {
+			if (scrollFrame) return;
+			scrollFrame = requestAnimationFrame(() => {
+				scrollFrame = 0;
+				observeWindow();
+			});
+		};
 		const update = () => {
 			items =
 				selectedMode === 'source'
@@ -72,7 +171,11 @@
 					: completeRenderedHeadings(renderedRoot());
 			onEmpty(items.length === 0);
 			intersection?.disconnect();
-			if (selectedMode !== 'source' && root) {
+			observedStart = 0;
+			observedEnd = -1;
+			observedItems = [];
+			const region = selectedMode === 'source' ? null : scroller();
+			if (region) {
 				intersection = new IntersectionObserver(
 					(entries) => {
 						const visible = entries
@@ -83,10 +186,11 @@
 					},
 					{ root, rootMargin: '0px 0px -70% 0px', threshold: 0 }
 				);
-				for (const item of items) {
-					if (!item.element) continue;
-					intersection.observe(item.element);
-				}
+				observeWindow();
+			} else {
+				tops = [];
+				measuredFrom = 0;
+				measuredTo = Number.NEGATIVE_INFINITY;
 			}
 		};
 		const schedule = () => {
@@ -104,10 +208,17 @@
 				publishRenderedVisibility();
 				schedule();
 			});
+			// A scroll event does not bubble, but it still reaches a capture
+			// listener on the editor column.
+			root.addEventListener('scroll', followScroll, { passive: true, capture: true });
+			window.addEventListener('resize', followScroll);
 		}
 		schedule();
 		return () => {
 			clearTimeout(timer);
+			if (scrollFrame) cancelAnimationFrame(scrollFrame);
+			root?.removeEventListener('scroll', followScroll, { capture: true });
+			window.removeEventListener('resize', followScroll);
 			intersection?.disconnect();
 			unwatch?.();
 		};
