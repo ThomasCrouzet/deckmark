@@ -205,4 +205,12 @@ test('removes the visual-viewport listeners when the presentation closes', async
 	await expect(page.getByTestId('document-kind')).toHaveText('Note', { timeout: 15_000 });
 	await expect.poll(async () => (await editorState(page)).scrollListeners).toBe(0);
 	await expect.poll(async () => (await editorState(page)).resizeListeners).toBe(0);
+
+	// A note holds no visual-viewport listener of its own. Without this check
+	// the counts above also pass while the note editor has not mounted yet, so
+	// a note editor listener would only fail them under load.
+	await expect(page.locator('.milkdown .ProseMirror')).toBeVisible({ timeout: 20_000 });
+	const noteState = await editorState(page);
+	expect(noteState.scrollListeners).toBe(0);
+	expect(noteState.resizeListeners).toBe(0);
 });
