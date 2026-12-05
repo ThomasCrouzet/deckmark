@@ -11,8 +11,7 @@
 		".": {
 			"release-type": "node",
 			"package-name": "deckmark",
-			"changelog-path": "CHANGELOG.md",
-			"release-as": "3.0.0"
+			"changelog-path": "CHANGELOG.md"
 		}
 	},
 	"$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json"
