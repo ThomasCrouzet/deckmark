@@ -10,21 +10,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Features
 
+* **desktop:** publish the desktop installers in the stable release: a notarized macOS disk image, a keyless Sigstore signature of SHA256SUMS and build provenance attestations for every installer ([888db84](https://github.com/ThomasCrouzet/deckmark/commit/888db84d611ede0dd5902a210ec2c8d1f8f353a8))
 * **ui:** remove the Beta label from the desktop app ([888db84](https://github.com/ThomasCrouzet/deckmark/commit/888db84d611ede0dd5902a210ec2c8d1f8f353a8))
 
 
 ### Bug Fixes
 
+* **editor:** update Milkdown to 7.23.1 and port the image patch ([#813](https://github.com/ThomasCrouzet/deckmark/issues/813), [#799](https://github.com/ThomasCrouzet/deckmark/issues/799)) ([888db84](https://github.com/ThomasCrouzet/deckmark/commit/888db84d611ede0dd5902a210ec2c8d1f8f353a8))
 * **a11y:** include the visible sidebar text in each accessible name ([#815](https://github.com/ThomasCrouzet/deckmark/issues/815)) ([888db84](https://github.com/ThomasCrouzet/deckmark/commit/888db84d611ede0dd5902a210ec2c8d1f8f353a8))
 * **a11y:** keep the library card name on an empty overlay control ([#815](https://github.com/ThomasCrouzet/deckmark/issues/815)) ([888db84](https://github.com/ThomasCrouzet/deckmark/commit/888db84d611ede0dd5902a210ec2c8d1f8f353a8))
 * **e2e:** read the durable signal in three flaky browser specs ([888db84](https://github.com/ThomasCrouzet/deckmark/commit/888db84d611ede0dd5902a210ec2c8d1f8f353a8))
-* **editor:** hold the block handle viewport listeners only while it is visible ([#819](https://github.com/ThomasCrouzet/deckmark/issues/819)) ([888db84](https://github.com/ThomasCrouzet/deckmark/commit/888db84d611ede0dd5902a210ec2c8d1f8f353a8))
+* **editor:** hold the block handle viewport listeners only while it is visible ([888db84](https://github.com/ThomasCrouzet/deckmark/commit/888db84d611ede0dd5902a210ec2c8d1f8f353a8))
 * **editor:** keep a prose line after a table when a row gains empty cells ([888db84](https://github.com/ThomasCrouzet/deckmark/commit/888db84d611ede0dd5902a210ec2c8d1f8f353a8))
 * **editor:** keep a space at a line end in the saved source ([888db84](https://github.com/ThomasCrouzet/deckmark/commit/888db84d611ede0dd5902a210ec2c8d1f8f353a8))
-* **editor:** keep the Enter that follows an IME composition on WebKit ([#813](https://github.com/ThomasCrouzet/deckmark/issues/813)) ([888db84](https://github.com/ThomasCrouzet/deckmark/commit/888db84d611ede0dd5902a210ec2c8d1f8f353a8))
+* **editor:** keep the Enter that follows an IME composition on WebKit ([888db84](https://github.com/ThomasCrouzet/deckmark/commit/888db84d611ede0dd5902a210ec2c8d1f8f353a8))
 * **editor:** keep the escape where a literal space would change the document ([888db84](https://github.com/ThomasCrouzet/deckmark/commit/888db84d611ede0dd5902a210ec2c8d1f8f353a8))
 * **editor:** keep the file newline when the source fallback appends blocks ([888db84](https://github.com/ThomasCrouzet/deckmark/commit/888db84d611ede0dd5902a210ec2c8d1f8f353a8))
-* **editor:** keep the focused source field above the action row ([#819](https://github.com/ThomasCrouzet/deckmark/issues/819)) ([888db84](https://github.com/ThomasCrouzet/deckmark/commit/888db84d611ede0dd5902a210ec2c8d1f8f353a8))
+* **editor:** keep the focused source field above the action row ([888db84](https://github.com/ThomasCrouzet/deckmark/commit/888db84d611ede0dd5902a210ec2c8d1f8f353a8))
 * **editor:** scope the composition Enter release to its own editor ([888db84](https://github.com/ThomasCrouzet/deckmark/commit/888db84d611ede0dd5902a210ec2c8d1f8f353a8))
 * **slides:** name slide thumbnails from their visible content ([888db84](https://github.com/ThomasCrouzet/deckmark/commit/888db84d611ede0dd5902a210ec2c8d1f8f353a8))
 * **status-bar:** keep one line so a save label change cannot move the view ([#811](https://github.com/ThomasCrouzet/deckmark/issues/811)) ([888db84](https://github.com/ThomasCrouzet/deckmark/commit/888db84d611ede0dd5902a210ec2c8d1f8f353a8))
