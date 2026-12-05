@@ -93,6 +93,26 @@
 		onSaveSnippetFile,
 		onOpenDocsSite
 	}: Props = $props();
+
+	// §A1.1 - Keys typed while the palette module loads go into the pending
+	// field, not into the editor that held the focus. The loaded palette
+	// starts from this text.
+	let pendingQuery = $state('');
+	$effect(() => {
+		if (modals.paletteOpen) pendingQuery = '';
+	});
+
+	/** Moves the focus into the pending dialog as soon as it mounts. */
+	function focusOnMount(node: HTMLElement) {
+		node.focus();
+	}
+
+	function handlePendingKey(event: KeyboardEvent) {
+		if (event.key === 'Escape') {
+			event.preventDefault();
+			modals.paletteOpen = false;
+		} else if (event.key === 'Enter') event.preventDefault();
+	}
 </script>
 
 <!-- §A1.1 - The modals load only on first opening. The pattern
@@ -121,7 +141,27 @@
 				class="mdsh-dialog-panel flex w-full max-w-xl items-center rounded-lg border border-border
 				       bg-bg-1 px-4 py-3 shadow-2xl"
 			>
-				<p class="text-sm text-fg-muted" role="status">{t('palette.loading')}</p>
+				{#if modals.paletteView === 'actions'}
+					<p class="text-sm text-fg-muted" role="status" tabindex="-1" use:focusOnMount>
+						{t('palette.loading')}
+					</p>
+				{:else}
+					<div class="flex w-full flex-col gap-2">
+						<input
+							bind:value={pendingQuery}
+							use:focusOnMount
+							onkeydown={handlePendingKey}
+							type="text"
+							placeholder={t('palette.inputPlaceholder')}
+							class="min-w-0 flex-1 bg-transparent font-mono text-sm text-fg outline-none placeholder:text-fg-dim"
+							spellcheck="false"
+							autocapitalize="off"
+							autocomplete="off"
+							aria-label={t('palette.inputLabel')}
+						/>
+						<p class="text-sm text-fg-muted" role="status">{t('palette.loading')}</p>
+					</div>
+				{/if}
 			</div>
 		</div>
 	{:then CommandPalette}
@@ -131,6 +171,7 @@
 			{onCreate}
 			{onOpenOutline}
 			initialView={modals.paletteView}
+			initialQuery={pendingQuery}
 			onOpenLibrary={modals.openLibrary}
 			open={modals.paletteOpen}
 			onClose={() => (modals.paletteOpen = false)}
