@@ -1288,7 +1288,7 @@ jobs:
           tag_sha=$(gh api "repos/$GH_REPO/commits/$SOURCE_TAG" --jq '.sha')
           gh api "repos/$GH_REPO/git/ref/tags/$SOURCE_TAG" >/dev/null
           gh api "repos/$GH_REPO/releases/tags/$SOURCE_TAG" \
-            --jq '{tagName: .tag_name, draft: .draft, prerelease: .prerelease, id: .id, assets: .assets}' \
+            --jq '{tag_name: .tag_name, tagName: .tag_name, draft: .draft, prerelease: .prerelease, id: .id, assets: .assets}' \
             > source-release.json
           # The tag identity is the release target. A branch target would move
           # with a later merge and block a recovery run of an older release.

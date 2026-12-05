@@ -641,3 +641,72 @@ test('the Desktop cargo-audit cache checks the exact pinned version', () => {
 	assert.match(desktop, /\[ "\$\([^)]*--version[^)]*\)" = "cargo-audit \$version" \]/);
 	assert.match(desktop, /audit --file src-tauri\/Cargo\.lock --deny unsound/);
 });
+
+test('verify-source and plan-upload accept the release file the workflow writes', () => {
+	// The workflow writes one release file with jq and passes it to both
+	// commands. Rebuild that file from the jq projection in desktop.yml, so a
+	// key that one command reads and the projection omits fails here.
+	const workflow = readFileSync(
+		new URL('../.github/workflows/desktop.yml', import.meta.url),
+		'utf8'
+	);
+	const projection = /releases\/tags\/\$SOURCE_TAG" \\\s*--jq '\{([^}]*)\}'/.exec(workflow);
+	assert.ok(projection, 'the source release projection is missing from desktop.yml');
+	const githubRelease = {
+		id: 42,
+		tag_name: 'v2.5.3',
+		draft: false,
+		prerelease: false,
+		assets: []
+	};
+	const written = Object.fromEntries(
+		projection[1].split(',').map((pair) => {
+			const [key, field] = pair.split(':').map((part) => part.trim());
+			return [key, githubRelease[field.replace(/^\./, '')]];
+		})
+	);
+	const directory = mkdtempSync(join(tmpdir(), 'desktop-source-shape-'));
+	const release = join(directory, 'source-release.json');
+	const sums = join(directory, 'SHA256SUMS');
+	const bundle = join(directory, 'SHA256SUMS.sigstore.json');
+	writeFileSync(release, JSON.stringify(written));
+	writeFileSync(sums, `${'a'.repeat(64)}  deckmark_2.5.3_amd64.deb\n`);
+	writeFileSync(bundle, 'bundle');
+	const sha = 'b'.repeat(40);
+	const verify = spawnSync(
+		process.execPath,
+		[
+			moduleUrl.pathname,
+			'verify-source',
+			'--release',
+			release,
+			'--tag',
+			'v2.5.3',
+			'--sha',
+			sha,
+			'--tag-sha',
+			sha
+		],
+		{ encoding: 'utf8' }
+	);
+	assert.equal(verify.status, 0, verify.stderr);
+	const plan = spawnSync(
+		process.execPath,
+		[
+			moduleUrl.pathname,
+			'plan-upload',
+			'--release',
+			release,
+			'--sums',
+			sums,
+			'--signature',
+			bundle,
+			'--tag',
+			'v2.5.3',
+			'--output',
+			join(directory, 'upload.txt')
+		],
+		{ encoding: 'utf8' }
+	);
+	assert.equal(plan.status, 0, plan.stderr);
+});
