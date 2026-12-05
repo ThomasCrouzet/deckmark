@@ -29,6 +29,18 @@ const patches = [
 		packageDirectory: 'node_modules/@milkdown/crepe',
 		expectedVersion: '7.23.1',
 		patchPath: resolve(root, 'patches/milkdown/deferred-katex.patch')
+	},
+	{
+		// Milkdown 7.23.1 creates the block handle's floating-ui subscription
+		// at mount and keeps it for the life of the editor. That adds one
+		// scroll listener and one resize listener on the visual viewport for
+		// every open note, whether the handle is visible or not. The patch
+		// takes the subscription while the handle is shown and releases it
+		// when the handle hides.
+		name: 'Milkdown block handle patch',
+		packageDirectory: 'node_modules/@milkdown/plugin-block',
+		expectedVersion: '7.23.1',
+		patchPath: resolve(root, 'patches/milkdown/block-handle-viewport.patch')
 	}
 ];
 
