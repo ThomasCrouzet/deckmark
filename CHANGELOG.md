@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [3.0.0](https://github.com/ThomasCrouzet/deckmark/compare/v2.8.3...v3.0.0) (2026-12-05)
 
+The desktop installers of this release ship with 3.0.1: the 3.0.0 publication job stopped before the upload.
+
 
 ### Features
 
