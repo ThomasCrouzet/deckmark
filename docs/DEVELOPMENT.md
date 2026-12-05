@@ -203,6 +203,24 @@ The patch script requires Git, which is already required for repository developm
 
 Remove the patch after Milkdown ships the same fix and the browser media workflow passes.
 
+### Milkdown block handle patch
+
+Milkdown 7.23.1 creates the floating-ui subscription of the block handle when
+the editor mounts. It releases the subscription only when the editor unmounts.
+floating-ui listens to the ancestors of the handle, and those ancestors include
+the visual viewport. An open note therefore holds one `scroll` listener and one
+`resize` listener on `window.visualViewport` for the whole life of the editor,
+even while the handle is hidden.
+
+`patches/milkdown/block-handle-viewport.patch` takes the subscription in
+`show()` and releases it in `hide()`, in the hidden show message, and in
+`destroy()`. The handle keeps its tracking while it is visible. A resting note
+holds no visual-viewport listener, which is the state that
+`e2e/presentation-visual-viewport.spec.ts` requires after a presentation
+closes.
+
+Remove the patch after Milkdown subscribes only while the handle is visible.
+
 ### Bundle budgets
 
 `npm run size` checks public chunks, transitive mode graphs, and the PWA precache.

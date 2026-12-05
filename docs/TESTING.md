@@ -614,6 +614,17 @@ system keyboard, a WebKit visual viewport or a physical display. A device check
 must still enter text in a slide and in the presenter notes, move the page, and
 confirm that the field, caret and saved source remain correct.
 
+### Visual-viewport listener ownership
+
+The spec counts every listener on the test target, so a listener of another
+component also fails it. An open note must hold none: Milkdown 7.23.1 creates
+the floating-ui subscription of its block handle at mount, and the ancestors of
+that handle include the visual viewport. `patches/milkdown/block-handle-viewport.patch`
+releases the subscription while the handle is hidden. The note editor mounts a
+few hundred milliseconds after the note appears, so a failure here needs a slow
+first poll sample, not a slow note. The spec therefore waits for the note
+editor and requires the same zero count after it.
+
 ## Presentation thumbnail retention
 
 An intersection callback can mount a thumbnail once and retain its rich subtree
