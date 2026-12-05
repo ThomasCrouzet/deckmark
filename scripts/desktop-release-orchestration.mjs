@@ -53,8 +53,10 @@ export function verifyReleaseSource({ release, tag, sha, tagSha }) {
 	assertReleaseTag(tag);
 	if (!release) throw new Error('The source release does not exist');
 	if (!Number.isInteger(release.id)) throw new Error('The source release id is missing');
-	if (release.tag_name !== tag) {
-		throw new Error(`The source release tag does not match the packaging tag: ${release.tag_name}`);
+	// The workflow writes the GitHub field and its camel-case copy; accept both.
+	const releaseTag = release.tag_name ?? release.tagName;
+	if (releaseTag !== tag) {
+		throw new Error(`The source release tag does not match the packaging tag: ${releaseTag}`);
 	}
 	if (release.draft === true) throw new Error('The source release is a draft release');
 	if (release.prerelease === true) {
@@ -319,7 +321,7 @@ function runVerifySource(argv) {
 		tagSha: argument(argv, 'tag-sha')
 	});
 	process.stdout.write(
-		`The source release ${release.tag_name} identifies the validated commits.\n`
+		`The source release ${release.tag_name ?? release.tagName} identifies the validated commits.\n`
 	);
 }
 
