@@ -31,6 +31,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * **slides:** name slide thumbnails from their visible content ([888db84](https://github.com/ThomasCrouzet/deckmark/commit/888db84d611ede0dd5902a210ec2c8d1f8f353a8))
 * **status-bar:** keep one line so a save label change cannot move the view ([#811](https://github.com/ThomasCrouzet/deckmark/issues/811)) ([888db84](https://github.com/ThomasCrouzet/deckmark/commit/888db84d611ede0dd5902a210ec2c8d1f8f353a8))
 * **ui:** show the command palette dialog before its module arrives ([888db84](https://github.com/ThomasCrouzet/deckmark/commit/888db84d611ede0dd5902a210ec2c8d1f8f353a8))
+* **ui:** keep keys typed while the command palette loads
+
+
+### Security
+
+* **deps:** patch the open development dependency advisories (cross-spawn, glob, minimatch, terser, ws)
 
 
 ### Performance Improvements
