@@ -244,15 +244,15 @@ test('the signing job isolates the Apple secrets from the dependency build', () 
 	assert.match(cleanup.run, /rm -f/);
 
 	// The release chain consumes the signed installer only after the job.
-	for (const job of ['verify-packaging', 'publish-desktop-beta']) {
+	for (const job of ['verify-packaging', 'publish-desktop']) {
 		const block = workflow.jobs[job];
 		assert.ok(block.needs.includes('sign-macos'), job);
 		assert.match(block.if, /needs\.sign-macos\.result == 'success'/, job);
 	}
 	const tap = workflow.jobs['update-homebrew-tap'];
 	assert.equal(tap.environment, 'release');
-	assert.deepEqual(tap.needs, ['plan-release', 'publish-desktop-beta']);
-	assert.match(tap.if, /needs\.publish-desktop-beta\.result == 'success'/);
+	assert.deepEqual(tap.needs, ['plan-release', 'publish-desktop']);
+	assert.match(tap.if, /needs\.publish-desktop\.result == 'success'/);
 	assert.match(tap['runs-on'], /^ubuntu-/);
 });
 
@@ -267,11 +267,12 @@ test('the Homebrew cask template agrees with the application bundle', () => {
 	assert.match(cask, /^ {2}version "2\.7\.0"$/m);
 	assert.match(cask, new RegExp(`^ {2}sha256 "${sha}"$`, 'm'));
 	assert.ok(
-		cask.includes(
-			'releases/download/desktop-v#{version}/DeckMark_#{version}_macOS_Apple-Silicon.dmg'
-		),
-		'the url reads the installer of the desktop prerelease'
+		cask.includes('releases/download/v#{version}/DeckMark_#{version}_macOS_Apple-Silicon.dmg'),
+		'the url reads the installer of the stable release'
 	);
+	assert.doesNotMatch(cask, /desktop-v/, 'the cask reads the stable release only');
+	// livecheck follows the stable v tags, so a desktop channel cannot win.
+	assert.match(cask, /regex\(\/\^v\(\\d\+\(\?:\\\.\\d\+\)\+\)\$\/i\)/);
 	assert.match(cask, new RegExp(`^ {2}name "${tauri.productName}"$`, 'm'));
 	assert.match(cask, /^ {2}homepage "https:\/\/www\.deckmark\.dev\/"$/m);
 	assert.match(cask, new RegExp(`^ {2}app "${tauri.productName}\\.app"$`, 'm'));

@@ -58,7 +58,28 @@ test('the persistent outline navigates and updates in every document mode', asyn
 				await expect(page.locator('.ProseMirror')).toBeFocused();
 				await page.keyboard.insertText('Edited ');
 				await expect(toc.getByRole('button', { name: 'Edited Last', exact: true })).toBeVisible();
+				// The visual editor applies a synthetic text input to its state on a
+				// deferred DOM read, and the outline reads the DOM. Wait until the
+				// editor state holds the edit, so the undo below has a history step
+				// to apply. The e2e build exposes the view for this check.
+				await expect
+					.poll(() =>
+						page.evaluate(() => {
+							const view = (
+								window as unknown as {
+									__MDSH_EDITOR_VIEW__?: { state: { doc: { textContent: string } } };
+								}
+							).__MDSH_EDITOR_VIEW__;
+							return view?.state.doc.textContent ?? '';
+						})
+					)
+					.toContain('Edited Last');
 				await page.keyboard.press('ControlOrMeta+z');
+				// Every later mode lists this heading from the document projection, and
+				// the next iteration clicks the entry by its exact name. Wait for the undo
+				// to reach the outline, so a lost undo cannot leave the read outline
+				// without "Last" and turn that click into a 30 s wait.
+				await expect(toc.getByRole('button', { name: 'Last', exact: true })).toBeVisible();
 			}
 		}
 		await testInfo.attach(`outline-${mode}`, {

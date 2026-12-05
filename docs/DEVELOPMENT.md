@@ -182,12 +182,16 @@ The visual editor loads its Milkdown plugin imports through one deferred module.
 
 ### Milkdown image proxy patch
 
-Milkdown 7.23.0 initializes each image view with the raw Markdown source.
+Milkdown 7.23.1 initializes each image view with the raw Markdown source.
 The view mounts before an asynchronous image proxy resolves.
 A relative project path can therefore cause a request to the application origin.
+Milkdown 7.23.1 also rebinds the source only while the bound source is empty,
+and it answers a later source change with a new view.
 
 `patches/milkdown/image-proxy-race.patch` initializes block and inline image views with an empty source.
 The existing proxy then supplies a data URI or the blocked-image placeholder.
+The patch adds `crossorigin="anonymous"` and `referrerpolicy="no-referrer"` to the image elements.
+It also writes an image height only when the value changes.
 The patch changes the published JavaScript files that Vite imports.
 It also changes their TypeScript source files for inspection.
 
@@ -198,6 +202,24 @@ This also repairs a cached `node_modules` directory before a production build.
 The patch script requires Git, which is already required for repository development.
 
 Remove the patch after Milkdown ships the same fix and the browser media workflow passes.
+
+### Milkdown block handle patch
+
+Milkdown 7.23.1 creates the floating-ui subscription of the block handle when
+the editor mounts. It releases the subscription only when the editor unmounts.
+floating-ui listens to the ancestors of the handle, and those ancestors include
+the visual viewport. An open note therefore holds one `scroll` listener and one
+`resize` listener on `window.visualViewport` for the whole life of the editor,
+even while the handle is hidden.
+
+`patches/milkdown/block-handle-viewport.patch` takes the subscription in
+`show()` and releases it in `hide()`, in the hidden show message, and in
+`destroy()`. The handle keeps its tracking while it is visible. A resting note
+holds no visual-viewport listener, which is the state that
+`e2e/presentation-visual-viewport.spec.ts` requires after a presentation
+closes.
+
+Remove the patch after Milkdown subscribes only while the handle is visible.
 
 ### Bundle budgets
 
@@ -215,11 +237,12 @@ Do not raise a budget to hide an unintended eager import.
 2. Push reviewed Conventional Commits and wait for the applicable CI checks.
 3. Review and merge the release-please version and changelog pull request.
 4. Verify the stable `v*` source release and its exact Pages deployment.
-5. Verify the separate `desktop-v*` prerelease, installers, checksums, and provenance.
+5. Verify the `v*` release: installers, `SHA256SUMS`, its Sigstore signature and the
+   provenance attestation.
 
 Each release note must identify the changed edition, the tested platforms, and
-the test limits. Link DeckMark Web and the applicable `desktop-v<version>`
-prerelease. State the installer signing status and any format or schema
+the test limits. Link DeckMark Web and the stable release that carries the
+installers. State the installer signing status and any format or schema
 migration. Describe DeckMark Web as a complete free edition, not a trial. See the
 [release note checklist](EDITIONS.md#release-note-checklist).
 

@@ -6,7 +6,7 @@ see the map in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 ## Two editions share one client
 
 DeckMark has two editions. **DeckMark Web** is a static PWA that GitHub Pages and
-Cloudflare Pages publish. **DeckMark Desktop (Beta)** packages the same client in
+Cloudflare Pages publish. **DeckMark Desktop** packages the same client in
 Tauri and adds native operating-system capabilities. Both editions use the same note and
 presentation formats, IndexedDB model, project ZIP format, and backup format.
 There is no forked document logic.

@@ -11,18 +11,21 @@ record the earlier decision and the reason for it.
 
 ## Current state
 
-The Desktop Beta installers are unsigned. macOS can show a Gatekeeper warning.
-Windows can show a SmartScreen warning. The release workflow publishes SHA-256
-checksums and creates a GitHub build provenance attestation. The application
-uses Tauri, and the build runs in the project GitHub Actions workflow.
+The installers were unsigned when this decision was recorded. macOS could show
+a Gatekeeper warning. Windows can show a SmartScreen warning. The release
+workflow publishes SHA-256 checksums and creates a GitHub build provenance
+attestation. The application uses Tauri, and the build runs in the project
+GitHub Actions workflow.
 
-The stable source release and the `desktop-v*` prerelease stay separate. The web
-PWA remains the primary distribution path.
+The stable source release and the installers were separate at that time: the
+installers went to a `desktop-v*` prerelease. The web PWA remains the primary
+distribution path. The two channels are now one release per version, with a
+keyless Sigstore signature of the checksum file.
 
 ## Decision
 
-Version 2.1.0 does not add code signing. The project keeps the current unsigned
-Desktop Beta and the published checksum and provenance records. This decision
+Version 2.1.0 does not add code signing. The project keeps the then unsigned
+installers and the published checksum and provenance records. This decision
 avoids a recurring certificate cost before the project has a measured download
 base and a support process for installation warnings.
 
@@ -45,4 +48,4 @@ Revisit this decision when one of these conditions is true:
 5. A distribution channel requires a signed installer.
 
 Record the certificate owner, cost, rotation plan, and notarization steps before
-the change. Add the signed build to the `desktop-v*` prerelease first.
+the change. Ship the signed build through the stable release first.

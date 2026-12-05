@@ -56,6 +56,19 @@ Finding DATA-04: `src/lib/export-zip.test.ts` is an isolated test. The
 edition is a build constant, so a browser run of the Web build cannot observe the
 Desktop budget of 3,000 documents and 256 MiB.
 
+## Source fallback bytes at the end of a note
+
+Risk: the whole-document source route can append or remove top-level blocks at
+the end of a note. The browser case needs a publication without an incremental
+hint, which a loaded runner produces and an idle one does not, so
+`e2e/editor-large-note-visibility.spec.ts` detects the wrong bytes only some of
+the time.
+
+`src/lib/source-fidelity.test.ts` holds the exact byte rule for both cases: a new
+end block starts at the end of the last block and keeps the final newline of the
+file, and a removed end run takes its own separator with it. The parse check
+cannot detect either fault, because a blank line parses to the same tree.
+
 ## Documentation site active content
 
 Finding SEC-01: a static host runs XML, XSLT and SVGZ files as active documents.
@@ -600,6 +613,17 @@ This simulates the event and the geometry. It does not reproduce an operating
 system keyboard, a WebKit visual viewport or a physical display. A device check
 must still enter text in a slide and in the presenter notes, move the page, and
 confirm that the field, caret and saved source remain correct.
+
+### Visual-viewport listener ownership
+
+The spec counts every listener on the test target, so a listener of another
+component also fails it. An open note must hold none: Milkdown 7.23.1 creates
+the floating-ui subscription of its block handle at mount, and the ancestors of
+that handle include the visual viewport. `patches/milkdown/block-handle-viewport.patch`
+releases the subscription while the handle is hidden. The note editor mounts a
+few hundred milliseconds after the note appears, so a failure here needs a slow
+first poll sample, not a slow note. The spec therefore waits for the note
+editor and requires the same zero count after it.
 
 ## Presentation thumbnail retention
 

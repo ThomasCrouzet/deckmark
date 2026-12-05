@@ -19,6 +19,37 @@ async function scrollTop(page: Page): Promise<number> {
 	return page.locator('.cm-scroller').evaluate((element) => element.scrollTop);
 }
 
+/**
+ * Wait until the source scroller stops moving. CodeMirror reports an estimated
+ * height until it measures the lines. A measured height then moves the scroll
+ * offset to keep the top line, so a position read before that correction is not
+ * a stable reference.
+ */
+async function settleScroller(page: Page): Promise<void> {
+	await page.locator('.cm-scroller').evaluate(
+		(element) =>
+			new Promise<void>((resolve) => {
+				let stable = 0;
+				let top = element.scrollTop;
+				let height = element.scrollHeight;
+				const step = () => {
+					if (element.scrollTop === top && element.scrollHeight === height) {
+						if (++stable >= 3) {
+							resolve();
+							return;
+						}
+					} else {
+						stable = 0;
+						top = element.scrollTop;
+						height = element.scrollHeight;
+					}
+					requestAnimationFrame(step);
+				};
+				requestAnimationFrame(step);
+			})
+	);
+}
+
 async function scrollerTop(page: Page, selector: string): Promise<number> {
 	return page.locator(selector).evaluate((element) => element.scrollTop);
 }
@@ -64,6 +95,10 @@ test('scopes Alt+Home and Alt+End to the visible active note', async ({ page }, 
 		element.scrollTop = Math.floor((element.scrollHeight - element.clientHeight) / 2);
 	});
 	await expect.poll(async () => await scrollTop(page)).toBeGreaterThan(100);
+	// The measured height of the note can still move the offset by a few lines.
+	// The reference position is the settled one, so the dialog check below tests
+	// the shortcut and not a late measurement.
+	await settleScroller(page);
 	const middle = await scrollTop(page);
 
 	// A foreground dialog owns the keyboard. The inert note must not move and

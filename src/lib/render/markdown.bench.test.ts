@@ -2,19 +2,37 @@
 //
 // Performance regression benchmark for mixed Markdown rendering.
 // jsdom has no SVG geometry support. This test does not measure Mermaid layout.
-// The two-second limit detects large changes in steady-state rendering time.
+//
+// The gate compares two input sizes in one run. Wall-clock time follows the
+// machine and the other jobs on it, so an absolute second limit fails on a busy
+// host while the render is unchanged. The per-character cost of the large
+// document against the per-character cost of a reference document at a quarter
+// of the blocks is stable under load, and it detects a render cost that grows
+// faster than the input. The measurement is process CPU time: a busy host adds
+// wait, not work. The log line records the absolute times for the benchmark
+// report.
 
 import { describe, it, expect } from 'vitest';
 import { renderMarkdown } from './markdown';
 
-function buildLargeMarkdown(): string {
+/** The document size that the release report quotes. */
+const LARGE_CHARS = 50_000;
+/** Sections of the reference document; a quarter of them carry a Mermaid fence. */
+const REFERENCE_SECTIONS = 25;
+const REFERENCE_CHARS = 12_500;
+/** Rounds of paired samples. Each round measures both documents. */
+const ROUNDS = 2;
+/** Limit for the per-character cost of the large document over the reference. */
+const PER_CHARACTER_LIMIT = 1.5;
+
+function buildMarkdown(target: number, sectionCount = 50): string {
 	// Include headings, paragraphs, lists, tables, code, math, and Mermaid source.
 	const sections: string[] = [];
 	const para =
 		'Lorem ipsum dolor sit amet, consectetur adipiscing elit. ' +
 		'Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. '.repeat(3);
 
-	for (let i = 0; i < 50; i++) {
+	for (let i = 0; i < sectionCount; i++) {
 		sections.push(`## Section ${i + 1}\n\n${para}\n`);
 		if (i % 5 === 0) {
 			sections.push(
@@ -30,8 +48,7 @@ function buildLargeMarkdown(): string {
 		sections.push('- item 1\n- item 2 with `inline` code\n- item 3\n\n');
 	}
 
-	// Add text until the document reaches at least 50,000 characters.
-	const target = 50_000;
+	// Add text until the document reaches the target length.
 	const filler = '\n\nFiller sentence to reach target length. '.repeat(20);
 	let current = sections.join('').length;
 	while (current < target) {
@@ -41,33 +58,45 @@ function buildLargeMarkdown(): string {
 	return sections.join('');
 }
 
+/** Render one document and return its process CPU time in milliseconds. */
+async function cpuMilliseconds(markdown: string): Promise<number> {
+	const before = process.cpuUsage();
+	await renderMarkdown(markdown);
+	const used = process.cpuUsage(before);
+	return (used.user + used.system) / 1000;
+}
+
 describe('renderMarkdown - performance benchmark', () => {
 	it(
-		'renders 50,000 characters of mixed Markdown in less than 2 seconds',
-		{ retry: 1, timeout: 30_000 },
+		'renders 50,000 characters of mixed Markdown with a linear per-character cost',
+		{ timeout: 30_000 },
 		async () => {
-			const md = buildLargeMarkdown();
-			expect(md.length).toBeGreaterThanOrEqual(50_000);
+			const large = buildMarkdown(LARGE_CHARS);
+			const reference = buildMarkdown(REFERENCE_CHARS, REFERENCE_SECTIONS);
+			expect(large.length).toBeGreaterThanOrEqual(LARGE_CHARS);
+			expect(reference.length).toBeGreaterThanOrEqual(REFERENCE_CHARS);
 
-			// Exclude module loading from the measured runs.
-			await renderMarkdown(md);
-
-			// Use the minimum of five runs to reduce noise from garbage collection
-			// and shared-runner scheduling. One retry absorbs a transient stall;
-			// a systematic slowdown still fails every attempt.
-			const times: number[] = [];
-			for (let i = 0; i < 5; i++) {
-				const t0 = performance.now();
-				await renderMarkdown(md);
-				times.push(performance.now() - t0);
+			// The first round loads the renderer modules that a warm round does not
+			// carry. The minimum below therefore keeps the warm pair.
+			const largeSamples: number[] = [];
+			const referenceSamples: number[] = [];
+			for (let round = 0; round < ROUNDS; round++) {
+				largeSamples.push(await cpuMilliseconds(large));
+				referenceSamples.push(await cpuMilliseconds(reference));
 			}
-			const min = Math.min(...times);
+			const largeCpu = Math.min(...largeSamples);
+			const referenceCpu = Math.min(...referenceSamples);
+			const perCharacter = largeCpu / large.length / (referenceCpu / reference.length);
 			console.log(
-				`[bench] renderMarkdown 50k mixed: min=${min.toFixed(0)}ms (runs: ${times.map((t) => t.toFixed(0)).join('/')}ms)`
+				`[bench] renderMarkdown 50k mixed: cpu=${largeCpu.toFixed(0)}ms reference=${referenceCpu.toFixed(0)}ms ` +
+					`perCharacterRatio=${perCharacter.toFixed(2)} ` +
+					`large=${largeSamples.map((value) => value.toFixed(0)).join('/')}ms ` +
+					`reference=${referenceSamples.map((value) => value.toFixed(0)).join('/')}ms`
 			);
 
-			// Browser tests check the SVG output. This limit checks mixed-content rendering time.
-			expect(min).toBeLessThan(2_000);
+			// Browser tests check the SVG output. This limit checks that the render
+			// cost per character does not grow with the document.
+			expect(perCharacter).toBeLessThan(PER_CHARACTER_LIMIT);
 		}
 	);
 });

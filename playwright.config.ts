@@ -204,6 +204,7 @@ export default defineConfig({
 				'**/modal-isolation-review.spec.ts',
 				'**/modal-initial-focus.spec.ts',
 				'**/palette-load-review.spec.ts',
+				'**/palette-open-readiness.spec.ts',
 				'**/palette-pagination.spec.ts',
 				'**/toolbar-density.spec.ts',
 				'**/presentation-toolbar-density.spec.ts',

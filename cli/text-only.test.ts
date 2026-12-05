@@ -156,32 +156,32 @@ describe('text-only CLI inputs', () => {
 
 	it('keeps text, code, and presentation inspection', () => {
 		const note = run(project, ['inspect', 'note.md', '--json']);
-		expect(note.status).toBe(0);
+		expect(note.status, note.stderr).toBe(0);
 		expect(JSON.parse(note.stdout).kind).toBe('note');
 
 		const text = run(project, ['inspect', 'plain.txt', '--json']);
-		expect(text.status).toBe(0);
+		expect(text.status, text.stderr).toBe(0);
 		expect(JSON.parse(text.stdout).kind).toBe('code');
 
 		const code = run(project, ['inspect', 'sample.ts', '--json']);
-		expect(code.status).toBe(0);
+		expect(code.status, code.stderr).toBe(0);
 		expect(JSON.parse(code.stdout).kind).toBe('code');
 
 		const presentation = run(project, ['inspect', 'slides.md', '--json']);
-		expect(presentation.status).toBe(0);
+		expect(presentation.status, presentation.stderr).toBe(0);
 		expect(JSON.parse(presentation.stdout).kind).toBe('presentation');
 	});
 
 	it('keeps HTML output for notes and exact copies for text and presentations', async () => {
 		const htmlTarget = join(temporaryRoot, 'note.html');
 		const html = run(project, ['export', 'note.md', '--format', 'html', '--out', htmlTarget]);
-		expect(html.status).toBe(0);
+		expect(html.status, html.stderr).toBe(0);
 		expect(await readFile(htmlTarget, 'utf8')).toContain('<h1 id="note">');
 
 		for (const input of ['plain.txt', 'sample.ts', 'slides.md']) {
 			const target = join(temporaryRoot, `${input}.copy.md`);
 			const result = run(project, ['export', input, '--format', 'md', '--out', target]);
-			expect(result.status).toBe(0);
+			expect(result.status, result.stderr).toBe(0);
 			expect(await readFile(target, 'utf8')).toEqual(await readFile(join(project, input), 'utf8'));
 		}
 	});
@@ -189,7 +189,7 @@ describe('text-only CLI inputs', () => {
 	it('keeps PDF files as ZIP assets', async () => {
 		const target = join(temporaryRoot, 'project.zip');
 		const result = run(project, ['export', '.', '--format', 'zip', '--out', target]);
-		expect(result.status).toBe(0);
+		expect(result.status, result.stderr).toBe(0);
 		const zip = await JSZip.loadAsync(await readFile(target));
 		expect(zip.files).toHaveProperty('sample.pdf');
 		expect(await zip.files['sample.pdf']!.async('uint8array')).toEqual(

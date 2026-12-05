@@ -288,7 +288,7 @@ main entry. A shared key made the macOS native job restore the Rust check entry
 and still compile more than 100 crates. Check the usage with
 `gh api repos/ThomasCrouzet/deckmark/actions/cache/usage`.
 
-The release jobs `build-desktop`, `verify-packaging` and `publish-desktop-beta`
+The release jobs `build-desktop`, `verify-packaging` and `publish-desktop`
 do not run for a normal pull request. The first runs for a release tag or a
 packaging-only dispatch, the second only for a packaging-only dispatch, and the
 third only for a release tag. See
@@ -596,7 +596,7 @@ cancels every open run, its own run last. These rules apply:
 - A run is never cancelled once a publication job is queued, in progress or
   succeeded: `deploy`, `deploy-cloudflare`, `verify-public`, `release-please`,
   `plan-release`, `build-desktop`, `sign-macos`, `verify-packaging`,
-  `publish-desktop-beta`, `update-homebrew-tap`, `cli-package` and `cli-verify`.
+  `publish-desktop`, `update-homebrew-tap`, `cli-package` and `cli-verify`.
 - A run created more than 5 minutes before the sentinel run belongs to an earlier
   event on the same commit, such as a draft run. It is ignored.
 - On a re-run attempt, a failure that completed before the attempt started is
@@ -665,7 +665,7 @@ native and Web validation
   -> desktop-validation
   -> release-please
   -> plan-release
-  -> build-desktop -> sign-macos -> publish-desktop-beta -> update-homebrew-tap
+  -> build-desktop -> sign-macos -> publish-desktop -> update-homebrew-tap
   -> cli-package -> cli-verify
 ```
 
@@ -699,10 +699,44 @@ delivery stage and for the build stage. `scripts/collect-desktop-assets.mjs`
 reads the delivery policy and refuses a missing, extra, misplaced, duplicated or
 foreign artifact. It also verifies the recorded source identity before
 checksums. `sha256sum --check SHA256SUMS` runs from the release directory.
-Publication writes to a distinct `desktop-v<version>` release, marks it as a
-prerelease, targets the source SHA and refuses a removed `.msi` or `.rpm` name.
-`packaging_only` runs the same collection and checksum path without a tag,
-release or attestation.
+
+There is one release per version. `publish-desktop` adds the four installers,
+`SHA256SUMS` and `SHA256SUMS.sigstore.json` to the release that release-please
+created for the same commit. It creates no release, no tag and no prerelease. It
+refuses a draft or prerelease target, a `desktop-v` tag, a target commit that is
+not the validated commit, and any release that is not the latest release. It
+refuses a removed `.msi` or `.rpm` name. An existing asset is skipped when its
+GitHub digest matches the local file, and a different digest is refused, so
+published bytes never change. `packaging_only` runs the same collection and
+checksum path without a tag, release or attestation.
+
+`publish-desktop` signs `SHA256SUMS` with Sigstore keyless signing
+(`cosign sign-blob --bundle SHA256SUMS.sigstore.json`, `id-token: write`,
+`sigstore/cosign-installer` pinned by full commit SHA) and verifies the result in
+the same job (`cosign verify-blob` with the certificate identity of this workflow
+and the GitHub OIDC issuer). A missing cosign fails the job. The provenance
+attestation then covers every published file, the bundle included.
+
+A user checks a download with these commands:
+
+```sh
+sha256sum --check SHA256SUMS
+cosign verify-blob --bundle SHA256SUMS.sigstore.json \
+  --certificate-identity https://github.com/ThomasCrouzet/deckmark/.github/workflows/desktop.yml@refs/heads/main \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  SHA256SUMS
+gh attestation verify DeckMark_<version>_macOS_Apple-Silicon.dmg --repo ThomasCrouzet/deckmark
+```
+
+The same three commands check the deb and the AppImage.
+
+### Version 3.0.0
+
+`.release-please-config.json` holds `"release-as": "3.0.0"` in the package entry
+to force the stable 3.0.0 release. Remove that line right after the 3.0.0 release
+merges: while it stays, release-please proposes no later version. The option is
+deprecated upstream in favour of a `Release-As:` commit trailer, so do not add it
+again.
 
 ### macOS signing, notarization and the Homebrew tap
 
@@ -748,9 +782,9 @@ key material:
 - An `if: always()` step deletes the keychain, restores the keychain search list
   and removes the certificate and the key.
 
-`verify-packaging` and `publish-desktop-beta` need `sign-macos` and its
-`success` result. Publication computes `SHA256SUMS` and the provenance
-attestation after signing, so both cover the signed disk image.
+`verify-packaging` and `publish-desktop` need `sign-macos` and its `success`
+result. Publication computes `SHA256SUMS` and the provenance attestation after
+signing, so both cover the signed disk image.
 
 `update-homebrew-tap` runs only after a successful publication. It downloads
 the published disk image and `SHA256SUMS` with the run token, checks the SHA-256
@@ -770,8 +804,9 @@ that job does not run for a pull request.
 
 The callable CLI workflow emits three exact-source build archives only when the
 release caller requests them. `cli-verify` checks the run, source, version and
-target set. They remain run artifacts, not Desktop release assets. The Desktop
-channel contains four installers and `SHA256SUMS`. See
+target set. They remain run artifacts, not release assets: attaching them to the
+release needs a separate release-asset decision. The release carries four
+installers, `SHA256SUMS` and `SHA256SUMS.sigstore.json`. See
 [CLI-MCP-INSTALLATION.md](CLI-MCP-INSTALLATION.md#distribution-contract).
 
 If an older release asset has no REST digest, publication refuses to replace it.

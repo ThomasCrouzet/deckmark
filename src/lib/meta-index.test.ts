@@ -165,9 +165,16 @@ describe('Deferred metadata snapshots', () => {
 			makeFile({ id: 's', name: 'Source.md', content: '---\ntags: [old]\n---\n[[Target]]' })
 		];
 		let published = 0;
+		// The deferred job publishes in its own task. Wait for that task instead of
+		// polling with a budget that a loaded host can exceed.
+		let notify: () => void = () => {};
+		const publication = new Promise<void>((resolve) => (notify = resolve));
 		const index = new MetaIndex(
 			() => files,
-			() => published++,
+			() => {
+				published += 1;
+				notify();
+			},
 			WikiLinkIndex
 		);
 		expect(index.allTags).toEqual(['old']);
@@ -179,7 +186,8 @@ describe('Deferred metadata snapshots', () => {
 		expect(index.getTags('s')).toEqual(['old']);
 		expect(index.allTags).toEqual(['old']);
 		expect(index.backlinks('t').map((file) => file.id)).toEqual(['s']);
-		await vi.waitFor(() => expect(index.getTags('s')).toEqual(['latest']));
+		await publication;
+		expect(index.getTags('s')).toEqual(['latest']);
 		expect(index.allTags).toEqual(['latest']);
 		expect(index.backlinks('t')).toEqual([]);
 		expect(published).toBe(1);

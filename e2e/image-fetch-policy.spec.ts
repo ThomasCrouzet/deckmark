@@ -203,11 +203,21 @@ test('local images settle fetch policies before the first src load', async ({ pa
 			const image = element as HTMLImageElement;
 			return {
 				crossOrigin: image.crossOrigin,
+				crossOriginAttribute: image.getAttribute('crossorigin'),
 				referrerPolicy: image.referrerPolicy,
+				referrerPolicyAttribute: image.getAttribute('referrerpolicy'),
 				hasLoad: image.complete && image.naturalWidth > 0
 			};
 		})
 	);
+	expect(
+		properties.every((image) => image.crossOriginAttribute === 'anonymous'),
+		'every image element must carry crossorigin="anonymous"'
+	).toBe(true);
+	expect(
+		properties.every((image) => image.referrerPolicyAttribute === 'no-referrer'),
+		'every image element must carry referrerpolicy="no-referrer"'
+	).toBe(true);
 	expect(properties.every((image) => image.crossOrigin === 'anonymous')).toBe(true);
 	expect(properties.every((image) => image.referrerPolicy === 'no-referrer')).toBe(true);
 	expect(properties.every((image) => image.hasLoad)).toBe(true);

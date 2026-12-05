@@ -261,12 +261,19 @@
 </script>
 
 {#if filesStore.active || filesStore.saveErrorIds.length > 0}
+	<!-- One line always. A wrapped second line moves every view above the bar, so the
+	     notes and canvas shift under the user's pointer when the save label changes
+	     length, for example in French. Long text truncates and keeps its full value
+	     in the accessible name and in the title. -->
 	<footer
 		id="app-statusbar"
-		class="flex min-h-6 flex-shrink-0 flex-wrap items-center justify-between gap-3 border-t border-border
-		       bg-bg px-3 font-mono text-[11px] text-fg-muted"
+		class="flex min-h-6 flex-shrink-0 flex-nowrap items-center justify-between gap-3 overflow-hidden
+		       border-t border-border bg-bg px-3 font-mono text-[11px] text-fg-muted"
 	>
-		{#if kind === 'note'}<div class="flex items-center gap-3" data-testid="document-stats">
+		{#if kind === 'note'}<div
+				class="flex min-w-0 flex-nowrap items-center gap-3 overflow-hidden"
+				data-testid="document-stats"
+			>
 				{#if selectionStats}
 					<span class="text-accent" data-testid="selection-stats">{t('statusBar.selection')}</span>
 					<span>{t('statusBar.words', { n: selectionStats.words })}</span>
@@ -293,10 +300,11 @@
 		<!-- §B3.2 - Ephemeral "saving" state during the debounce + IDB write.
 		     Without this, the "saved Xs ago" label only moves every 10 s
 		     (setInterval), with no feedback that typing has been saved. -->
-		<div class="flex flex-wrap items-center gap-2">
+		<div class="flex min-w-0 flex-nowrap items-center gap-2 overflow-hidden">
 			{#if backupDue && onOpenSettings && filesStore.library.some((file) => file.contentDeferred || file.content.trim())}
 				<button
-					class="text-accent underline"
+					class="shrink-0 truncate text-accent underline"
+					title={t('statusBar.backupDue')}
 					onclick={() => {
 						backupDue = false;
 						onOpenSettings?.();
@@ -305,7 +313,7 @@
 					{t('statusBar.backupDue')}
 				</button>
 				<button
-					class="px-1 text-fg-muted"
+					class="shrink-0 px-1 text-fg-muted"
 					onclick={dismissReminder}
 					aria-label={t('statusBar.dismissReminder')}
 				>
@@ -313,20 +321,32 @@
 				</button>
 			{/if}
 			{#if filesStore.active?.linkedToDisk}<span
-					class="hidden lg:inline text-fg-muted"
+					class="hidden min-w-0 truncate text-fg-muted lg:inline"
 					title={t('statusBar.diskManual')}
 				>
 					{t('statusBar.diskManual')}
 				</span>{/if}
 			{#if filesStore.saveErrorIds.length > 0}
-				<span role="status" class="text-danger">{t('statusBar.saveFailed')}</span>
-				<button class="ml-2 underline text-danger" onclick={() => void retrySave()}>
+				<span role="status" class="min-w-0 truncate text-danger" title={t('statusBar.saveFailed')}>
+					{t('statusBar.saveFailed')}
+				</span>
+				<button class="ml-2 shrink-0 underline text-danger" onclick={() => void retrySave()}>
 					{t('statusBar.retrySave')}
 				</button>
 			{:else if filesStore.hasPendingSave}
-				<span class="text-accent" aria-live="off">{t('statusBar.saving')}</span>
+				<span class="min-w-0 truncate text-accent" aria-live="off" title={t('statusBar.saving')}>
+					{t('statusBar.saving')}
+				</span>
 			{:else}
-				<span data-testid="save-state">{t('statusBar.local', { state: saveLabel() })}</span>
+				<span
+					class="min-w-0 truncate"
+					data-testid="save-state"
+					title={t('statusBar.local', { state: saveLabel() })}
+				>
+					{t('statusBar.local', {
+						state: saveLabel()
+					})}
+				</span>
 			{/if}
 		</div>
 	</footer>

@@ -15,7 +15,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: Source release tag used for the Desktop Beta
+        description: Source release tag that receives the desktop installers
         required: false
         default: ''
         type: string
@@ -1180,25 +1180,30 @@ jobs:
       - name: Verify checksums from the release directory
         working-directory: release-assets
         run: sha256sum --check SHA256SUMS
-      - name: Render the Beta download table without publishing
+      - name: Render the download table without publishing
         env:
           RELEASE_TAG: ${{ steps.tag.outputs.tag }}
           SOURCE_SHA: ${{ needs.plan-release.outputs.sha }}
           GH_REPO: ${{ github.repository }}
+          IDENTITY: https://github.com/${{ github.workflow_ref }}
         run: |
           node scripts/desktop-release-orchestration.mjs notes \
             --tag "$RELEASE_TAG" --sha "$SOURCE_SHA" --repository "$GH_REPO" \
-            --sums release-assets/SHA256SUMS --output desktop-beta-notes.md
+            --identity "$IDENTITY" --sums release-assets/SHA256SUMS \
+            --output desktop-notes.md
           cat release-assets/SHA256SUMS
-          cat desktop-beta-notes.md
+          cat desktop-notes.md
 
-  publish-desktop-beta:
-    # Publication needs a successful plan, a successful build and a successful
-    # signing job. The macOS installer in the artifacts is the signed DMG.
+  publish-desktop:
+    # Publication adds the four installers, SHA256SUMS and its Sigstore bundle
+    # to the source release that release-please created for this exact commit.
+    # It needs a successful plan, a successful build and a successful signing
+    # job. The macOS installer in the artifacts is the signed DMG.
+    name: publish-desktop
     needs: [plan-release, build-desktop, sign-macos]
     if: ${{ !cancelled() && needs.plan-release.result == 'success' && needs.plan-release.outputs.publish == 'true' && needs.build-desktop.result == 'success' && needs.sign-macos.result == 'success' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     permissions:
       contents: write
       id-token: write
@@ -1223,64 +1228,111 @@ jobs:
       - name: Verify checksums from the release directory
         working-directory: release-assets
         run: sha256sum --check SHA256SUMS
-      - name: Attest release artifacts
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          # The version that the action itself bootstraps and verifies by
+          # digest. A floating tag is not accepted.
+          cosign-release: 'v3.1.5'
+      - name: Sign the checksum file without a key
+        # Keyless signing uses the GitHub OIDC token of this job. The signature
+        # covers SHA256SUMS, so one verification binds every installer.
+        run: |
+          set -euo pipefail
+          command -v cosign > /dev/null || { echo 'cosign is not available.' >&2; exit 1; }
+          cd release-assets
+          cosign sign-blob --yes --bundle SHA256SUMS.sigstore.json SHA256SUMS
+          test -s SHA256SUMS.sigstore.json
+      - name: Verify the signature of the checksum file
+        # Fail closed. The certificate identity is the exact workflow that
+        # signed this file, and the issuer is the GitHub OIDC issuer.
+        env:
+          IDENTITY: https://github.com/${{ github.workflow_ref }}
+        run: |
+          set -euo pipefail
+          command -v cosign > /dev/null || { echo 'cosign is not available.' >&2; exit 1; }
+          cd release-assets
+          cosign verify-blob \
+            --bundle SHA256SUMS.sigstore.json \
+            --certificate-identity "$IDENTITY" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            SHA256SUMS
+      - name: Attest the release assets
+        # The attestation covers the installers, SHA256SUMS and the bundle.
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: release-assets/*
-      - name: Render the Desktop Beta notes
+      - name: Render the release notes
         env:
           SOURCE_TAG: ${{ needs.plan-release.outputs.tag }}
           SOURCE_SHA: ${{ needs.plan-release.outputs.sha }}
           GH_REPO: ${{ github.repository }}
+          IDENTITY: https://github.com/${{ github.workflow_ref }}
         run: |
           node scripts/desktop-release-orchestration.mjs notes \
             --tag "$SOURCE_TAG" --sha "$SOURCE_SHA" --repository "$GH_REPO" \
-            --sums release-assets/SHA256SUMS --output desktop-beta-notes.md
-      - name: Publish distinct Desktop Beta release
+            --identity "$IDENTITY" --sums release-assets/SHA256SUMS \
+            --output release-notes.md
+      - name: Plan the upload to the source release
+        # The source release must identify the validated commit, must not be a
+        # draft and must not be a prerelease. It must also be the latest
+        # release, so a user who opens the release page finds the installers.
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           SOURCE_TAG: ${{ needs.plan-release.outputs.tag }}
-          DESKTOP_TAG: desktop-${{ needs.plan-release.outputs.tag }}
           SOURCE_SHA: ${{ needs.plan-release.outputs.sha }}
         run: |
+          set -euo pipefail
           tag_sha=$(gh api "repos/$GH_REPO/commits/$SOURCE_TAG" --jq '.sha')
           gh api "repos/$GH_REPO/git/ref/tags/$SOURCE_TAG" >/dev/null
-          gh api "repos/$GH_REPO/releases/tags/$SOURCE_TAG" > source-release.json
+          gh api "repos/$GH_REPO/releases/tags/$SOURCE_TAG" \
+            --jq '{tagName: .tag_name, draft: .draft, prerelease: .prerelease, id: .id, assets: .assets}' \
+            > source-release.json
+          # The tag identity is the release target. A branch target would move
+          # with a later merge and block a recovery run of an older release.
           node scripts/desktop-release-orchestration.mjs verify-source \
             --release source-release.json --tag "$SOURCE_TAG" --sha "$SOURCE_SHA" --tag-sha "$tag_sha"
-          if gh release view "$DESKTOP_TAG" >/dev/null 2>&1; then
-            # The CLI asset projection omits digests. REST keeps the hashes
-            # required to refuse replacement of previously published bytes.
-            gh api "repos/$GH_REPO/releases/tags/$DESKTOP_TAG" \
-              --jq '{tagName: .tag_name, assets: .assets, isPrerelease: .prerelease, targetCommitish: .target_commitish}' \
-              > existing-release.json
-            test "$(jq -r '.isPrerelease' existing-release.json)" = 'true'
-            release_target=$(jq -r '.targetCommitish' existing-release.json)
-            release_target_sha=$(gh api "repos/$GH_REPO/commits/$release_target" --jq '.sha')
-            test "$release_target_sha" = "$SOURCE_SHA"
-            node scripts/desktop-release-orchestration.mjs plan-upload \
-              --release existing-release.json --sums release-assets/SHA256SUMS \
-              --tag "$DESKTOP_TAG" --output upload.txt
-          else
-            gh release create "$DESKTOP_TAG" \
-              --target "$SOURCE_SHA" \
-              --title "DeckMark editor Desktop Beta $SOURCE_TAG" \
-              --notes-file desktop-beta-notes.md \
-              --prerelease
-            node scripts/desktop-release-orchestration.mjs plan-upload \
-              --sums release-assets/SHA256SUMS --tag "$DESKTOP_TAG" --output upload.txt
-          fi
-          desktop_tag_sha=$(gh api "repos/$GH_REPO/commits/$DESKTOP_TAG" --jq '.sha')
-          test "$desktop_tag_sha" = "$SOURCE_SHA"
+          latest=$(gh api "repos/$GH_REPO/releases/latest" --jq '.tag_name')
+          test "$latest" = "$SOURCE_TAG" || { echo "The release $SOURCE_TAG is not the latest release ($latest)." >&2; exit 1; }
+          node scripts/desktop-release-orchestration.mjs plan-upload \
+            --release source-release.json --sums release-assets/SHA256SUMS \
+            --signature release-assets/SHA256SUMS.sigstore.json \
+            --tag "$SOURCE_TAG" --output upload.txt
+      - name: Upload the assets to the source release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SOURCE_TAG: ${{ needs.plan-release.outputs.tag }}
+        run: |
+          set -euo pipefail
           while IFS= read -r name; do
             case "$name" in
               '') continue ;;
               *.msi|*.rpm) echo "Refusing a removed installer format: $name" >&2; exit 1 ;;
             esac
-            gh release upload "$DESKTOP_TAG" "release-assets/$name"
+            gh release upload "$SOURCE_TAG" "release-assets/$name"
           done < upload.txt
+      - name: Record the download table in the release body
+        # The section carries a marker, so a second run of this job changes
+        # nothing. The release-please changelog section stays the first part.
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SOURCE_TAG: ${{ needs.plan-release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          body=$(gh api "repos/$GH_REPO/releases/tags/$SOURCE_TAG" --jq '.body // ""')
+          if grep -qF '<!-- deckmark-desktop-installers -->' <<< "$body"; then
+            echo 'The release body already holds the download table. The job keeps it.'
+            exit 0
+          fi
+          { printf '%s\n\n' "$body"; cat release-notes.md; } > release-body.md
+          version="${SOURCE_TAG#v}"
+          gh release edit "$SOURCE_TAG" --title "DeckMark $version" --notes-file release-body.md
 
   update-homebrew-tap:
     # The cask in ThomasCrouzet/homebrew-tap is updated from the published
@@ -1289,8 +1341,8 @@ jobs:
     # it. The key and the pinned host key live in RUNNER_TEMP, and the cleanup
     # step removes both.
     name: update-homebrew-tap
-    needs: [plan-release, publish-desktop-beta]
-    if: ${{ !cancelled() && needs.plan-release.result == 'success' && needs.plan-release.outputs.publish == 'true' && needs.publish-desktop-beta.result == 'success' }}
+    needs: [plan-release, publish-desktop]
+    if: ${{ !cancelled() && needs.plan-release.result == 'success' && needs.plan-release.outputs.publish == 'true' && needs.publish-desktop.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment: release
@@ -1312,7 +1364,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p downloaded
-          gh release download "desktop-$SOURCE_TAG" \
+          gh release download "$SOURCE_TAG" \
             --pattern 'SHA256SUMS' \
             --pattern '*_macOS_Apple-Silicon.dmg' \
             --dir downloaded

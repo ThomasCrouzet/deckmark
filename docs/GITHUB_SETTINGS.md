@@ -86,5 +86,6 @@ title and the message is the pull request body. release-please reads the
 ## Release and deployment verification
 
 - Confirm every merged `main` SHA has a successful Pages deployment before announcing it.
-- Keep Desktop artifacts in the distinct `desktop-v*` prerelease, not the stable source release.
+- Keep the desktop installers on the stable `v*` release, which stays non-prerelease and Latest.
+- Remove the `desktop-v*` tag policy from the `release` environment: the installers no longer use a separate tag.
 - Require environment protection for `github-pages` if an approver is available.

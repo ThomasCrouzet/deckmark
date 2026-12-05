@@ -172,6 +172,15 @@ function sameShape(a: MarkdownNode, b: MarkdownNode): boolean {
 	return true;
 }
 
+/**
+ * True for a table cell that holds no content. A repaired row gains such cells
+ * and the serializer writes them as padding, so they own no source bytes.
+ */
+function emptyCell(node: MarkdownNode): boolean {
+	if (node.type !== 'tableCell' && node.type !== 'tableHeader') return false;
+	return (node.children ?? []).length === 0;
+}
+
 /** Inline content of a table cell without its delimiter pipes and padding. */
 function cellContent(raw: string): string {
 	const left = raw.indexOf('|');
@@ -857,6 +866,31 @@ export class SourceFidelity {
 			}
 			const leftChildren = left.children ?? [];
 			const rightChildren = right.children ?? [];
+			// A short table row holds a source line that the parser reads as one
+			// cell, such as a prose line directly after a table. The first table
+			// transaction repairs the row and adds the missing cells as empty
+			// cells. Those cells hold no source bytes, so the route accepts this
+			// direction. A row that loses cells, or that gains a cell with
+			// content, keeps the whole-document route.
+			if (
+				left.type === 'tableRow' &&
+				leftChildren.length < rightChildren.length &&
+				rightChildren.slice(leftChildren.length).every((child) => emptyCell(child))
+			) {
+				if (properties(left) !== properties(right)) {
+					invalid = true;
+					return;
+				}
+				leftChildren.forEach((child, index) =>
+					visit(
+						child,
+						rightChildren[index]!,
+						[...path, index],
+						[...ancestors, { node: left, path }]
+					)
+				);
+				return;
+			}
 			if (leftChildren.length === 0 || rightChildren.length === 0) {
 				if (leftChildren.length !== rightChildren.length) {
 					invalid = true;
@@ -1617,11 +1651,21 @@ export class SourceFidelity {
 					this.patchNode(originals[index]!, before[index]!, after[index]!, markdown, patches);
 				}
 			} else {
-				const from = oldCount
-					? start(originals[prefix]!)
-					: prefix < originals.length
-						? start(originals[prefix]!)
-						: this.source.length;
+				// A changed top-level span owns the separator before it. New blocks
+				// at the end go after the last block, not after the trailing gap, so
+				// the file keeps its own final newline. A removed run takes the
+				// separator of its first block with it, so no blank line stays.
+				const removedRun = oldCount > 0 && !newCount;
+				const from =
+					removedRun && prefix > 0
+						? end(originals[prefix - 1]!)
+						: oldCount
+							? start(originals[prefix]!)
+							: prefix < originals.length
+								? start(originals[prefix]!)
+								: originals.length > 0
+									? end(originals[originals.length - 1]!)
+									: this.source.length;
 				const to = oldCount ? end(originals[prefix + oldCount - 1]!) : from;
 				let value = newCount
 					? markdown.slice(start(after[prefix]!), end(after[prefix + newCount - 1]!))

@@ -6,8 +6,28 @@ import { SourceFidelity } from './source-fidelity';
 import { noteContent } from '../../scripts/benchmark-fixtures/corpus.mjs';
 
 const processor = remark();
-const parse = (value: string) => processor.parse(value);
-const normalize = (value: string) => String(processor.processSync(value));
+// One parse of a large note costs as much as the work under test. The routes
+// below parse the same document text more than once, so keep the tree per text
+// and hand each caller its own copy.
+const trees = new Map<string, ReturnType<typeof processor.parse>>();
+const parse = (value: string): ReturnType<typeof processor.parse> => {
+	let tree = trees.get(value);
+	if (tree === undefined) {
+		tree = processor.parse(value);
+		trees.set(value, tree);
+	}
+	return structuredClone(tree);
+};
+// Serializing one document costs a parse and a stringify, so keep its form.
+const serialized = new Map<string, string>();
+const normalize = (value: string): string => {
+	let result = serialized.get(value);
+	if (result === undefined) {
+		result = String(processor.processSync(value));
+		serialized.set(value, result);
+	}
+	return result;
+};
 let paths: string[] = [];
 const observe = (event: Event) => paths.push((event as CustomEvent<string>).detail);
 
@@ -74,6 +94,36 @@ describe('source span preservation', () => {
 		expect(fidelity.restore('# Heading\n\nFirst. Second.\n\n*Keep*.\n')).toBe(
 			'Heading\n=======\n\nFirst. Second.\n\n_Keep_.\n'
 		);
+	});
+
+	it('appends new blocks at the last block end, before the file newline', () => {
+		// A publication without an edit hint keeps the whole-document route. The
+		// appended block owns the separator only, so the file keeps its own
+		// newline and the previous block does not gain a blank line.
+		const fidelity = editor('First.\n\nThe last paragraph stays.\n');
+		expect(
+			fidelity.restore(
+				'First.\n\nThe last paragraph stays.\n\nAdded alpha.\n\nAdded bravo.\n\nAdded charlie.\n'
+			)
+		).toBe(
+			'First.\n\nThe last paragraph stays.\n\nAdded alpha.\n\nAdded bravo.\n\nAdded charlie.\n'
+		);
+	});
+
+	it('removes appended blocks and keeps the file newline', () => {
+		// Undo of an append runs the whole-document route again. The removed run
+		// takes its own separator with it, so no blank line and no second final
+		// newline stay behind.
+		const source = 'First.\n\nThe last paragraph stays.\n';
+		const fidelity = editor(source);
+		expect(
+			fidelity.restore(
+				'First.\n\nThe last paragraph stays.\n\nAdded alpha.\n\nAdded bravo.\n\nAdded charlie.\n'
+			)
+		).toBe(
+			'First.\n\nThe last paragraph stays.\n\nAdded alpha.\n\nAdded bravo.\n\nAdded charlie.\n'
+		);
+		expect(fidelity.restore(source)).toBe(source);
 	});
 
 	it('adds delimiters for a new mark', () => {
@@ -356,7 +406,11 @@ describe('bounded paragraph reconciliation', () => {
 	});
 
 	it('keeps the whole-document route above the bounded block parse', () => {
-		const source = `Before.\n\n${'long word '.repeat(40_000)}\n\nAfter.\n`;
+		// The changed paragraph sits just above the 256 KiB block limit that the
+		// scoped route accepts (BOUNDED_BLOCK_CHARS in source-fidelity.ts).
+		const paragraph = 'long word '.repeat(26_300);
+		expect(paragraph.length).toBeGreaterThan(256 * 1024);
+		const source = `Before.\n\n${paragraph}\n\nAfter.\n`;
 		const { fidelity, baseline, parsed } = observed(source);
 		const next = baseline.replace('long word', 'long term');
 		expect(fidelity.restore(next, false)).toBe(source.replace('long word', 'long term'));
@@ -464,10 +518,61 @@ describe('bounded paragraph reconciliation', () => {
 		).toBeLessThan(64 * 1024);
 	});
 
+	it('keeps a prose line after a padded table when the editor widens its row', () => {
+		// A prose line directly after a padded table, with no blank separator,
+		// is a one-cell table row for the GFM parser. The source keeps that
+		// line as plain text, and the serializer now keeps the short row, so
+		// the mount form matches the source. The first table transaction adds
+		// the four missing empty cells, as prosemirror-tables repairs a short
+		// row. The route must not turn the prose line into padded cells.
+		const gfm = remark().use(remarkGfm);
+		const gfmParse = (value: string) => gfm.parse(value);
+		const gfmNormalize = (value: string) => String(gfm.processSync(value));
+		const header = ['Key', 'Owner', 'Recorded value', 'Note', 'State'];
+		const cell = (row: string[]) => `| ${row.join(' | ')} |`;
+		const rows = [
+			cell(header),
+			cell(header.map((name) => '-'.repeat(name.length))),
+			cell(['1', 'team 1', '1.4', 'stable cell target words', 'open']),
+			cell(['2', 'team 2', '2.4', 'row 2 detail 14', 'done'])
+		];
+		const prose = 'Values in the table above come from the same review pass.';
+		const source = ['Wide table', '', ...rows, prose, '', 'Tail paragraph.', ''].join('\n');
+		const baseline = gfmNormalize(source);
+		expect(baseline, 'the mount form keeps the short row').toContain(`${prose} |`);
+		const widened = [
+			`| ${prose.padEnd(prose.length)} |        |                |                            |       |`
+		].join('');
+		const nextTable = baseline
+			.replace(`| ${prose} |`, widened)
+			.replace('stable cell target words', 'stable cell target wordsA');
+		expect(nextTable, 'the repaired row holds five cells').not.toBe(baseline);
+		const fidelity = new SourceFidelity(source, baseline, gfmParse, gfmNormalize);
+		const tree = gfmParse(baseline);
+		const block = (tree.children ?? []).find((node) => node.type === 'table')!;
+		const from = block.position!.start.offset!;
+		const to = block.position!.end.offset!;
+		const delta = nextTable.length - baseline.length;
+		expect(
+			fidelity.restore(nextTable, true, {
+				previousFrom: from,
+				previousTo: to,
+				nextFrom: from,
+				nextTo: to + delta
+			}),
+			'the prose line must keep its source bytes'
+		).toBe(source.replace('stable cell target words', 'stable cell target wordsA'));
+		expect(paths.at(-1), 'a changed table cell must stay local').toBe('fastPath');
+	});
+
 	it('names the changed block when a distant container rejects the change', () => {
-		const filler = `${'Filler prose keeps a stable sentence. '.repeat(1_000)}\n\n`;
+		// The changed paragraph sits just above the 256 KiB block limit, so the
+		// scoped route refuses it. The table stays distant and unchanged.
+		const filler = `${'Filler prose keeps a stable sentence. '.repeat(20)}\n\n`;
 		const table = ['| key | value |', '| --- | --- |', '| row 1 | stable cell |', ''].join('\n');
-		const source = `${filler}${table}\n\n${'Long block words keep a stable sentence. '.repeat(9_000)}\n`;
+		const paragraph = 'Long block words keep a stable sentence. '.repeat(6_600);
+		expect(paragraph.length).toBeGreaterThan(256 * 1024);
+		const source = `${filler}${table}\n\n${paragraph}\n`;
 		const { fidelity, baseline } = observed(source);
 		const at = baseline.indexOf('Long block words');
 		const next = baseline.slice(0, at) + 'X' + baseline.slice(at);
@@ -504,7 +609,9 @@ describe('bounded paragraph reconciliation', () => {
 		'keeps one list item or table cell edit bounded to the changed container',
 		{ timeout: 20_000 },
 		() => {
-			const filler = `${'Filler prose keeps a stable sentence. '.repeat(6_000)}\n\n`;
+			// The filler keeps the note above the 64 KiB bounded parse, so a whole
+			// note parse would show in the recorded parse sizes.
+			const filler = `${'Filler prose keeps a stable sentence. '.repeat(2_000)}\n\n`;
 			const list = Array.from(
 				{ length: 1_000 },
 				(_, index) => `- List item ${index} keeps stable container words.`

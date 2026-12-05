@@ -333,7 +333,7 @@ test('the Desktop workflow skips validation only on a proven tree and still rele
 	assert.match(gateJob, /PROOF_RUN: \$\{\{ needs\.changes\.outputs\.proof_run \}\}/);
 	// The release chain reads the gate result, not the reuse flag, so a
 	// proven release merge still builds the installers.
-	for (const job of ['release-please', 'plan-release', 'build-desktop', 'publish-desktop-beta']) {
+	for (const job of ['release-please', 'plan-release', 'build-desktop', 'publish-desktop']) {
 		assert.doesNotMatch(jobBlock(DESKTOP_WORKFLOW, job), /outputs\.reuse/, job);
 	}
 });
@@ -638,7 +638,7 @@ const RELEASE_JOBS = [
 	'build-desktop',
 	'sign-macos',
 	'verify-packaging',
-	'publish-desktop-beta',
+	'publish-desktop',
 	'update-homebrew-tap',
 	'cli-package',
 	'cli-verify'
@@ -686,9 +686,10 @@ function releaseState({ plan = {}, results = {} } = {}) {
 		if (value === undefined) delete outputs['plan-release'][key];
 	}
 	const jobResults = Object.fromEntries(
-		['plan-release', 'build-desktop', 'sign-macos', 'publish-desktop-beta', 'cli-package'].map(
-			(job) => [job, 'success']
-		)
+		['plan-release', 'build-desktop', 'sign-macos', 'publish-desktop', 'cli-package'].map((job) => [
+			job,
+			'success'
+		])
 	);
 	for (const [job, value] of Object.entries(results)) {
 		if (value === undefined) delete jobResults[job];
@@ -735,7 +736,7 @@ test('a failed or missing build stops verification and publication', () => {
 		const state = releaseState({ results: { 'build-desktop': value } });
 		state.outputs['plan-release'].packaging = 'true';
 		assert.equal(releaseJobRuns('verify-packaging', state), false, `build ${value}`);
-		assert.equal(releaseJobRuns('publish-desktop-beta', state), false, `build ${value}`);
+		assert.equal(releaseJobRuns('publish-desktop', state), false, `build ${value}`);
 	}
 });
 
@@ -751,7 +752,7 @@ test('a failed, missing or skipped signing job stops verification and publicatio
 		const state = releaseState({ results: { 'sign-macos': value } });
 		state.outputs['plan-release'].packaging = 'true';
 		assert.equal(releaseJobRuns('verify-packaging', state), false, `sign ${value}`);
-		assert.equal(releaseJobRuns('publish-desktop-beta', state), false, `sign ${value}`);
+		assert.equal(releaseJobRuns('publish-desktop', state), false, `sign ${value}`);
 	}
 });
 
@@ -761,7 +762,7 @@ test('the tap update runs only after a successful publication', () => {
 		assert.equal(
 			releaseJobRuns(
 				'update-homebrew-tap',
-				releaseState({ results: { 'publish-desktop-beta': value } })
+				releaseState({ results: { 'publish-desktop': value } })
 			),
 			false,
 			`publish ${value}`
@@ -780,7 +781,7 @@ test('a valid packaging run builds and verifies without publishing', () => {
 	const state = releaseState({ plan: { publish: 'false', packaging: 'true' } });
 	assert.equal(releaseJobRuns('build-desktop', state), true);
 	assert.equal(releaseJobRuns('verify-packaging', state), true);
-	assert.equal(releaseJobRuns('publish-desktop-beta', state), false);
+	assert.equal(releaseJobRuns('publish-desktop', state), false);
 	assert.equal(releaseJobRuns('cli-package', state), false);
 	assert.equal(releaseJobRuns('cli-verify', state), false);
 });
@@ -789,7 +790,7 @@ test('a valid publish runs the build, publication and CLI chain', () => {
 	const state = releaseState();
 	assert.equal(releaseJobRuns('build-desktop', state), true);
 	assert.equal(releaseJobRuns('verify-packaging', state), false);
-	assert.equal(releaseJobRuns('publish-desktop-beta', state), true);
+	assert.equal(releaseJobRuns('publish-desktop', state), true);
 	assert.equal(releaseJobRuns('cli-package', state), true);
 	assert.equal(releaseJobRuns('cli-verify', state), true);
 });
@@ -808,7 +809,7 @@ test('the Desktop workflow owns validation, release creation and publication', (
 		'build-desktop',
 		'sign-macos',
 		'verify-packaging',
-		'publish-desktop-beta',
+		'publish-desktop',
 		'update-homebrew-tap',
 		'cli-package',
 		'cli-verify'
@@ -872,7 +873,8 @@ test('the Desktop workflow owns validation, release creation and publication', (
 	assert.match(verify, /needs: \[plan-release, build-desktop, sign-macos\]/);
 	assert.match(verify, /needs\.plan-release\.outputs\.packaging == 'true'/);
 
-	const publish = jobBlock(DESKTOP_WORKFLOW, 'publish-desktop-beta');
+	const publish = jobBlock(DESKTOP_WORKFLOW, 'publish-desktop');
+	assert.match(publish, /^ {4}name: publish-desktop$/m);
 	assert.match(publish, /needs: \[plan-release, build-desktop, sign-macos\]/);
 	assert.match(publish, /needs\.plan-release\.outputs\.publish == 'true'/);
 	assert.match(publish, /SOURCE_TAG: \$\{\{ needs\.plan-release\.outputs\.tag \}\}/);
@@ -880,6 +882,30 @@ test('the Desktop workflow owns validation, release creation and publication', (
 	// Immutable old assets stay refused.
 	assert.match(publish, /plan-upload/);
 	assert.match(publish, /\*\.msi\|\*\.rpm/);
+	// One release per version: the installers join the source release and the
+	// workflow creates no second release and no prerelease.
+	assert.doesNotMatch(publish, /gh release create/);
+	assert.doesNotMatch(publish, /--prerelease/);
+	assert.doesNotMatch(publish, /desktop-\$/, 'no desktop tag is derived');
+	assert.match(publish, /verify-source/);
+	assert.match(publish, /releases\/latest/);
+	// The checksum file carries a keyless Sigstore signature, published beside
+	// it and verified in this same job before any upload.
+	assert.match(publish, /id-token: write/);
+	assert.match(publish, /uses: sigstore\/cosign-installer@[0-9a-f]{40}/);
+	assert.match(publish, /cosign-release: 'v[0-9.]+'/);
+	assert.match(publish, /cosign sign-blob --yes --bundle SHA256SUMS\.sigstore\.json SHA256SUMS/);
+	assert.match(publish, /cosign verify-blob/);
+	assert.match(
+		publish,
+		/--certificate-oidc-issuer https:\/\/token\.actions\.githubusercontent\.com/
+	);
+	assert.match(publish, /--signature release-assets\/SHA256SUMS\.sigstore\.json/);
+	// The signature comes first, then the provenance attestation covers every
+	// published file, the bundle included.
+	const signStep = publish.indexOf('Sign the checksum file');
+	const attestStep = publish.indexOf('subject-path: release-assets/*');
+	assert.ok(signStep !== -1 && attestStep !== -1 && signStep < attestStep);
 
 	const cli = jobBlock(DESKTOP_WORKFLOW, 'cli-package');
 	assert.match(cli, /uses: \.\/\.github\/workflows\/cli-package\.yml/);
@@ -965,10 +991,13 @@ test('the release caller explicitly requests CLI archives', () => {
 });
 
 test('publication reads asset digests from REST and cannot overwrite existing bytes', () => {
-	const publish = jobBlock(DESKTOP_WORKFLOW, 'publish-desktop-beta');
+	const publish = jobBlock(DESKTOP_WORKFLOW, 'publish-desktop');
 	assert.doesNotMatch(publish, /--clobber/);
-	assert.match(publish, /gh api "repos\/\$GH_REPO\/releases\/tags\/\$DESKTOP_TAG"/);
+	assert.match(publish, /gh api "repos\/\$GH_REPO\/releases\/tags\/\$SOURCE_TAG"/);
 	assert.match(publish, /assets: \.assets/);
+	// Uploads address the source release that release-please created.
+	assert.match(publish, /gh release upload "\$SOURCE_TAG"/);
+	assert.doesNotMatch(publish, /gh release upload "\$DESKTOP_TAG"/);
 });
 
 test('the standalone release workflow keeps only manual release management', () => {

@@ -1,6 +1,6 @@
 # Security policy
 
-DeckMark is a local-first static PWA with an optional Tauri Desktop Beta shell.
+DeckMark is a local-first static PWA with an optional Tauri Desktop shell.
 It requires no application backend, account, or cloud storage. It sends no
 telemetry or crash reports. Browser drafts live in IndexedDB. Optional AI sends
 user-selected context to a configured provider after an explicit action.
@@ -78,7 +78,7 @@ is outside DeckMark's network boundary.
 
 ## Desktop threat model
 
-The Desktop Beta treats the WebView as potentially compromised. JavaScript cannot grant itself an arbitrary path. A native file picker or an operating-system file-open event canonicalizes an allowed path and creates an opaque, random, session-only capability token in Rust. Read, stat, write, and rename commands accept that token rather than a path. Rust keeps approved Markdown paths in a local access registry and issues new tokens after restart. Browser records cannot add entries to this registry. Removing a disk link also removes its native access. Exports do not restore access to non-Markdown targets.
+DeckMark Desktop treats the WebView as potentially compromised. JavaScript cannot grant itself an arbitrary path. A native file picker or an operating-system file-open event canonicalizes an allowed path and creates an opaque, random, session-only capability token in Rust. Read, stat, write, and rename commands accept that token rather than a path. Rust keeps approved Markdown paths in a local access registry and issues new tokens after restart. Browser records cannot add entries to this registry. Removing a disk link also removes its native access. Exports do not restore access to non-Markdown targets.
 
 A rename accepts a filename in the same approved directory. It rejects traversal, unsupported extensions, and existing targets. Native writes and renames share a lock. The local access registry uses the same atomic write mechanism as documents and owner-only permissions on Unix when first created.
 
@@ -106,16 +106,17 @@ snapshots are unencrypted JSON files in a selected folder.
 CI audits the complete npm tree and Cargo lockfile. It reviews dependency
 changes, runs CodeQL, scans Git history for secrets, and verifies third-party
 notices. Tests and bundle budgets are blocking. Release builds have no write
-credentials. A separate final job publishes Desktop Beta artifacts. It includes
-SHA-256 checksums and GitHub build provenance.
+credentials. A separate final job adds the desktop installers to the stable
+release. It publishes SHA-256 checksums, a keyless Sigstore signature of the
+checksum file, and GitHub build provenance. The signing job holds the OIDC token
+of that job only.
 
 ### macOS signing secrets
 
 The repository is public, so the signing material is stored as environment
 secrets of the GitHub environment `release`. That environment accepts the `main`
-branch and the `v*` and `desktop-v*` tags, requires the owner as reviewer, and
-blocks administrator bypass. A job that declares the environment holds the
-secrets for that job only.
+branch and the `v*` tag, requires the owner as reviewer, and blocks administrator
+bypass. A job that declares the environment holds the secrets for that job only.
 
 The release chain keeps the secrets away from the dependency build:
 

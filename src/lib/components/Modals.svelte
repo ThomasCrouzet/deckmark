@@ -10,6 +10,7 @@
 
 	import type { EditMode } from '#lib/types.js';
 	import type { DocumentKind } from '#lib/document-kind.js';
+	import { t } from '#lib/i18n/index.js';
 	import type { createModals } from '#lib/ui/modals.svelte.js';
 	import type { createEditorWidth } from '#lib/ui/editor-width.svelte.js';
 	import type { createUiPrefs } from '#lib/ui/prefs.svelte.js';
@@ -101,7 +102,29 @@
      The component handles its own internal `{#if open}` for transitions. -->
 
 {#if modals.paletteOpen}
-	{#await modals.loadCommandPalette() then CommandPalette}
+	{#await modals.loadCommandPalette()}
+		<!-- §A1.1 - The module and its stylesheet load over the network, and a
+		     slow load must not hide the dialog after a click. Show the named
+		     dialog at once and fill it when the module arrives. -->
+		<div
+			class="fixed inset-0 z-50 flex items-start justify-center bg-black/60 px-4 pb-4 backdrop-blur-sm
+			       pt-[max(env(safe-area-inset-top),12vh)]"
+			style:padding-left="max(env(safe-area-inset-left), 1rem)"
+			style:padding-right="max(env(safe-area-inset-right), 1rem)"
+			role="dialog"
+			aria-modal="true"
+			aria-label={t(modals.paletteView === 'actions' ? 'actions.title' : 'palette.dialogLabel')}
+			tabindex="-1"
+			data-palette-pending
+		>
+			<div
+				class="mdsh-dialog-panel flex w-full max-w-xl items-center rounded-lg border border-border
+				       bg-bg-1 px-4 py-3 shadow-2xl"
+			>
+				<p class="text-sm text-fg-muted" role="status">{t('palette.loading')}</p>
+			</div>
+		</div>
+	{:then CommandPalette}
 		<CommandPalette
 			{kind}
 			{mode}

@@ -229,7 +229,7 @@ test('a run that is signing or updating the tap is never cancelled', () => {
 			200: [
 				job('build-desktop (macos-15, app, --bundles app)', 'completed', 'success'),
 				job('sign-macos', 'completed', 'success'),
-				job('publish-desktop-beta', 'completed', 'success'),
+				job('publish-desktop', 'completed', 'success'),
 				job('update-homebrew-tap')
 			],
 			300: [

@@ -1217,9 +1217,11 @@
 								onmousedown={(event) => event.preventDefault()}
 								onmouseenter={() => (selected = i)}
 							>
-								<span class="palette-command-index" aria-hidden="true">
-									{(i + 1).toString().padStart(2, '0')}
-								</span>
+								<span
+									class="palette-command-index"
+									aria-hidden="true"
+									data-index={(i + 1).toString().padStart(2, '0')}
+								></span>
 								<cmd.icon size={14} class="flex-shrink-0 text-fg-dim" aria-hidden="true" />
 								<span class="flex-1 truncate">{cmd.label}</span>
 								{#if cmd.kbd}
@@ -1284,6 +1286,11 @@
 		font-size: 9px;
 		letter-spacing: 0.08em;
 		color: var(--color-fg-dim);
+	}
+	/* The row number is a visual cue only. Keep it out of the text content so
+	   that it does not join the visible text of the option. */
+	.palette-command-index::before {
+		content: attr(data-index);
 	}
 	.palette-command[aria-selected='true'] .palette-command-index {
 		color: var(--color-accent);

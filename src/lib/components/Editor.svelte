@@ -328,6 +328,7 @@
 				withPlainTextLanguage,
 				wikiLinkAt,
 				wikiLinkPlugins,
+				installCompositionEnter,
 				installTableBreaks,
 				installTableParagraph,
 				installTableClipboard,
@@ -336,11 +337,15 @@
 				sinkListItem,
 				liftListItem
 			},
-			{ editorImageSource, embedImageFile, ImageFileError, MAX_IMAGE_BYTES }
+			{ editorImageSource, embedImageFile, ImageFileError, MAX_IMAGE_BYTES },
+			{ configureByteFaithfulTextWhitespace }
 		] = await Promise.all([
 			loadCrepeModule(),
 			import('#lib/milkdown-editor-plugins.js'),
-			import('#lib/render/image-media.js')
+			import('#lib/render/image-media.js'),
+			// The handler touches the Milkdown serializer, so it stays in the
+			// dynamically loaded group with the other Milkdown modules.
+			import('#lib/milkdown-text-whitespace.js')
 		]);
 		if (token !== mountToken) return;
 		// A note may not become a presentation while the visual editor holds it.
@@ -1167,6 +1172,7 @@
 		await instance.editor.remove(syncHeadingIdPlugin);
 		instance.editor.use(incrementalHeadingIds);
 		instance.editor.use(wikiLinkPlugins);
+		installCompositionEnter(instance.editor);
 		installTableBreaks(instance.editor);
 		installTableParagraph(instance.editor);
 		installTableClipboard(instance.editor);
@@ -1186,6 +1192,9 @@
 				languages: withPlainTextLanguage(current.languages)
 			}));
 		});
+		// A space or a tab that touches a line end stays literal. The source
+		// restore compares the serializer form with the accepted source bytes.
+		instance.editor.config(configureByteFaithfulTextWhitespace);
 		instance.setReadonly(true);
 		try {
 			await instance.create();
