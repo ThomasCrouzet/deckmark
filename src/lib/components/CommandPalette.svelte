@@ -102,6 +102,8 @@
 		onCreate: (kind: DocumentKind) => Promise<void>;
 		onOpenOutline?: () => void;
 		initialView?: 'commands' | 'actions';
+		/** Text typed in the pending dialog while this module loaded. */
+		initialQuery?: string;
 		onOpenLibrary?: () => void;
 		open: boolean;
 		onClose: () => void;
@@ -155,6 +157,7 @@
 		onCreate,
 		onOpenOutline,
 		initialView = 'commands',
+		initialQuery = '',
 		onOpenLibrary,
 		open,
 		onClose,
@@ -1006,7 +1009,7 @@
 
 	$effect(() => {
 		if (open) {
-			query = '';
+			query = untrack(() => initialQuery);
 			selected = 0;
 			// Load workspaces + templates on first open so that
 			// the direct commands appear in the list.

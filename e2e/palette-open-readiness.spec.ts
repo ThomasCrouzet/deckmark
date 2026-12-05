@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { resetAppState } from './helpers';
+import { createFirstFile, resetAppState, switchToSource } from './helpers';
 
 // §A1.1 - The palette module loads on demand. A click must show the named
 // dialog at once: a module that arrives late, or an offline preparation that
@@ -62,4 +62,43 @@ test('a late palette module keeps the dialog and its commands usable', async ({ 
 		),
 		contentType: 'application/json'
 	});
+});
+
+test('keys typed while the palette module loads reach the palette, not the editor', async ({
+	page
+}) => {
+	let holdAssets = false;
+	let heldRequests = 0;
+	await page.route('**/_app/immutable/**', async (route) => {
+		if (holdAssets) {
+			heldRequests += 1;
+			await new Promise((resolve) => setTimeout(resolve, heldAssetDelayMs));
+		}
+		await route.continue();
+	});
+
+	await resetAppState(page);
+	await createFirstFile(page);
+	await switchToSource(page);
+	const editor = page.locator('.cm-content').first();
+	await editor.focus();
+	await page.keyboard.insertText('Unsaved token A11Y-629');
+	const before = await editor.innerText();
+
+	holdAssets = true;
+	await page.keyboard.press('ControlOrMeta+Shift+p');
+	const pendingShell = page.locator('[data-palette-pending]');
+	await expect(pendingShell).toBeVisible({ timeout: openBudgetMs });
+	await page.keyboard.type('profils');
+	await expect.poll(() => heldRequests, { timeout: 30_000 }).toBeGreaterThan(0);
+	await expect(page.getByRole('combobox')).toHaveCount(0);
+
+	// The editor keeps its text, and the palette starts from the typed query.
+	expect(await editor.innerText()).toBe(before);
+	const combobox = page.getByRole('combobox');
+	await expect(combobox).toBeVisible({ timeout: 30_000 });
+	await expect(combobox).toHaveValue('profils');
+	await expect(combobox).toBeFocused();
+	await page.keyboard.type(' d’export');
+	await expect(page.getByRole('option').first()).toContainText(/profils d’export/i);
 });
