@@ -1,5 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
-import { createFirstFile, openPalette, resetAppState } from './helpers';
+import {
+	createFirstFile,
+	openPalette,
+	resetAppState,
+	switchToSource,
+	writeSourceContent
+} from './helpers';
 
 async function openSettings(page: Page) {
 	await openPalette(page);
@@ -306,6 +312,59 @@ test('persists a customized shortcut and executes it once after reload', async (
 
 	await testInfo.attach('custom-shortcut', {
 		body: JSON.stringify({ command: 'new', shortcut: expectedShortcut, draftCount: 1 }),
+		contentType: 'application/json'
+	});
+});
+
+test('the Source shortcut does not comment text in the source editor', async ({
+	page
+}, testInfo) => {
+	await createFirstFile(page);
+	await switchToSource(page);
+	const editor = page.locator('.cm-content').first();
+	await editor.click();
+	await page.keyboard.insertText('line one');
+	await page.waitForTimeout(600);
+	await page.keyboard.press('ControlOrMeta+/');
+	await expect(editor).toHaveText('line one');
+	await expect.poll(() => savedMarkdown(page)).toEqual(['line one']);
+	await expect(page.locator('[data-mode][aria-checked="true"]')).toHaveAttribute(
+		'data-mode',
+		'source'
+	);
+	await testInfo.attach('source-shortcut-in-source.json', {
+		body: JSON.stringify({
+			command: 'npx playwright test e2e/keyboard-settings.spec.ts --project=chromium --workers=1',
+			input: 'line one',
+			saved: await savedMarkdown(page)
+		}),
+		contentType: 'application/json'
+	});
+});
+
+test('the Source shortcut leaves a code block unchanged and switches to Source', async ({
+	page
+}, testInfo) => {
+	await createFirstFile(page);
+	const input = '```js\nconst a = 1;\n```\n';
+	await writeSourceContent(page, input);
+	await page.locator('button[data-mode="wysiwyg"]').click();
+	const code = page.locator('.ProseMirror .cm-content').first();
+	await expect(code).toBeVisible({ timeout: 20_000 });
+	await code.click();
+	await page.keyboard.press('ControlOrMeta+/');
+	await expect(page.locator('[data-mode][aria-checked="true"]')).toHaveAttribute(
+		'data-mode',
+		'source'
+	);
+	await expect.poll(() => savedMarkdown(page)).toEqual([input.trim()]);
+	await testInfo.attach('source-shortcut-in-code-block.json', {
+		body: JSON.stringify({
+			command: 'npx playwright test e2e/keyboard-settings.spec.ts --project=chromium --workers=1',
+			input,
+			saved: await savedMarkdown(page),
+			mode: 'source'
+		}),
 		contentType: 'application/json'
 	});
 });

@@ -549,7 +549,14 @@
 					history(),
 					features.of(featureExtensions()),
 					search({ top: false }),
-					keymap.of([indentWithTab, ...searchKeymap, ...defaultKeymap, ...historyKeymap]),
+					// Mod-/ belongs to the global Source mode command. Keep the
+					// CodeMirror toggleComment binding out of the code block.
+					keymap.of([
+						indentWithTab,
+						...searchKeymap,
+						...defaultKeymap.filter((binding) => binding.key !== 'Mod-/'),
+						...historyKeymap
+					]),
 					optionCompartments.indent.of(indentUnit.of(indentUnitValue())),
 					optionCompartments.wrap.of(wrap && !initialDegraded ? EditorView.lineWrapping : []),
 					optionCompartments.invisibles.of([]),

@@ -623,7 +623,10 @@
 			cm.keymap.of([
 				cm.indentWithTab,
 				...cm.searchKeymap,
-				...cm.defaultKeymap,
+				// Mod-/ belongs to the global Source mode command. Leaving the
+				// CodeMirror toggleComment binding here would comment the text
+				// before the window handler sees the key.
+				...cm.defaultKeymap.filter((binding) => binding.key !== 'Mod-/'),
 				...cm.historyKeymap
 			]),
 			localeCompartment.of(localeExtensions(cm)),
