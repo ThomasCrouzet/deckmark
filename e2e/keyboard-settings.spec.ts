@@ -219,6 +219,59 @@ test('applies documented formatting, block, and history shortcuts in Edit mode',
 	});
 });
 
+test('Panel and Edit mode display chords that do not overlap writing shortcuts', async ({
+	page
+}, testInfo) => {
+	await createFirstFile(page);
+	const panel = page
+		.locator('#app-toolbar button[aria-controls="files-panel"][aria-keyshortcuts]')
+		.first();
+	const edit = page.locator('#app-toolbar [data-mode="wysiwyg"]');
+	const panelChord = await panel.getAttribute('aria-keyshortcuts');
+	const editChord = await edit.getAttribute('aria-keyshortcuts');
+	expect(panelChord).toBeTruthy();
+	expect(editChord).toBeTruthy();
+	expect(panelChord).not.toMatch(/(^|\+)B$/i);
+	expect(editChord).not.toMatch(/(^|\+)E$/i);
+	expect(editChord).not.toBe(panelChord);
+
+	await edit.click();
+	const editor = page.locator('.ProseMirror');
+	await expect(editor).toBeVisible({ timeout: 20_000 });
+	const sidebarBefore = await panel.getAttribute('aria-expanded');
+	await editor.click();
+	await page.keyboard.insertText('alpha');
+	await page.waitForTimeout(600);
+	await page.keyboard.press('ControlOrMeta+a');
+	await page.keyboard.press('ControlOrMeta+b');
+	await expect(editor.locator('strong')).toHaveText('alpha');
+	await expect(panel).toHaveAttribute('aria-expanded', sidebarBefore ?? 'true');
+	await page.keyboard.press('ControlOrMeta+e');
+	await expect(editor.locator('code')).toHaveText('alpha');
+	await expect(edit).toHaveAttribute('aria-checked', 'true');
+
+	await page.locator('#app-toolbar [data-mode="read"]').click();
+	await expect(edit).toHaveAttribute('aria-checked', 'false');
+	await page.locator('#app-toolbar [data-mode="read"]').focus();
+	await page.keyboard.press(panelChord!);
+	await expect(panel).not.toHaveAttribute('aria-expanded', sidebarBefore ?? 'true');
+	await page.keyboard.press(editChord!);
+	await expect(edit).toHaveAttribute('aria-checked', 'true');
+
+	await testInfo.attach('distinct-command-shortcuts.json', {
+		body: JSON.stringify({
+			command: 'npx playwright test e2e/keyboard-settings.spec.ts --project=chromium --workers=1',
+			panelChord,
+			editChord,
+			boldShortcut: 'ControlOrMeta+B',
+			inlineCodeShortcut: 'ControlOrMeta+E',
+			panelToggled: true,
+			editModeSwitched: true
+		}),
+		contentType: 'application/json'
+	});
+});
+
 test('reports the real owner of a shortcut conflict and accepts the default Save chord', async ({
 	page
 }, testInfo) => {

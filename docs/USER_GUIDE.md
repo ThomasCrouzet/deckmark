@@ -458,6 +458,8 @@ Use Commands to create a document from a built-in or custom template, or save th
 
 Open **Settings**, then **Keyboard shortcuts**, to view writing shortcuts and customize application shortcuts.
 The writing section identifies the modes that support each shortcut.
+In Edit mode, Bold stays `Ctrl+B`, or `Cmd+B` on macOS, and inline code stays `Ctrl+E`, or `Cmd+E` on macOS.
+The Panel command uses `Ctrl+Shift+X`, or `Cmd+Shift+X` on macOS, and Edit mode uses `Ctrl+Shift+Y`, or `Cmd+Shift+Y` on macOS.
 In Edit mode, point to a heading or put the caret inside it to show its level, H1 through H6.
 The level indicator does not change the document or its exports.
 Press Tab to insert indentation at the caret. In a list, Tab indents the item. In a table, Tab moves to the next cell.
@@ -467,7 +469,7 @@ to move to the previous cell. Press Ctrl+Enter, or Cmd+Enter on macOS, to leave
 the table. Markdown exports use `<br>` for line breaks inside cells.
 In a plain text block, use Shift+Tab to move focus out of the editor.
 
-The Commands menu shows all active shortcuts. In Settings, you can customize commands, detect conflicts, and restore defaults. The app saves web and Desktop profiles separately. Content-editing shortcuts have priority when the cursor is in the editor.
+The Commands menu shows all active shortcuts. In Settings, you can customize commands, detect conflicts, and restore defaults. The app saves web and Desktop profiles separately. Application commands use chords that do not overlap the writing shortcuts.
 
 macOS Desktop keeps the standard application and Window menus, including Hide, Services, Minimize, Full Screen, and Quit.
 Undo and Redo use the active editor's history. Control-only text-navigation shortcuts remain available.
