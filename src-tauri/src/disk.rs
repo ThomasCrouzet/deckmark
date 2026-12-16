@@ -299,7 +299,11 @@ impl CapabilityStore {
         ensure_read_allowed(&target)?;
         #[cfg(feature = "native-smoke")]
         crate::disk_gate::wait(&source, "rename")?;
-        if path_key(&source)? != source || path_key(&target)? != target {
+        if path_key(&source)? != source {
+            return Err("disk path changed since it was approved".into());
+        }
+        reject_symlink(&target)?;
+        if !rename_target_matches(&target, &source, target.canonicalize().ok().as_deref()) {
             return Err("disk path changed since it was approved".into());
         }
         ensure_expected_revision(&source, expected, false)?;
@@ -332,6 +336,12 @@ impl CapabilityStore {
             stat: Some(stat),
         })
     }
+}
+
+fn rename_target_matches(target: &Path, source: &Path, canonical_target: Option<&Path>) -> bool {
+    // A case-insensitive volume canonicalizes a case-only rename request to the
+    // source file. Other existing files stay rejected as target collisions.
+    canonical_target.is_none_or(|resolved| resolved == target || resolved == source)
 }
 
 fn rename_without_replace(source: &Path, target: &Path) -> Result<(), String> {
@@ -1679,6 +1689,55 @@ mod tests {
             vec![valid.canonicalize().unwrap().to_string_lossy().into_owned()]
         );
         fs::remove_file(valid).unwrap();
+    }
+
+    #[test]
+    fn rename_target_accepts_a_case_only_alias_of_the_source() {
+        let source = Path::new("/tmp/note.md");
+        let target = Path::new("/tmp/Note.md");
+        // A case-insensitive volume resolves the requested name to the source.
+        assert!(rename_target_matches(target, source, Some(source)));
+        assert!(rename_target_matches(target, source, None));
+        assert!(rename_target_matches(target, source, Some(target)));
+        assert!(!rename_target_matches(
+            Path::new("/tmp/Other.md"),
+            source,
+            Some(Path::new("/tmp/other.md"))
+        ));
+    }
+
+    #[test]
+    fn case_only_rename_updates_the_disk_file_and_grant() {
+        let source = temp_path("md");
+        let registry = temp_path("json");
+        fs::write(&source, "content").unwrap();
+        let target_name = source
+            .file_name()
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .to_ascii_uppercase();
+        let target = source.with_file_name(&target_name);
+        let store = CapabilityStore::default();
+        store.set_registry(registry.clone()).unwrap();
+        let grant = store.grant_native_path(&source, true).unwrap();
+        let renamed = store
+            .rename(
+                &grant.token,
+                &target_name,
+                Some(&grant.stat.unwrap().revision),
+            )
+            .unwrap();
+        assert_eq!(renamed.path, target.to_string_lossy());
+        assert_eq!(fs::read_to_string(&target).unwrap(), "content");
+        assert!(!source.exists());
+        assert_eq!(
+            store.resolve(&grant.token, true).unwrap(),
+            target.canonicalize().unwrap()
+        );
+        for file in [target, registry] {
+            fs::remove_file(file).unwrap();
+        }
     }
 
     #[test]
