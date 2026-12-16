@@ -887,7 +887,7 @@
 							{/if}
 						</button>
 						<button
-							class="flex flex-shrink-0 items-center rounded p-1 text-fg-dim opacity-0 transition
+							class="flex min-h-6 min-w-6 flex-shrink-0 items-center justify-center rounded p-1 text-fg-dim opacity-0 transition
 							       hover:bg-bg-3 hover:text-fg group-hover:opacity-100 group-focus-within:opacity-100 focus:opacity-100 mr-2 my-1"
 							onclick={() => handleClose(file.id)}
 							aria-label={t('sidebar.closeFile', { label })}
