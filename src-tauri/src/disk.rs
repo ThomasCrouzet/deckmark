@@ -1804,15 +1804,16 @@ mod tests {
 
     #[test]
     fn case_only_rename_updates_the_disk_file_and_grant() {
-        let source = temp_path("md");
-        let registry = temp_path("json");
+        let directory = std::env::temp_dir().canonicalize().unwrap();
+        let source_name = format!("mdsh-disk-{}-{}.md", std::process::id(), Uuid::new_v4());
+        let source = directory.join(&source_name);
+        let registry = directory.join(format!(
+            "mdsh-disk-{}-{}.json",
+            std::process::id(),
+            Uuid::new_v4()
+        ));
         fs::write(&source, "content").unwrap();
-        let target_name = source
-            .file_name()
-            .unwrap()
-            .to_str()
-            .unwrap()
-            .to_ascii_uppercase();
+        let target_name = source_name.to_ascii_uppercase();
         let target = source.with_file_name(&target_name);
         let store = CapabilityStore::default();
         store.set_registry(registry.clone()).unwrap();
@@ -1824,9 +1825,17 @@ mod tests {
                 Some(&grant.stat.unwrap().revision),
             )
             .unwrap();
-        assert_eq!(renamed.path, target.to_string_lossy());
+        assert_eq!(
+            renamed.path,
+            target.canonicalize().unwrap().to_string_lossy()
+        );
         assert_eq!(fs::read_to_string(&target).unwrap(), "content");
-        assert!(!source.exists());
+        let names = fs::read_dir(&directory)
+            .unwrap()
+            .filter_map(|entry| entry.unwrap().file_name().into_string().ok())
+            .collect::<Vec<_>>();
+        assert!(names.contains(&target_name));
+        assert!(!names.contains(&source_name));
         assert_eq!(
             store.resolve(&grant.token, true).unwrap(),
             target.canonicalize().unwrap()
