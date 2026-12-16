@@ -123,6 +123,11 @@
 	let slideDragIndex: number | null = null;
 	let thumbnailTouch: { pointerId: number; from: number; startY: number; startX: number } | null =
 		null;
+	// Present-mode slide navigation follows the exported deck: horizontal swipe
+	// and a tap in the left or right third.
+	let presentTouch: { pointerId: number; startX: number; startY: number } | null = null;
+	const PRESENT_SWIPE_PX = 48;
+	const PRESENT_TAP_SLOP_PX = 12;
 	let filmstrip: HTMLDivElement | null = $state(null);
 	let filmstripWidth = $state(160);
 	let filmstripHeight = $state(600);
@@ -870,9 +875,28 @@
 		// The filmstrip hides during playback, so no filmstrip gesture survives it.
 		clearFilmstripGesture();
 		presenting = true;
+		presentTouch = null;
 		void screenWakeLock.acquire();
 		gestures.resetView();
 		void tick().then(() => root?.focus());
+	}
+	function presentPointerUp(event: PointerEvent) {
+		const touch = presentTouch;
+		presentTouch = null;
+		if (!presenting || !touch || touch.pointerId !== event.pointerId) return;
+		if (event.pointerType === 'mouse') return;
+		const dx = event.clientX - touch.startX;
+		const dy = event.clientY - touch.startY;
+		if (Math.abs(dx) >= PRESENT_SWIPE_PX && Math.abs(dx) > Math.abs(dy)) {
+			go(editor.index + (dx < 0 ? 1 : -1));
+			return;
+		}
+		if (Math.abs(dx) > PRESENT_TAP_SLOP_PX || Math.abs(dy) > PRESENT_TAP_SLOP_PX) return;
+		const rect = viewport?.getBoundingClientRect();
+		if (!rect || rect.width <= 0) return;
+		const position = (event.clientX - rect.left) / rect.width;
+		if (position >= 2 / 3) go(editor.index + 1);
+		else if (position <= 1 / 3) go(editor.index - 1);
 	}
 	function exitPresent() {
 		presenting = false;
@@ -1503,8 +1527,20 @@
 					role="group"
 					aria-label={t('slides.canvas')}
 					onpointerdown={(event) => {
-						if (!presenting) gestures.startBackground(event);
+						if (!presenting) {
+							gestures.startBackground(event);
+							return;
+						}
+						if (event.pointerType !== 'mouse') {
+							presentTouch = {
+								pointerId: event.pointerId,
+								startX: event.clientX,
+								startY: event.clientY
+							};
+						}
 					}}
+					onpointerup={presentPointerUp}
+					onpointercancel={() => (presentTouch = null)}
 					ondragover={(event) => {
 						if (isFilesDrag(event)) event.preventDefault();
 					}}
@@ -2061,6 +2097,9 @@
 	}
 	.presenting .presentation-workspace {
 		min-height: 0;
+	}
+	.presenting .slide-viewport {
+		touch-action: pan-y;
 	}
 	.snap-control {
 		margin-left: auto;
