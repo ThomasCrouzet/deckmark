@@ -5,6 +5,7 @@
  */
 interface WakeLockSentinelLike {
 	release(): Promise<void>;
+	addEventListener?(type: 'release', listener: () => void): void;
 }
 
 interface WakeLockLike {
@@ -42,6 +43,12 @@ export function createScreenWakeLock() {
 				return;
 			}
 			sentinel = held;
+			// The browser can release the sentinel on its own, for example when
+			// the page hides or the battery runs low. Clear the current sentinel
+			// so the next acquire() can request a new lock.
+			held.addEventListener?.('release', () => {
+				if (sentinel === held) sentinel = null;
+			});
 		} catch {
 			// Refused locks are not fatal. The presentation runs without one.
 		} finally {
