@@ -503,3 +503,42 @@ test('mobile actions expose export and the document library with a neutral keybo
 	await actions.getByRole('button', { name: 'Bibliothèque de documents', exact: true }).click();
 	await expect(page.getByRole('dialog', { name: 'Bibliothèque de documents' })).toBeVisible();
 });
+
+test.describe('Read mode on phones', () => {
+	test.beforeEach(async ({ page }, testInfo) => {
+		test.skip(!testInfo.project.name.startsWith('mobile-'), 'mobile-only');
+		await resetAppState(page);
+	});
+
+	test('a wide table scrolls horizontally inside its own box', async ({ page }) => {
+		await page.getByTestId('welcome-new').click();
+		await page.getByTestId('create-note').click();
+		await page.locator('button[data-mode="source"]').click();
+		const table = [
+			'| A | B | C | D | E | F |',
+			'| --- | --- | --- | --- | --- | --- |',
+			'| alpha-one | bravo-two | charlie-three | delta-four | echo-five | foxtrot-six |'
+		].join('\n');
+		await page.locator('.cm-content').fill(`# Wide\n\n${table}\n`);
+		await page.waitForTimeout(600);
+		await page.locator('[data-mode="read"]').click();
+		const rendered = page.locator('.mdsh-preview table');
+		await expect(rendered).toBeVisible();
+		const metrics = await rendered.evaluate((element) => {
+			const style = getComputedStyle(element);
+			return {
+				overflowX: style.overflowX,
+				clientWidth: element.clientWidth,
+				scrollWidth: element.scrollWidth
+			};
+		});
+		expect(['auto', 'scroll']).toContain(metrics.overflowX);
+		expect(metrics.clientWidth).toBeLessThanOrEqual(await page.evaluate(() => window.innerWidth));
+		expect(metrics.scrollWidth).toBeGreaterThan(metrics.clientWidth);
+		const scrolled = await rendered.evaluate((element) => {
+			element.scrollLeft = 120;
+			return element.scrollLeft;
+		});
+		expect(scrolled).toBeGreaterThan(0);
+	});
+});

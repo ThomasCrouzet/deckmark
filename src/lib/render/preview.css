@@ -32,6 +32,14 @@
 	}
 }
 
+/* Keep wide tables inside the reading column. The table scrolls on its own. */
+.mdsh-preview table {
+	display: block;
+	max-width: 100%;
+	overflow-x: auto;
+	overscroll-behavior-x: contain;
+}
+
 /* Remove the top margin from the first heading. */
 .mdsh-preview h1:first-child,
 .mdsh-preview h2:first-child,
