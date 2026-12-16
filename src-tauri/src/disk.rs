@@ -339,8 +339,12 @@ impl CapabilityStore {
 }
 
 fn rename_target_matches(target: &Path, source: &Path, canonical_target: Option<&Path>) -> bool {
-    // A case-insensitive volume canonicalizes a case-only rename request to the
-    // source file. Other existing files stay rejected as target collisions.
+    // Accept a target path that does not exist, a target that resolves to
+    // itself, or a case-only alias that resolves to the source file. A target
+    // that resolves to another existing file returns false. An existing file
+    // at the exact target spelling resolves to itself, so this predicate
+    // accepts it. rename_without_replace rejects that collision with the
+    // no-replace operation.
     canonical_target.is_none_or(|resolved| resolved == target || resolved == source)
 }
 
