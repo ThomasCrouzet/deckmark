@@ -22,6 +22,7 @@
 	import { isFilesDrag } from '#lib/ui/image-drop.svelte.js';
 	import { templatesStore } from '#lib/templates.svelte.js';
 	import { createPresentationGestures } from './gestures.svelte';
+	import { createScreenWakeLock } from './wake-lock';
 	import { createPresentationTextEdit } from './text-edit.svelte';
 	import { serializePresentation, type PresentationElementType } from './model';
 	import PresentationSourceEditor from './PresentationSourceEditor.svelte';
@@ -111,6 +112,7 @@
 	const INSPECTOR_SIDE_BREAKPOINT = 800;
 	let multiSelect = $state(false);
 	let presenting = $state(false);
+	const screenWakeLock = createScreenWakeLock();
 	let fullscreenActive = $state(false);
 	// Time of the last fullscreen exit that this editor requested.
 	let selfExitAt = -Infinity;
@@ -482,6 +484,11 @@
 			if (presenting) exitPresent();
 		};
 		document.addEventListener('fullscreenchange', onFullscreenChange);
+		const onVisibilityChange = () => {
+			if (document.visibilityState === 'hidden') screenWakeLock.release();
+			else if (presenting) void screenWakeLock.acquire();
+		};
+		document.addEventListener('visibilitychange', onVisibilityChange);
 		const visualViewport = window.visualViewport;
 		const resizeObserver = new ResizeObserver(() => {
 			// ResizeObserver callbacks run after layout and before paint. Correct
@@ -510,6 +517,8 @@
 			window.removeEventListener('mdsh:presentation-action', nativeAction);
 			window.removeEventListener('mdsh:flush-editor', flush);
 			document.removeEventListener('fullscreenchange', onFullscreenChange);
+			document.removeEventListener('visibilitychange', onVisibilityChange);
+			screenWakeLock.release();
 			leaveFullscreen();
 			resizeObserver.disconnect();
 			window.removeEventListener('resize', keepFocusedControlVisible);
@@ -861,11 +870,13 @@
 		// The filmstrip hides during playback, so no filmstrip gesture survives it.
 		clearFilmstripGesture();
 		presenting = true;
+		void screenWakeLock.acquire();
 		gestures.resetView();
 		void tick().then(() => root?.focus());
 	}
 	function exitPresent() {
 		presenting = false;
+		screenWakeLock.release();
 		fullscreenActive = false;
 		leaveFullscreen();
 		void tick().then(() =>

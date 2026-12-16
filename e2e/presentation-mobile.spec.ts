@@ -191,3 +191,60 @@ test('edits and presents a deck with touch input on a mobile viewport', async ({
 		contentType: 'application/json'
 	});
 });
+
+test('present mode holds a screen wake lock while visible', async ({ page }, testInfo) => {
+	test.skip(!testInfo.project.name.startsWith('mobile-'), 'mobile-only');
+	await page.evaluate(() => {
+		const log = { requested: [] as string[], released: 0 };
+		(window as unknown as { __wakeLog: typeof log }).__wakeLog = log;
+		const lock = {
+			released: false,
+			addEventListener() {},
+			release() {
+				lock.released = true;
+				log.released += 1;
+				return Promise.resolve();
+			}
+		};
+		Object.defineProperty(navigator, 'wakeLock', {
+			configurable: true,
+			value: {
+				request(type: string) {
+					log.requested.push(type);
+					return Promise.resolve(lock);
+				}
+			}
+		});
+	});
+	await page.getByTestId('welcome-new').tap();
+	await page.getByTestId('create-presentation').tap();
+	const editor = page.getByTestId('presentation-editor');
+	await expect(editor).toBeVisible({ timeout: 15_000 });
+	await editor.getByTestId('slide-add-text').tap();
+	await editor.getByTestId('slide-edit-text').tap();
+	await editor.getByTestId('slide-text-editor').fill('## Awake slide');
+	await editor.getByTestId('slide-text-done').tap();
+	await editor.getByTestId('slide-present').tap();
+	await expect(page.getByTestId('slide-present-exit')).toBeVisible();
+
+	const read = () =>
+		page.evaluate(
+			() =>
+				(window as unknown as { __wakeLog: { requested: string[]; released: number } }).__wakeLog
+		);
+	await expect.poll(async () => (await read()).requested).toEqual(['screen']);
+
+	await page.evaluate(() => {
+		Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
+		document.dispatchEvent(new Event('visibilitychange'));
+	});
+	await page.evaluate(() => {
+		Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
+		document.dispatchEvent(new Event('visibilitychange'));
+	});
+	await expect.poll(async () => (await read()).requested.length).toBe(2);
+
+	await page.getByTestId('slide-present-exit').tap();
+	await expect(editor.getByTestId('slide-canvas')).toBeVisible();
+	await expect.poll(async () => (await read()).released).toBeGreaterThanOrEqual(2);
+});
