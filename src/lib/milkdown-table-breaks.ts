@@ -24,8 +24,31 @@ function parseCellBreaks(node: Nodes): void {
 	}
 }
 
+/**
+ * GFM table columns come from the header row. A body row with extra cells
+ * must ignore the excess cells, not widen the table and shift the header.
+ * A pipe inside an inline code span splits a cell in GFM, so this case is
+ * reachable from ordinary source text.
+ */
+function trimExcessCells(node: Nodes): void {
+	if (node.type === 'table') {
+		const header = node.children[0];
+		const columns = header?.type === 'tableRow' ? header.children.length : 0;
+		if (columns > 0) {
+			for (const row of node.children.slice(1)) {
+				if (row.type === 'tableRow' && row.children.length > columns)
+					row.children = row.children.slice(0, columns);
+			}
+		}
+	}
+	if ('children' in node) node.children.forEach(trimExcessCells);
+}
+
 const tableBreakRemark: RemarkPlugin = {
-	plugin: () => parseCellBreaks,
+	plugin: () => (tree: Nodes) => {
+		trimExcessCells(tree);
+		parseCellBreaks(tree);
+	},
 	options: {}
 };
 
