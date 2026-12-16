@@ -16,6 +16,8 @@ export const landingEn = {
 	'landing.privateTitle': 'Private and offline',
 	'landing.privateText':
 		'No server and no tracking. Drafts stay in this browser. Install the app to work without a connection.',
+	'landing.privateTextDesktop':
+		'No server and no tracking. Drafts are stored on this device. The desktop app works without a connection.',
 	'landing.previewFile': 'roadmap.md',
 	'landing.previewHeading': 'Roadmap',
 	'landing.previewItemOne': 'Ship version 1.0',
@@ -23,7 +25,7 @@ export const landingEn = {
 	'landing.previewNext': 'Next',
 	'landing.desktopLink': 'Desktop app',
 	'landing.desktopHint':
-		'For macOS, Windows and Linux. The installers are unsigned. Opens GitHub in a new tab.',
+		'For macOS, Windows and Linux. The macOS app is signed and notarized. The Windows and Linux builds are not signed. Opens GitHub in a new tab.',
 	'landing.githubLink': 'Source code on GitHub',
 	'landing.sidebarEmpty': 'Your documents appear here.',
 	'welcome.newPresentation': 'New presentation'

@@ -192,7 +192,7 @@
 				</article>
 				<article>
 					<h2><ShieldCheck size={15} aria-hidden="true" />{t('landing.privateTitle')}</h2>
-					<p>{t('landing.privateText')}</p>
+					<p>{t(IS_DESKTOP_EDITION ? 'landing.privateTextDesktop' : 'landing.privateText')}</p>
 				</article>
 			</section>
 		</section>

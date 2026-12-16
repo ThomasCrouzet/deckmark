@@ -31,6 +31,10 @@ const copy = {
 		lead: /^Write notes and build slide decks in one library\./,
 		demo: 'Open a demo document',
 		slides: 'Slides, not just notes',
+		desktopHint:
+			'For macOS, Windows and Linux. The macOS app is signed and notarized. The Windows and Linux builds are not signed. Opens GitHub in a new tab.',
+		private:
+			'No server and no tracking. Drafts stay in this browser. Install the app to work without a connection.',
 		sidebar: 'Your documents appear here.',
 		noFile: 'No file open.'
 	},
@@ -42,6 +46,10 @@ const copy = {
 		lead: /^Rédigez vos notes et créez vos présentations dans une même bibliothèque\./,
 		demo: 'Ouvrir un document de démo',
 		slides: 'Des présentations aussi',
+		desktopHint:
+			'Pour macOS, Windows et Linux. L’application macOS est signée et notariée. Les versions Windows et Linux ne sont pas signées. S’ouvre dans un nouvel onglet GitHub.',
+		private:
+			'Aucun serveur, aucun suivi. Vos brouillons restent dans ce navigateur. Installez l’application pour travailler sans connexion.',
 		sidebar: 'Vos documents apparaissent ici.',
 		noFile: 'Aucun fichier ouvert.'
 	}
@@ -97,6 +105,8 @@ for (const locale of ['en', 'fr'] as const) {
 
 			const desktop = page.getByTestId('welcome-desktop-link');
 			await expect(desktop).toContainText(text.desktop);
+			await expect(page.locator('#welcome-desktop-hint')).toHaveText(text.desktopHint);
+			await expect(page.locator('.welcome-features')).toContainText(text.private);
 			// The label stays on one line at desktop width.
 			const lines = await desktop.locator('span').evaluate((node) => node.getClientRects().length);
 			expect(lines).toBe(1);

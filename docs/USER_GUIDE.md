@@ -492,7 +492,7 @@ and document formats as DeckMark Web. It adds native in-place file editing, nati
 folder access, file associations, native menus, and the macOS print panel.
 See the [edition matrix](EDITIONS.md) for the full comparison.
 
-The macOS disk image is signed with a Developer ID certificate and notarized by Apple, so Gatekeeper accepts it without a warning. The Windows installer is not signed, so SmartScreen can show a warning. Download files only from the stable release of the version that you want. Compare their checksums with `SHA256SUMS`, check the Sigstore signature of `SHA256SUMS`, and check the GitHub build provenance attestation. The commands are in [the download steps](#deckmark-desktop-app).
+The macOS disk image is signed with a Developer ID certificate and notarized by Apple, so Gatekeeper accepts it without a warning. The Windows and Linux builds are not signed, so Windows SmartScreen can show a warning. Download files only from the stable release of the version that you want. Compare their checksums with `SHA256SUMS`, check the Sigstore signature of `SHA256SUMS`, and check the GitHub build provenance attestation. The commands are in [the download steps](#deckmark-desktop-app).
 
 Install DeckMark on macOS with Homebrew (Apple Silicon, macOS 14 or later):
 
