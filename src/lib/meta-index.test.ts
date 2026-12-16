@@ -252,6 +252,27 @@ describe('MetaIndex - displayTitle', () => {
 	});
 });
 
+describe('MetaIndex - per-id tag lookup', () => {
+	it('reuses the id map instead of scanning the whole library for every lookup', () => {
+		const files = Array.from({ length: 200 }, (_, i) =>
+			makeFile({ id: `f-${i}`, name: `note-${i}.md`, content: `---\ntags: [tag-${i % 7}]\n---\n` })
+		);
+		let reads = 0;
+		const counted = new Proxy(files, {
+			get(target, key, receiver) {
+				if (typeof key === 'string' && /^\d+$/.test(key)) reads += 1;
+				return Reflect.get(target, key, receiver);
+			}
+		});
+		const index = new MetaIndex(() => counted, undefined, WikiLinkIndex);
+		for (const file of files) index.getTags(file.id);
+		reads = 0;
+		for (const file of files)
+			expect(index.getTags(file.id)).toEqual([`tag-${Number(file.id.slice(2)) % 7}`]);
+		expect(reads).toBe(0);
+	});
+});
+
 describe('MetaIndex - allTags', () => {
 	it('lists all unique tags in alphabetical order', () => {
 		const { index, files } = makeIndex();

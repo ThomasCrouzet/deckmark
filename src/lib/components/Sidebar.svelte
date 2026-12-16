@@ -85,11 +85,7 @@
 
 	// §5.1 - List of unique tags computed from the store. Recomputed on every
 	// corpus change via $derived (runes reactivity).
-	const tags = $derived(
-		[...new Set(filesStore.files.flatMap((file) => filesStore.getTags(file.id)))].sort((a, b) =>
-			a.localeCompare(b)
-		)
-	);
+	const tags = $derived(filesStore.allTags);
 
 	// Auto-reset the filter if the active tag no longer exists in the corpus.
 	$effect(() => {

@@ -57,6 +57,10 @@ interface MetaEntry {
 
 export class MetaIndex {
 	private metaCache = new Map<string, MetaEntry>();
+	/** Files by id, rebuilt when the library array or its length changes. */
+	private fileMap: Map<string, FileItem> | null = null;
+	private fileMapSource: readonly FileItem[] | null = null;
+	private fileMapLength = -1;
 	private wikiIndex: WikiLinkIndex | null = null;
 	/** The store loads the module during boot; tests inject the class. */
 	private wikiClass: typeof WikiLinkIndex | null;
@@ -374,6 +378,9 @@ export class MetaIndex {
 		this.wikiIndex = null;
 		this.tagCounts = null;
 		this.allTagsCache = null;
+		this.fileMap = null;
+		this.fileMapSource = null;
+		this.fileMapLength = -1;
 	}
 
 	/**
@@ -458,9 +465,21 @@ export class MetaIndex {
 	 * §A2.1 - O(1) lookup via `metaCache` after the first parse.
 	 */
 	getTags(id: string): string[] {
-		const file = this.getFiles().find((f) => f.id === id);
+		const file = this.getFileById(id);
 		if (!file) return [];
 		return this.getMeta(file).tags;
+	}
+
+	private getFileById(id: string): FileItem | undefined {
+		const files = this.getFiles();
+		if (files !== this.fileMapSource || files.length !== this.fileMapLength) {
+			const map = new Map<string, FileItem>();
+			for (const file of files) map.set(file.id, file);
+			this.fileMap = map;
+			this.fileMapSource = files;
+			this.fileMapLength = files.length;
+		}
+		return this.fileMap!.get(id);
 	}
 
 	/**
