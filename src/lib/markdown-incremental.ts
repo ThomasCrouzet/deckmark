@@ -41,14 +41,29 @@ export function createIncrementalMarkdown(
 	doc: ProseNode,
 	serialize: Serialize
 ): IncrementalMarkdownState {
-	const full = serialize(doc);
 	const blocks: ProseNode[] = [];
-	const blockMarkdown: string[] = [];
-	for (let index = 0; index < doc.childCount; index += 1) {
-		const block = doc.child(index);
-		blocks.push(block);
-		blockMarkdown.push(serializeBlock(doc, block, serialize));
+	for (let index = 0; index < doc.childCount; index += 1) blocks.push(doc.child(index));
+	const blockMarkdown = blocks.map((block) => serializeBlock(doc, block, serialize));
+	// Paragraphs and headings always join with one blank line and end with one
+	// newline. Build that common shape from the block pass without serializing
+	// the whole document a second time. Every other shape keeps the full oracle.
+	if (
+		blocks.length > 0 &&
+		blocks.every(isPlainBlock) &&
+		blockMarkdown.every((markdown) => markdown.length > 0)
+	) {
+		const markdown = `${blockMarkdown.join('\n\n')}\n`;
+		return {
+			doc,
+			blocks,
+			prefixes: blockMarkdown.map((_, index) => (index === 0 ? '' : '\n\n')),
+			blockMarkdown,
+			silent: blockMarkdown.map(() => false),
+			suffix: '\n',
+			markdown
+		};
 	}
+	const full = serialize(doc);
 	// Empty blocks own no bytes. Give each one the canonical plain-block
 	// separator so a later first character can replace it in place.
 	let separator: string | null = null;
