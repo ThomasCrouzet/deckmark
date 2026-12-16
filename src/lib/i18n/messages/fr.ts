@@ -27,6 +27,10 @@ export const fr: Record<MessageKey, string> = {
 	...desktopBackupFr,
 	'docsCheck.command': 'Vérifier la documentation',
 	'docsCheck.commandHint': 'Lancez un audit hors ligne du projet sélectionné.',
+	'error.title': 'Page indisponible',
+	'error.message':
+		'Cette page n’a pas pu être ouverte. Elle est peut-être introuvable ou ne s’est pas chargée.',
+	'error.backHome': 'Retour à DeckMark',
 	'brand.name': 'DeckMark',
 	'brand.localWorkspace': 'Espace local',
 	'library.browseCount': 'Retrouver vos documents ({n})',
