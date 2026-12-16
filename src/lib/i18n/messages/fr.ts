@@ -562,6 +562,7 @@ export const fr: Record<MessageKey, string> = {
 	// editor
 	'editor.placeholder': 'Écrivez votre markdown ici - ou tapez /  pour les commandes',
 	'editor.ariaLabel': 'Éditeur du document Markdown',
+	'editor.slashListboxLabel': 'Commandes slash',
 	'editor.previewLabel': 'Aperçu',
 	'editor.previewLoading': 'Rendu Mermaid…',
 	'editor.wikiLinkHint': '{key}+clic pour ouvrir ce lien',

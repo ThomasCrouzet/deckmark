@@ -548,6 +548,7 @@ export const en = {
 	// editor
 	'editor.placeholder': 'Write your markdown here - or type / for commands',
 	'editor.ariaLabel': 'Markdown document editor',
+	'editor.slashListboxLabel': 'Slash commands',
 	'editor.previewLabel': 'Preview',
 	'editor.previewLoading': 'Rendering Mermaid…',
 	'editor.wikiLinkHint': '{key}+click to open this link',
