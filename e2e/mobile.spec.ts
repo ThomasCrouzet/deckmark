@@ -542,3 +542,33 @@ test.describe('Read mode on phones', () => {
 		expect(scrolled).toBeGreaterThan(0);
 	});
 });
+
+test('the status bar keeps the save state readable on phones', async ({ page }, testInfo) => {
+	test.skip(!testInfo.project.name.startsWith('mobile-'), 'mobile-only');
+	await resetAppState(page);
+	await page.getByTestId('welcome-new').click();
+	await page.getByTestId('create-note').click();
+	await page.locator('button[data-mode="source"]').click();
+	await page
+		.locator('.cm-content')
+		.fill(
+			'# Note sur mobile\n\nUn texte long pour remplir la note et produire des statistiques.\n'
+		);
+	await page.waitForTimeout(900);
+	const saveState = page.getByTestId('save-state');
+	await expect(saveState).toBeVisible();
+	const metrics = await saveState.evaluate((element) => {
+		const rect = element.getBoundingClientRect();
+		const bar = element.closest('footer')?.getBoundingClientRect();
+		return {
+			width: rect.width,
+			scrollWidth: element.scrollWidth,
+			clientWidth: element.clientWidth,
+			barRight: bar?.right ?? 0
+		};
+	});
+	const viewportWidth = await page.evaluate(() => window.innerWidth);
+	expect(metrics.width).toBeGreaterThan(60);
+	expect(metrics.barRight).toBeLessThanOrEqual(viewportWidth + 1);
+	expect(metrics.clientWidth).toBeGreaterThanOrEqual(metrics.scrollWidth);
+});
