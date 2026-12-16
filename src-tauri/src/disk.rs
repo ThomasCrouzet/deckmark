@@ -1009,23 +1009,26 @@ fn acknowledge_delivery(
     Ok(())
 }
 
-pub fn collect_explicit_paths(arguments: impl IntoIterator<Item = String>) -> Vec<String> {
+fn collect_os_explicit_paths(
+    arguments: impl IntoIterator<Item = std::ffi::OsString>,
+) -> Vec<String> {
     arguments
         .into_iter()
-        .filter(|argument| !argument.starts_with('-'))
+        .filter(|argument| argument.to_str().is_none_or(|text| !text.starts_with('-')))
         .filter_map(|argument| {
             let path = PathBuf::from(argument);
             ensure_read_allowed(&path).ok()?;
-            path.canonicalize()
-                .ok()
-                .map(|canonical| canonical.to_string_lossy().into_owned())
+            let canonical = path.canonicalize().ok()?;
+            // The IPC boundary carries UTF-8 strings. A path that cannot be
+            // represented there is skipped instead of lossily renamed.
+            canonical.to_str().map(str::to_owned)
         })
         .collect()
 }
 
 pub fn collect_argv_paths() -> Vec<String> {
-    collect_paths_from_directory(
-        std::env::args().skip(1),
+    collect_paths_from_os_args(
+        std::env::args_os().skip(1),
         std::env::current_dir().ok().as_deref(),
     )
 }
@@ -1034,20 +1037,22 @@ pub fn collect_paths_from_directory(
     arguments: impl IntoIterator<Item = String>,
     directory: Option<&Path>,
 ) -> Vec<String> {
-    collect_explicit_paths(
-        arguments
-            .into_iter()
-            .filter(|arg| !arg.starts_with('-'))
-            .map(|arg| {
-                let path = PathBuf::from(&arg);
-                if path.is_absolute() {
-                    return arg;
-                }
-                directory
-                    .map(|base| base.join(path).to_string_lossy().into_owned())
-                    .unwrap_or(arg)
-            }),
-    )
+    collect_paths_from_os_args(arguments.into_iter().map(Into::into), directory)
+}
+
+fn collect_paths_from_os_args(
+    arguments: impl IntoIterator<Item = std::ffi::OsString>,
+    directory: Option<&Path>,
+) -> Vec<String> {
+    collect_os_explicit_paths(arguments.into_iter().map(|argument| {
+        let path = PathBuf::from(&argument);
+        if path.is_absolute() {
+            return argument;
+        }
+        directory
+            .map(|base| base.join(path).into_os_string())
+            .unwrap_or(argument)
+    }))
 }
 
 #[cfg(test)]
@@ -1527,11 +1532,14 @@ mod tests {
     fn argv_paths_create_only_canonical_allowed_grants() {
         let path = temp_path("md");
         fs::write(&path, "argv").expect("fixture write");
-        let paths = collect_explicit_paths([
-            "--ignored".to_string(),
-            path.to_string_lossy().into_owned(),
-            temp_path("pdf").to_string_lossy().into_owned(),
-        ]);
+        let paths = collect_paths_from_directory(
+            [
+                "--ignored".to_string(),
+                path.to_string_lossy().into_owned(),
+                temp_path("pdf").to_string_lossy().into_owned(),
+            ],
+            None,
+        );
         assert_eq!(paths, vec![path.canonicalize().unwrap().to_string_lossy()]);
         let store = CapabilityStore::default();
         let grant = store
@@ -1648,6 +1656,29 @@ mod tests {
             .unwrap_err()
             .contains("depth"));
         fs::remove_dir_all(root).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn non_utf8_argv_path_is_skipped_without_panic() {
+        use std::ffi::OsString;
+        use std::os::unix::ffi::OsStringExt;
+        let valid = temp_path("md");
+        fs::write(&valid, "content").unwrap();
+        let unsupported = OsString::from_vec(b"note-\xff.md".to_vec());
+        let paths = collect_paths_from_os_args(
+            [
+                OsString::from("--ignored"),
+                unsupported,
+                valid.clone().into_os_string(),
+            ],
+            None,
+        );
+        assert_eq!(
+            paths,
+            vec![valid.canonicalize().unwrap().to_string_lossy().into_owned()]
+        );
+        fs::remove_file(valid).unwrap();
     }
 
     #[test]
