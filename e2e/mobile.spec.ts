@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { resetAppState } from './helpers';
+import { openPalette, resetAppState } from './helpers';
 
 /** Seed one project document so a touch test can inspect the project explorer. */
 async function seedProjectDocument(page: Page): Promise<void> {
@@ -571,4 +571,43 @@ test('the status bar keeps the save state readable on phones', async ({ page }, 
 	expect(metrics.width).toBeGreaterThan(60);
 	expect(metrics.barRight).toBeLessThanOrEqual(viewportWidth + 1);
 	expect(metrics.clientWidth).toBeGreaterThanOrEqual(metrics.scrollWidth);
+});
+
+test('table and board views fit an iPhone SE width', async ({ page }, testInfo) => {
+	test.skip(!testInfo.project.name.startsWith('mobile-'), 'mobile-only');
+	await page.setViewportSize({ width: 320, height: 568 });
+	await resetAppState(page);
+	await page.getByTestId('welcome-new').click();
+	await page.getByTestId('create-note').click();
+	await page.locator('button[data-mode="source"]').click();
+	await page.locator('.cm-content').fill('---\ntitle: Alpha\nstatus: active\n---\n\n# Alpha\n');
+	await page.waitForTimeout(600);
+	await openPalette(page);
+	await page.getByRole('option', { name: /vues tableau/i }).click();
+	await expect(page.getByTestId('collection-panel')).toBeVisible();
+	const panelWidth = await page
+		.getByTestId('collection-panel')
+		.evaluate((element) => element.getBoundingClientRect().width);
+	expect(panelWidth).toBeGreaterThan(240);
+	const tableBody = await page.locator('.collection-body').evaluate((element) => ({
+		clientWidth: element.clientWidth,
+		scrollWidth: element.scrollWidth,
+		clientHeight: element.clientHeight,
+		bodyBottom: element.getBoundingClientRect().bottom
+	}));
+	expect(tableBody.clientWidth).toBeGreaterThan(200);
+	expect(tableBody.scrollWidth).toBeGreaterThanOrEqual(tableBody.clientWidth);
+	expect(tableBody.clientHeight).toBeGreaterThan(180);
+	const rowBottom = await page
+		.getByTestId('collection-table')
+		.locator('tbody tr')
+		.first()
+		.evaluate((element) => element.getBoundingClientRect().bottom);
+	expect(rowBottom).toBeLessThanOrEqual(tableBody.bodyBottom + 1);
+	await page.getByRole('button', { name: 'Tableau blanc' }).click();
+	await expect(page.getByTestId('collection-board')).toBeVisible();
+	const boardWidth = await page
+		.getByTestId('collection-board')
+		.evaluate((element) => element.getBoundingClientRect().width);
+	expect(boardWidth).toBeGreaterThan(200);
 });
