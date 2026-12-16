@@ -345,19 +345,115 @@ fn rename_target_matches(target: &Path, source: &Path, canonical_target: Option<
 }
 
 fn rename_without_replace(source: &Path, target: &Path) -> Result<(), String> {
+    rename_without_replace_with(source, target, |source, target| {
+        fs::hard_link(source, target)
+    })
+}
+
+fn rename_without_replace_with(
+    source: &Path,
+    target: &Path,
+    link: impl FnOnce(&Path, &Path) -> std::io::Result<()>,
+) -> Result<(), String> {
     reject_symlink(target)?;
     if target.canonicalize().ok().as_deref() == Some(source) {
         return fs::rename(source, target).map_err(|error| error.to_string());
     }
     // A hard link creates the new entry only if the name is free. Both names
     // are in the same directory, so content and permissions stay unchanged.
-    fs::hard_link(source, target).map_err(|error| error.to_string())?;
-    if let Err(error) = fs::remove_file(source) {
-        fs::remove_file(target)
-            .map_err(|cleanup| format!("{error}; rename rollback: {cleanup}"))?;
-        return Err(error.to_string());
+    match link(source, target) {
+        Ok(()) => {
+            if let Err(error) = fs::remove_file(source) {
+                fs::remove_file(target)
+                    .map_err(|cleanup| format!("{error}; rename rollback: {cleanup}"))?;
+                return Err(error.to_string());
+            }
+            Ok(())
+        }
+        Err(error) if error.kind() != ErrorKind::AlreadyExists => {
+            // FAT and exFAT volumes refuse hard links. A no-replace rename is
+            // the fallback, and it must still never replace an existing file.
+            rename_without_replace_fallback(source, target)
+        }
+        Err(error) => Err(error.to_string()),
     }
-    Ok(())
+}
+
+#[cfg(target_os = "linux")]
+fn rename_without_replace_fallback(source: &Path, target: &Path) -> Result<(), String> {
+    use std::ffi::CString;
+    use std::os::raw::{c_char, c_int, c_uint};
+    use std::os::unix::ffi::OsStrExt;
+    const AT_FDCWD: c_int = -100;
+    const RENAME_NOREPLACE: c_uint = 1;
+    extern "C" {
+        fn renameat2(
+            olddirfd: c_int,
+            oldpath: *const c_char,
+            newdirfd: c_int,
+            newpath: *const c_char,
+            flags: c_uint,
+        ) -> c_int;
+    }
+    let source = CString::new(source.as_os_str().as_bytes())
+        .map_err(|_| "disk target filename is invalid".to_string())?;
+    let target = CString::new(target.as_os_str().as_bytes())
+        .map_err(|_| "disk target filename is invalid".to_string())?;
+    let result = unsafe {
+        renameat2(
+            AT_FDCWD,
+            source.as_ptr(),
+            AT_FDCWD,
+            target.as_ptr(),
+            RENAME_NOREPLACE,
+        )
+    };
+    if result == 0 {
+        Ok(())
+    } else {
+        Err(std::io::Error::last_os_error().to_string())
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn rename_without_replace_fallback(source: &Path, target: &Path) -> Result<(), String> {
+    use std::ffi::CString;
+    use std::os::raw::{c_char, c_int, c_uint};
+    use std::os::unix::ffi::OsStrExt;
+    const RENAME_EXCL: c_uint = 0x0000_0004;
+    extern "C" {
+        fn renamex_np(from: *const c_char, to: *const c_char, flags: c_uint) -> c_int;
+    }
+    let source = CString::new(source.as_os_str().as_bytes())
+        .map_err(|_| "disk target filename is invalid".to_string())?;
+    let target = CString::new(target.as_os_str().as_bytes())
+        .map_err(|_| "disk target filename is invalid".to_string())?;
+    let result = unsafe { renamex_np(source.as_ptr(), target.as_ptr(), RENAME_EXCL) };
+    if result == 0 {
+        Ok(())
+    } else {
+        Err(std::io::Error::last_os_error().to_string())
+    }
+}
+
+#[cfg(windows)]
+fn rename_without_replace_fallback(source: &Path, target: &Path) -> Result<(), String> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::Storage::FileSystem::MoveFileExW;
+    let source: Vec<u16> = source.as_os_str().encode_wide().chain(Some(0)).collect();
+    let target: Vec<u16> = target.as_os_str().encode_wide().chain(Some(0)).collect();
+    // A zero flags value refuses to replace an existing target file.
+    let result = unsafe { MoveFileExW(source.as_ptr(), target.as_ptr(), 0) };
+    if result == 0 {
+        Err(std::io::Error::last_os_error().to_string())
+    } else {
+        Ok(())
+    }
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
+fn rename_without_replace_fallback(_source: &Path, _target: &Path) -> Result<(), String> {
+    Err("rename without replace is unavailable".to_string())
 }
 
 fn path_key(path: &Path) -> Result<PathBuf, String> {
@@ -1736,6 +1832,57 @@ mod tests {
             target.canonicalize().unwrap()
         );
         for file in [target, registry] {
+            fs::remove_file(file).unwrap();
+        }
+    }
+
+    #[test]
+    fn hard_link_fallback_never_replaces_an_existing_file() {
+        let source = temp_path("md");
+        let target = temp_path("md");
+        fs::write(&source, "source").unwrap();
+        fs::write(&target, "keep target").unwrap();
+        assert!(rename_without_replace_fallback(&source, &target).is_err());
+        assert_eq!(fs::read_to_string(&source).unwrap(), "source");
+        assert_eq!(fs::read_to_string(&target).unwrap(), "keep target");
+        for file in [source, target] {
+            fs::remove_file(file).unwrap();
+        }
+    }
+
+    #[test]
+    fn hard_link_fallback_moves_to_a_free_name() {
+        let source = temp_path("md");
+        let target = temp_path("md");
+        fs::write(&source, "content").unwrap();
+        rename_without_replace_fallback(&source, &target).unwrap();
+        assert!(!source.exists());
+        assert_eq!(fs::read_to_string(&target).unwrap(), "content");
+        fs::remove_file(target).unwrap();
+    }
+
+    #[test]
+    fn rename_uses_no_replace_fallback_when_hard_link_is_unsupported() {
+        let source = temp_path("md");
+        let target = temp_path("md");
+        fs::write(&source, "content").unwrap();
+        rename_without_replace_with(&source, &target, |_, _| {
+            Err(std::io::Error::from(ErrorKind::Unsupported))
+        })
+        .unwrap();
+        assert!(!source.exists());
+        assert_eq!(fs::read_to_string(&target).unwrap(), "content");
+        let kept = temp_path("md");
+        fs::write(&kept, "keep").unwrap();
+        let source_again = temp_path("md");
+        fs::write(&source_again, "other").unwrap();
+        assert!(rename_without_replace_with(&source_again, &kept, |_, _| {
+            Err(std::io::Error::from(ErrorKind::Unsupported))
+        })
+        .is_err());
+        assert_eq!(fs::read_to_string(&source_again).unwrap(), "other");
+        assert_eq!(fs::read_to_string(&kept).unwrap(), "keep");
+        for file in [target, kept, source_again] {
             fs::remove_file(file).unwrap();
         }
     }
