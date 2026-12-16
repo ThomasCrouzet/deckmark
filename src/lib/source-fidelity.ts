@@ -870,10 +870,10 @@ export class SourceFidelity {
 			// transaction repairs the row and adds the missing cells as empty
 			// cells. Those cells hold no source bytes, so the route accepts this
 			// direction. A row that loses cells, or that gains a cell with
-			// content, keeps the whole-document route. Excess source cells are
-			// ignored by the editor table width rule. The retained cells keep
-			// their paths, so a leaf edit stays local and the extra source
-			// cells remain in the accepted source bytes.
+			// content, keeps the whole-document route. Excess source cells fold
+			// into the last retained cell, so the retained cells keep their
+			// paths and a leaf edit stays local with the extra source cells
+			// remaining in the accepted source bytes.
 			if (
 				left.type === 'tableRow' &&
 				leftChildren.length < rightChildren.length &&
