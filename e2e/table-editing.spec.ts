@@ -232,6 +232,50 @@ test('a header edit beside a pipe inside a code span keeps the table shape', asy
 	});
 });
 
+test('a body edit beside a pipe inside a code span keeps every character', async ({
+	page
+}, info) => {
+	await resetAppState(page);
+	await createFirstFile(page);
+	const input = '| a | b |\n|---|---|\n| x \\| y | `p|q` |\n';
+	await writeSourceContent(page, input);
+	await page.locator('button[data-mode="wysiwyg"]').click();
+	const editor = page.locator('.ProseMirror');
+	const cell = editor.locator('td').filter({ hasText: 'x | y' });
+	await cell.getByText('x | y', { exact: true }).click();
+	await page.keyboard.press('End');
+	await page.keyboard.insertText('Q');
+	const expected = input.replace('| x \\| y |', '| x \\| yQ |');
+	await expect.poll(() => savedContent(page)).toBe(expected);
+	await expect(editor.locator('th')).toHaveCount(2);
+	await expect(editor.locator('tr').nth(1).locator('td')).toHaveCount(2);
+	await info.attach('table-code-span-body-edit.json', {
+		body: JSON.stringify({ input, expected, saved: await savedContent(page) }, null, 2),
+		contentType: 'application/json'
+	});
+});
+
+test('a body edit beside plain excess cells keeps every character', async ({ page }, info) => {
+	await resetAppState(page);
+	await createFirstFile(page);
+	const input = '| a | b |\n|---|---|\n| 1 | 2 | 3 |\n';
+	await writeSourceContent(page, input);
+	await page.locator('button[data-mode="wysiwyg"]').click();
+	const editor = page.locator('.ProseMirror');
+	const cell = editor.locator('td').filter({ hasText: '1' });
+	await cell.getByText('1', { exact: true }).click();
+	await page.keyboard.press('End');
+	await page.keyboard.insertText('Q');
+	const expected = input.replace('| 1 |', '| 1Q |');
+	await expect.poll(() => savedContent(page)).toBe(expected);
+	await expect(editor.locator('th')).toHaveCount(2);
+	await expect(editor.locator('tr').nth(1).locator('td')).toHaveCount(2);
+	await info.attach('table-plain-excess-body-edit.json', {
+		body: JSON.stringify({ input, expected, saved: await savedContent(page) }, null, 2),
+		contentType: 'application/json'
+	});
+});
+
 test('HTML paste keeps line breaks and adjacent cells', async ({ page, context }, info) => {
 	test.skip(info.project.name !== 'chromium', 'Browser clipboard permissions require Chromium.');
 	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
