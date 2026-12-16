@@ -125,9 +125,21 @@
 		null;
 	// Present-mode slide navigation follows the exported deck: horizontal swipe
 	// and a tap in the left or right third.
-	let presentTouch: { pointerId: number; startX: number; startY: number } | null = null;
+	let presentTouch: {
+		pointerId: number;
+		startX: number;
+		startY: number;
+		interactive: boolean;
+	} | null = null;
 	const PRESENT_SWIPE_PX = 48;
 	const PRESENT_TAP_SLOP_PX = 12;
+	const PRESENT_INTERACTIVE_SELECTOR =
+		'a, button, [role="button"], input, select, textarea, summary';
+	function insidePresentInteractive(target: EventTarget | null): boolean {
+		const element =
+			target instanceof Element ? target : target instanceof Node ? target.parentElement : null;
+		return element?.closest(PRESENT_INTERACTIVE_SELECTOR) != null;
+	}
 	let filmstrip: HTMLDivElement | null = $state(null);
 	let filmstripWidth = $state(160);
 	let filmstripHeight = $state(600);
@@ -892,6 +904,7 @@
 			return;
 		}
 		if (Math.abs(dx) > PRESENT_TAP_SLOP_PX || Math.abs(dy) > PRESENT_TAP_SLOP_PX) return;
+		if (touch.interactive || insidePresentInteractive(event.target)) return;
 		const rect = viewport?.getBoundingClientRect();
 		if (!rect || rect.width <= 0) return;
 		const position = (event.clientX - rect.left) / rect.width;
@@ -1535,7 +1548,8 @@
 							presentTouch = {
 								pointerId: event.pointerId,
 								startX: event.clientX,
-								startY: event.clientY
+								startY: event.clientY,
+								interactive: insidePresentInteractive(event.target)
 							};
 						}
 					}}

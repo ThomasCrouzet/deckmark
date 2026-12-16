@@ -315,6 +315,62 @@ test('present mode navigates with swipe and edge tap', async ({ page }, testInfo
 	await page.getByTestId('slide-present-exit').tap();
 });
 
+test('an edge tap on a slide link activates the link without changing slide', async ({
+	page
+}, testInfo) => {
+	test.skip(!testInfo.project.name.startsWith('mobile-'), 'mobile-only');
+	await page.getByTestId('welcome-new').tap();
+	await page.getByTestId('create-presentation').tap();
+	const editor = page.getByTestId('presentation-editor');
+	await expect(editor).toBeVisible({ timeout: 15_000 });
+	const addSlideWithText = async (content: string) => {
+		await editor.getByTestId('slide-add-text').tap();
+		await editor.getByTestId('slide-edit-text').tap();
+		await editor.getByTestId('slide-text-editor').fill(content);
+		await editor.getByTestId('slide-text-done').tap();
+	};
+	await addSlideWithText('## Slide one');
+	await editor.getByTestId('slide-add').tap();
+	await addSlideWithText('## Slide two\n\n[Left link](https://example.com/)');
+	await editor.getByTestId('slide-add').tap();
+	await addSlideWithText('## Slide three');
+	await editor.getByTestId('slide-thumbnail').nth(1).tap();
+	await editor.getByTestId('slide-present').tap();
+	await expect(page.getByTestId('slide-present-exit')).toBeVisible();
+	await expect(page.getByText('Slide two', { exact: true }).last()).toBeVisible();
+	await page.evaluate(() => {
+		const state = { clicks: 0 };
+		(window as unknown as { __linkClicks: typeof state }).__linkClicks = state;
+		window.addEventListener('click', (event) => {
+			const target = event.target as Element | null;
+			if (target?.closest('a')) {
+				event.preventDefault();
+				state.clicks += 1;
+			}
+		});
+	});
+	const link = page.getByRole('link', { name: 'Left link', exact: true });
+	await expect(link).toBeVisible();
+	const inLeftZone = await link.evaluate((element) => {
+		const viewport = element.closest('.slide-viewport')!.getBoundingClientRect();
+		const rect = element.getBoundingClientRect();
+		return rect.left + rect.width / 2 <= viewport.left + viewport.width / 3;
+	});
+	expect(inLeftZone).toBe(true);
+	await link.tap();
+	await settleLayout(page);
+	const clicks = await page.evaluate(
+		() => (window as unknown as { __linkClicks: { clicks: number } }).__linkClicks.clicks
+	);
+	expect(clicks).toBe(1);
+	await expect(page.getByText('Slide two', { exact: true }).last()).toBeVisible();
+	await testInfo.attach('present-edge-link-tap.json', {
+		body: JSON.stringify({ clicks, slide: 'Slide two' }),
+		contentType: 'application/json'
+	});
+	await page.getByTestId('slide-present-exit').tap();
+});
+
 test('present mode fills a landscape phone screen', async ({ page }, testInfo) => {
 	test.skip(!testInfo.project.name.startsWith('mobile-'), 'mobile-only');
 	await page.setViewportSize({ width: 814, height: 380 });
