@@ -1773,13 +1773,17 @@ mod tests {
     fn non_utf8_argv_path_is_skipped_without_panic() {
         use std::ffi::OsString;
         use std::os::unix::ffi::OsStringExt;
-        let valid = temp_path("md");
+        let directory = temp_path("dir");
+        fs::create_dir(&directory).unwrap();
+        let valid = directory.join("note.md");
         fs::write(&valid, "content").unwrap();
-        let unsupported = OsString::from_vec(b"note-\xff.md".to_vec());
+        let unsupported = directory.join(OsString::from_vec(b"note-\xff.md".to_vec()));
+        fs::write(&unsupported, "unsupported").unwrap();
+        assert!(unsupported.exists());
         let paths = collect_paths_from_os_args(
             [
                 OsString::from("--ignored"),
-                unsupported,
+                unsupported.clone().into_os_string(),
                 valid.clone().into_os_string(),
             ],
             None,
@@ -1788,7 +1792,9 @@ mod tests {
             paths,
             vec![valid.canonicalize().unwrap().to_string_lossy().into_owned()]
         );
-        fs::remove_file(valid).unwrap();
+        fs::remove_file(&valid).unwrap();
+        fs::remove_file(&unsupported).unwrap();
+        fs::remove_dir(&directory).unwrap();
     }
 
     #[test]
