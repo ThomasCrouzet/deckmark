@@ -1210,6 +1210,10 @@ export const en = {
 	'storage.quotaFull':
 		'Storage full: cannot save. Export a backup, then permanently delete unneeded documents from the trash. Closing tabs does not free space.',
 	'storage.saveFailed': 'Local save failed - your latest changes may not have been saved.',
+	'storage.newerVersion':
+		'A newer version of DeckMark is open in another tab. Reload this tab to keep saving.',
+	'storage.upgradeBlocked':
+		'Another DeckMark tab is open. Close it so this tab can finish updating.',
 
 	// templates
 	'templates.defaultName': 'Template',

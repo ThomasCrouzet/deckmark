@@ -1238,6 +1238,10 @@ export const fr: Record<MessageKey, string> = {
 		'Stockage plein : enregistrement impossible. Exportez une sauvegarde puis supprimez définitivement les documents inutiles de la corbeille. Fermer les onglets ne libère pas d’espace.',
 	'storage.saveFailed':
 		'Échec de l’enregistrement local - vos dernières modifications ne sont peut-être pas sauvegardées.',
+	'storage.newerVersion':
+		'Une version plus récente de DeckMark est ouverte dans un autre onglet. Rechargez cet onglet pour continuer à enregistrer.',
+	'storage.upgradeBlocked':
+		'Un autre onglet DeckMark est ouvert. Fermez-le pour terminer la mise à jour de cet onglet.',
 
 	// templates
 	'templates.defaultName': 'Modèle',
