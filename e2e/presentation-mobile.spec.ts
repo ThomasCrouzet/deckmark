@@ -314,3 +314,26 @@ test('present mode navigates with swipe and edge tap', async ({ page }, testInfo
 	await expect(page.getByText('Slide two', { exact: true }).last()).toBeVisible();
 	await page.getByTestId('slide-present-exit').tap();
 });
+
+test('present mode fills a landscape phone screen', async ({ page }, testInfo) => {
+	test.skip(!testInfo.project.name.startsWith('mobile-'), 'mobile-only');
+	await page.setViewportSize({ width: 814, height: 380 });
+	await page.getByTestId('welcome-new').tap();
+	await page.getByTestId('create-presentation').tap();
+	const editor = page.getByTestId('presentation-editor');
+	await expect(editor).toBeVisible({ timeout: 15_000 });
+	await editor.getByTestId('slide-add-text').tap();
+	await editor.getByTestId('slide-edit-text').tap();
+	await editor.getByTestId('slide-text-editor').fill('## Landscape');
+	await editor.getByTestId('slide-text-done').tap();
+	await editor.getByTestId('slide-present').tap();
+	await expect(page.getByTestId('slide-present-exit')).toBeVisible();
+	const canvas = await page.getByTestId('slide-canvas').evaluate((element) => {
+		const rect = element.getBoundingClientRect();
+		return { width: rect.width, height: rect.height, top: rect.top };
+	});
+	expect(canvas.height).toBeGreaterThan(280);
+	expect(canvas.width).toBeGreaterThan(500);
+	expect(canvas.top).toBeLessThan(60);
+	await expect(page.locator('.presentation-footer > span')).toBeHidden();
+});

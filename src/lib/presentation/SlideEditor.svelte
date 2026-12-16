@@ -2489,6 +2489,26 @@
 			min-height: 0;
 		}
 	}
+
+	@media (max-height: 520px) and (min-width: 560px) {
+		.presenting .presentation-header,
+		.presenting .presentation-footer {
+			position: absolute;
+			left: 0;
+			right: 0;
+			z-index: 3;
+			background: color-mix(in srgb, var(--color-bg-1) 82%, transparent);
+		}
+		.presenting .presentation-header {
+			top: 0;
+		}
+		.presenting .presentation-footer {
+			bottom: 0;
+		}
+		.presenting .presentation-footer > span {
+			display: none;
+		}
+	}
 	@container (max-width: 800px) {
 		/* Keep space for the canvas between the filmstrip and the notes. */
 		.slide-viewport {
