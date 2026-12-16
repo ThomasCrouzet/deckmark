@@ -523,6 +523,7 @@ export const fr: Record<MessageKey, string> = {
 	'desktopMenu.file': 'Fichier',
 	'desktopMenu.new': 'Nouveau',
 	'desktopMenu.open': 'Ouvrir...',
+	'desktopMenu.quit': 'Quitter',
 	'desktopMenu.save': 'Enregistrer',
 	'desktopMenu.saveAs': 'Enregistrer sous...',
 	'desktopMenu.saveToDisk': 'Enregistrer sur le disque',

@@ -510,6 +510,7 @@ export const en = {
 	'desktopMenu.file': 'File',
 	'desktopMenu.new': 'New',
 	'desktopMenu.open': 'Open...',
+	'desktopMenu.quit': 'Quit',
 	'desktopMenu.save': 'Save',
 	'desktopMenu.saveAs': 'Save As...',
 	'desktopMenu.saveToDisk': 'Save to disk',

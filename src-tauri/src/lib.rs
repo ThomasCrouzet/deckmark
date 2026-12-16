@@ -123,6 +123,7 @@ pub fn run() {
             shell::desktop_arm_close_guard,
             shell::desktop_ack_close_request,
             shell::desktop_complete_close,
+            shell::desktop_request_quit,
             shell::desktop_smoke_request_close,
             printing::desktop_print,
             shell::desktop_smoke_key,

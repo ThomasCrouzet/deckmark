@@ -117,6 +117,14 @@ pub fn request_close(app: &tauri::AppHandle) -> bool {
 }
 
 #[tauri::command]
+pub fn desktop_request_quit(app: tauri::AppHandle) {
+    // Native Quit must use the same save-and-ack guard as the window close.
+    if !request_close(&app) {
+        app.exit(0);
+    }
+}
+
+#[tauri::command]
 pub async fn desktop_smoke_key(
     window: tauri::WebviewWindow,
     key: String,
