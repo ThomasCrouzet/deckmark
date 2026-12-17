@@ -356,9 +356,3 @@ export function startDesktopBackupScheduler(): void {
 	if (!IS_DESKTOP_EDITION || !browser) return;
 	restartScheduler(loadPreferences());
 }
-
-export function stopDesktopBackupScheduler(): void {
-	schedulerActive = false;
-	stopTimer();
-	notify();
-}

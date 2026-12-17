@@ -18,15 +18,6 @@ import { documentKindForFile } from '#lib/document-kind.js';
 // heavily (every keystroke re-reads this blob via Dexie).
 export { MAX_IMAGE_BYTES };
 
-export function fileToDataUri(file: File): Promise<string | null> {
-	return new Promise((resolve) => {
-		const reader = new FileReader();
-		reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : null);
-		reader.onerror = () => resolve(null);
-		reader.readAsDataURL(file);
-	});
-}
-
 export interface ImageDropStore {
 	active: { id: string; content: string; projectId?: string; relativePath?: string } | null;
 	createNew: (name: string) => void;

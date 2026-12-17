@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { focusTrap, visualViewportPanel } from '#lib/a11y/focusTrap.js';
+	import { isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import { t } from '#lib/i18n/index.js';
 	import { notify } from '#lib/notify.svelte.js';
 	import { promptStore } from '#lib/prompt.svelte.js';
@@ -87,7 +88,7 @@
 			tabindex="-1"
 			use:focusTrap
 			onkeydown={(event) => {
-				if (event.key === 'Escape' && !busy) {
+				if (isClosingEscape(event) && !busy) {
 					event.stopPropagation();
 					onClose();
 				}

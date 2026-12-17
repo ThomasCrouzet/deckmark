@@ -6,6 +6,5 @@ export const splitFr: Record<SplitMessageKey, string> = {
 	'splitView.sourcePane': 'Source Markdown',
 	'splitView.previewPane': 'Aperçu du rendu',
 	'splitView.resize': 'Redimensionner la source et l’aperçu',
-	'splitView.resizeValue': 'Largeur de la source : {value} %',
-	'splitView.renderError': 'Impossible de mettre à jour l’aperçu.'
+	'splitView.resizeValue': 'Largeur de la source : {value} %'
 };

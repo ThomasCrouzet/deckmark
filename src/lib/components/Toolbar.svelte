@@ -19,6 +19,7 @@
 	import type { DocumentKind } from '#lib/document-kind.js';
 	import { isDiskLinkingAvailable } from '#lib/disk-linking.js';
 	import { keyboardStore } from '#lib/ui/keyboard.svelte.js';
+	import { isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import { themeStore } from '#lib/ui/theme.svelte.js';
 	import { t } from '#lib/i18n/index.js';
 	import { offlineState } from '#lib/ui/offline.svelte.js';
@@ -122,7 +123,7 @@
 	function handleNameKey(e: KeyboardEvent) {
 		if (e.key === 'Enter') {
 			(e.currentTarget as HTMLInputElement).blur();
-		} else if (e.key === 'Escape') {
+		} else if (isClosingEscape(e)) {
 			// §B1.8 - Esc cancels the current edit: restores the pre-focus name
 			// then blurs. Without it, the user had to retype the old name.
 			e.preventDefault();

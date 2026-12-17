@@ -374,14 +374,6 @@ export function presentationElementAppearance(element: PresentationElement): str
 	return `--element-fill:${fill};--element-stroke:${stroke};--element-stroke-width:${Math.max(0, finite(element.strokeWidth))}px;--element-color:${textColor};--element-font-size:${Math.max(1, finite(element.fontSize, 24))}px;--element-text-align:${textAlign(element.textAlign)}`;
 }
 
-export function renderPresentationConnector(
-	element: PresentationElement,
-	slide: PresentationSlide,
-	index?: PresentationElementIndex
-): string {
-	return presentationConnectorSvg(element, slide, connectorGeometry(element, slide, index));
-}
-
 function presentationConnectorSvg(
 	element: PresentationElement,
 	slide: PresentationSlide,

@@ -15,7 +15,6 @@ export const captureFr: Record<keyof typeof captureEn, string> = {
 	'capture.library': 'Bibliothèque',
 	'capture.content': 'Note',
 	'capture.contentPlaceholder': 'Saisissez ou collez votre note.',
-	'capture.code': 'Code',
 	'capture.codePlaceholder': "Saisissez ou collez l'extrait de code.",
 
 	'capture.paste': 'Coller depuis le presse-papiers',

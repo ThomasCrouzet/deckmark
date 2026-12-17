@@ -5,6 +5,7 @@
 	import { t, i18n } from '#lib/i18n/index.js';
 	import { normalizeCommandSearch } from '#lib/ui/commands.js';
 	import { focusTrap, visualViewportPanel } from '#lib/a11y/focusTrap.js';
+	import { isComposingKey, isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import { promptStore } from '#lib/prompt.svelte.js';
 	import { X, Search, Trash2, FileText, Presentation, Code2, Image } from '@lucide/svelte';
 	import Toasts from './Toasts.svelte';
@@ -93,8 +94,8 @@
 
 <svelte:window
 	onkeydown={(event) => {
-		if (event.isComposing || event.keyCode === 229 || event.defaultPrevented) return;
-		if (event.key !== 'Escape' || filesStore.trashBusy) return;
+		if (isComposingKey(event) || event.defaultPrevented) return;
+		if (!isClosingEscape(event) || filesStore.trashBusy) return;
 		if (root?.contains(event.target as Node)) return;
 		if (event.target instanceof Element && event.target.closest('[role="dialog"]')) return;
 		onClose();
@@ -115,8 +116,8 @@
 		if (event.target === event.currentTarget && !filesStore.trashBusy) onClose();
 	}}
 	onkeydown={(event) => {
-		if (event.isComposing || event.keyCode === 229 || event.defaultPrevented) return;
-		if (event.key === 'Escape' && !filesStore.trashBusy) onClose();
+		if (isComposingKey(event) || event.defaultPrevented) return;
+		if (isClosingEscape(event) && !filesStore.trashBusy) onClose();
 	}}
 >
 	<section
@@ -147,7 +148,7 @@
 				aria-label={t('library.filter')}
 				placeholder={t('library.filter')}
 				onkeydown={(event) => {
-					if (event.isComposing || event.keyCode === 229 || event.defaultPrevented) return;
+					if (isComposingKey(event) || event.defaultPrevented) return;
 					if (event.key === 'Enter' && matches[0]) {
 						event.preventDefault();
 						open(matches[0].id);

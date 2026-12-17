@@ -4,6 +4,7 @@
 	import { filesStore } from '#lib/files.svelte.js';
 	import { documentKindForFile, documentKindLabelKey } from '#lib/document-kind.js';
 	import { focusTrap } from '#lib/a11y/focusTrap.js';
+	import { isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import {
 		FilePlus,
 		FileText,
@@ -513,7 +514,7 @@
 	$effect(() => {
 		if (!trapActive) return;
 		const onKey = (e: KeyboardEvent) => {
-			if (e.key !== 'Escape' || e.isComposing || e.keyCode === 229 || e.defaultPrevented) return;
+			if (!isClosingEscape(e) || e.defaultPrevented) return;
 			const foreground = document.querySelector<HTMLElement>('[role="dialog"][aria-modal="true"]');
 			if (foreground && foreground.getClientRects().length > 0) return;
 			onClose();

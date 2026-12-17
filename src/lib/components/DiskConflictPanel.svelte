@@ -3,6 +3,7 @@
 	import { Download, Upload, X } from '@lucide/svelte';
 	import DiffView from './DiffView.svelte';
 	import { focusTrap } from '#lib/a11y/focusTrap.js';
+	import { isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import { diskConflictStore } from '#lib/disk-conflict.svelte.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 
@@ -24,7 +25,7 @@
 		style:padding-left="max(env(safe-area-inset-left), 1rem)"
 		style:padding-right="max(env(safe-area-inset-right), 1rem)"
 		onkeydown={(event) => {
-			if (event.key === 'Escape') {
+			if (isClosingEscape(event)) {
 				event.preventDefault();
 				event.stopPropagation();
 				diskConflictStore.choose('cancel');

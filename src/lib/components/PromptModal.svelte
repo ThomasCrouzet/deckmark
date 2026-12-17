@@ -21,6 +21,7 @@
 
 	import { tick } from 'svelte';
 	import { focusTrap, visualViewportPanel } from '#lib/a11y/focusTrap.js';
+	import { isComposingKey, isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import { t } from '#lib/i18n/index.js';
 	import { X } from '@lucide/svelte';
 	import Toasts from './Toasts.svelte';
@@ -96,8 +97,8 @@
 	function handleKey(e: KeyboardEvent) {
 		// An active IME owns Escape and Enter. Key code 229 covers the engines
 		// that end a composition with `isComposing` false.
-		if (e.isComposing || e.keyCode === 229 || e.defaultPrevented) return;
-		if (e.key === 'Escape') {
+		if (isComposingKey(e) || e.defaultPrevented) return;
+		if (isClosingEscape(e)) {
 			e.preventDefault();
 			handleCancel();
 		} else if (e.key === 'Enter' && mode === 'prompt' && e.target === inputEl) {

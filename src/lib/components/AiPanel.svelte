@@ -2,6 +2,7 @@
 	import { onDestroy, onMount } from 'svelte';
 	import { X } from '@lucide/svelte';
 	import { focusTrap, visualViewportPanel } from '#lib/a11y/focusTrap.js';
+	import { isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import { filesStore } from '#lib/files.svelte.js';
 	import { documentKindForFile } from '#lib/document-kind.js';
@@ -512,7 +513,7 @@
 			tabindex="-1"
 			use:focusTrap
 			onkeydown={(event) => {
-				if (event.key === 'Escape' && !streaming) onClose();
+				if (isClosingEscape(event) && !streaming) onClose();
 			}}
 			data-testid="ai-panel"
 		>

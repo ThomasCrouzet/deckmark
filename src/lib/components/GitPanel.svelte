@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import { focusTrap, visualViewportPanel } from '#lib/a11y/focusTrap.js';
+	import { isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import { i18n } from '#lib/i18n/index.js';
 	import { interpolate, type Locale } from '#lib/i18n/locale.js';
 	import { gitEn, type GitMessageKey } from '#lib/i18n/messages/git-en.js';
@@ -342,7 +343,7 @@
 	}
 
 	function onKeydown(event: KeyboardEvent): void {
-		if (event.key === 'Escape' && !busy && !promptStore.open) {
+		if (isClosingEscape(event) && !busy && !promptStore.open) {
 			event.stopPropagation();
 			onClose();
 		}

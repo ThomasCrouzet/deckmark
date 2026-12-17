@@ -256,34 +256,3 @@ export async function listVersions(draftId: string): Promise<VersionRow[]> {
 	const all = await db.versions.where('draftId').equals(draftId).sortBy('createdAt');
 	return all.reverse();
 }
-
-/** Deletes a file's entire history (called on the permanent deletion of the draft). */
-export async function deleteVersionsFor(draftId: string): Promise<void> {
-	await db.versions.where('draftId').equals(draftId).delete();
-}
-
-/**
- * Counts added and removed lines with a line multiset. This uses O(n) memory.
- * It supplies the history's "+X / -Y" indicator without a heavy diff library.
- * This is not an LCS diff.
- */
-export function lineDiffStats(from: string, to: string): { added: number; removed: number } {
-	const count = (s: string): Map<string, number> => {
-		const m = new Map<string, number>();
-		for (const line of s.split('\n')) m.set(line, (m.get(line) ?? 0) + 1);
-		return m;
-	};
-	const a = count(from);
-	const b = count(to);
-	let added = 0;
-	let removed = 0;
-	for (const [line, n] of b) {
-		const d = n - (a.get(line) ?? 0);
-		if (d > 0) added += d;
-	}
-	for (const [line, n] of a) {
-		const d = n - (b.get(line) ?? 0);
-		if (d > 0) removed += d;
-	}
-	return { added, removed };
-}

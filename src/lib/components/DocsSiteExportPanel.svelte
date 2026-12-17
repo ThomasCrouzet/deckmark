@@ -7,6 +7,7 @@
 	import { docsSiteEn, type DocsSiteMessageKey } from '#lib/i18n/messages/docs-site-en.js';
 	import { docsSiteFr } from '#lib/i18n/messages/docs-site-fr.js';
 	import { focusTrap, visualViewportPanel } from '#lib/a11y/focusTrap.js';
+	import { isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import { notify } from '#lib/notify.svelte.js';
 	import { reportError } from '#lib/report.js';
 	import { projectSiteSnapshot } from '#lib/projects.js';
@@ -220,7 +221,7 @@
 		tabindex="-1"
 		use:focusTrap
 		onkeydown={(event) => {
-			if (event.key === 'Escape' && !busy) {
+			if (isClosingEscape(event) && !busy) {
 				event.stopPropagation();
 				close();
 			}

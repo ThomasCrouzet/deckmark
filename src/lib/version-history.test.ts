@@ -2,7 +2,6 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { db, type VersionRow } from './db';
 import {
 	VERSION_LIMITS,
-	deleteVersionsFor,
 	listVersions,
 	listVersionSummaries,
 	getVersion,
@@ -254,19 +253,6 @@ describe('listVersions', () => {
 			{ id: 'b', draftId: 'd2', name: 'n', content: '2', createdAt: T0 }
 		]);
 		expect((await listVersions('d1')).map((v) => v.id)).toEqual(['a']);
-	});
-});
-
-describe('deleteVersionsFor', () => {
-	it('deletes all history for a file', async () => {
-		await db.versions.bulkPut([
-			{ id: 'a', draftId: 'd1', name: 'n', content: '1', createdAt: T0 },
-			{ id: 'b', draftId: 'd1', name: 'n', content: '2', createdAt: T0 + 1 },
-			{ id: 'c', draftId: 'd2', name: 'n', content: '3', createdAt: T0 }
-		]);
-		await deleteVersionsFor('d1');
-		expect(await db.versions.where('draftId').equals('d1').count()).toBe(0);
-		expect(await db.versions.where('draftId').equals('d2').count()).toBe(1);
 	});
 });
 

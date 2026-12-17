@@ -18,6 +18,7 @@
 	import { workspaceStore } from '#lib/workspaces.svelte.js';
 	import { promptStore } from '#lib/prompt.svelte.js';
 	import { focusTrap } from '#lib/a11y/focusTrap.js';
+	import { isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import { Layers, Plus, Play, RefreshCw, Pencil, Trash2, X } from '@lucide/svelte';
 
 	interface Props {
@@ -102,7 +103,7 @@
 			if (e.target === e.currentTarget) onClose();
 		}}
 		onkeydown={(e) => {
-			if (e.key === 'Escape') onClose();
+			if (isClosingEscape(e)) onClose();
 		}}
 		role="dialog"
 		aria-modal="true"

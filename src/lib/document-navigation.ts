@@ -19,11 +19,6 @@ export interface SourceHeadingIndex {
 	readonly headings: readonly SourceHeading[];
 }
 
-/** Reads visible headings. The legacy 300-heading bound stays for existing callers. */
-export function renderedDocumentHeadings(root: HTMLElement | null): DocumentHeading[] {
-	return completeRenderedHeadings(root).slice(0, 300);
-}
-
 const renderedHeadingIndexes = new WeakMap<HTMLElement, DocumentHeading[]>();
 const renderedHeadingRevisions = new WeakMap<HTMLElement, number>();
 const renderedRevisions = new WeakMap<HTMLElement, number>();

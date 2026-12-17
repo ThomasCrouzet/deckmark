@@ -49,14 +49,12 @@ export const snippetsFr: Record<keyof typeof snippetsEn, string> = {
 	'snippets.update': "Mettre à jour l'extrait",
 	'snippets.cancel': 'Annuler',
 	'snippets.duplicate': 'Un extrait avec le même code et le même langage existe déjà : {title}.',
-	'snippets.duplicateFound': "Extrait en double. Modifiez le code ou l'extrait existant.",
 	'snippets.saved': 'Extrait enregistré.',
 	'snippets.updated': 'Extrait mis à jour.',
 	'snippets.deleted': 'Extrait supprimé.',
 	'snippets.export': 'Exporter les extraits...',
 	'snippets.import': 'Importer des extraits...',
 	'snippets.exported': 'Extraits exportés.',
-	'snippets.imported': '{n} extrait(s) importé(s).',
 	'snippets.importReport':
 		'{added} nouveau(x), {preserved} en conflit conservé(s), {unchanged} inchangé(s).',
 	'snippets.importFailed': "Impossible d'importer les extraits.",
@@ -71,11 +69,9 @@ export const snippetsFr: Record<keyof typeof snippetsEn, string> = {
 	'snippets.loadError': 'Impossible de charger les extraits.',
 	'snippets.selectionMissing': 'Aucun texte sélectionné. Le fichier actif est utilisé.',
 	'snippets.fileMissing': "Ouvrez d'abord un fichier texte ou code.",
-	'snippets.preview': 'Aperçu',
 	'snippets.tagsNone': 'Aucune étiquette',
 	'snippets.untitled': 'Extrait sans titre',
 	'snippets.listLabel': 'Résultats de recherche des extraits',
-	'snippets.detailLabel': 'Extrait sélectionné',
 	'snippets.close': 'Fermer les extraits',
 	'snippets.exportHint':
 		"L'export JSON conserve le code exact, le langage, les étiquettes, le dossier, la portée du projet et les variables.",
@@ -85,10 +81,5 @@ export const snippetsFr: Record<keyof typeof snippetsEn, string> = {
 	'snippets.fileTitle': 'Extrait de {name}',
 	'snippets.selectionFallback': 'Texte sélectionné',
 	'snippets.fileFallback': 'Extrait',
-	'snippets.duplicateBlocked':
-		"L'extrait n'est pas enregistré car il duplique une entrée existante.",
-	'snippets.showAll': 'Afficher tous les extraits',
-	'snippets.filters': 'Filtres des extraits',
-	'snippets.actions': 'Actions des extraits',
-	'snippets.editorLabel': "Éditeur de code de l'extrait"
+	'snippets.filters': 'Filtres des extraits'
 };

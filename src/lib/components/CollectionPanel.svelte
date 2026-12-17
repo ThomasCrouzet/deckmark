@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { X } from '@lucide/svelte';
 	import { focusTrap, visualViewportPanel } from '#lib/a11y/focusTrap.js';
+	import { isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import { filesStore } from '#lib/files.svelte.js';
 	import {
 		buildCollection,
@@ -313,7 +314,7 @@
 			tabindex="-1"
 			use:focusTrap
 			onkeydown={(event) => {
-				if (event.key === 'Escape') onClose();
+				if (isClosingEscape(event)) onClose();
 			}}
 			data-testid="collection-panel"
 		>

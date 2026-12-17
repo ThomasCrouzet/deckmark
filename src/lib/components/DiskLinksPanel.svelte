@@ -22,6 +22,7 @@
 	import { isDiskLinkingAvailable } from '#lib/disk-linking.js';
 	import { tauriCheckPath } from '#lib/disk-tauri.js';
 	import { focusTrap } from '#lib/a11y/focusTrap.js';
+	import { isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import {
 		Link2,
 		Link2Off,
@@ -172,7 +173,7 @@
 			if (e.target === e.currentTarget) onClose();
 		}}
 		onkeydown={(e) => {
-			if (e.key === 'Escape') onClose();
+			if (isClosingEscape(e)) onClose();
 		}}
 		role="dialog"
 		aria-modal="true"

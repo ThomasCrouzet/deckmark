@@ -36,9 +36,3 @@ export function consumeEditorFocus(fileId: string, mode?: EditMode): boolean {
 	pendingMode = null;
 	return true;
 }
-
-/** Drops a pending request, for example when the document closes first. */
-export function clearEditorFocus(): void {
-	pendingId = null;
-	pendingMode = null;
-}

@@ -291,3 +291,38 @@ test('keeps a drafted comment for composing Escape and a filled body', async ({ 
 		emptyBodyClosed: true
 	});
 });
+
+test('keeps Collection and Link Graph panels open for composing Escape', async ({ page }, info) => {
+	await resetAppState(page);
+	await createFirstFile(page);
+	await openCommand(page, 'vues tableau');
+	const collection = page.getByTestId('collection-panel');
+	await expect(collection).toBeVisible({ timeout: 20_000 });
+
+	const collectionComposing = await dispatchEscape(collection, { composing: true });
+	await expect(collection).toBeVisible();
+	const collectionLegacy = await dispatchEscape(collection, { legacyKeyCode: true });
+	await expect(collection).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(collection).toHaveCount(0);
+
+	await openCommand(page, 'Graphe des liens');
+	const graph = page.getByRole('dialog', { name: 'Graphe des liens' });
+	await expect(graph).toBeVisible({ timeout: 20_000 });
+
+	const graphComposing = await dispatchEscape(graph, { composing: true });
+	await expect(graph).toBeVisible();
+	const graphLegacy = await dispatchEscape(graph, { legacyKeyCode: true });
+	await expect(graph).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(graph).toHaveCount(0);
+
+	await attach(info, 'ime-panels.json', {
+		collectionComposingPrevented: collectionComposing,
+		collectionLegacyPrevented: collectionLegacy,
+		collectionNormalEscape: 'closed',
+		graphComposingPrevented: graphComposing,
+		graphLegacyPrevented: graphLegacy,
+		graphNormalEscape: 'closed'
+	});
+});

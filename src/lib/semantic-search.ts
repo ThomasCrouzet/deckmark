@@ -310,17 +310,6 @@ export function compatibleRows(
 	return { rows: compatible, stale, incompatible };
 }
 
-export function modelById(id: string): Embedder {
-	return id === 'cooccurrence-v1'
-		? {
-				...featureModel,
-				modelId: 'cooccurrence-v1',
-				revision: 'cooccurrence-v1:unknown',
-				dims: COOCCURRENCE_DIMENSIONS
-			}
-		: featureModel;
-}
-
 export function cosine(left: readonly number[], right: readonly number[]): number {
 	let dot = 0;
 	for (let index = 0; index < Math.min(left.length, right.length); index++)

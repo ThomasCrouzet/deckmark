@@ -341,8 +341,3 @@ body, .print-body { font-family: ${FONT_STACKS[profile.fontFamily]}; }
 	}
 	return `${withStyle}${decoration}`;
 }
-
-/** Formats that only a future Desktop converter can provide. */
-export function advancedFormatState(format: string): 'unsupported' | 'available' {
-	return format === 'docx' || format === 'epub' ? 'unsupported' : 'available';
-}

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { t } from '#lib/i18n/index.js';
+	import { isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import {
 		completeRenderedHeadings,
 		documentMatches,
@@ -170,7 +171,7 @@
 <svelte:window
 	onkeydown={(event) => {
 		if (
-			event.key === 'Escape' &&
+			isClosingEscape(event) &&
 			(event.target as HTMLElement)?.closest?.('[data-document-navigation]')
 		) {
 			event.stopPropagation();

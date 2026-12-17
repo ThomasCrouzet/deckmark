@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { X } from '@lucide/svelte';
 	import { focusTrap, visualViewportPanel } from '#lib/a11y/focusTrap.js';
+	import { isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import { filesStore } from '#lib/files.svelte.js';
 	import { db, newId, type CommentRow } from '#lib/db.js';
 	import {
@@ -222,8 +223,7 @@
 	// active save is not a draft, so the close request waits for the write
 	// instead of being lost. A composing Escape belongs to the input method.
 	function handleEscape(event: KeyboardEvent): void {
-		if (!open || event.key !== 'Escape') return;
-		if (event.isComposing || event.keyCode === 229 || event.defaultPrevented) return;
+		if (!open || !isClosingEscape(event) || event.defaultPrevented) return;
 		event.preventDefault();
 		if (body.trim()) {
 			if (adding) closeAfterSave = true;

@@ -6,8 +6,3 @@
 export function hasMath(md: string): boolean {
 	return /\$\$[\s\S]+?\$\$|\$(?!\s)(?:\\\$|[^\n$])+?(?<!\s)\$(?!\d)/.test(md);
 }
-
-/** Quickly tests whether a markdown string contains a Mermaid block. */
-export function hasMermaid(md: string): boolean {
-	return /^[ \t]*(```|~~~)[ \t]*mermaid\b/m.test(md);
-}

@@ -21,8 +21,6 @@ export const diffEn = {
 	'replacePreview.confirm': 'Confirm replacement',
 	'replacePreview.description': 'Review each changed file. No document changes until you confirm.',
 	'replacePreview.fileCount': '{files} file(s), {occurrences} replacement(s)',
-	'replacePreview.next': 'Next file',
-	'replacePreview.previous': 'Previous file',
 	'replacePreview.stale': 'A previewed file changed. Create a new preview before replacement.',
 	'replacePreview.title': 'Replacement preview'
 } as const;

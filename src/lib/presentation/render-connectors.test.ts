@@ -4,7 +4,6 @@ import {
 	indexPresentationElements,
 	presentationElementBox,
 	presentationElementRender,
-	renderPresentationConnector,
 	renderPresentationSlide
 } from './render';
 
@@ -191,6 +190,5 @@ describe('connector endpoint index', () => {
 		expect(rendered.style).toContain('left:60px;top:45px;width:280px;height:175px');
 		expect(rendered.connector).toContain('viewBox="0 0 280 175"');
 		expect(rendered.connector).toContain('<line x1="0" y1="0" x2="280" y2="175"');
-		expect(rendered.connector).toBe(renderPresentationConnector(arrow, linkedSlide));
 	});
 });

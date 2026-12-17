@@ -54,8 +54,6 @@ export interface GitCommitReview {
 	branch: string | null;
 }
 
-export const GIT_REVIEW_REQUIRED = 'DeckMark review required';
-
 export function isGitReviewRequired(error: unknown): boolean {
 	return nativeErrorCode(error) === 'git_review_required';
 }

@@ -12,6 +12,7 @@
 	import type { DocumentKind } from '#lib/document-kind.js';
 	import { t } from '#lib/i18n/index.js';
 	import { visualViewportPanel } from '#lib/a11y/focusTrap.js';
+	import { isComposingKey, isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import type { createModals } from '#lib/ui/modals.svelte.js';
 	import type { createEditorWidth } from '#lib/ui/editor-width.svelte.js';
 	import type { createUiPrefs } from '#lib/ui/prefs.svelte.js';
@@ -115,12 +116,12 @@
 	}
 
 	function handlePendingKey(event: KeyboardEvent) {
-		if (event.key === 'Escape') {
+		if (isClosingEscape(event)) {
 			event.preventDefault();
 			modals.paletteOpen = false;
 		} else if (event.key === 'Enter') {
 			event.preventDefault();
-			if (!event.isComposing && event.keyCode !== 229) pendingSubmit = true;
+			if (!isComposingKey(event)) pendingSubmit = true;
 		}
 	}
 </script>
