@@ -212,12 +212,15 @@ function packageProcessIds(root) {
 			'$root = $env:DECKMARK_PACKAGE_ROOT',
 			'Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith($root, [System.StringComparison]::OrdinalIgnoreCase) } | ForEach-Object { $_.Id }'
 		].join('\n');
+		// This timeout only stops a hung PowerShell. The first PowerShell start on
+		// a busy hosted Windows runner can take more than 15 seconds, so a short
+		// cap fails the test before the scan runs.
 		const result = spawnSync(
 			'powershell.exe',
 			['-NoProfile', '-NonInteractive', '-Command', script],
 			{
 				encoding: 'utf8',
-				timeout: 15_000,
+				timeout: 90_000,
 				env: { ...process.env, DECKMARK_PACKAGE_ROOT: prefix }
 			}
 		);
