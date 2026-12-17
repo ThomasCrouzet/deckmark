@@ -36,6 +36,31 @@ test('the accepted policy keeps three operating-system builds and four installer
 	}
 });
 
+test('the policy accepts the three standalone CLI and MCP release archives', () => {
+	const formats = policy.CLI_RELEASE_FORMATS;
+	assert.equal(formats.length, 3);
+	assert.deepEqual(
+		formats.map((format) => format.id),
+		['cli-linux-x64', 'cli-windows-x64', 'cli-darwin-arm64']
+	);
+	for (const format of formats)
+		assert.ok(
+			format.pattern.test(
+				`deckmark-cli-2.5.3-${format.platform}.${format.platform === 'windows-x64' ? 'zip' : 'tar.gz'}`
+			),
+			format.id
+		);
+	assert.equal(policy.formatForFile('deckmark-cli-2.5.3-linux-x64.tar.gz').id, 'cli-linux-x64');
+	assert.equal(policy.formatForFile('deckmark-cli-2.5.3-windows-x64.zip').id, 'cli-windows-x64');
+	assert.equal(
+		policy.formatForFile('deckmark-cli-2.5.3-darwin-arm64.tar.gz').id,
+		'cli-darwin-arm64'
+	);
+	assert.equal(policy.isInstallerName('deckmark-cli-2.5.3-linux-x64.tar.gz'), false);
+	const desktop = policy.RELEASE_FORMATS.length - formats.length;
+	assert.equal(desktop, 4);
+});
+
 test('a removed installer format is never part of the policy', () => {
 	for (const name of ['deckmark_2.5.3_x64_en-US.msi', 'deckmark-2.5.3-1.x86_64.rpm']) {
 		assert.equal(policy.isInstallerName(name), false, name);

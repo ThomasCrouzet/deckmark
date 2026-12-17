@@ -1,9 +1,11 @@
-// Single machine-readable policy for the Desktop release channel.
+// Single machine-readable policy for the release channel.
 //
-// Three operating-system builds produce four installers:
+// Three operating-system builds produce four desktop installers:
 // macOS ARM64 DMG, Windows x64 NSIS, and Linux x64 deb plus AppImage.
 // The build stage of macOS produces the unsigned application only. A separate
 // signing job builds, signs and notarizes the DMG.
+// The release also carries the three standalone CLI and MCP archives with a
+// bundled Node runtime.
 // The collector, the Tauri bundle configuration and the workflow selection
 // read this file. scripts/desktop-release-policy.test.mjs checks that the
 // published documentation and the configuration still agree with it.
@@ -89,12 +91,43 @@ export const DESKTOP_RELEASE_FORMATS = Object.freeze([
 	})
 ]);
 
+/** @type {readonly DesktopReleaseFormat[]} */
+export const CLI_RELEASE_FORMATS = Object.freeze([
+	Object.freeze({
+		id: 'cli-linux-x64',
+		platform: 'linux-x64',
+		bundle: 'cli',
+		label: 'Linux x64 CLI and MCP archive',
+		pattern: /^deckmark-cli-\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?-linux-x64\.tar\.gz$/,
+		releaseName: (/** @type {string} */ name) => name
+	}),
+	Object.freeze({
+		id: 'cli-windows-x64',
+		platform: 'windows-x64',
+		bundle: 'cli',
+		label: 'Windows x64 CLI and MCP archive',
+		pattern: /^deckmark-cli-\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?-windows-x64\.zip$/,
+		releaseName: (/** @type {string} */ name) => name
+	}),
+	Object.freeze({
+		id: 'cli-darwin-arm64',
+		platform: 'darwin-arm64',
+		bundle: 'cli',
+		label: 'macOS ARM64 CLI and MCP archive',
+		pattern: /^deckmark-cli-\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?-darwin-arm64\.tar\.gz$/,
+		releaseName: (/** @type {string} */ name) => name
+	})
+]);
+
+/** Every release asset that a stable release must carry. */
+export const RELEASE_FORMATS = Object.freeze([...DESKTOP_RELEASE_FORMATS, ...CLI_RELEASE_FORMATS]);
+
 /**
  * @param {string} name
  * @returns {DesktopReleaseFormat | undefined}
  */
 function supportedFormat(name) {
-	return DESKTOP_RELEASE_FORMATS.find((format) => format.pattern.test(name));
+	return RELEASE_FORMATS.find((format) => format.pattern.test(name));
 }
 
 /**
@@ -114,7 +147,7 @@ export function formatForFile(name) {
 
 /** @param {string} name */
 export function isInstallerName(name) {
-	return Boolean(supportedFormat(name));
+	return DESKTOP_RELEASE_FORMATS.some((format) => format.pattern.test(name));
 }
 
 /** @param {string} name */

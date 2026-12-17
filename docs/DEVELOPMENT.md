@@ -258,5 +258,5 @@ accept validation from a nearby commit. See [CI.md](CI.md#release-orchestration-
 A manual Desktop run can set `release_tag` and must run from that source tag.
 Alternatively, `packaging_only` builds and verifies the four installers without
 creating a tag, release or attestation. Pushing a tag alone does not start the
-Desktop workflow. CLI build archives remain run artifacts, not release assets.
-See [GITHUB_SETTINGS.md](GITHUB_SETTINGS.md) for repository controls.
+Desktop workflow. The release also carries the three standalone CLI and MCP
+archives in `SHA256SUMS`. See [GITHUB_SETTINGS.md](GITHUB_SETTINGS.md) for repository controls.
