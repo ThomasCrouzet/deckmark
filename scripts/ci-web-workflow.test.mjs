@@ -682,3 +682,20 @@ test('both origins deploy in parallel behind the same gates and one verification
 	assert.ok(!mirror.needs.includes('deploy'), 'the mirror does not wait for Pages');
 	assert.deepEqual(workflow.jobs['verify-public'].needs, ['deploy', 'deploy-cloudflare']);
 });
+
+test('a main push that reuses the pull request proof still deploys and verifies', () => {
+	// Reuse skips typecheck, lint, unit and the e2e shards. A bare if: keeps the
+	// implicit success(), which skips a job when a transitive need was skipped.
+	for (const name of ['deploy', 'deploy-cloudflare']) {
+		const condition = workflow.jobs[name].if;
+		assert.match(condition, /!cancelled\(\)/, `${name} must not use the implicit success()`);
+		for (const need of workflow.jobs[name].needs) {
+			assert.match(
+				condition,
+				new RegExp(`needs\\.${need}\\.result == 'success'`),
+				`${name} must require ${need} to succeed`
+			);
+		}
+	}
+	assert.match(workflow.jobs['verify-public'].if, /!cancelled\(\)/);
+});
