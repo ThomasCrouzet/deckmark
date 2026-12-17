@@ -53,6 +53,8 @@ const result = await generateSW({
 		'pwa-{64x64,192x192,512x512}.png',
 		'manifest.webmanifest'
 	],
+	// The production host must not publish the service worker source maps.
+	sourcemap: false,
 	maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
 	manifestTransforms: [transformManifest],
 	navigateFallback: `${basePath}/`,
