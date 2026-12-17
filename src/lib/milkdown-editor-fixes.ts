@@ -1,7 +1,15 @@
 import { SerializerReady, serializerCtx, type Editor } from '@milkdown/kit/core';
 import type { MilkdownPlugin } from '@milkdown/kit/ctx';
+import {
+	Plugin,
+	NodeSelection,
+	TextSelection,
+	type EditorState,
+	type Transaction
+} from '@milkdown/kit/prose/state';
 import { linkSchema } from '@milkdown/kit/preset/commonmark';
 import { imageBlockSchema } from '@milkdown/kit/component/image-block';
+import { $prose as prosePlugin } from '@milkdown/kit/utils';
 
 /**
  * Schema overrides that keep generated Markdown faithful to the source text.
@@ -67,4 +75,35 @@ export function installEditorSchemaFixes(editor: Editor): void {
 			};
 		});
 	});
+}
+
+function selectionAfterDivider(state: EditorState): Transaction | null {
+	const selection = state.selection;
+	if (!(selection instanceof NodeSelection)) return null;
+	if (selection.node.type.name !== 'hr') return null;
+	const after = selection.to;
+	const tr = state.tr;
+	const paragraph = state.schema.nodes.paragraph;
+	if (!paragraph) return null;
+	const $after = tr.doc.resolve(after);
+	if (!$after.nodeAfter || !$after.nodeAfter.isTextblock) {
+		tr.insert(after, paragraph.create());
+	}
+	tr.setSelection(TextSelection.near(tr.doc.resolve(after), 1));
+	return tr;
+}
+
+/** After the slash menu inserts a divider, put the caret in the next block. */
+export function installDividerSelectionFix(editor: Editor): void {
+	editor.use(
+		prosePlugin(
+			() =>
+				new Plugin({
+					appendTransaction: (transactions, _oldState, newState) => {
+						if (!transactions.some((transaction) => transaction.docChanged)) return null;
+						return selectionAfterDivider(newState);
+					}
+				})
+		)
+	);
 }

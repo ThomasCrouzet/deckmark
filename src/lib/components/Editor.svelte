@@ -336,6 +336,7 @@
 				installTableClipboard,
 				configureTableTextSelection,
 				installEditorSchemaFixes,
+				installDividerSelectionFix,
 				replaceAll,
 				sinkListItem,
 				liftListItem
@@ -1181,6 +1182,7 @@
 		installTableClipboard(instance.editor);
 		await configureTableTextSelection(instance.editor);
 		installEditorSchemaFixes(instance.editor);
+		installDividerSelectionFix(instance.editor);
 		instance.editor.use(imageTitlePlugin);
 		instance.editor.use(headingLevelPlugin);
 		instance.editor.use(tabIndentPlugin);
