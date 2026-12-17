@@ -4,14 +4,12 @@
 // prerender render (no hydration mismatch). The actual locale (persisted /
 // detected) is applied on mount via `load()`, like `themeStore.load()`.
 //
-// Each locale lives in a separate app chunk that the service worker precaches,
-// so the boot graph does not carry either dictionary and a locale still works
-// offline with no third-party request. `load()` fetches only the active locale
-// before the layout mounts; `t()` stays synchronous and falls back to the key
-// until that chunk arrives.
+// English is the static fallback dictionary, so the UI never shows a raw key.
+// French lives in a separate precached chunk: a locale switch commits only after
+// its dictionary arrives, and a failed chunk load keeps the active locale.
 
 import { browser } from '$app/env';
-import type { MessageKey } from './messages/en';
+import { en, type MessageKey } from './messages/en';
 import {
 	DEFAULT_LOCALE,
 	LOCALE_STORAGE_KEY,
@@ -22,16 +20,17 @@ import {
 
 type Dictionary = Record<MessageKey, string>;
 
-const DICTS: Partial<Record<Locale, Dictionary>> = {};
-const loaders: Record<Locale, () => Promise<Dictionary>> = {
-	en: () => import('./messages/en').then(({ en }) => en),
+const DICTS: Partial<Record<Locale, Dictionary>> = { en };
+const loaders: Partial<Record<Locale, () => Promise<Dictionary>>> = {
 	fr: () => import('./messages/fr').then(({ fr }) => fr)
 };
 const pending: Partial<Record<Locale, Promise<void>>> = {};
 
 function loadLocale(locale: Locale): Promise<void> {
 	if (DICTS[locale]) return Promise.resolve();
-	pending[locale] ??= loaders[locale]()
+	const loader = loaders[locale];
+	if (!loader) return Promise.reject(new Error(`No dictionary loader for ${locale}.`));
+	pending[locale] ??= loader()
 		.then((dict) => {
 			registerDictionary(locale, dict);
 		})
@@ -54,8 +53,8 @@ class I18nStore {
 	 * awaits it before mounting the page, so the first paint is in the active
 	 * language without putting either dictionary in the boot chunk.
 	 */
-	load(): Promise<void> {
-		if (!browser) return Promise.resolve();
+	async load(): Promise<void> {
+		if (!browser) return;
 		let saved: string | null = null;
 		try {
 			saved = localStorage.getItem(LOCALE_STORAGE_KEY);
@@ -63,36 +62,46 @@ class I18nStore {
 			// Storage access denied (private mode): fall back to detection.
 		}
 		const locale = detectLocale(navigator.language, saved);
-		this.locale = locale;
-		document.documentElement.lang = locale;
-		return loadLocale(locale);
+		try {
+			await loadLocale(locale);
+		} catch {
+			this.commit(this.locale);
+			return;
+		}
+		this.commit(locale);
 	}
 
 	/** Changes the current locale and persists the explicit choice. */
 	set(locale: Locale): void {
-		this.apply(locale);
-		if (browser) {
-			try {
-				localStorage.setItem(LOCALE_STORAGE_KEY, locale);
-			} catch {
-				// Best-effort persistence: ignore a storage failure.
-			}
-			window.dispatchEvent(new CustomEvent('mdsh:locale-change', { detail: { locale } }));
+		if (DICTS[locale]) {
+			this.commit(locale);
+			this.persist(locale);
+			return;
 		}
+		void loadLocale(locale)
+			.then(() => {
+				this.commit(locale);
+				this.persist(locale);
+			})
+			.catch(() => {
+				// A failed chunk keeps the current locale and dictionary active.
+			});
 	}
 
-	/**
-	 * Applies a locale and starts its dictionary load. The document language
-	 * follows the requested locale at once; translations follow when the chunk
-	 * arrives. A failed load keeps English rather than blocking the page.
-	 */
-	private apply(locale: Locale): void {
+	/** Commits a locale only after its dictionary is available. */
+	private commit(locale: Locale): void {
 		this.locale = locale;
 		if (browser) document.documentElement.lang = locale;
-		if (DICTS[locale]) return;
-		void loadLocale(locale).catch(() => {
-			// Leave the raw keys visible until a later successful load.
-		});
+	}
+
+	private persist(locale: Locale): void {
+		if (!browser) return;
+		try {
+			localStorage.setItem(LOCALE_STORAGE_KEY, locale);
+		} catch {
+			// Best-effort persistence: ignore a storage failure.
+		}
+		window.dispatchEvent(new CustomEvent('mdsh:locale-change', { detail: { locale } }));
 	}
 
 	/**
@@ -103,8 +112,8 @@ class I18nStore {
 	 */
 	t = (key: MessageKey, params?: Record<string, string | number>): string => {
 		void this.revision;
-		const dict = DICTS[this.locale];
-		return interpolate(dict?.[key] ?? key, params);
+		const dict = DICTS[this.locale] ?? en;
+		return interpolate(dict[key] ?? en[key], params);
 	};
 }
 

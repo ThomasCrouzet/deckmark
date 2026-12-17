@@ -3,6 +3,8 @@
  * The rest of the e2e suite pins fr-FR; this file locks the English strings
  * of Welcome + palette so a regression on DEFAULT_LOCALE is caught.
  */
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { test, expect } from '@playwright/test';
 
 test.describe('English default locale (OSS)', () => {
@@ -36,5 +38,28 @@ test.describe('English default locale (OSS)', () => {
 		await page.getByTestId('create-note').click();
 		await page.getByRole('button', { name: 'Command palette' }).click();
 		await expect(page.getByRole('dialog', { name: 'Command palette' })).toBeVisible();
+	});
+});
+
+test.describe('Failed French dictionary chunk', () => {
+	test.use({ locale: 'fr-FR', serviceWorkers: 'block' });
+
+	test('mounts with readable English text', async ({ page }) => {
+		const chunks = resolve('build/_app/immutable/chunks');
+		const french = readdirSync(chunks).find((name) => {
+			const source = readFileSync(join(chunks, name), 'utf8');
+			return source.includes('Nouveau fichier') && source.includes('Annuler');
+		});
+		expect(french).toBeTruthy();
+		await page.route(`**/_app/immutable/chunks/${french}`, (route) => route.abort());
+		await page.addInitScript(() => {
+			localStorage.clear();
+			localStorage.setItem('mdsh:mode', 'source');
+			localStorage.setItem('mdsh:locale', 'fr');
+		});
+		await page.goto('/');
+		await expect(page.getByTestId('welcome-new')).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByTestId('welcome-new')).toContainText('New file');
+		await expect(page.locator('body')).not.toContainText('welcome.newFile');
 	});
 });

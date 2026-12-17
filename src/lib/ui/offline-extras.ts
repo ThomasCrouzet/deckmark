@@ -1,6 +1,6 @@
 import { asset } from '$app/paths';
 
-export const OFFLINE_EXTRAS_CACHE = 'mdsh-offline-extras-v1';
+const OFFLINE_EXTRAS_CACHE_PREFIX = 'mdsh-offline-extras-';
 
 type ConnectionInfo = {
 	saveData?: boolean;
@@ -28,9 +28,16 @@ export async function warmOfflineExtras(): Promise<number> {
 			cache: 'no-store'
 		});
 		if (!response.ok) return 0;
-		const urls: unknown = await response.json();
-		if (!Array.isArray(urls)) return 0;
-		const cache = await caches.open(OFFLINE_EXTRAS_CACHE);
+		const manifest: unknown = await response.json();
+		if (!manifest || typeof manifest !== 'object') return 0;
+		const { cacheName, urls } = manifest as { cacheName?: unknown; urls?: unknown };
+		if (
+			typeof cacheName !== 'string' ||
+			!cacheName.startsWith(OFFLINE_EXTRAS_CACHE_PREFIX) ||
+			!Array.isArray(urls)
+		)
+			return 0;
+		const cache = await caches.open(cacheName);
 		const missing: string[] = [];
 		for (const url of urls) {
 			if (typeof url !== 'string') continue;

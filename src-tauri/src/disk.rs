@@ -41,7 +41,36 @@ struct CapabilityState {
 }
 
 #[derive(Default, Clone)]
-pub struct CapabilityStore(Arc<Mutex<CapabilityState>>, Arc<Mutex<()>>);
+pub struct CapabilityStore(
+    Arc<Mutex<CapabilityState>>,
+    Arc<Mutex<HashMap<PathBuf, Arc<Mutex<()>>>>>,
+);
+
+struct PathLock {
+    key: PathBuf,
+    lock: Arc<Mutex<()>>,
+    table: Arc<Mutex<HashMap<PathBuf, Arc<Mutex<()>>>>>,
+}
+
+impl PathLock {
+    fn lock(&self) -> Result<std::sync::MutexGuard<'_, ()>, String> {
+        self.lock
+            .lock()
+            .map_err(|_| "capability store unavailable".to_string())
+    }
+}
+
+impl Drop for PathLock {
+    fn drop(&mut self) {
+        if let Ok(mut table) = self.table.lock() {
+            if table.get(&self.key).is_some_and(|entry| {
+                Arc::ptr_eq(entry, &self.lock) && Arc::strong_count(entry) == 2
+            }) {
+                table.remove(&self.key);
+            }
+        }
+    }
+}
 
 impl CapabilityState {
     fn remembered(&self) -> Result<Vec<Capability>, String> {
@@ -156,10 +185,20 @@ impl CapabilityStore {
         self.clone()
     }
 
-    fn serialize_io(&self) -> Result<std::sync::MutexGuard<'_, ()>, String> {
-        self.1
+    fn path_lock(&self, path: &Path) -> Result<PathLock, String> {
+        let key = path_key(path)?;
+        let lock = self
+            .1
             .lock()
-            .map_err(|_| "capability store unavailable".to_string())
+            .map_err(|_| "capability store unavailable".to_string())?
+            .entry(key.clone())
+            .or_insert_with(|| Arc::new(Mutex::new(())))
+            .clone();
+        Ok(PathLock {
+            key,
+            lock,
+            table: Arc::clone(&self.1),
+        })
     }
 
     pub fn set_registry(&self, path: PathBuf) -> Result<(), String> {
@@ -171,8 +210,9 @@ impl CapabilityStore {
     }
 
     pub fn grant_native_path(&self, path: &Path, can_write: bool) -> Result<DiskGrant, String> {
-        let _operation = self.serialize_io()?;
         let normalized = path_key(path)?;
+        let path_lock = self.path_lock(&normalized)?;
+        let _operation = path_lock.lock()?;
         if can_write {
             ensure_write_allowed(&normalized)?;
         } else {
@@ -232,15 +272,20 @@ impl CapabilityStore {
     }
 
     fn restore(&self) -> Result<Vec<DiskGrant>, String> {
-        let _operation = self.serialize_io()?;
-        let mut state = self.0.lock().map_err(|_| "capability store unavailable")?;
-        let entries = state.remembered()?;
+        let entries = {
+            let state = self.0.lock().map_err(|_| "capability store unavailable")?;
+            state.remembered()?
+        };
         let mut restored = Vec::new();
         for entry in entries {
-            if !entry.can_write
-                || ensure_read_allowed(&entry.path).is_err()
-                || path_key(&entry.path).ok().as_ref() != Some(&entry.path)
-            {
+            if !entry.can_write || ensure_read_allowed(&entry.path).is_err() {
+                continue;
+            }
+            let Ok(lock) = self.path_lock(&entry.path) else {
+                continue;
+            };
+            let _operation = lock.lock()?;
+            if path_key(&entry.path).ok().as_ref() != Some(&entry.path) {
                 continue;
             }
             let Ok(stat) = stat_path(&entry.path) else {
@@ -249,6 +294,7 @@ impl CapabilityStore {
             if stat.as_ref().is_some_and(|stat| stat.size > MAX_FILE_BYTES) {
                 continue;
             }
+            let mut state = self.0.lock().map_err(|_| "capability store unavailable")?;
             let token = state
                 .grants
                 .iter()
@@ -266,14 +312,21 @@ impl CapabilityStore {
     }
 
     fn forget(&self, token: &str) -> Result<(), String> {
-        let _operation = self.serialize_io()?;
+        let path = {
+            let state = self.0.lock().map_err(|_| "capability store unavailable")?;
+            state
+                .grants
+                .get(token)
+                .ok_or("invalid or expired disk capability")?
+                .path
+                .clone()
+        };
+        let path_lock = self.path_lock(&path)?;
+        let _operation = path_lock.lock()?;
         let mut state = self.0.lock().map_err(|_| "capability store unavailable")?;
-        let path = state
-            .grants
-            .get(token)
-            .ok_or("invalid or expired disk capability")?
-            .path
-            .clone();
+        if state.grants.get(token).map(|entry| entry.path.as_path()) != Some(path.as_path()) {
+            return Err("invalid or expired disk capability".to_string());
+        }
         let mut entries = state.remembered()?;
         entries.retain(|entry| entry.path != path);
         state.remember(&entries)?;
@@ -288,23 +341,24 @@ impl CapabilityStore {
         expected: Option<&str>,
         force: bool,
     ) -> Result<DiskStat, String> {
-        let _operation = self.serialize_io()?;
-        #[cfg(feature = "native-smoke")]
-        crate::disk_gate::wait(&self.resolve(token, true)?, "before-write")?;
-        // State stays locked only to resolve the token. The write and its
-        // revision check stay ordered by the I/O lock.
         let path = self.resolve(token, true)?;
+        let path_lock = self.path_lock(&path)?;
+        let _operation = path_lock.lock()?;
+        let path = self.resolve(token, true)?;
+        #[cfg(feature = "native-smoke")]
+        crate::disk_gate::wait(&path, "before-write")?;
         atomic_write(&path, contents, expected, force)
     }
 
     fn stat(&self, token: &str) -> Result<Option<DiskStat>, String> {
-        let _operation = self.serialize_io()?;
+        let path = self.resolve(token, false)?;
+        let path_lock = self.path_lock(&path)?;
+        let _operation = path_lock.lock()?;
         let path = self.resolve(token, false)?;
         stat_path(&path)
     }
 
     fn rename(&self, token: &str, name: &str, expected: Option<&str>) -> Result<DiskGrant, String> {
-        let _operation = self.serialize_io()?;
         if name.is_empty()
             || name.trim() != name
             || name.ends_with('.')
@@ -317,14 +371,25 @@ impl CapabilityStore {
         {
             return Err("invalid disk filename".to_string());
         }
-        let mut state = self.0.lock().map_err(|_| "capability store unavailable")?;
-        let source = Self::resolve_in(&state, token, true)?;
+        let source = self.resolve(token, true)?;
         ensure_read_allowed(&source)?;
         let target = source
             .parent()
             .ok_or("disk target has no parent")?
             .join(name);
         ensure_read_allowed(&target)?;
+        let mut keys = vec![path_key(&source)?, path_key(&target)?];
+        keys.sort();
+        keys.dedup();
+        let mut locks = Vec::with_capacity(keys.len());
+        for key in keys {
+            locks.push(self.path_lock(&key)?);
+        }
+        let _guards = locks
+            .iter()
+            .map(PathLock::lock)
+            .collect::<Result<Vec<_>, String>>()?;
+        let source = self.resolve(token, true)?;
         #[cfg(feature = "native-smoke")]
         crate::disk_gate::wait(&source, "rename")?;
         if path_key(&source)? != source {
@@ -337,19 +402,30 @@ impl CapabilityStore {
         ensure_expected_revision(&source, expected, false)?;
         let stat = stat_path(&source)?.ok_or("disk file is missing")?;
         if source != target {
-            let original = state.remembered()?;
-            let mut updated = original.clone();
-            updated.retain(|entry| entry.path != source && entry.path != target);
-            updated.push(Capability {
-                path: target.clone(),
-                can_write: true,
-            });
-            // Prepare durable access before changing the disk entry.
-            state.remember(&updated)?;
+            let original = {
+                let state = self.0.lock().map_err(|_| "capability store unavailable")?;
+                let original = state.remembered()?;
+                let mut updated = original.clone();
+                updated.retain(|entry| entry.path != source && entry.path != target);
+                updated.push(Capability {
+                    path: target.clone(),
+                    can_write: true,
+                });
+                // Prepare durable access before changing the disk entry.
+                state.remember(&updated)?;
+                original
+            };
             if let Err(error) = rename_without_replace(&source, &target) {
-                state.remember(&original)?;
+                let state = self.0.lock().map_err(|_| "capability store unavailable")?;
+                let mut current = state.remembered()?;
+                current.retain(|entry| entry.path != source && entry.path != target);
+                if let Some(entry) = original.into_iter().find(|entry| entry.path == source) {
+                    current.push(entry);
+                }
+                state.remember(&current)?;
                 return Err(error);
             }
+            let mut state = self.0.lock().map_err(|_| "capability store unavailable")?;
             for entry in state
                 .grants
                 .values_mut()
@@ -748,7 +824,9 @@ fn read_capability(
     capabilities: &CapabilityStore,
     token: &str,
 ) -> Result<(PathBuf, DiskRead), String> {
-    let _operation = capabilities.serialize_io()?;
+    let path = capabilities.resolve(token, false)?;
+    let path_lock = capabilities.path_lock(&path)?;
+    let _operation = path_lock.lock()?;
     let path = capabilities.resolve(token, false)?;
     ensure_read_allowed(&path)?;
     let file = File::open(&path).map_err(|error| error.to_string())?;
@@ -918,7 +996,7 @@ pub async fn disk_open_dialog(
             .collect::<Result<Vec<_>, _>>()
     })
     .await
-    .map_err(|error| error.to_string())?
+    .map_err(|error| NativeError::task_failed(error.to_string()))?
     .map_err(NativeError::from)
 }
 
@@ -949,7 +1027,7 @@ pub async fn disk_save_dialog(
         grant_save_selection(&store, selected, &suggested_name, export)
     })
     .await
-    .map_err(|error| error.to_string())?
+    .map_err(|error| NativeError::task_failed(error.to_string()))?
     .map_err(NativeError::from)
 }
 
@@ -970,7 +1048,7 @@ pub async fn disk_open_directory(
             .collect()
     })
     .await
-    .map_err(|error| error.to_string())?
+    .map_err(|error| NativeError::task_failed(error.to_string()))?
     .map_err(NativeError::from)
 }
 
@@ -984,7 +1062,7 @@ pub async fn disk_read(
         read_capability(&store, &token).map(|(_, result)| result)
     })
     .await
-    .map_err(|error| error.to_string())?
+    .map_err(|error| NativeError::task_failed(error.to_string()))?
     .map_err(NativeError::from)
 }
 
@@ -1006,7 +1084,7 @@ pub async fn disk_write(
         )
     })
     .await
-    .map_err(|error| error.to_string())?
+    .map_err(|error| NativeError::task_failed(error.to_string()))?
     .map_err(NativeError::from)
 }
 
@@ -1023,7 +1101,7 @@ pub async fn disk_write_bytes(
         store.write(&token, &contents, expected_revision.as_deref(), force)
     })
     .await
-    .map_err(|error| error.to_string())?
+    .map_err(|error| NativeError::task_failed(error.to_string()))?
     .map_err(NativeError::from)
 }
 
@@ -1034,7 +1112,7 @@ pub async fn disk_restore_grants(
     let store = capabilities.handle();
     tauri::async_runtime::spawn_blocking(move || store.restore())
         .await
-        .map_err(|error| error.to_string())?
+        .map_err(|error| NativeError::task_failed(error.to_string()))?
         .map_err(NativeError::from)
 }
 
@@ -1046,7 +1124,7 @@ pub async fn disk_forget_grant(
     let store = capabilities.handle();
     tauri::async_runtime::spawn_blocking(move || store.forget(&token))
         .await
-        .map_err(|error| error.to_string())?
+        .map_err(|error| NativeError::task_failed(error.to_string()))?
         .map_err(NativeError::from)
 }
 
@@ -1062,7 +1140,7 @@ pub async fn disk_rename(
         store.rename(&token, &name, expected_revision.as_deref())
     })
     .await
-    .map_err(|error| error.to_string())?
+    .map_err(|error| NativeError::task_failed(error.to_string()))?
     .map_err(NativeError::from)
 }
 
@@ -1074,7 +1152,7 @@ pub async fn disk_stat(
     let store = capabilities.handle();
     tauri::async_runtime::spawn_blocking(move || store.stat(&token))
         .await
-        .map_err(|error| error.to_string())?
+        .map_err(|error| NativeError::task_failed(error.to_string()))?
         .map_err(NativeError::from)
 }
 
@@ -1096,7 +1174,7 @@ pub async fn take_pending_open_paths(
         ))
     })
     .await
-    .map_err(|error| error.to_string())?
+    .map_err(|error| NativeError::task_failed(error.to_string()))?
     .map_err(NativeError::from)
 }
 
@@ -1182,7 +1260,7 @@ pub async fn ack_pending_open_paths(
         )
     })
     .await
-    .map_err(|error| error.to_string())?
+    .map_err(|error| NativeError::task_failed(error.to_string()))?
     .map_err(NativeError::from)
 }
 
@@ -1273,6 +1351,54 @@ mod tests {
             std::process::id(),
             Uuid::new_v4()
         ))
+    }
+
+    #[test]
+    fn path_locks_serialize_same_path_only_and_release_entries() {
+        use std::sync::mpsc;
+        use std::time::Duration;
+
+        let first = temp_path("md");
+        let second = temp_path("md");
+        fs::write(&first, "first").unwrap();
+        fs::write(&second, "second").unwrap();
+        let store = CapabilityStore::default();
+
+        let held = store.path_lock(&first).unwrap();
+        let first_guard = held.lock().unwrap();
+
+        let (other_tx, other_rx) = mpsc::channel();
+        let other_store = store.clone();
+        let other_path = second.clone();
+        let other = std::thread::spawn(move || {
+            let lock = other_store.path_lock(&other_path).unwrap();
+            let _guard = lock.lock().unwrap();
+            fs::write(&other_path, "updated").unwrap();
+            other_tx.send(()).unwrap();
+        });
+        other_rx
+            .recv_timeout(Duration::from_secs(2))
+            .expect("a different path must not wait for the held path lock");
+        other.join().unwrap();
+
+        let (same_tx, same_rx) = mpsc::channel();
+        let same_store = store.clone();
+        let same_path = first.clone();
+        let same = std::thread::spawn(move || {
+            let lock = same_store.path_lock(&same_path).unwrap();
+            let _guard = lock.lock().unwrap();
+            same_tx.send(()).unwrap();
+        });
+        assert!(same_rx.recv_timeout(Duration::from_millis(150)).is_err());
+        drop(first_guard);
+        drop(held);
+        same_rx
+            .recv_timeout(Duration::from_secs(2))
+            .expect("the same path must wait for the held path lock");
+        same.join().unwrap();
+        assert!(store.1.lock().unwrap().is_empty());
+        fs::remove_file(first).unwrap();
+        fs::remove_file(second).unwrap();
     }
 
     #[test]

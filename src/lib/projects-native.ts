@@ -14,6 +14,7 @@ import { normalizeRename } from './file-utils';
 import { rewriteWikiLinkTargets } from './wiki-links';
 import { notify } from './notify.svelte';
 import { t } from './i18n';
+import { nativeErrorCode, nativeErrorMessage } from './native-error';
 import { reportError } from './report';
 import {
 	removeProjectRenameJournal,
@@ -499,7 +500,7 @@ export async function reopenNativeProjects(): Promise<NativeProjectFailure[]> {
 			failed.push({
 				path: project.name,
 				operation: 'open',
-				message: String(error)
+				message: nativeErrorMessage(error)
 			});
 		}
 	}
@@ -1119,7 +1120,7 @@ async function refreshNativeProjectFromDiskInternal(
 			remember(entry, entry.revision);
 			report.succeeded.push(path);
 		} catch (error) {
-			report.failed.push({ path, operation: 'refresh', message: String(error) });
+			report.failed.push({ path, operation: 'refresh', message: nativeErrorMessage(error) });
 		}
 		await baseline.flush();
 	}
@@ -1319,7 +1320,7 @@ async function saveNativeProjectInternal(projectId: string): Promise<NativeProje
 				after.dirty = false;
 			report.succeeded.push(path);
 		} catch (error) {
-			report.failed.push({ path, operation: 'save', message: String(error) });
+			report.failed.push({ path, operation: 'save', message: nativeErrorMessage(error) });
 		}
 		await baseline.flush();
 	}
@@ -1367,7 +1368,7 @@ async function saveNativeProjectInternal(projectId: string): Promise<NativeProje
 			remember(written);
 			report.succeeded.push(path);
 		} catch (error) {
-			report.failed.push({ path, operation: 'save', message: String(error) });
+			report.failed.push({ path, operation: 'save', message: nativeErrorMessage(error) });
 		}
 		await baseline.flush();
 	}
@@ -1395,9 +1396,9 @@ async function disconnectNativeProjectInternal(projectId: string): Promise<void>
 			await revokeNativeProject(session.token);
 			needsOpen = false;
 		} catch (error) {
-			const message = String(error);
-			if (message.includes('unknown or revoked native project root')) needsOpen = false;
-			else if (message.includes('invalid or expired native project token')) needsOpen = true;
+			const code = nativeErrorCode(error);
+			if (code === 'registry_invalid') needsOpen = false;
+			else if (code === 'capability_expired') needsOpen = true;
 			else throw error;
 		}
 	}
@@ -1406,7 +1407,7 @@ async function disconnectNativeProjectInternal(projectId: string): Promise<void>
 			const opened = await openNativeProject(project.nativeRootId);
 			await revokeNativeProject(opened.token);
 		} catch (error) {
-			if (!String(error).includes('unknown or revoked native project root')) throw error;
+			if (nativeErrorCode(error) !== 'registry_invalid') throw error;
 		}
 	}
 	const { nativeRootId: _removed, ...localProject } = project;

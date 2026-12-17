@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { generateSW } from 'workbox-build';
@@ -98,7 +99,24 @@ async function injectRoutePreloads() {
 const mermaidExtras = await findMermaidExtras();
 const mermaidExtraSet = new Set(mermaidExtras);
 const extraUrls = mermaidExtras.map((file) => `${basePath}/${file}`);
-await writeFile(resolve(buildDirectory, 'offline-extras.json'), JSON.stringify(extraUrls) + '\n');
+const clientManifest = JSON.parse(
+	await readFile(resolve(projectRoot, '.svelte-kit/output/client/.vite/manifest.json'), 'utf8')
+);
+const buildHash = createHash('sha256')
+	.update(
+		JSON.stringify(
+			Object.keys(clientManifest)
+				.sort()
+				.map((key) => clientManifest[key].file ?? '')
+		)
+	)
+	.digest('hex')
+	.slice(0, 12);
+const extraCacheName = `mdsh-offline-extras-${buildHash}`;
+await writeFile(
+	resolve(buildDirectory, 'offline-extras.json'),
+	JSON.stringify({ cacheName: extraCacheName, urls: extraUrls }) + '\n'
+);
 
 function escapeRegExp(value) {
 	return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -148,7 +166,7 @@ const result = await generateSW({
 						urlPattern: new RegExp(`/(?:${mermaidExtras.map(escapeRegExp).join('|')})$`),
 						handler: 'CacheFirst',
 						options: {
-							cacheName: 'mdsh-offline-extras-v1',
+							cacheName: extraCacheName,
 							cacheableResponse: { statuses: [0, 200] }
 						}
 					}
@@ -164,7 +182,21 @@ const result = await generateSW({
 
 for (const warning of result.warnings) console.warn(warning);
 if (result.count === 0) throw new Error('The service worker precache manifest is empty.');
-await stat(resolve(buildDirectory, 'sw.js'));
+const serviceWorkerPath = resolve(buildDirectory, 'sw.js');
+await stat(serviceWorkerPath);
+const cleanup = `self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys().then((names) =>
+      Promise.all(
+        names
+          .filter((name) => name.startsWith('mdsh-offline-extras-') && name !== ${JSON.stringify(extraCacheName)})
+          .map((name) => caches.delete(name))
+      )
+    )
+  );
+});
+`;
+await writeFile(serviceWorkerPath, (await readFile(serviceWorkerPath, 'utf8')) + cleanup);
 console.log(
-	`service worker: ${result.count} files / ${result.size} bytes; ${mermaidExtras.length} offline extras cached after idle`
+	`service worker: ${result.count} files / ${result.size} bytes; ${mermaidExtras.length} offline extras cached after idle in ${extraCacheName}`
 );
