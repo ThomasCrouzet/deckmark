@@ -16,7 +16,7 @@
 		type CollectionRow,
 		type CollectionView
 	} from '#lib/collection.js';
-	import { t } from '#lib/i18n/index.js';
+	import { i18n, t } from '#lib/i18n/index.js';
 
 	let { open, onClose }: { open: boolean; onClose: () => void } = $props();
 
@@ -236,7 +236,7 @@
 
 	function cell(row: CollectionRow, key: string): string {
 		if (key === 'title') return row.title;
-		if (key === 'updatedAt') return new Date(row.updatedAt).toLocaleString();
+		if (key === 'updatedAt') return new Date(row.updatedAt).toLocaleString(i18n.locale);
 		const value = row.values[key];
 		if (value === undefined) return '';
 		return Array.isArray(value) ? value.join(', ') : String(value);

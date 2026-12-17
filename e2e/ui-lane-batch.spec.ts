@@ -112,3 +112,33 @@ test('sidebar rows keep one current state and omit selection toggles outside sel
 	await expect(otherRow).toHaveAttribute('aria-pressed', 'false');
 	await expect(otherRow).not.toHaveAttribute('aria-current');
 });
+
+test('collection formats updatedAt with the app language, not the browser locale', async ({
+	page
+}) => {
+	await resetAppState(page);
+	await seedFiles(page, [
+		{
+			name: 'dated',
+			content: '---\ntitle: Dated\nupdatedAt: placeholder\n---\n\n# Dated\n'
+		}
+	]);
+	const draft = (await databaseState(page)).drafts[0]!;
+	const updatedAt = draft.updatedAt;
+	await openPalette(page);
+	const palette = page.getByRole('dialog', { name: 'Palette de commandes' });
+	await palette.getByRole('option', { name: /vues tableau/i }).click();
+	const table = page.getByTestId('collection-table');
+	await expect(table).toBeVisible();
+	const cell = table.locator('tbody tr').first().locator('td').last();
+	const expected = await page.evaluate(
+		(timestamp) => new Date(timestamp).toLocaleString('fr'),
+		updatedAt
+	);
+	const wrong = await page.evaluate(
+		(timestamp) => new Date(timestamp).toLocaleString('en-US'),
+		updatedAt
+	);
+	expect(expected).not.toBe(wrong);
+	await expect(cell).toHaveText(expected);
+});
