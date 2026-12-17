@@ -9,6 +9,7 @@ import {
 import { deleteHandle, getPathLink } from './fsa';
 import { db, type DraftRow } from './db';
 import { diskConflictStore } from './disk-conflict.svelte';
+import { NativeCommandError } from './native-error.js';
 import type { FileItem } from './types';
 
 const DISK_PATH = '/tmp/issue-78.md';
@@ -22,7 +23,8 @@ interface NativeFileState {
 function createNativeIo(token: string, nativeFile: NativeFileState): TauriDiskIo {
 	const grant = (): NativeDiskGrant => ({ token, path: DISK_PATH, stat: { ...nativeFile.stat } });
 	const requireToken = (candidate: string): void => {
-		if (candidate !== token) throw new Error('invalid or expired disk capability');
+		if (candidate !== token)
+			throw new NativeCommandError('capability_expired', 'invalid or expired disk capability');
 	};
 	return {
 		restoreGrants: vi.fn(async () => [grant()]),
@@ -39,7 +41,10 @@ function createNativeIo(token: string, nativeFile: NativeFileState): TauriDiskIo
 		writeText: vi.fn(async (candidate, content, expectedRevision, force) => {
 			requireToken(candidate);
 			if (!force && expectedRevision !== nativeFile.stat.revision) {
-				throw new Error('disk conflict: target changed since it was opened');
+				throw new NativeCommandError(
+					'content_conflict',
+					'disk conflict: target changed since it was opened'
+				);
 			}
 			nativeFile.content = content;
 			nativeFile.stat = {
