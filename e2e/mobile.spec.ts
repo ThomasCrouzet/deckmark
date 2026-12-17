@@ -618,6 +618,34 @@ test.describe('Mobile touch text and controls', () => {
 		await resetAppState(page);
 	});
 
+	test('the snippets panel title stays readable on an iPhone SE', async ({ page }) => {
+		await page.setViewportSize({ width: 320, height: 568 });
+		await resetAppState(page);
+		await page.getByTestId('welcome-new').click();
+		await page.getByTestId('create-note').click();
+		await page.locator('button[data-mode="source"]').click();
+		await page.locator('.cm-content').fill('# Extraits\n\nUn paragraphe.\n');
+		await page.waitForTimeout(600);
+		await openPalette(page);
+		const palette = page.getByRole('dialog', { name: 'Palette de commandes' });
+		await palette.locator('input[type="text"]').fill('Extraits');
+		await palette.getByRole('option').first().click();
+		const dialog = page.getByTestId('snippets-dialog');
+		await expect(dialog).toBeVisible();
+		const heading = dialog.locator('#snippets-title');
+		const metrics = await heading.evaluate((element) => {
+			const rect = element.getBoundingClientRect();
+			return {
+				width: rect.width,
+				clientWidth: element.clientWidth,
+				scrollWidth: element.scrollWidth,
+				height: rect.height
+			};
+		});
+		expect(metrics.width).toBeGreaterThanOrEqual(120);
+		expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
+	});
+
 	test('links graph nodes expose a 44 px touch target on phones', async ({ page }) => {
 		await page.getByTestId('welcome-new').click();
 		await page.getByTestId('create-note').click();
