@@ -87,7 +87,7 @@ const SOURCE_ELEMENT_TYPES = new Set<PresentationElementType>(['text', 'image'])
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 const THEME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 const PAINT_PATTERN = /^(?:none|transparent|#[0-9A-Fa-f]{3,8})$/;
-const SLIDE_SEPARATOR = /^ {0,3}-{3,}[ \t]*\r?$/;
+const SLIDE_SEPARATOR = /^-{3,}[ \t]*\r?$/;
 const METADATA_END = /^[ \t]*--!?>[ \t]*\r?$/;
 const SLIDE_MARKER = /^[ \t]*<!-- mdsh-slide:([A-Za-z0-9][A-Za-z0-9._:-]{0,127}) -->[ \t]*\r?$/;
 const ELEMENT_MARKER = /^[ \t]*<!-- mdsh-element:([A-Za-z0-9][A-Za-z0-9._:-]{0,127}) -->[ \t]*\r?$/;
@@ -575,8 +575,9 @@ function splitMarkdownSlides(body: string): string[] {
 			fence = nextFence(line.text, fence);
 		} else if (displayMath) {
 			if (line.text.includes('$$')) displayMath = false;
-		} else if (!wasEscaped && !framedElementId && line.text.startsWith('$$')) {
-			displayMath = !line.text.slice(2).includes('$$');
+		} else if (!wasEscaped && !framedElementId && /^ {0,3}\$\$/.test(line.text)) {
+			const opener = line.text.replace(/^ {0,3}/, '');
+			displayMath = !opener.slice(2).includes('$$');
 		} else {
 			fence = nextFence(line.text, fence);
 		}
