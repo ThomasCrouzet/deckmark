@@ -84,8 +84,6 @@ export const en = {
 	'statusBar.diskManual': 'Disk save is manual',
 	'statusBar.backupDue': 'Back up your documents',
 	'statusBar.dismissReminder': 'Remind me about backups next week',
-	'settings.backupSummary':
-		'Backup from {date}: {drafts} document(s), {workspaces} workspace(s), {templates} template(s).',
 	'settings.verifyBackup': 'Check a backup...',
 	'settings.backupValid': 'Backup checked. Your library has not changed.',
 	'settings.backupDownloadHint':
@@ -405,7 +403,6 @@ export const en = {
 	'settings.shortcuts': 'Keyboard shortcuts',
 	'welcome.persistence':
 		'Drafts are saved locally in this browser. Export a backup to protect against storage loss.',
-	'sidebar.purgeMessage': 'This also deletes its version history. This action cannot be undone.',
 	'sidebar.purgeConfirm': 'Permanently delete this document?',
 	'sidebar.purge': 'Permanently delete {name}',
 	'toast.deleted': 'Moved to trash',
@@ -462,7 +459,6 @@ export const en = {
 	'palette.availableCount': '{n} available',
 	'palette.requiresDocument': 'Open a document to use this command.',
 	'palette.settingsKeywords': 'settings preferences options',
-	'palette.exportMarkdownKeywords': 'save download markdown',
 	'palette.exportPdfKeywords': 'print printer pdf',
 	'palette.download': 'Download',
 	'palette.downloadKeywords': 'export download save copy markdown',
@@ -498,7 +494,6 @@ export const en = {
 	'export.remoteImagesPrompt':
 		'{n} external image(s) will be downloaded. Their hosts will receive a request.',
 	'export.remoteImagesConfirm': 'Allow and export',
-	'export.mediaMissing': 'Some images are unavailable. Relink or remove them before exporting.',
 	'export.mediaFailed': '{n} image(s) could not be prepared: {sources}. The export was cancelled.',
 	'export.printDialogOpened': 'Print dialog opened. Choose Save as PDF to create the file.',
 
@@ -513,11 +508,6 @@ export const en = {
 	// disk
 	'disk.fileFilter': 'Markdown and text',
 	'disk.openPartial': '{n} file(s) opened, {failed} skipped (unreadable).',
-	'disk.overwriteCancel': 'Cancel',
-	'disk.overwriteConfirm': 'Overwrite',
-	'disk.overwriteMessage':
-		'"{name}" was modified outside DeckMark since it was opened. Overwrite the disk version with the editor\'s anyway?',
-	'disk.overwriteTitle': 'The disk file has changed',
 	'disk.downloadedCopy': 'Downloaded a copy of "{name}". The disk source was not changed.',
 	'disk.permissionDenied':
 		'Permission denied for "{name}". The disk file was not changed. Use Save As to keep a copy.',
@@ -603,7 +593,6 @@ export const en = {
 	'export.htmlFailed': 'The HTML export failed.',
 	'export.mdExported': 'Exported {name}.',
 	'export.mdFailed': 'The Markdown export failed.',
-	'export.pdfExported': 'PDF exported.',
 	'export.pdfFailed': 'The PDF export failed.',
 	'export.preparingHtml': 'Preparing the HTML…',
 	'export.preparingPdf': 'Preparing the PDF…',
@@ -655,9 +644,6 @@ export const en = {
 	'modals.labelProperties': 'Document properties',
 	'modals.labelComments': 'Editorial comments',
 	'modals.labelCollection': 'Table and board views',
-	'modals.labelExportProfiles': 'Export profiles',
-	'modals.labelLinkedBlocks': 'Linked content blocks',
-	'modals.labelSemantic': 'Local search index',
 	'palette.semantic': 'Open the local search index',
 	'palette.semanticHint': 'Optional offline semantic-lite search for project documents',
 	'semantic.title': 'Local search index',
@@ -894,7 +880,6 @@ export const en = {
 	'ai.patchCheckpointFailed': 'The version checkpoint failed. No file was changed.',
 	'ai.patchRevertConflict': 'A file changed after the apply. Revert was not applied.',
 	'modals.labelPalette': 'Command palette',
-	'modals.labelPresentation': 'Presentation mode',
 	'modals.labelSearch': 'Search',
 	'modals.labelSettings': 'Settings',
 	'modals.labelToc': 'Table of contents',
@@ -911,7 +896,6 @@ export const en = {
 	'page.modeWysiwyg': 'WYSIWYG mode',
 	'page.openFromDiskError': 'Unable to open the file from disk.',
 	'page.saveToDiskError': 'Unable to save to disk.',
-	'page.switchToSourceForSearch': 'Switched to source mode to search within the file',
 	'page.typewriterModeOff': 'Typewriter mode off',
 	'page.typewriterModeOn': 'Typewriter mode on',
 
@@ -931,7 +915,6 @@ export const en = {
 	'palette.enableTypewriter': 'Enable typewriter mode',
 	'palette.exportAll': 'Export all files (ZIP)',
 	'palette.exportHtml': 'Export as HTML',
-	'palette.exportMarkdown': 'Export as markdown',
 	'palette.exportPdf': 'Export as PDF',
 	'palette.focusModeHint': 'Hides toolbar, sidebar and status bar',
 	'palette.hideToc': 'Hide the table of contents',
@@ -961,11 +944,8 @@ export const en = {
 	'palette.newFile': 'New file',
 	'palette.newFromTemplate': 'New: {name}',
 	'palette.noCommand': 'No command.',
-	'palette.openFileHint': 'Open the file',
 	'palette.openWikiLink': 'Open the link under the caret',
 	'palette.openWikiLinkHint': 'Edit mode: follow the wiki link at the caret',
-	'palette.presentationMode': 'Presentation mode',
-	'palette.presentationModeHint': 'Full-screen slides (separated by ---)',
 	'palette.saveAsTemplate': 'Save the file as a template…',
 	'palette.saveAsTemplateHint': 'Reusable via "New: …"',
 	'palette.saveWorkspace': 'Save the current workspace',
@@ -1001,11 +981,6 @@ export const en = {
 
 	// presentation
 	'presentation.dialogAria': 'Presentation mode',
-	'presentation.emptyAfter': 'line).',
-	'presentation.emptyBefore': 'Nothing to present. Add content (separate slides with a',
-	'presentation.nextAria': 'Next slide',
-	'presentation.prevAria': 'Previous slide',
-	'presentation.quitAria': 'Quit the presentation (Esc)',
 
 	// print
 	'print.iframeTitle': 'Print preview',
@@ -1037,9 +1012,6 @@ export const en = {
 	'search.caseSensitive': 'Case-sensitive',
 	'search.caseSensitiveLabel': 'Case-sensitive search',
 	'search.close': 'Close',
-	'search.confirmInFiles': 'In {n} file(s).',
-	'search.confirmTitle': 'Replace {n} occurrence(s)?',
-	'search.confirmUndoable': 'Undoable via each file version history.',
 	'search.dialogLabel': 'Cross-file search',
 	'search.inputLabel': 'Search across all files',
 	'search.invalidRegex': 'Invalid regex: {error}',
@@ -1068,11 +1040,8 @@ export const en = {
 	'settings.exportingBackup': 'Preparing the backup...',
 	'settings.backupExported': 'Backup exported.',
 	'settings.backupReadFailed': 'Unable to read the backup file.',
-	'settings.backupRestored': 'Backup restored: {drafts} file(s), {workspaces} workspace(s).',
 	'settings.close': 'Close',
 	'settings.data': 'Data',
-	'settings.dataDescription':
-		'Backups include drafts, workspaces, templates, and snippets. Trash, version history, and disk permissions are not portable and are excluded.',
 	'settings.storageHealth': 'Storage health',
 	'settings.storagePersistent': 'Persistent browser storage',
 	'settings.storageBestEffort': 'Best-effort browser storage',
@@ -1133,7 +1102,6 @@ export const en = {
 	'sidebar.showMore': 'Show {n} more',
 	'sidebar.backlinksCount': 'Backlinks ({n})',
 	'sidebar.brokenDiskLink': 'Broken disk link',
-	'sidebar.brokenDiskLinkHint': 'Broken disk link - relink the file or unlink it',
 	'sidebar.close': 'Close',
 	'sidebar.closeFile': 'Close {label}',
 	'sidebar.closePanel': 'Close the panel',
@@ -1206,7 +1174,6 @@ export const en = {
 	'storage.hintTemporary': 'Not linked to a disk file. Use Save As to keep a copy.',
 	'storage.hintDisk': 'Save to disk writes the linked file.',
 	'storage.hintBroken': 'Relink the file or use Save As.',
-	'storage.hintPending': 'Changes are saved locally and wait for a disk save.',
 	'storage.hintError': 'The browser could not save the draft.',
 	'storage.hintConflict': 'The disk file changed outside the app.',
 	'scroll.navigation': 'Document scroll actions',
@@ -1266,7 +1233,6 @@ export const en = {
 	'templates.userDescription': 'Personal template',
 
 	// toast
-	'toast.closed': 'Closed',
 	'toast.overflowClosed': 'and {n} more closed',
 	'toast.undo': 'Undo',
 	'toast.undoClose': 'Undo close',
@@ -1285,24 +1251,17 @@ export const en = {
 	'toolbar.focus': 'Focus',
 	'toolbar.editMode': 'Edit mode',
 	'toolbar.export': 'Export',
-	'toolbar.exportPdf': 'Export to PDF',
 	'toolbar.fileNameLabel': 'File name (Enter to confirm, Esc to cancel)',
-	'toolbar.linked': 'linked',
-	'toolbar.linkedToDisk': 'Linked to a file on disk',
 	'toolbar.menu': 'Menu',
 	'toolbar.noFileOpen': 'No file open',
-	'toolbar.notExported': 'Not exported',
 	'toolbar.panel': 'Panel',
 	'toolbar.reading': 'Reading',
 	'toolbar.readingMode': 'Reading mode',
 	'toolbar.save': 'Save',
-	'toolbar.saveAs': 'Save As',
-	'toolbar.saveToDisk': 'Save to disk',
 	'toolbar.sourceMarkdown': 'Source markdown',
 	'toolbar.sourceMode': 'Source mode',
 	'toolbar.togglePanel': 'Show/hide the panel',
 	'toolbar.toolbarLabel': 'Toolbar',
-	'toolbar.unexportedChanges': 'Unexported changes',
 	'toolbar.untitled': 'Untitled',
 	'toolbar.wysiwygEdit': 'WYSIWYG editing',
 	'toolbar.wysiwygMode': 'WYSIWYG mode',
@@ -1335,7 +1294,6 @@ export const en = {
 	// welcome
 	'welcome.titleText': 'Markdown notes and slides, on your device',
 	'welcome.importMd': 'Import .md',
-	'welcome.initializeLabel': 'Initialize workspace',
 	'welcome.legendCloseTab': 'Close tab',
 	'welcome.legendExport': 'Export',
 	'welcome.legendModes': 'Edit / Read / Source',
@@ -1344,7 +1302,6 @@ export const en = {
 	'welcome.openDemo': 'Open a demo document',
 	'welcome.privacy': 'No server. No telemetry. Your files stay with you.',
 	'welcome.tagline': 'Write notes and create presentations.',
-	'welcome.taglineLine2': 'WYSIWYG, read, source - all in your browser.',
 	'welcome.systemLabel': 'Local Markdown workspace',
 
 	// workspaces

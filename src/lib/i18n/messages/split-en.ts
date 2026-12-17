@@ -4,8 +4,7 @@ export const splitEn = {
 	'splitView.sourcePane': 'Markdown source',
 	'splitView.previewPane': 'Rendered preview',
 	'splitView.resize': 'Resize source and preview panes',
-	'splitView.resizeValue': 'Source width: {value}%',
-	'splitView.renderError': 'Unable to update the preview.'
+	'splitView.resizeValue': 'Source width: {value}%'
 } as const;
 
 export type SplitMessageKey = keyof typeof splitEn;

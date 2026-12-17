@@ -13,7 +13,6 @@ export const captureEn = {
 	'capture.library': 'Library',
 	'capture.content': 'Note',
 	'capture.contentPlaceholder': 'Type or paste your note.',
-	'capture.code': 'Code',
 	'capture.codePlaceholder': 'Type or paste the code snippet.',
 	'capture.paste': 'Paste from clipboard',
 	'capture.keyboardHint': 'Ctrl or Cmd with Enter saves.',
