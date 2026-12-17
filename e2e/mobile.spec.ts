@@ -618,6 +618,37 @@ test.describe('Mobile touch text and controls', () => {
 		await resetAppState(page);
 	});
 
+	test('the command palette wraps French command names on narrow phones', async ({ page }) => {
+		await page.setViewportSize({ width: 320, height: 568 });
+		await resetAppState(page);
+		await page.getByTestId('welcome-new').click();
+		await page.getByTestId('create-note').click();
+		await page.locator('button[data-mode="source"]').click();
+		await page.locator('.cm-content').fill('# Palette\n\nUn paragraphe.\n');
+		await page.waitForTimeout(600);
+		await openPalette(page);
+		const palette = page.getByRole('dialog', { name: 'Palette de commandes' });
+		await palette.locator('input[type="text"]').fill('enregistrer');
+		const labels = palette.locator('.palette-command > span:not(.palette-command-index)');
+		await expect(labels.first()).toBeVisible();
+		const metrics = await labels.evaluateAll((elements) =>
+			elements.map((element) => ({
+				text: element.textContent?.trim() ?? '',
+				clientWidth: element.clientWidth,
+				scrollWidth: element.scrollWidth,
+				height: element.getBoundingClientRect().height
+			}))
+		);
+		expect(metrics.length).toBeGreaterThan(0);
+		for (const metric of metrics) {
+			expect(
+				metric.scrollWidth,
+				`${metric.text} is clipped (${metric.scrollWidth} > ${metric.clientWidth})`
+			).toBeLessThanOrEqual(metric.clientWidth + 1);
+		}
+		expect(metrics.some((metric) => metric.height > 24)).toBe(true);
+	});
+
 	test('the status bar and title metadata use at least 12 px text', async ({ page }) => {
 		await page.getByTestId('welcome-new').click();
 		await page.getByTestId('create-note').click();

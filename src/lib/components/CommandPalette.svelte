@@ -1235,7 +1235,7 @@
 									data-index={(i + 1).toString().padStart(2, '0')}
 								></span>
 								<cmd.icon size={14} class="flex-shrink-0 text-fg-dim" aria-hidden="true" />
-								<span class="flex-1 truncate">{cmd.label}</span>
+								<span class="palette-command-label flex-1">{cmd.label}</span>
 								{#if cmd.kbd}
 									<kbd class="flex-shrink-0 text-xs text-fg-dim" aria-hidden="true">{cmd.kbd}</kbd>
 								{/if}
@@ -1273,6 +1273,22 @@
 	.palette-command {
 		position: relative;
 		border-block: 1px solid transparent;
+	}
+	.palette-command-label {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	@media (max-width: 480px) {
+		.palette-command-label {
+			display: -webkit-box;
+			overflow-wrap: anywhere;
+			white-space: normal;
+			-webkit-box-orient: vertical;
+			-webkit-line-clamp: 2;
+			line-clamp: 2;
+		}
 	}
 	.palette-command:hover,
 	.palette-command[aria-selected='true'] {
