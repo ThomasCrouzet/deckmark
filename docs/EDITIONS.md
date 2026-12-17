@@ -98,7 +98,7 @@ hidden setting, a paid upgrade, or a disabled control.
 | Layout | The interface is tested from 320 CSS pixels wide to a desktop viewport. |
 
 The web app needs no account, API key, extension, or configuration file.
-The browser support table in the [README](../README.md#browser-and-desktop-support)
+The browser support table in the [README](../README.md#editions-and-support)
 describes the test scope. The configured suites do not prove that every workflow
 passes on every device.
 
