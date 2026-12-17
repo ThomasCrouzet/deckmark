@@ -1,3 +1,4 @@
+import { nativeErrorMessage } from './native-error';
 import { listProjectRenameJournals, removeProjectRenameJournal } from './project-rename-journal';
 
 export interface RenameRecoveryFailure {
@@ -22,7 +23,7 @@ export async function recoverPendingProjectRenames(
 		failures.push({
 			path: 'project rename recovery',
 			operation: 'open',
-			message: `Rename recovery unavailable: ${String(error)}`
+			message: `Rename recovery unavailable: ${nativeErrorMessage(error)}`
 		});
 		return failures;
 	}
@@ -35,7 +36,7 @@ export async function recoverPendingProjectRenames(
 			failures.push({
 				path: journal.newPath,
 				operation: 'open',
-				message: `Rename recovery pending: ${String(error)}`
+				message: `Rename recovery pending: ${nativeErrorMessage(error)}`
 			});
 		}
 	}
