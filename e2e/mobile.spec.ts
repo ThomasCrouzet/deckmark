@@ -618,6 +618,77 @@ test.describe('Mobile touch text and controls', () => {
 		await resetAppState(page);
 	});
 
+	test('secondary panels keep 44 px touch targets for fields, toggles and links', async ({
+		page
+	}) => {
+		await page.getByTestId('welcome-new').click();
+		await page.getByTestId('create-note').click();
+		await page.locator('button[data-mode="source"]').click();
+		await page
+			.locator('.cm-content')
+			.fill('---\ntitle: Alpha\nstatus: actif\n---\n\n# Alpha\n\nUn paragraphe.\n');
+		await page.waitForTimeout(600);
+
+		async function runPalette(query: string): Promise<void> {
+			await openPalette(page);
+			const palette = page.getByRole('dialog', { name: 'Palette de commandes' });
+			await palette.locator('input[type="text"]').fill(query);
+			await palette.getByRole('option').first().click();
+		}
+
+		async function offenders(selector: string): Promise<unknown[]> {
+			const scope = page.locator(selector);
+			await expect(scope).toBeVisible();
+			return scope.evaluate((root) => {
+				const small: Array<Record<string, unknown>> = [];
+				for (const element of root.querySelectorAll(
+					'input, select, textarea, button, a[href], summary, label'
+				)) {
+					const style = getComputedStyle(element);
+					const rect = element.getBoundingClientRect();
+					if (rect.width <= 0 || rect.height <= 0 || style.visibility === 'hidden') continue;
+					const input = element as HTMLInputElement;
+					const toggle =
+						element.tagName === 'INPUT' && (input.type === 'checkbox' || input.type === 'radio');
+					if (element.tagName === 'LABEL' && !element.querySelector('input')) continue;
+					const target = toggle ? (element.closest('label') ?? element) : element;
+					const box = target.getBoundingClientRect();
+					const minimum = 44 - 0.5;
+					if (box.height < minimum || (toggle && box.width < minimum)) {
+						small.push({
+							tag: element.tagName,
+							type: element.getAttribute('type'),
+							text: (element.textContent || element.getAttribute('aria-label') || '')
+								.trim()
+								.slice(0, 40),
+							width: Math.round(box.width),
+							height: Math.round(box.height)
+						});
+					}
+				}
+				return small;
+			});
+		}
+
+		await runPalette('paramètres');
+		expect(await offenders('[role="dialog"][aria-labelledby="settings-title"]')).toEqual([]);
+		await page.keyboard.press('Escape');
+		await expect(page.locator('[role="dialog"][aria-labelledby="settings-title"]')).toBeHidden();
+
+		await runPalette('profils');
+		expect(await offenders('[data-testid="export-profiles"]')).toEqual([]);
+		await page.keyboard.press('Escape');
+		await expect(page.getByTestId('export-profiles')).toBeHidden();
+
+		await runPalette('extraits');
+		expect(await offenders('[data-testid="snippets-dialog"]')).toEqual([]);
+		await page.keyboard.press('Escape');
+		await expect(page.getByTestId('snippets-dialog')).toBeHidden();
+
+		await runPalette('vues tableau');
+		expect(await offenders('[data-testid="collection-panel"]')).toEqual([]);
+	});
+
 	test('source editor text is at least 16 px on touch so iOS does not zoom', async ({ page }) => {
 		await page.getByTestId('welcome-new').click();
 		await page.getByTestId('create-note').click();
