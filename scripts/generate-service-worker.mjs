@@ -1,4 +1,4 @@
-import { readFile, stat } from 'node:fs/promises';
+import { readFile, stat, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { generateSW } from 'workbox-build';
 
@@ -22,11 +22,72 @@ async function isMermaidElkChunk(url) {
 	}
 }
 
+function chunkClosure(manifest, roots, followDynamic, skip) {
+	const seen = new Set();
+	const queue = [...roots];
+	while (queue.length > 0) {
+		const key = queue.pop();
+		if (seen.has(key)) continue;
+		seen.add(key);
+		const entry = manifest[key];
+		if (!entry) continue;
+		const nextKeys = [
+			...(entry.imports ?? []),
+			...(followDynamic ? (entry.dynamicImports ?? []) : [])
+		];
+		for (const next of nextKeys) {
+			if (skip?.(next)) continue;
+			queue.push(next);
+		}
+	}
+	return seen;
+}
+
+async function findMermaidExtras() {
+	const manifest = JSON.parse(
+		await readFile(resolve(projectRoot, '.svelte-kit/output/client/.vite/manifest.json'), 'utf8')
+	);
+	const entries = Object.entries(manifest);
+	const isMermaid = (key) =>
+		key.includes('node_modules/mermaid/') || key.includes('node_modules/@mermaid-js/');
+	const shellRoots = entries
+		.filter(
+			([key, entry]) =>
+				!isMermaid(key) &&
+				!isMermaid(entry.file ?? '') &&
+				(!key.startsWith('_') || entry.isEntry || key.includes('worker'))
+		)
+		.map(([key]) => key);
+	const shellFiles = new Set(
+		[...chunkClosure(manifest, shellRoots, true, isMermaid)]
+			.map((key) => manifest[key]?.file)
+			.filter(Boolean)
+	);
+	const mermaidRoots = entries.filter(([key]) => isMermaid(key)).map(([key]) => key);
+	return [
+		...new Set(
+			[...chunkClosure(manifest, mermaidRoots, true)]
+				.map((key) => manifest[key]?.file)
+				.filter((file) => file && !shellFiles.has(file))
+		)
+	].sort();
+}
+
+const mermaidExtras = await findMermaidExtras();
+const mermaidExtraSet = new Set(mermaidExtras);
+const extraUrls = mermaidExtras.map((file) => `${basePath}/${file}`);
+await writeFile(resolve(buildDirectory, 'offline-extras.json'), JSON.stringify(extraUrls) + '\n');
+
+function escapeRegExp(value) {
+	return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 async function transformManifest(entries) {
 	const manifest = [];
 	for (const entry of entries) {
 		if (entry.url === 'manifest.webmanifest') continue;
 		if (await isMermaidElkChunk(entry.url)) continue;
+		if (mermaidExtraSet.has(entry.url)) continue;
 		manifest.push(entry.url === 'index.html' ? { ...entry, url: `${basePath}/` } : entry);
 	}
 	return { manifest };
@@ -57,6 +118,19 @@ const result = await generateSW({
 	sourcemap: false,
 	maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
 	manifestTransforms: [transformManifest],
+	runtimeCaching:
+		mermaidExtras.length > 0
+			? [
+					{
+						urlPattern: new RegExp(`/(?:${mermaidExtras.map(escapeRegExp).join('|')})$`),
+						handler: 'CacheFirst',
+						options: {
+							cacheName: 'mdsh-offline-extras-v1',
+							cacheableResponse: { statuses: [0, 200] }
+						}
+					}
+				]
+			: [],
 	navigateFallback: `${basePath}/`,
 	navigateFallbackDenylist: [/^\/api/],
 	cleanupOutdatedCaches: true,
@@ -68,4 +142,6 @@ const result = await generateSW({
 for (const warning of result.warnings) console.warn(warning);
 if (result.count === 0) throw new Error('The service worker precache manifest is empty.');
 await stat(resolve(buildDirectory, 'sw.js'));
-console.log(`service worker: ${result.count} files / ${result.size} bytes`);
+console.log(
+	`service worker: ${result.count} files / ${result.size} bytes; ${mermaidExtras.length} offline extras cached after idle`
+);

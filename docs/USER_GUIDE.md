@@ -59,7 +59,7 @@ The current browser session keeps editor positions for up to 32 recently used dr
 
 ## Install the PWA
 
-Use the browser install action from the web app. Wait for **Ready offline** before you disconnect the network. The cache contains the note and presentation editors, Markdown rendering, formulas, diagrams, fonts, and export modules. You can then create, edit, search, and export documents offline.
+Use the browser install action from the web app. Wait for **Ready offline** before you disconnect the network. The cache contains the note and presentation editors, Markdown rendering, formulas, fonts, and export modules. On a normal connection, the optional Mermaid diagram code is cached after first idle. On Save-Data or cellular connections it is not precached; open or preview one diagram online before you go offline to cache it. You can then create, edit, search, and export documents offline.
 
 The service worker caches the application for the current address and base path.
 The scope is `/` on a custom domain and `/deckmark/` on the GitHub Pages fallback.

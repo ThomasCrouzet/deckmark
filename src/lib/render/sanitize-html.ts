@@ -1,6 +1,7 @@
 import { t } from '#lib/i18n/index.js';
 import { abortable, checkAborted } from '../abort';
 import { recordEditorCounter } from '../editor-perf';
+import { warmOfflineExtras } from '../ui/offline-extras';
 
 // Shared DOMPurify helpers for markdown HTML (reading / export / print)
 // and the WYSIWYG Mermaid preview. Both paths must neutralize remote
@@ -399,6 +400,7 @@ export function renderMermaidSvg(
 				await assertMermaidMediaSafe(code);
 				checkAborted(signal);
 				const { default: mermaid } = await import('mermaid');
+				if (typeof window !== 'undefined' && 'caches' in globalThis) void warmOfflineExtras();
 				checkAborted(signal);
 				mermaid.initialize({
 					startOnLoad: false,
