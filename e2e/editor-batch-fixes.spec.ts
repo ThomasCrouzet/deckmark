@@ -58,6 +58,29 @@ test.describe('Editor batch fixes', () => {
 		await expect.poll(() => savedMarkdown(page)).toEqual(['https://bare.example.invalidQ']);
 	});
 
+	test('#919 typing after a labeled link still extends that link', async ({ page }) => {
+		await resetAppState(page);
+		await createFirstFile(page);
+		await switchToSource(page);
+		const source = page.locator('.cm-content').first();
+		await source.click();
+		await page.keyboard.press('ControlOrMeta+a');
+		await page.keyboard.press('Delete');
+		await page.keyboard.insertText('[label](https://labeled.example.invalid)');
+		await expect
+			.poll(() => savedMarkdown(page))
+			.toEqual(['[label](https://labeled.example.invalid)']);
+		await page.locator('button[data-mode="wysiwyg"]').click();
+		const editor = page.locator('.ProseMirror');
+		await expect(editor).toBeVisible({ timeout: 20_000 });
+		await editor.locator('p').click();
+		await page.keyboard.press('End');
+		await page.keyboard.type('s');
+		await expect
+			.poll(() => savedMarkdown(page))
+			.toEqual(['[labels](https://labeled.example.invalid)']);
+	});
+
 	test('#893 empty image block does not serialize ratio as alt text', async ({ page }) => {
 		await openVisualEditor(page);
 		const editor = page.locator('.ProseMirror');

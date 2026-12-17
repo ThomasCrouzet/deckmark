@@ -7,6 +7,7 @@ import {
 	type EditorState,
 	type Transaction
 } from '@milkdown/kit/prose/state';
+import { ReplaceStep } from '@milkdown/kit/prose/transform';
 import type { EditorView } from '@milkdown/kit/prose/view';
 import { linkSchema } from '@milkdown/kit/preset/commonmark';
 import { imageBlockSchema } from '@milkdown/kit/component/image-block';
@@ -48,6 +49,39 @@ function unwrapAutolinks(markdown: string): string {
 	return lines.join('\n');
 }
 
+/**
+ * A bare URL parsed as a literal autolink must not absorb the next typed
+ * character. Other links keep the inclusive link mark, so replacing a whole
+ * link label keeps the link.
+ */
+function endBareAutolinks(
+	transactions: readonly Transaction[],
+	oldState: EditorState,
+	newState: EditorState
+): Transaction | null {
+	const linkType = newState.schema.marks.link;
+	if (!linkType || transactions.length !== 1) return null;
+	const [transaction] = transactions;
+	if (!transaction?.docChanged || transaction.steps.length !== 1) return null;
+	const step = transaction.steps[0];
+	if (!(step instanceof ReplaceStep) || step.from !== step.to) return null;
+	const inserted = step.slice.content;
+	if (step.slice.openStart || step.slice.openEnd || inserted.childCount !== 1) return null;
+	const textNode = inserted.firstChild;
+	if (!textNode?.isText) return null;
+	const link = linkType.isInSet(textNode.marks);
+	if (!link) return null;
+	const $before = oldState.doc.resolve(step.from);
+	const before = $before.nodeBefore;
+	if (!before?.isText || !link.isInSet(before.marks)) return null;
+	if (link.isInSet($before.nodeAfter?.marks ?? [])) return null;
+	const label = before.text ?? '';
+	const href = String(link.attrs.href ?? '');
+	const bare = [label, `mailto:${label}`, `http://${label}`, `https://${label}`];
+	if (!bare.includes(href)) return null;
+	return newState.tr.removeMark(step.from, step.from + textNode.nodeSize, linkType);
+}
+
 export function installEditorSchemaFixes(editor: Editor): void {
 	const fixSerializer: MilkdownPlugin = (ctx) => async () => {
 		await ctx.wait(SerializerReady);
@@ -55,12 +89,21 @@ export function installEditorSchemaFixes(editor: Editor): void {
 		ctx.set(serializerCtx, (doc) => unwrapAutolinks(previous(doc)));
 	};
 	editor.use(fixSerializer);
+	editor.use(
+		prosePlugin(
+			() =>
+				new Plugin({
+					appendTransaction: endBareAutolinks
+				})
+		)
+	);
 	editor.config((ctx) => {
-		// A bare URL parsed as a literal autolink must not absorb the next typed
-		// character. A non-inclusive mark ends before the following text.
+		// Milkdown 7.24 made links non-inclusive. Typing over a whole link label
+		// then drops the link, so keep the mark inclusive and let
+		// typeAfterBareAutolink end bare URLs.
 		ctx.update(linkSchema.key, (getPrevious) => (innerCtx) => ({
 			...getPrevious(innerCtx),
-			inclusive: false
+			inclusive: true
 		}));
 		ctx.update(imageBlockSchema.key, (getPrevious) => (innerCtx) => {
 			const previous = getPrevious(innerCtx);
