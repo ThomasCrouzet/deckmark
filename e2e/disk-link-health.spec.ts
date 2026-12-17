@@ -184,6 +184,9 @@ test('a late old-path health failure does not unlink a repaired handle', async (
 
 	await writeSourceContent(page, content);
 	await page.keyboard.press('ControlOrMeta+s');
+	// Read the file only after the app reports the save. A read during the
+	// app's writable swap fails with NotReadableError in Chromium.
+	await expect(toolbarStatus(page)).toHaveAttribute('data-sync', 'saved');
 	await expect
 		.poll(() =>
 			page.evaluate(async () => {
