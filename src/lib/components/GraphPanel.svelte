@@ -32,7 +32,41 @@
 	let positions = $state<PositionedNode[]>([]);
 	let edges = $state<GraphEdge[]>([]);
 	let closeButton: HTMLButtonElement | null = $state(null);
+	let coarsePointer = $state(false);
+	let svgEl = $state<SVGSVGElement | null>(null);
+	let nodeHitRadius = $state(12);
 	let layoutJob = 0;
+
+	$effect(() => {
+		if (typeof window.matchMedia !== 'function') return;
+		const query = window.matchMedia('(any-pointer: coarse)');
+		const update = () => (coarsePointer = query.matches);
+		update();
+		query.addEventListener('change', update);
+		return () => query.removeEventListener('change', update);
+	});
+
+	// The graph scales its viewBox to the panel, so a viewBox radius is not a
+	// CSS pixel target. Scale the invisible hit circle to 24 CSS px on fine
+	// pointers and 44 CSS px on touch pointers.
+	$effect(() => {
+		const coarse = coarsePointer;
+		const svg = svgEl;
+		if (!svg || typeof ResizeObserver === 'undefined') {
+			nodeHitRadius = coarse ? 22 : 12;
+			return;
+		}
+		const update = () => {
+			const rect = svg.getBoundingClientRect();
+			if (!rect.width || !rect.height) return;
+			const scale = Math.min(rect.width / WIDTH, rect.height / HEIGHT);
+			nodeHitRadius = (coarse ? 22 : 12) / Math.max(scale, 0.05);
+		};
+		update();
+		const observer = new ResizeObserver(update);
+		observer.observe(svg);
+		return () => observer.disconnect();
+	});
 
 	function layoutInWorker(
 		data: GraphData,
@@ -209,7 +243,7 @@
 					role="group"
 					aria-label={t('graph.regionLabel')}
 				>
-					<svg viewBox="0 0 {WIDTH} {HEIGHT}" class="h-full w-full">
+					<svg bind:this={svgEl} viewBox="0 0 {WIDTH} {HEIGHT}" class="h-full w-full">
 						<!-- Edges -->
 						{#each edges as e (e.source + '|' + e.target)}
 							{@const a = posById.get(e.source)}
@@ -240,6 +274,13 @@
 									}
 								}}
 							>
+								<circle
+									class="graph-node-hit"
+									cx={p.x}
+									cy={p.y}
+									r={nodeHitRadius}
+									fill="transparent"
+								/>
 								<circle
 									class="graph-node-dot"
 									cx={p.x}

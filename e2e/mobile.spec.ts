@@ -618,6 +618,34 @@ test.describe('Mobile touch text and controls', () => {
 		await resetAppState(page);
 	});
 
+	test('links graph nodes expose a 44 px touch target on phones', async ({ page }) => {
+		await page.getByTestId('welcome-new').click();
+		await page.getByTestId('create-note').click();
+		await page.locator('button[data-mode="source"]').click();
+		await page.locator('.cm-content').fill('# Graphe\n\nUn [[lien]] vers une note.\n');
+		await page.waitForTimeout(600);
+		await openPalette(page);
+		const palette = page.getByRole('dialog', { name: 'Palette de commandes' });
+		await palette.locator('input[type="text"]').fill('Graphe des liens');
+		await palette.getByRole('option').first().click();
+		const dialog = page.getByRole('dialog', { name: 'Graphe des liens' });
+		await expect(dialog).toBeVisible();
+		const node = dialog.locator('.graph-node').first();
+		await expect(node).toBeVisible();
+		const box = await node.boundingBox();
+		expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+		expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+		const hit = await dialog
+			.locator('.graph-node-hit')
+			.first()
+			.evaluate((element) => {
+				const box = element.getBoundingClientRect();
+				return { width: box.width, height: box.height };
+			});
+		expect(hit.width).toBeGreaterThanOrEqual(44);
+		expect(hit.height).toBeGreaterThanOrEqual(44);
+	});
+
 	test('secondary panels keep 44 px touch targets for fields, toggles and links', async ({
 		page
 	}) => {
