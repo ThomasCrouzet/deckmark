@@ -1820,7 +1820,7 @@ mod tests {
         assert_eq!(delivery.grants.len(), 1);
         assert_eq!(
             delivery.grants[0].grant.path,
-            second.canonicalize().unwrap().to_string_lossy()
+            display_path(&second.canonicalize().unwrap())
         );
         assert_eq!(delivery.remaining, 0);
         for path in [first, second] {
@@ -1895,7 +1895,7 @@ mod tests {
             ],
             None,
         );
-        assert_eq!(paths, vec![path.canonicalize().unwrap().to_string_lossy()]);
+        assert_eq!(paths, vec![display_path(&path.canonicalize().unwrap())]);
         let store = CapabilityStore::default();
         let grant = store
             .grant_native_path(Path::new(&paths[0]), true)
@@ -2035,10 +2035,7 @@ mod tests {
             ],
             None,
         );
-        assert_eq!(
-            paths,
-            vec![valid.canonicalize().unwrap().to_string_lossy().into_owned()]
-        );
+        assert_eq!(paths, vec![display_path(&valid.canonicalize().unwrap())]);
         fs::remove_file(&valid).unwrap();
         fs::remove_file(&unsupported).unwrap();
         fs::remove_dir(&directory).unwrap();
@@ -2082,10 +2079,7 @@ mod tests {
                 Some(&grant.stat.unwrap().revision),
             )
             .unwrap();
-        assert_eq!(
-            renamed.path,
-            target.canonicalize().unwrap().to_string_lossy()
-        );
+        assert_eq!(renamed.path, display_path(&target.canonicalize().unwrap()));
         assert_eq!(fs::read_to_string(&target).unwrap(), "content");
         let names = fs::read_dir(&directory)
             .unwrap()
@@ -2161,10 +2155,7 @@ mod tests {
             [path.file_name().unwrap().to_string_lossy().into_owned()],
             path.parent(),
         );
-        assert_eq!(
-            result,
-            vec![path.canonicalize().unwrap().to_string_lossy().into_owned()]
-        );
+        assert_eq!(result, vec![display_path(&path.canonicalize().unwrap())]);
         fs::remove_file(path).unwrap();
     }
 }
