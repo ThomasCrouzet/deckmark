@@ -1547,9 +1547,10 @@
 				editor.setAttribute('aria-controls', 'mdsh-slash-listbox');
 				editor.setAttribute('aria-activedescendant', activeId);
 			} else {
-				// Leave the editor as its native textbox when the slash menu is closed
-				// so other comboboxes (for example the command palette) stay unique.
-				editor.removeAttribute('role');
+				// Restore the textbox role that Milkdown sets when the slash menu is
+				// closed, so other comboboxes (for example the command palette) stay
+				// unique and the editor label stays on a role that permits it.
+				editor.setAttribute('role', 'textbox');
 				editor.removeAttribute('aria-autocomplete');
 				editor.removeAttribute('aria-expanded');
 				editor.removeAttribute('aria-controls');

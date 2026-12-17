@@ -45,7 +45,7 @@ test('the slash menu exposes the combobox and listbox ARIA pattern', async ({
 	await info.attach('slash-menu.png', { body: await page.screenshot() });
 	await page.keyboard.press('Escape');
 	await expect(menu).not.toBeVisible();
-	await expect(editor).not.toHaveAttribute('role', /.+/);
+	await expect(editor).toHaveAttribute('role', 'textbox');
 	await expect(editor).not.toHaveAttribute('aria-expanded', /.+/);
 	await expect(editor).not.toHaveAttribute('aria-activedescendant', /.+/);
 });
