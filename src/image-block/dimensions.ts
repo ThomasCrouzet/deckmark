@@ -12,9 +12,6 @@ export interface RasterDimensions {
 	height: number;
 }
 
-/** Enough bytes for a JPEG whose EXIF thumbnail comes before the frame header. */
-export const RASTER_HEADER_BYTES = 256 * 1024;
-
 function view(bytes: Uint8Array): DataView {
 	return new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 }

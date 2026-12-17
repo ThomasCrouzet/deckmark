@@ -1,6 +1,6 @@
 import { preserveTrashEntry } from '../trash';
 import { BACKUP_LIMITS, IMPORT_LIMITS, MAX_IMAGE_BYTES } from '../config';
-import { readUtf8File, ImportReadError, validateMarkdownContent } from '../import-limits';
+import { validateMarkdownContent } from '../import-limits';
 // §1.1 - Versioned backup / restore of portable application state.
 //
 // All of mdsh lives in IndexedDB (no backend). A "Clear site data", a quota
@@ -490,19 +490,6 @@ export interface BackupSnapshotIdentity {
 	projects: number;
 	projectAssets: number;
 	comments: number;
-}
-
-export function backupSnapshotIdentity(backup: BackupFile): BackupSnapshotIdentity {
-	return {
-		exportedAt: backup.exportedAt,
-		drafts: backup.drafts.length,
-		workspaces: backup.workspaces.length,
-		templates: backup.templates.length,
-		snippets: backup.snippets?.length ?? 0,
-		projects: backup.projects?.length ?? 0,
-		projectAssets: backup.projectAssets?.length ?? 0,
-		comments: backup.comments?.length ?? 0
-	};
 }
 
 /**
@@ -1996,25 +1983,6 @@ export async function inspectBackupText(text: string, passphrase?: string): Prom
 		json = await decryptBackupText(text, passphrase);
 	}
 	return parseBackupWithReport(json);
-}
-
-/** Reads a backup file (plaintext or encrypted), validates it and applies it. */
-export async function restoreFromFile(
-	file: File,
-	mode: RestoreMode,
-	passphrase?: string
-): Promise<RestoreCounts> {
-	let text: string;
-	try {
-		text = await readUtf8File(file, IMPORT_LIMITS.maxBatchBytes);
-	} catch (error) {
-		if (error instanceof ImportReadError)
-			throw new BackupParseError(
-				t(error.reason === 'file-size' ? 'backup.tooLarge' : 'backup.invalidJson')
-			);
-		throw error;
-	}
-	return restoreFromText(text, mode, passphrase);
 }
 
 function assertBackupTextSize(text: string): void {

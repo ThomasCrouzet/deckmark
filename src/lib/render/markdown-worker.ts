@@ -166,7 +166,7 @@ export async function parseMarkdownJob(
 	if (typeof Worker === 'undefined') {
 		const { parseMarkdownSource } = await abortable(import('./markdown-parser'), signal);
 		checkAborted(signal);
-		return parseMarkdownSource(input);
+		return await parseMarkdownSource(input);
 	}
 	// Bound waiting source copies independently of the disposable output caches.
 	// A full parser waits for capacity instead of reporting a rendering error.

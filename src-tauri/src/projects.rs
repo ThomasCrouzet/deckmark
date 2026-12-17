@@ -3,6 +3,7 @@
 //! A native picker creates each persistent root grant. Rust stores the grant in
 //! its private registry. The webview uses opaque identifiers and session tokens.
 
+use crate::native_error::NativeError;
 use cap_fs_ext::{DirExt, FollowSymlinks, OpenOptionsFollowExt};
 use cap_std::ambient_authority;
 use cap_std::fs::{Dir, File as CapFile, OpenOptions as CapOpenOptions};
@@ -159,13 +160,15 @@ impl ProjectStore {
         Ok((token, session))
     }
 
-    fn open(&self, root_id: &str) -> Result<(String, ProjectSession), String> {
+    fn open(&self, root_id: &str) -> Result<(String, ProjectSession), NativeError> {
         let mut state = self.0.lock().map_err(|_| "project store unavailable")?;
         let grants = load_registry(&state)?;
         let grant = grants
             .into_iter()
             .find(|grant| grant.root_id == root_id)
-            .ok_or("unknown or revoked native project root")?;
+            .ok_or_else(|| {
+                NativeError::new("root_revoked", "unknown or revoked native project root")
+            })?;
         validate_root(&grant.path, &grant.identity)?;
         let session = ProjectSession {
             root_id: grant.root_id,
@@ -205,17 +208,28 @@ impl ProjectStore {
         })
     }
 
-    fn revoke(&self, token: &str) -> Result<(), String> {
-        let mut state = self.0.lock().map_err(|_| "project store unavailable")?;
+    fn revoke(&self, token: &str) -> Result<(), NativeError> {
+        let mut state = self
+            .0
+            .lock()
+            .map_err(|_| NativeError::new("operation_failed", "project store unavailable"))?;
         let root_id = state
             .sessions
             .get(token)
-            .ok_or("invalid or expired native project token")?
+            .ok_or_else(|| {
+                NativeError::new(
+                    "capability_expired",
+                    "invalid or expired native project token",
+                )
+            })?
             .root_id
             .clone();
         let mut grants = load_registry(&state)?;
         if !grants.iter().any(|grant| grant.root_id == root_id) {
-            return Err("unknown or revoked native project root".to_string());
+            return Err(NativeError::new(
+                "root_revoked",
+                "unknown or revoked native project root",
+            ));
         }
         grants.retain(|grant| grant.root_id != root_id);
         store_registry(&state, &grants)?;
@@ -400,7 +414,7 @@ fn relative_components(relative_path: &str) -> Result<Vec<&str>, String> {
     Ok(components)
 }
 
-fn is_windows_reserved_name(component: &str) -> bool {
+pub(crate) fn is_windows_reserved_name(component: &str) -> bool {
     let stem = component.split('.').next().unwrap_or(component);
     let uppercase = stem.to_ascii_uppercase();
     matches!(uppercase.as_str(), "CON" | "PRN" | "AUX" | "NUL")
@@ -1282,34 +1296,38 @@ fn pick_project_root(app: &tauri::AppHandle) -> Result<Option<PathBuf>, String> 
 pub async fn project_pick_root(
     app: tauri::AppHandle,
     projects: tauri::State<'_, ProjectStore>,
-) -> Result<Option<ProjectSnapshot>, String> {
+) -> Result<Option<ProjectSnapshot>, NativeError> {
     let Some(path) = pick_project_root(&app)? else {
         return Ok(None);
     };
     let (token, session) = projects.selected_root(path)?;
-    snapshot(token, session).map(Some)
+    snapshot(token, session)
+        .map(Some)
+        .map_err(NativeError::from)
 }
 
 #[tauri::command]
 pub async fn project_open_root(
     projects: tauri::State<'_, ProjectStore>,
     root_id: String,
-) -> Result<ProjectSnapshot, String> {
+) -> Result<ProjectSnapshot, NativeError> {
     let (token, session) = projects.open(&root_id)?;
     tauri::async_runtime::spawn_blocking(move || snapshot(token, session))
         .await
-        .map_err(|error| error.to_string())?
+        .map_err(|error| NativeError::task_failed(error.to_string()))?
+        .map_err(NativeError::from)
 }
 
 #[tauri::command]
 pub async fn project_refresh(
     projects: tauri::State<'_, ProjectStore>,
     token: String,
-) -> Result<ProjectSnapshot, String> {
+) -> Result<ProjectSnapshot, NativeError> {
     let session = projects.resolve(&token)?;
     tauri::async_runtime::spawn_blocking(move || snapshot(token, session))
         .await
-        .map_err(|error| error.to_string())?
+        .map_err(|error| NativeError::task_failed(error.to_string()))?
+        .map_err(NativeError::from)
 }
 
 #[tauri::command]
@@ -1317,7 +1335,7 @@ pub async fn project_manifest(
     projects: tauri::State<'_, ProjectStore>,
     token: String,
     verified: Option<bool>,
-) -> Result<ProjectManifest, String> {
+) -> Result<ProjectManifest, NativeError> {
     #[cfg(feature = "native-smoke")]
     smoke_calls::MANIFEST.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let session = projects.resolve(&token)?;
@@ -1325,7 +1343,8 @@ pub async fn project_manifest(
         manifest(token, session, verified.unwrap_or(false))
     })
     .await
-    .map_err(|error| error.to_string())?
+    .map_err(|error| NativeError::task_failed(error.to_string()))?
+    .map_err(NativeError::from)
 }
 
 #[tauri::command]
@@ -1333,13 +1352,14 @@ pub async fn project_read(
     projects: tauri::State<'_, ProjectStore>,
     token: String,
     relative_path: String,
-) -> Result<ProjectEntry, String> {
+) -> Result<ProjectEntry, NativeError> {
     #[cfg(feature = "native-smoke")]
     smoke_calls::READ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let session = projects.resolve(&token)?;
     tauri::async_runtime::spawn_blocking(move || read_entry(&session, &relative_path))
         .await
-        .map_err(|error| error.to_string())?
+        .map_err(|error| NativeError::task_failed(error.to_string()))?
+        .map_err(NativeError::from)
 }
 
 #[cfg(feature = "native-smoke")]
@@ -1367,7 +1387,7 @@ pub async fn project_write_text(
     relative_path: String,
     content: String,
     expected_revision: Option<String>,
-) -> Result<ProjectEntry, String> {
+) -> Result<ProjectEntry, NativeError> {
     let session = projects.resolve(&token)?;
     tauri::async_runtime::spawn_blocking(move || {
         write_entry(
@@ -1379,7 +1399,8 @@ pub async fn project_write_text(
         )
     })
     .await
-    .map_err(|error| error.to_string())?
+    .map_err(|error| NativeError::task_failed(error.to_string()))?
+    .map_err(NativeError::from)
 }
 
 #[tauri::command]
@@ -1389,7 +1410,7 @@ pub async fn project_write_asset(
     relative_path: String,
     contents: Vec<u8>,
     expected_revision: Option<String>,
-) -> Result<ProjectEntry, String> {
+) -> Result<ProjectEntry, NativeError> {
     let session = projects.resolve(&token)?;
     tauri::async_runtime::spawn_blocking(move || {
         write_entry(
@@ -1401,7 +1422,8 @@ pub async fn project_write_asset(
         )
     })
     .await
-    .map_err(|error| error.to_string())?
+    .map_err(|error| NativeError::task_failed(error.to_string()))?
+    .map_err(NativeError::from)
 }
 
 #[tauri::command]
@@ -1411,20 +1433,21 @@ pub async fn project_rename(
     from_path: String,
     to_path: String,
     expected_revision: String,
-) -> Result<ProjectEntry, String> {
+) -> Result<ProjectEntry, NativeError> {
     let session = projects.resolve(&token)?;
     tauri::async_runtime::spawn_blocking(move || {
         rename_entry(&session, &from_path, &to_path, &expected_revision)
     })
     .await
-    .map_err(|error| error.to_string())?
+    .map_err(|error| NativeError::task_failed(error.to_string()))?
+    .map_err(NativeError::from)
 }
 
 #[tauri::command]
 pub async fn project_revoke(
     projects: tauri::State<'_, ProjectStore>,
     token: String,
-) -> Result<(), String> {
+) -> Result<(), NativeError> {
     projects.revoke(&token)
 }
 
@@ -1455,6 +1478,13 @@ mod tests {
             path: project.path.clone(),
             identity: directory_identity(&project.path).expect("read root identity"),
         }
+    }
+
+    #[test]
+    fn revoke_rejects_an_expired_token_with_a_typed_code() {
+        let store = ProjectStore::default();
+        let error = store.revoke("missing-token").expect_err("revoke must fail");
+        assert_eq!(error.code, "capability_expired");
     }
 
     #[test]

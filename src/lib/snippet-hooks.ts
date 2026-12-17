@@ -25,12 +25,3 @@ export function installSnippetHooks(): void {
 		};
 	});
 }
-
-export async function backfillSnippetHashes(): Promise<void> {
-	installSnippetHooks();
-	await db.transaction('rw', db.snippets, async () => {
-		await db.snippets.toCollection().modify((row) => {
-			row.codeHash = hashSnippetCode(row.code);
-		});
-	});
-}

@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
 	import { X } from '@lucide/svelte';
-	import { focusTrap } from '#lib/a11y/focusTrap.js';
+	import { focusTrap, visualViewportPanel } from '#lib/a11y/focusTrap.js';
+	import { isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import { filesStore } from '#lib/files.svelte.js';
 	import { documentKindForFile } from '#lib/document-kind.js';
@@ -503,7 +504,7 @@
 </script>
 
 {#if open}
-	<div class="ai-backdrop" role="presentation">
+	<div class="ai-backdrop" role="presentation" use:visualViewportPanel={'.ai-panel'}>
 		<div
 			class="ai-panel"
 			role="dialog"
@@ -512,7 +513,7 @@
 			tabindex="-1"
 			use:focusTrap
 			onkeydown={(event) => {
-				if (event.key === 'Escape' && !streaming) onClose();
+				if (isClosingEscape(event) && !streaming) onClose();
 			}}
 			data-testid="ai-panel"
 		>
@@ -752,7 +753,7 @@
 	.ai-backdrop {
 		position: fixed;
 		inset: 0;
-		z-index: 70;
+		z-index: var(--z-dialog-top);
 		background: rgb(0 0 0 / 0.45);
 	}
 	.ai-panel {

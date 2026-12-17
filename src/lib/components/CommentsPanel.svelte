@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { X } from '@lucide/svelte';
 	import { focusTrap, visualViewportPanel } from '#lib/a11y/focusTrap.js';
+	import { isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import { filesStore } from '#lib/files.svelte.js';
 	import { db, newId, type CommentRow } from '#lib/db.js';
 	import {
@@ -222,8 +223,7 @@
 	// active save is not a draft, so the close request waits for the write
 	// instead of being lost. A composing Escape belongs to the input method.
 	function handleEscape(event: KeyboardEvent): void {
-		if (!open || event.key !== 'Escape') return;
-		if (event.isComposing || event.keyCode === 229 || event.defaultPrevented) return;
+		if (!open || !isClosingEscape(event) || event.defaultPrevented) return;
 		event.preventDefault();
 		if (body.trim()) {
 			if (adding) closeAfterSave = true;
@@ -343,7 +343,7 @@
 	.comments-backdrop {
 		position: fixed;
 		inset: 0;
-		z-index: 70;
+		z-index: var(--z-dialog-top);
 		display: grid;
 		place-items: center;
 		padding: 16px;
@@ -398,7 +398,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: 2px;
-		font-size: 11px;
+		font-size: 12px;
 		color: var(--color-fg-muted);
 	}
 	.comment-form textarea,
@@ -426,7 +426,7 @@
 		border-radius: var(--radius-xs);
 		background: var(--color-bg-2);
 		color: var(--color-fg);
-		font-size: 11px;
+		font-size: 12px;
 	}
 	.comment-form .primary {
 		border-color: var(--color-accent);
@@ -452,7 +452,7 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 8px;
-		font-size: 11px;
+		font-size: 12px;
 	}
 	.comment-head .state,
 	.comment-head .status {
@@ -480,7 +480,7 @@
 		justify-content: space-between;
 		gap: 8px;
 		padding-top: 12px;
-		font-size: 11px;
+		font-size: 12px;
 		color: var(--color-fg-muted);
 	}
 	.error {

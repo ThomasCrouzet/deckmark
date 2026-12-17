@@ -6,10 +6,11 @@
 	import { interpolate, type Locale } from '#lib/i18n/locale.js';
 	import { docsSiteEn, type DocsSiteMessageKey } from '#lib/i18n/messages/docs-site-en.js';
 	import { docsSiteFr } from '#lib/i18n/messages/docs-site-fr.js';
-	import { focusTrap } from '#lib/a11y/focusTrap.js';
+	import { focusTrap, visualViewportPanel } from '#lib/a11y/focusTrap.js';
+	import { isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import { promptStore } from '#lib/prompt.svelte.js';
 	import { diskConflictStore } from '#lib/disk-conflict.svelte.js';
-	import { reportError } from '#lib/report.js';
+	import { reportError, reportWarning } from '#lib/report.js';
 	import { notify } from '#lib/notify.svelte.js';
 	import { ImportReadError } from '#lib/import-limits.js';
 	import { readProjectFolder, readProjectZip } from '#lib/project-io.js';
@@ -74,6 +75,18 @@
 		en: docsSiteEn,
 		fr: docsSiteFr
 	};
+	function nativeFailureMessage(failure: NativeProjectFailure): string {
+		switch (failure.operation) {
+			case 'open':
+				return t('projects.nativeOpenFailed');
+			case 'refresh':
+				return t('projects.nativeRefreshFailed');
+			case 'save':
+				return t('projects.nativeSaveFailed');
+			case 'disconnect':
+				return t('projects.nativeDisconnectFailed');
+		}
+	}
 	function td(key: DocsSiteMessageKey, params?: Record<string, string | number>): string {
 		const dictionary = DOCS_SITE_MESSAGES[i18n.locale] ?? docsSiteEn;
 		return interpolate(dictionary[key] ?? docsSiteEn[key] ?? key, params);
@@ -103,6 +116,7 @@
 			if (failure instanceof NativeProjectOperationError) {
 				nativeFailures = failure.report.failed;
 				missing = failure.report.missing;
+				if (nativeFailures.length) reportWarning('project disk failures', nativeFailures);
 			}
 			reportError('project operation', failure);
 		} finally {
@@ -117,6 +131,7 @@
 		closeButton.focus();
 		void run(async () => {
 			nativeFailures = await reopenNativeProjects();
+			if (nativeFailures.length) reportWarning('project disk failures', nativeFailures);
 		});
 	});
 
@@ -243,8 +258,9 @@
 </script>
 
 <div
-	class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3"
+	class="fixed inset-0 z-[var(--z-dialog)] flex items-center justify-center bg-black/50 p-3"
 	role="presentation"
+	use:visualViewportPanel={'[role="dialog"]'}
 >
 	<div
 		class="flex max-h-[90dvh] w-full max-w-4xl flex-col overflow-hidden rounded-lg border border-border bg-bg-1 text-fg shadow-xl"
@@ -255,7 +271,7 @@
 		use:focusTrap={{ active: !gitOpen }}
 		inert={gitOpen || promptStore.open || !!diskConflictStore.pending}
 		onkeydown={(event) => {
-			if (event.key === 'Escape' && !promptStore.open && !diskConflictStore.pending && !busy) {
+			if (isClosingEscape(event) && !promptStore.open && !diskConflictStore.pending && !busy) {
 				event.stopPropagation();
 				onClose();
 			}
@@ -340,7 +356,9 @@
 		{#if nativeFailures.length}
 			<ul data-native-project-failures role="alert" class="px-3 pb-3 text-sm text-danger">
 				{#each nativeFailures as failure (failure)}
-					<li class="break-words">{failure.path}: {failure.message}</li>
+					<li class="break-words" data-native-failure-detail={failure.detail}>
+						{failure.path}: {nativeFailureMessage(failure)}
+					</li>
 				{/each}
 			</ul>
 		{/if}
@@ -490,7 +508,7 @@
 				onClose={() => (gitOpen = false)}
 			/>
 		{:catch _error}
-			<div role="alert" class="fixed inset-0 z-[60] bg-bg p-6 text-fg">
+			<div role="alert" class="fixed inset-0 z-[var(--z-dialog-raised)] bg-bg p-6 text-fg">
 				{t('projects.operationFailed')}
 				<button onclick={() => (gitOpen = false)}>{t('projects.close')}</button>
 			</div>

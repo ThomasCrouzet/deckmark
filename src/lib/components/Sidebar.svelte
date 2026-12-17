@@ -4,6 +4,7 @@
 	import { filesStore } from '#lib/files.svelte.js';
 	import { documentKindForFile, documentKindLabelKey } from '#lib/document-kind.js';
 	import { focusTrap } from '#lib/a11y/focusTrap.js';
+	import { isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import {
 		FilePlus,
 		FileText,
@@ -513,7 +514,7 @@
 	$effect(() => {
 		if (!trapActive) return;
 		const onKey = (e: KeyboardEvent) => {
-			if (e.key !== 'Escape' || e.isComposing || e.keyCode === 229 || e.defaultPrevented) return;
+			if (!isClosingEscape(e) || e.defaultPrevented) return;
 			const foreground = document.querySelector<HTMLElement>('[role="dialog"][aria-modal="true"]');
 			if (foreground && foreground.getClientRects().length > 0) return;
 			onClose();
@@ -528,7 +529,7 @@
 {#if open}
 	<button
 		type="button"
-		class="fixed inset-0 z-30 bg-black/60 backdrop-blur-sm md:hidden"
+		class="fixed inset-0 z-[var(--z-overlay)] bg-black/60 backdrop-blur-sm md:hidden"
 		onclick={onClose}
 		aria-label={t('sidebar.closePanel')}
 	></button>
@@ -536,7 +537,7 @@
 
 <aside
 	id="files-panel"
-	class="mdsh-sidebar fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-border bg-bg-1
+	class="mdsh-sidebar fixed inset-y-0 left-0 z-[var(--z-drawer)] flex w-64 flex-col border-r border-border bg-bg-1
 	       transform transition-transform duration-200 ease-out
 	       md:static md:w-60 md:translate-x-0"
 	class:-translate-x-full={!open}
@@ -809,6 +810,7 @@
 					{@const dirtyHint = file.dirty ? t('sidebar.unexportedChangesHint') : ''}
 					{@const label = filesStore.displayTitle(file.id)}
 					{@const isSelected = filesStore.selectedIds.has(file.id)}
+					{@const multiSelecting = selectionMode || filesStore.selectedIds.size > 0}
 					{@const kind = documentKindForFile(file)}
 					{@const typeLabel = t(documentKindLabelKey(kind))}
 					{@const TypeIcon =
@@ -856,8 +858,8 @@
 							data-file-id={file.id}
 							aria-label={`${label}${dirtyHint}${file.relativePath ? ` (${file.relativePath})` : ''}${isSelected ? t('sidebar.selectedSuffix') : ''}${file.brokenLink ? '. ' + t('sidebar.brokenDiskLink') : ''}`}
 							aria-describedby={`sidebar-type-${file.id}`}
-							aria-pressed={isSelected}
-							aria-current={isActive ? 'true' : undefined}
+							aria-pressed={multiSelecting ? isSelected : undefined}
+							aria-current={isActive && !multiSelecting ? 'true' : undefined}
 						>
 							<span class="flex-shrink-0" aria-hidden="true">
 								{#if file.dirty}

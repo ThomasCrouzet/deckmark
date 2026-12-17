@@ -19,7 +19,8 @@
 	} from '#lib/snippets.js';
 	import { copyTextWithFallback } from '#lib/services/clipboard.js';
 	import { triggerDownload } from '#lib/services/export.js';
-	import { focusTrap } from '#lib/a11y/focusTrap.js';
+	import { focusTrap, visualViewportPanel } from '#lib/a11y/focusTrap.js';
+	import { isComposingKey, isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import { notify } from '#lib/notify.svelte.js';
 	import { promptStore } from '#lib/prompt.svelte.js';
 	import { reportError } from '#lib/report.js';
@@ -304,7 +305,7 @@
 	}
 
 	function handleSearchKey(event: KeyboardEvent) {
-		if (event.isComposing || event.keyCode === 229 || event.defaultPrevented) return;
+		if (isComposingKey(event) || event.defaultPrevented) return;
 		if (event.key === 'ArrowDown') {
 			event.preventDefault();
 			moveSelection(1);
@@ -367,7 +368,7 @@
 
 {#if open}
 	<div
-		class="fixed inset-0 z-50 flex items-stretch justify-center bg-black/60 p-2 sm:items-start sm:p-4 sm:pt-[max(env(safe-area-inset-top),6vh)]"
+		class="fixed inset-0 z-[var(--z-dialog)] flex items-stretch justify-center bg-black/60 p-2 sm:items-start sm:p-4 sm:pt-[max(env(safe-area-inset-top),6vh)]"
 		style:padding-left="max(env(safe-area-inset-left), 0.5rem)"
 		style:padding-right="max(env(safe-area-inset-right), 0.5rem)"
 		role="dialog"
@@ -378,15 +379,16 @@
 		aria-hidden={promptStore.open ? 'true' : undefined}
 		data-testid="snippets-dialog"
 		use:focusTrap
+		use:visualViewportPanel
 		onclick={(event) => {
 			if (event.target === event.currentTarget && !promptStore.open) onClose();
 		}}
 		onkeydown={(event) => {
-			if (event.isComposing || event.keyCode === 229 || event.defaultPrevented) return;
-			if (event.key === 'Escape' && !promptStore.open && mode === 'detail') {
+			if (isComposingKey(event) || event.defaultPrevented) return;
+			if (isClosingEscape(event) && !promptStore.open && mode === 'detail') {
 				event.stopPropagation();
 				onClose();
-			} else if (event.key === 'Escape' && !promptStore.open && mode === 'create') {
+			} else if (isClosingEscape(event) && !promptStore.open && mode === 'create') {
 				event.preventDefault();
 				void cancelEdit();
 			}
@@ -397,8 +399,8 @@
 			aria-busy={loading}
 		>
 			<div class="flex min-h-0 min-w-0 flex-col md:w-[46%] md:border-r md:border-border">
-				<header class="flex items-center gap-2 border-b border-border px-3 py-2">
-					<h2 id="snippets-title" class="min-w-0 flex-1 truncate text-sm font-medium">
+				<header class="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
+					<h2 id="snippets-title" class="min-w-0 w-full text-sm font-medium sm:w-auto sm:flex-1">
 						{t('snippets.title')}
 						<span class="text-fg-muted">({snippetsStore.rows.length})</span>
 					</h2>

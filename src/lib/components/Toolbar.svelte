@@ -19,6 +19,7 @@
 	import type { DocumentKind } from '#lib/document-kind.js';
 	import { isDiskLinkingAvailable } from '#lib/disk-linking.js';
 	import { keyboardStore } from '#lib/ui/keyboard.svelte.js';
+	import { isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import { themeStore } from '#lib/ui/theme.svelte.js';
 	import { t } from '#lib/i18n/index.js';
 	import { offlineState } from '#lib/ui/offline.svelte.js';
@@ -122,7 +123,7 @@
 	function handleNameKey(e: KeyboardEvent) {
 		if (e.key === 'Enter') {
 			(e.currentTarget as HTMLInputElement).blur();
-		} else if (e.key === 'Escape') {
+		} else if (isClosingEscape(e)) {
 			// §B1.8 - Esc cancels the current edit: restores the pre-focus name
 			// then blurs. Without it, the user had to retype the old name.
 			e.preventDefault();
@@ -506,18 +507,18 @@
 	}
 	.type-badge {
 		flex: none;
-		font-size: 10px;
+		font-size: 12px;
 		color: var(--color-fg-dim);
 	}
 	.title-save {
 		flex: none;
-		font-size: 10px;
+		font-size: 12px;
 		color: var(--color-fg-muted);
 	}
 	.document-meta :global(.file-status) {
 		border: 0;
 		padding: 0;
-		font-size: 10px;
+		font-size: 12px;
 	}
 	.mdsh-local-indicator {
 		display: none;
@@ -528,7 +529,7 @@
 		color: var(--color-fg-dim);
 		padding-inline: 8px;
 		font-family: inherit;
-		font-size: 10px;
+		font-size: 12px;
 		letter-spacing: 0;
 		white-space: nowrap;
 	}

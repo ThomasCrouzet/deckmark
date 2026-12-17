@@ -156,6 +156,28 @@ async function prepare(page: Page) {
 		.toBe(true);
 	await expect(page.locator('.mdsh-shell[aria-busy="false"]:not([inert])')).toBeVisible();
 	await page.evaluate(() => caches.delete('mdsh-immutable-v1'));
+	// On a normal connection the optional diagram chunks are cached after first
+	// idle (docs/EDITIONS.md). Wait for every listed chunk before going offline.
+	await expect
+		.poll(
+			() =>
+				page.evaluate(async () => {
+					const manifest = (await (await fetch('/offline-extras.json')).json()) as {
+						cacheName?: unknown;
+						urls?: unknown;
+					};
+					if (typeof manifest.cacheName !== 'string' || !Array.isArray(manifest.urls))
+						return 'invalid manifest';
+					if (!(await caches.has(manifest.cacheName))) return 'no cache';
+					const cache = await caches.open(manifest.cacheName);
+					const cached = await Promise.all(
+						manifest.urls.map(async (url) => Boolean(await cache.match(String(url))))
+					);
+					return cached.every(Boolean) ? 'complete' : 'pending';
+				}),
+			{ timeout: 30_000 }
+		)
+		.toBe('complete');
 }
 
 async function disconnect(

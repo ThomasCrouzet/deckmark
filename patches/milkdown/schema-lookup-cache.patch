@@ -1,7 +1,8 @@
 diff --git a/lib/index.js b/lib/index.js
+index 134b3c5..9d16f2e 100644
 --- a/lib/index.js
 +++ b/lib/index.js
-@@ -61,14 +61,21 @@
+@@ -172,14 +172,21 @@ var ParserState = class extends Stack {
  		this.#maybeMerge = (a, b) => {
  			if (this.#hasText(a) && this.#hasText(b) && Mark.sameSet(a.marks, b.marks)) return this.schema.text(a.text + b.text, a.marks);
  		};
@@ -29,7 +30,7 @@ diff --git a/lib/index.js b/lib/index.js
  			return result;
  		};
  		this.#runNode = (node) => {
-@@ -165,6 +172,8 @@
+@@ -317,6 +324,8 @@ var ParserState = class extends Stack {
  	#hasText;
  	#maybeMerge;
  	#matchTarget;
@@ -38,19 +39,23 @@ diff --git a/lib/index.js b/lib/index.js
  	#runNode;
  	#closeNodeAndPush;
  	#addNodeAndPush;
-@@ -192,6 +201,8 @@
+@@ -412,6 +421,8 @@ var isFragment = (x) => Object.prototype.hasOwnProperty.call(x, "size");
  var isEmptyMark = (element) => !element.value && !element.children?.some((child) => child.type !== "text" || child.value);
- var SerializerState = class extends Stack {
+ var SerializerState = class SerializerState extends Stack {
  	#openMarks;
 +	#targets;
 +	#serializeCache;
+ 	#topLevel;
+ 	#tree;
  	static {
- 		this.create = (schema, remark) => {
- 			const state = new this(schema);
-@@ -204,21 +215,28 @@
+@@ -436,23 +447,30 @@ var SerializerState = class SerializerState extends Stack {
  	constructor(schema) {
  		super();
  		this.#openMarks = [];
++		this.#targets = [...Object.values(schema.nodes), ...Object.values(schema.marks)];
++		this.#serializeCache = /* @__PURE__ */ new Map();
+ 		this.#topLevel = [];
+ 		this.#tree = null;
 -		this.#matchTarget = (node) => {
 -			const result = Object.values({
 -				...this.schema.nodes,
@@ -58,8 +63,6 @@ diff --git a/lib/index.js b/lib/index.js
 -			}).find((x) => {
 -				return x.spec.toMarkdown.match(node);
 -			});
-+		this.#targets = [...Object.values(schema.nodes), ...Object.values(schema.marks)];
-+		this.#serializeCache = /* @__PURE__ */ new Map();
 +		this.#matchTarget = (node, isMark = false) => {
 +			const key = `${isMark ? "m" : "n"}:${node.type.name}`;
 +			const cached = this.#serializeCache.get(key);

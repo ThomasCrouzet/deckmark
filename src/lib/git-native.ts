@@ -1,4 +1,5 @@
 import { IS_DESKTOP_EDITION } from './edition';
+import { nativeErrorCode } from './native-error.js';
 
 /**
  * Typed wrappers for the native Git commands.
@@ -53,10 +54,8 @@ export interface GitCommitReview {
 	branch: string | null;
 }
 
-export const GIT_REVIEW_REQUIRED = 'DeckMark review required';
-
 export function isGitReviewRequired(error: unknown): boolean {
-	return String(error).includes(GIT_REVIEW_REQUIRED);
+	return nativeErrorCode(error) === 'git_review_required';
 }
 
 function ensureDesktopEdition(): void {

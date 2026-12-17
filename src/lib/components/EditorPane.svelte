@@ -20,6 +20,7 @@
 	import type { createEditorWidth } from '#lib/ui/editor-width.svelte.js';
 	import type { createModals } from '#lib/ui/modals.svelte.js';
 	import { t } from '#lib/i18n/index.js';
+	import { filesStore } from '#lib/files.svelte.js';
 	import { readPreference, writePreference } from '#lib/preferences.js';
 	import type { DocumentKind } from '#lib/document-kind.js';
 	import type {
@@ -28,6 +29,7 @@
 		DocumentSnapshot
 	} from '#lib/document-revisions.js';
 	import type { SourceEdit } from '#lib/source-edit.js';
+	import { sourceHeadingIndex } from '#lib/document-navigation.js';
 
 	interface Props {
 		kind: DocumentKind;
@@ -114,6 +116,14 @@
 	let sourceLine = $state(1);
 	let splitView = $state(false);
 	const SPLIT_VIEW_KEY = 'mdsh:split-view';
+	const documentHasH1 = $derived(
+		activeFile && kind === 'note'
+			? sourceHeadingIndex(activeFile.content).headings.some((heading) => heading.level === 1)
+			: false
+	);
+	const shellTitleVisible = $derived(
+		!!activeFile && (!documentHasH1 || (kind === 'note' && mode === 'source' && !splitView))
+	);
 
 	function toggleSplitView(): void {
 		splitView = !splitView;
@@ -156,6 +166,9 @@
 			</p>{/await}
 	{/if}
 	<div bind:this={contentRoot} class="relative min-h-0 flex-1">
+		{#if shellTitleVisible && activeFile}
+			<h1 class="sr-only">{filesStore.displayTitle(activeFile.id)}</h1>
+		{/if}
 		{#if activeFile}
 			{#if kind === 'presentation'}
 				{#key activeFile.id}
@@ -290,7 +303,7 @@
 
 		{#if dragOver}
 			<div
-				class="pointer-events-none absolute inset-3 z-20 flex items-center justify-center
+				class="pointer-events-none absolute inset-3 z-[var(--z-menu)] flex items-center justify-center
 			       rounded-lg border-2 border-dashed border-accent bg-bg/80 backdrop-blur-sm"
 			>
 				<div class="flex flex-col items-center gap-2 text-accent">
@@ -372,7 +385,7 @@
 		);
 		cursor: col-resize;
 		touch-action: none;
-		z-index: 10;
+		z-index: var(--z-control);
 		background: transparent;
 		transition: background 0.15s ease;
 	}

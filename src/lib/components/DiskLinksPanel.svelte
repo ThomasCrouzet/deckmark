@@ -22,6 +22,7 @@
 	import { isDiskLinkingAvailable } from '#lib/disk-linking.js';
 	import { tauriCheckPath } from '#lib/disk-tauri.js';
 	import { focusTrap } from '#lib/a11y/focusTrap.js';
+	import { isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import {
 		Link2,
 		Link2Off,
@@ -164,7 +165,7 @@
 
 {#if open}
 	<div
-		class="fixed inset-0 z-50 flex items-start justify-center bg-black/60 px-4 pb-4 backdrop-blur-sm
+		class="fixed inset-0 z-[var(--z-dialog)] flex items-start justify-center bg-black/60 px-4 pb-4 backdrop-blur-sm
 		       pt-[max(env(safe-area-inset-top),12vh)]"
 		style:padding-left="max(env(safe-area-inset-left), 1rem)"
 		style:padding-right="max(env(safe-area-inset-right), 1rem)"
@@ -172,7 +173,7 @@
 			if (e.target === e.currentTarget) onClose();
 		}}
 		onkeydown={(e) => {
-			if (e.key === 'Escape') onClose();
+			if (isClosingEscape(e)) onClose();
 		}}
 		role="dialog"
 		aria-modal="true"
@@ -249,7 +250,7 @@
 										{entry.displayName}
 									</div>
 									{#if entry.orphan}
-										<div class="text-[10px] text-fg-dim">{t('diskLinks.orphan')}</div>
+										<div class="text-xs text-fg-dim">{t('diskLinks.orphan')}</div>
 									{/if}
 								</div>
 								<button
@@ -273,7 +274,7 @@
 				{/if}
 			</div>
 
-			<footer class="border-t border-border px-3 py-2 text-[11px] text-fg-dim">
+			<footer class="border-t border-border px-3 py-2 text-xs text-fg-dim">
 				{t('diskLinks.count', { n: entries.length })} ·
 				<span class="inline-flex items-center gap-1">
 					<CheckCircle2 size={10} class="text-accent" aria-hidden="true" />{t('diskLinks.legendOk')}

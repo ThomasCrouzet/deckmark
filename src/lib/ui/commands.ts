@@ -1,5 +1,4 @@
 import type { MessageKey } from '#lib/i18n/index.js';
-import { formatKbd } from '#lib/platform.js';
 
 // Shared metadata for shortcuts, the command palette, and shortcut help.
 export const coreCommands = [
@@ -140,11 +139,6 @@ export const coreCommands = [
 	shortcut: string;
 	document: boolean;
 }[];
-
-export function commandShortcut(id: string): string | undefined {
-	const command = coreCommands.find((entry) => entry.id === id);
-	return command ? formatKbd(command.shortcut) : undefined;
-}
 
 export function normalizeCommandSearch(value: string): string {
 	return value

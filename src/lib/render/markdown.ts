@@ -1,32 +1,25 @@
 // Markdown to HTML rendering with GFM + math (KaTeX) + syntax highlighting (highlight.js) + Mermaid diagrams.
 // Module lazy-loaded only at export time or for a reading view: zero impact on the initial bundle.
 //
-// KaTeX CSS is imported here so it joins the lazy chunk. Its fonts (via url())
-// are bundled by Vite and precached by the service worker - same stack for
-// the reading view in the app and for the PDF export iframe.
+// KaTeX CSS is loaded from the static /katex/ directory on first render. The
+// service worker precaches that single copy, shared with print and export.
 
-import 'katex/dist/katex.min.css';
-
-import { browser } from '$app/env';
+import { ensureKatexCss } from './katex-stylesheet';
+import { hasMath } from './markdown-source';
 import { escapeHTML } from '../file-utils';
 import { getTags, getTitle, parseFrontmatter } from '../frontmatter';
 import { slugify } from '../wiki-links';
 import { abortable, checkAborted } from '../abort';
 import { parseMarkdownJob } from './markdown-worker';
-import { RenderCache } from './render-cache';
 import { createRenderInstanceId } from './render-identity';
 import { recordRenderStage } from './render-stages';
 import { t } from '#lib/i18n/index.js';
-import {
-	applyRemoteImagePolicy,
-	MARKDOWN_PURIFY,
-	sanitizeHtml,
-	renderMermaidSvg
-} from './sanitize-html';
+import { applyRemoteImagePolicy, MARKDOWN_PURIFY, sanitizeHtml } from './sanitize-html';
 import { prepareHtmlMedia } from './image-media';
 import { applyImageMetadataToHtml } from './image-markdown';
 
-export type MermaidTheme = 'default' | 'dark' | 'neutral' | 'forest';
+import { diagramCache, renderMermaidDiagram, type MermaidTheme } from './mermaid-cache';
+export type { MermaidTheme };
 
 export interface RenderOptions {
 	signal?: AbortSignal;
@@ -68,108 +61,6 @@ export interface RenderResult {
 	frontmatter: Record<string, unknown>;
 	/** Priority title (front-matter > first H1 > undefined). */
 	title?: string | undefined;
-}
-
-// ---------------------------------------------------------------------------
-// Mermaid - diagrams rendered as SVG, lazy-loaded. Global theme (mermaid
-// singleton): a re-init is forced if the requested theme changes.
-// ---------------------------------------------------------------------------
-const diagramCache = new RenderCache(8 * 1024 * 1024, 256);
-
-function instanceSvg(svg: string, namespace: string): string {
-	const template = document.createElement('template');
-	template.innerHTML = svg;
-	const ids = new Map<string, string>();
-	for (const node of template.content.querySelectorAll('[id]')) {
-		const id = node.getAttribute('id')!;
-		const replacement = `${namespace}-${ids.size}`;
-		ids.set(id, replacement);
-		node.setAttribute('id', replacement);
-	}
-	for (const node of template.content.querySelectorAll('*')) {
-		for (const attribute of Array.from(node.attributes)) {
-			if (attribute.name === 'id') continue;
-			let value = attribute.value.replace(
-				/url\(\s*(['"]?)#([^)'"\s]+)\1\s*\)/g,
-				(match, quote: string, id: string) =>
-					ids.has(id) ? `url(${quote}#${ids.get(id)}${quote})` : match
-			);
-			if (attribute.name === 'href' || attribute.name === 'xlink:href') {
-				const id = value.startsWith('#') ? ids.get(value.slice(1)) : undefined;
-				if (id) value = `#${id}`;
-			} else if (attribute.name === 'aria-labelledby' || attribute.name === 'aria-describedby') {
-				value = value
-					.split(/\s+/)
-					.map((id) => ids.get(id) ?? id)
-					.join(' ');
-			}
-			if (value !== attribute.value) node.setAttribute(attribute.name, value);
-		}
-	}
-	return template.innerHTML;
-}
-
-const inFlightDiagrams = new Map<
-	string,
-	{ promise: Promise<string>; controller: AbortController; waiters: number }
->();
-
-async function renderMermaidDiagram(
-	code: string,
-	theme: MermaidTheme,
-	namespace: string,
-	signal?: AbortSignal,
-	priority: 'active' | 'background' = 'background'
-): Promise<string> {
-	if (!browser) {
-		return `<pre class="mermaid-source"><code>${escapeHTML(code)}</code></pre>`;
-	}
-	try {
-		checkAborted(signal);
-		const key = JSON.stringify([code, theme]);
-		let svg = diagramCache.get(key);
-		if (svg === undefined) {
-			let entry = inFlightDiagrams.get(key);
-			if (!entry) {
-				const controller = new AbortController();
-				const promise = renderMermaidSvg(
-					createRenderInstanceId(),
-					code,
-					theme,
-					controller.signal,
-					priority
-				).finally(() => {
-					if (inFlightDiagrams.get(key)?.promise === promise) inFlightDiagrams.delete(key);
-				});
-				// A departing waiter must not surface an unhandled rejection.
-				promise.catch(() => {});
-				entry = { promise, controller, waiters: 0 };
-				inFlightDiagrams.set(key, entry);
-			}
-			entry.waiters++;
-			try {
-				svg = await abortable(entry.promise, signal);
-			} finally {
-				entry.waiters--;
-				// Cancel shared work only after every interested render has left.
-				if (entry.waiters === 0) {
-					entry.controller.abort();
-					if (inFlightDiagrams.get(key) === entry) inFlightDiagrams.delete(key);
-				}
-			}
-			checkAborted(signal);
-			diagramCache.set(key, svg);
-		}
-		return instanceSvg(svg, namespace);
-	} catch (err) {
-		checkAborted(signal);
-		const msg = err instanceof Error ? err.message : String(err);
-		return `<div class="mermaid-error" role="alert">
-<strong>${escapeHTML(t('read.mermaidError'))}</strong>
-<pre><code>${escapeHTML(msg)}</code></pre>
-<pre class="mermaid-source-fallback"><code>${escapeHTML(code)}</code></pre>
-</div>`;
-	}
 }
 
 /**
@@ -298,6 +189,7 @@ async function renderMarkdownCore(
 	md: string,
 	opts: RenderOptions = {}
 ): Promise<{ html: string; fm: Awaited<ReturnType<typeof parseFrontmatter>> }> {
+	if (hasMath(md)) ensureKatexCss();
 	const signal = opts.signal;
 	checkAborted(signal);
 	let started = performance.now();
@@ -436,16 +328,4 @@ export async function renderMarkdownDetailed(
 // on the `<a class="wiki-link">`).
 export { slugify, createRenderInstanceId };
 
-/**
- * Tests whether Markdown contains math notation. The inline pattern matches the
- * tokenizer and excludes prices such as "$10" and "$x$5". This avoids loading
- * KaTeX CSS when it is not needed.
- */
-export function hasMath(md: string): boolean {
-	return /\$\$[\s\S]+?\$\$|\$(?!\s)(?:\\\$|[^\n$])+?(?<!\s)\$(?!\d)/.test(md);
-}
-
-/** Quickly tests whether a markdown string contains a Mermaid block. */
-export function hasMermaid(md: string): boolean {
-	return /^[ \t]*(```|~~~)[ \t]*mermaid\b/m.test(md);
-}
+export { hasMath } from './markdown-source';

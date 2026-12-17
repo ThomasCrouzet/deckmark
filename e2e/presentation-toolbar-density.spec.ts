@@ -96,13 +96,34 @@ async function workflow(page: Page, info: TestInfo, locale: Locale, touch: boole
 		await expect(editor.getByTestId(id)).toHaveAccessibleName(/\S/);
 		await reachable(editor.getByTestId(id));
 	}
-	// Tab must bring the final insertion action into the horizontal scroll viewport.
+	if ((await page.evaluate(() => innerWidth)) >= 1024)
+		await expect(editor.getByTestId('slide-properties')).toBeInViewport({ ratio: 1 });
+	// One tab stop per toolbar: End moves to the final insertion action, Home returns.
 	await editor.getByTestId('slide-add-text').focus();
-	for (let index = 0; index < 7; index++) await page.keyboard.press('Tab');
+	await expect(editor.getByTestId('slide-add-text')).toHaveAttribute('tabindex', '0');
+	await expect(editor.getByTestId('slide-add-image')).toHaveAttribute('tabindex', '-1');
+	await page.keyboard.press('End');
 	await expect(editor.getByTestId('slide-properties')).toBeFocused();
 	await reachable(editor.getByTestId('slide-properties'));
+	await page.keyboard.press('Home');
+	await expect(editor.getByTestId('slide-add-text')).toBeFocused();
+	await page.keyboard.press('ArrowRight');
+	await expect(editor.getByTestId('slide-add-image')).toBeFocused();
+	await expect(editor.getByTestId('slide-add-image')).toHaveAttribute('tabindex', '0');
+	await expect(editor.getByTestId('slide-add-text')).toHaveAttribute('tabindex', '-1');
+	await page.keyboard.press('ArrowLeft');
+	await expect(editor.getByTestId('slide-add-text')).toBeFocused();
+	await page.keyboard.press('Tab');
+	expect(await page.evaluate(() => !document.activeElement?.closest('.presentation-tools'))).toBe(
+		true
+	);
+	await editor.getByTestId('slide-add-text').focus();
 	await activate('slide-add-arrow');
 	await expect(editor.locator('[data-object-type="arrow"]')).toHaveCount(1);
+	await editor.locator('.selection-tools input[type="checkbox"]').focus();
+	await page.keyboard.press('Home');
+	await expect(editor.getByTestId('slide-copy')).toBeFocused();
+	await expect(editor.getByTestId('slide-delete')).toHaveAttribute('tabindex', '-1');
 	await activate('slide-delete');
 	await expect(editor.locator('[data-object-type="arrow"]')).toHaveCount(0);
 	await activate('slide-notes-toggle');
@@ -171,6 +192,7 @@ for (const locale of ['en', 'fr'] as const) {
 	for (const viewport of [
 		{ width: 390, height: 844 },
 		{ width: 768, height: 1024 },
+		{ width: 1024, height: 768 },
 		{ width: 1280, height: 900 },
 		{ width: 844, height: 390 }
 	]) {

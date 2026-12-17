@@ -741,14 +741,14 @@
 		/* The anchor must not change document layout. */
 		width: 0;
 		height: 0;
-		z-index: 5;
+		z-index: var(--z-float);
 		pointer-events: none;
 	}
 	.annotation-canvas {
 		position: absolute;
 		top: 0;
 		left: 0;
-		z-index: 5;
+		z-index: var(--z-float);
 		pointer-events: none;
 	}
 	.annotation-canvas.drawing {
@@ -760,7 +760,7 @@
 		position: absolute;
 		top: 0.5rem;
 		right: 0.75rem;
-		z-index: 6;
+		z-index: var(--z-float);
 		display: flex;
 		flex-wrap: wrap;
 		max-width: min(92vw, 520px);
@@ -780,6 +780,10 @@
 		background: var(--color-bg-2);
 		color: var(--color-fg);
 		font-size: 11px;
+	}
+	:global(:root[data-touch-capable='true']) .annotation-bar button {
+		min-width: 44px;
+		min-height: 44px;
 	}
 	.annotation-bar button[aria-pressed='true'] {
 		border-color: var(--color-accent);

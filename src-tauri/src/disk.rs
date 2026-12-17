@@ -5,6 +5,7 @@
 //! approved Markdown paths and issues new tokens after restart. File commands
 //! accept a token, never an arbitrary path from the webview.
 
+use crate::native_error::NativeError;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
@@ -12,7 +13,7 @@ use std::collections::HashSet;
 use std::fs::{self, File, OpenOptions};
 use std::io::{ErrorKind, Read, Write};
 use std::path::{Component, Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::UNIX_EPOCH;
 use tauri_plugin_dialog::DialogExt;
 use uuid::Uuid;
@@ -24,8 +25,8 @@ const MAX_DIRECTORY_DEPTH: usize = 8;
 const MAX_DIRECTORY_BYTES: u64 = 64 * 1024 * 1024;
 const MAX_FILE_BYTES: u64 = 16 * 1024 * 1024;
 
-#[derive(Default)]
-pub struct PendingOpenPaths(pub Mutex<Vec<String>>);
+#[derive(Clone, Default)]
+pub struct PendingOpenPaths(pub Arc<Mutex<Vec<String>>>);
 
 #[derive(Clone, Deserialize, Serialize)]
 struct Capability {
@@ -39,8 +40,46 @@ struct CapabilityState {
     registry: Option<PathBuf>,
 }
 
-#[derive(Default)]
-pub struct CapabilityStore(Mutex<CapabilityState>);
+#[derive(Default, Clone)]
+pub struct CapabilityStore(
+    Arc<Mutex<CapabilityState>>,
+    Arc<Mutex<HashMap<PathBuf, Arc<Mutex<()>>>>>,
+);
+
+struct PathLock {
+    key: PathBuf,
+    lock: Arc<Mutex<()>>,
+    table: Arc<Mutex<HashMap<PathBuf, Arc<Mutex<()>>>>>,
+}
+
+impl PathLock {
+    fn lock(&self) -> Result<std::sync::MutexGuard<'_, ()>, String> {
+        self.lock
+            .lock()
+            .map_err(|_| "capability store unavailable".to_string())
+    }
+}
+
+impl Drop for PathLock {
+    fn drop(&mut self) {
+        if let Ok(mut table) = self.table.lock() {
+            // Release this handle while the table is locked. Otherwise two handles
+            // dropped at the same time can each see the other one and keep the entry.
+            let lock = std::mem::replace(&mut self.lock, Arc::new(Mutex::new(())));
+            let ours = table
+                .get(&self.key)
+                .is_some_and(|entry| Arc::ptr_eq(entry, &lock));
+            drop(lock);
+            if ours
+                && table
+                    .get(&self.key)
+                    .is_some_and(|entry| Arc::strong_count(entry) == 1)
+            {
+                table.remove(&self.key);
+            }
+        }
+    }
+}
 
 impl CapabilityState {
     fn remembered(&self) -> Result<Vec<Capability>, String> {
@@ -125,6 +164,10 @@ pub struct ProcessedOpenPath {
 }
 
 impl PendingOpenPaths {
+    pub fn handle(&self) -> Self {
+        self.clone()
+    }
+
     pub fn push_many(&self, paths: impl IntoIterator<Item = String>) {
         if let Ok(mut guard) = self.0.lock() {
             for path in paths {
@@ -147,6 +190,26 @@ impl PendingOpenPaths {
 }
 
 impl CapabilityStore {
+    pub fn handle(&self) -> Self {
+        self.clone()
+    }
+
+    fn path_lock(&self, path: &Path) -> Result<PathLock, String> {
+        let key = path_key(path)?;
+        let lock = self
+            .1
+            .lock()
+            .map_err(|_| "capability store unavailable".to_string())?
+            .entry(key.clone())
+            .or_insert_with(|| Arc::new(Mutex::new(())))
+            .clone();
+        Ok(PathLock {
+            key,
+            lock,
+            table: Arc::clone(&self.1),
+        })
+    }
+
     pub fn set_registry(&self, path: PathBuf) -> Result<(), String> {
         self.0
             .lock()
@@ -157,6 +220,8 @@ impl CapabilityStore {
 
     pub fn grant_native_path(&self, path: &Path, can_write: bool) -> Result<DiskGrant, String> {
         let normalized = path_key(path)?;
+        let path_lock = self.path_lock(&normalized)?;
+        let _operation = path_lock.lock()?;
         if can_write {
             ensure_write_allowed(&normalized)?;
         } else {
@@ -191,7 +256,7 @@ impl CapabilityStore {
         state.grants.insert(token.clone(), capability);
         Ok(DiskGrant {
             token,
-            path: normalized.to_string_lossy().into_owned(),
+            path: display_path(&normalized),
             stat,
         })
     }
@@ -216,14 +281,20 @@ impl CapabilityStore {
     }
 
     fn restore(&self) -> Result<Vec<DiskGrant>, String> {
-        let mut state = self.0.lock().map_err(|_| "capability store unavailable")?;
-        let entries = state.remembered()?;
+        let entries = {
+            let state = self.0.lock().map_err(|_| "capability store unavailable")?;
+            state.remembered()?
+        };
         let mut restored = Vec::new();
         for entry in entries {
-            if !entry.can_write
-                || ensure_read_allowed(&entry.path).is_err()
-                || path_key(&entry.path).ok().as_ref() != Some(&entry.path)
-            {
+            if !entry.can_write || ensure_read_allowed(&entry.path).is_err() {
+                continue;
+            }
+            let Ok(lock) = self.path_lock(&entry.path) else {
+                continue;
+            };
+            let _operation = lock.lock()?;
+            if path_key(&entry.path).ok().as_ref() != Some(&entry.path) {
                 continue;
             }
             let Ok(stat) = stat_path(&entry.path) else {
@@ -232,6 +303,7 @@ impl CapabilityStore {
             if stat.as_ref().is_some_and(|stat| stat.size > MAX_FILE_BYTES) {
                 continue;
             }
+            let mut state = self.0.lock().map_err(|_| "capability store unavailable")?;
             let token = state
                 .grants
                 .iter()
@@ -240,7 +312,7 @@ impl CapabilityStore {
                 .unwrap_or_else(|| Uuid::new_v4().to_string());
             restored.push(DiskGrant {
                 token: token.clone(),
-                path: entry.path.to_string_lossy().into_owned(),
+                path: display_path(&entry.path),
                 stat,
             });
             state.grants.insert(token, entry);
@@ -249,13 +321,21 @@ impl CapabilityStore {
     }
 
     fn forget(&self, token: &str) -> Result<(), String> {
+        let path = {
+            let state = self.0.lock().map_err(|_| "capability store unavailable")?;
+            state
+                .grants
+                .get(token)
+                .ok_or("invalid or expired disk capability")?
+                .path
+                .clone()
+        };
+        let path_lock = self.path_lock(&path)?;
+        let _operation = path_lock.lock()?;
         let mut state = self.0.lock().map_err(|_| "capability store unavailable")?;
-        let path = state
-            .grants
-            .get(token)
-            .ok_or("invalid or expired disk capability")?
-            .path
-            .clone();
+        if state.grants.get(token).map(|entry| entry.path.as_path()) != Some(path.as_path()) {
+            return Err("invalid or expired disk capability".to_string());
+        }
         let mut entries = state.remembered()?;
         entries.retain(|entry| entry.path != path);
         state.remember(&entries)?;
@@ -270,11 +350,21 @@ impl CapabilityStore {
         expected: Option<&str>,
         force: bool,
     ) -> Result<DiskStat, String> {
+        let path = self.resolve(token, true)?;
+        let path_lock = self.path_lock(&path)?;
+        let _operation = path_lock.lock()?;
+        let path = self.resolve(token, true)?;
         #[cfg(feature = "native-smoke")]
-        crate::disk_gate::wait(&self.resolve(token, true)?, "before-write")?;
-        let state = self.0.lock().map_err(|_| "capability store unavailable")?;
-        let path = Self::resolve_in(&state, token, true)?;
+        crate::disk_gate::wait(&path, "before-write")?;
         atomic_write(&path, contents, expected, force)
+    }
+
+    fn stat(&self, token: &str) -> Result<Option<DiskStat>, String> {
+        let path = self.resolve(token, false)?;
+        let path_lock = self.path_lock(&path)?;
+        let _operation = path_lock.lock()?;
+        let path = self.resolve(token, false)?;
+        stat_path(&path)
     }
 
     fn rename(&self, token: &str, name: &str, expected: Option<&str>) -> Result<DiskGrant, String> {
@@ -286,17 +376,29 @@ impl CapabilityStore {
                 .any(|ch| ch.is_control() || "/\\:<>\"|?*".contains(ch))
             || name == "."
             || name == ".."
+            || crate::projects::is_windows_reserved_name(name)
         {
             return Err("invalid disk filename".to_string());
         }
-        let mut state = self.0.lock().map_err(|_| "capability store unavailable")?;
-        let source = Self::resolve_in(&state, token, true)?;
+        let source = self.resolve(token, true)?;
         ensure_read_allowed(&source)?;
         let target = source
             .parent()
             .ok_or("disk target has no parent")?
             .join(name);
         ensure_read_allowed(&target)?;
+        let mut keys = vec![path_key(&source)?, path_key(&target)?];
+        keys.sort();
+        keys.dedup();
+        let mut locks = Vec::with_capacity(keys.len());
+        for key in keys {
+            locks.push(self.path_lock(&key)?);
+        }
+        let _guards = locks
+            .iter()
+            .map(PathLock::lock)
+            .collect::<Result<Vec<_>, String>>()?;
+        let source = self.resolve(token, true)?;
         #[cfg(feature = "native-smoke")]
         crate::disk_gate::wait(&source, "rename")?;
         if path_key(&source)? != source {
@@ -309,19 +411,30 @@ impl CapabilityStore {
         ensure_expected_revision(&source, expected, false)?;
         let stat = stat_path(&source)?.ok_or("disk file is missing")?;
         if source != target {
-            let original = state.remembered()?;
-            let mut updated = original.clone();
-            updated.retain(|entry| entry.path != source && entry.path != target);
-            updated.push(Capability {
-                path: target.clone(),
-                can_write: true,
-            });
-            // Prepare durable access before changing the disk entry.
-            state.remember(&updated)?;
+            let original = {
+                let state = self.0.lock().map_err(|_| "capability store unavailable")?;
+                let original = state.remembered()?;
+                let mut updated = original.clone();
+                updated.retain(|entry| entry.path != source && entry.path != target);
+                updated.push(Capability {
+                    path: target.clone(),
+                    can_write: true,
+                });
+                // Prepare durable access before changing the disk entry.
+                state.remember(&updated)?;
+                original
+            };
             if let Err(error) = rename_without_replace(&source, &target) {
-                state.remember(&original)?;
+                let state = self.0.lock().map_err(|_| "capability store unavailable")?;
+                let mut current = state.remembered()?;
+                current.retain(|entry| entry.path != source && entry.path != target);
+                if let Some(entry) = original.into_iter().find(|entry| entry.path == source) {
+                    current.push(entry);
+                }
+                state.remember(&current)?;
                 return Err(error);
             }
+            let mut state = self.0.lock().map_err(|_| "capability store unavailable")?;
             for entry in state
                 .grants
                 .values_mut()
@@ -332,7 +445,7 @@ impl CapabilityStore {
         }
         Ok(DiskGrant {
             token: token.to_string(),
-            path: target.to_string_lossy().into_owned(),
+            path: display_path(&target),
             stat: Some(stat),
         })
     }
@@ -458,6 +571,22 @@ fn rename_without_replace_fallback(source: &Path, target: &Path) -> Result<(), S
 #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
 fn rename_without_replace_fallback(_source: &Path, _target: &Path) -> Result<(), String> {
     Err("rename without replace is unavailable".to_string())
+}
+
+fn display_path(path: &Path) -> String {
+    strip_windows_verbatim_prefix(&path.to_string_lossy())
+}
+
+/// Windows canonical paths carry the verbatim `\\?\` prefix. The webview
+/// shows a path that the user can recognize and pass back to native dialogs.
+fn strip_windows_verbatim_prefix(text: &str) -> String {
+    if let Some(rest) = text.strip_prefix(r"\\?\UNC\") {
+        format!(r"\\{rest}")
+    } else if let Some(rest) = text.strip_prefix(r"\\?\") {
+        rest.to_owned()
+    } else {
+        text.to_owned()
+    }
 }
 
 fn path_key(path: &Path) -> Result<PathBuf, String> {
@@ -705,6 +834,9 @@ fn read_capability(
     token: &str,
 ) -> Result<(PathBuf, DiskRead), String> {
     let path = capabilities.resolve(token, false)?;
+    let path_lock = capabilities.path_lock(&path)?;
+    let _operation = path_lock.lock()?;
+    let path = capabilities.resolve(token, false)?;
     ensure_read_allowed(&path)?;
     let file = File::open(&path).map_err(|error| error.to_string())?;
     let metadata = file.metadata().map_err(|error| error.to_string())?;
@@ -850,29 +982,31 @@ pub async fn disk_open_dialog(
     app: tauri::AppHandle,
     capabilities: tauri::State<'_, CapabilityStore>,
     multiple: bool,
-) -> Result<Vec<DiskGrant>, String> {
-    let selected = tauri::async_runtime::spawn_blocking(move || {
+) -> Result<Vec<DiskGrant>, NativeError> {
+    let store = capabilities.handle();
+    tauri::async_runtime::spawn_blocking(move || {
         let builder = app
             .dialog()
             .file()
             .add_filter("Markdown and text", ALLOWED_READ_EXTS);
-        if multiple {
+        let selected = if multiple {
             builder.blocking_pick_files().unwrap_or_default()
         } else {
             builder.blocking_pick_file().into_iter().collect()
-        }
+        };
+        let paths = selected
+            .into_iter()
+            .map(|file_path| file_path.into_path().map_err(|error| error.to_string()))
+            .collect::<Result<Vec<_>, _>>()?;
+        validate_import_paths(&paths)?;
+        paths
+            .iter()
+            .map(|path| store.grant_native_path(path, true))
+            .collect::<Result<Vec<_>, _>>()
     })
     .await
-    .map_err(|error| error.to_string())?;
-    let paths = selected
-        .into_iter()
-        .map(|file_path| file_path.into_path().map_err(|error| error.to_string()))
-        .collect::<Result<Vec<_>, _>>()?;
-    validate_import_paths(&paths)?;
-    paths
-        .iter()
-        .map(|path| capabilities.grant_native_path(path, true))
-        .collect()
+    .map_err(|error| NativeError::task_failed(error.to_string()))?
+    .map_err(NativeError::from)
 }
 
 #[tauri::command]
@@ -881,56 +1015,64 @@ pub async fn disk_save_dialog(
     capabilities: tauri::State<'_, CapabilityStore>,
     suggested_name: String,
     export: bool,
-) -> Result<Option<DiskGrant>, String> {
+) -> Result<Option<DiskGrant>, NativeError> {
     let extensions: &[&str] = if export {
         &["md", "markdown", "mdx", "txt", "html", "htm", "zip", "json"]
     } else {
         ALLOWED_READ_EXTS
     };
     let extensions = extensions.to_vec();
-    let selected = {
-        let suggested_name = suggested_name.clone();
-        tauri::async_runtime::spawn_blocking(move || {
-            app.dialog()
-                .file()
-                .add_filter("Supported files", &extensions)
-                .set_file_name(&suggested_name)
-                .blocking_save_file()
-        })
-        .await
-        .map_err(|error| error.to_string())?
-    };
-    let selected = selected
-        .map(|file_path| file_path.into_path().map_err(|error| error.to_string()))
-        .transpose()?;
-    grant_save_selection(&capabilities, selected, &suggested_name, export)
+    let store = capabilities.handle();
+    tauri::async_runtime::spawn_blocking(move || {
+        let selected = app
+            .dialog()
+            .file()
+            .add_filter("Supported files", &extensions)
+            .set_file_name(&suggested_name)
+            .blocking_save_file();
+        let selected = selected
+            .map(|file_path| file_path.into_path().map_err(|error| error.to_string()))
+            .transpose()?;
+        grant_save_selection(&store, selected, &suggested_name, export)
+    })
+    .await
+    .map_err(|error| NativeError::task_failed(error.to_string()))?
+    .map_err(NativeError::from)
 }
 
 #[tauri::command]
 pub async fn disk_open_directory(
     app: tauri::AppHandle,
     capabilities: tauri::State<'_, CapabilityStore>,
-) -> Result<Vec<DiskGrant>, String> {
-    let Some(selected) =
-        tauri::async_runtime::spawn_blocking(move || app.dialog().file().blocking_pick_folder())
-            .await
-            .map_err(|error| error.to_string())?
-    else {
-        return Ok(Vec::new());
-    };
-    let root = selected.into_path().map_err(|error| error.to_string())?;
-    collect_directory_paths(&root)?
-        .into_iter()
-        .map(|path| capabilities.grant_native_path(&path, true))
-        .collect()
+) -> Result<Vec<DiskGrant>, NativeError> {
+    let store = capabilities.handle();
+    tauri::async_runtime::spawn_blocking(move || {
+        let Some(selected) = app.dialog().file().blocking_pick_folder() else {
+            return Ok(Vec::new());
+        };
+        let root = selected.into_path().map_err(|error| error.to_string())?;
+        collect_directory_paths(&root)?
+            .into_iter()
+            .map(|path| store.grant_native_path(&path, true))
+            .collect()
+    })
+    .await
+    .map_err(|error| NativeError::task_failed(error.to_string()))?
+    .map_err(NativeError::from)
 }
 
 #[tauri::command]
 pub async fn disk_read(
     capabilities: tauri::State<'_, CapabilityStore>,
     token: String,
-) -> Result<DiskRead, String> {
-    read_capability(&capabilities, &token).map(|(_, result)| result)
+) -> Result<DiskRead, NativeError> {
+    let store = capabilities.handle();
+    tauri::async_runtime::spawn_blocking(move || {
+        read_capability(&store, &token).map(|(_, result)| result)
+    })
+    .await
+    .map_err(|error| NativeError::task_failed(error.to_string()))?
+    .map_err(NativeError::from)
 }
 
 #[tauri::command]
@@ -940,13 +1082,19 @@ pub async fn disk_write(
     content: String,
     expected_revision: Option<String>,
     force: bool,
-) -> Result<DiskStat, String> {
-    capabilities.write(
-        &token,
-        content.as_bytes(),
-        expected_revision.as_deref(),
-        force,
-    )
+) -> Result<DiskStat, NativeError> {
+    let store = capabilities.handle();
+    tauri::async_runtime::spawn_blocking(move || {
+        store.write(
+            &token,
+            content.as_bytes(),
+            expected_revision.as_deref(),
+            force,
+        )
+    })
+    .await
+    .map_err(|error| NativeError::task_failed(error.to_string()))?
+    .map_err(NativeError::from)
 }
 
 #[tauri::command]
@@ -956,23 +1104,37 @@ pub async fn disk_write_bytes(
     contents: Vec<u8>,
     expected_revision: Option<String>,
     force: bool,
-) -> Result<DiskStat, String> {
-    capabilities.write(&token, &contents, expected_revision.as_deref(), force)
+) -> Result<DiskStat, NativeError> {
+    let store = capabilities.handle();
+    tauri::async_runtime::spawn_blocking(move || {
+        store.write(&token, &contents, expected_revision.as_deref(), force)
+    })
+    .await
+    .map_err(|error| NativeError::task_failed(error.to_string()))?
+    .map_err(NativeError::from)
 }
 
 #[tauri::command]
 pub async fn disk_restore_grants(
     capabilities: tauri::State<'_, CapabilityStore>,
-) -> Result<Vec<DiskGrant>, String> {
-    capabilities.restore()
+) -> Result<Vec<DiskGrant>, NativeError> {
+    let store = capabilities.handle();
+    tauri::async_runtime::spawn_blocking(move || store.restore())
+        .await
+        .map_err(|error| NativeError::task_failed(error.to_string()))?
+        .map_err(NativeError::from)
 }
 
 #[tauri::command]
 pub async fn disk_forget_grant(
     capabilities: tauri::State<'_, CapabilityStore>,
     token: String,
-) -> Result<(), String> {
-    capabilities.forget(&token)
+) -> Result<(), NativeError> {
+    let store = capabilities.handle();
+    tauri::async_runtime::spawn_blocking(move || store.forget(&token))
+        .await
+        .map_err(|error| NativeError::task_failed(error.to_string()))?
+        .map_err(NativeError::from)
 }
 
 #[tauri::command]
@@ -981,17 +1143,26 @@ pub async fn disk_rename(
     token: String,
     name: String,
     expected_revision: Option<String>,
-) -> Result<DiskGrant, String> {
-    capabilities.rename(&token, &name, expected_revision.as_deref())
+) -> Result<DiskGrant, NativeError> {
+    let store = capabilities.handle();
+    tauri::async_runtime::spawn_blocking(move || {
+        store.rename(&token, &name, expected_revision.as_deref())
+    })
+    .await
+    .map_err(|error| NativeError::task_failed(error.to_string()))?
+    .map_err(NativeError::from)
 }
 
 #[tauri::command]
 pub async fn disk_stat(
     capabilities: tauri::State<'_, CapabilityStore>,
     token: String,
-) -> Result<Option<DiskStat>, String> {
-    let path = capabilities.resolve(&token, false)?;
-    stat_path(&path)
+) -> Result<Option<DiskStat>, NativeError> {
+    let store = capabilities.handle();
+    tauri::async_runtime::spawn_blocking(move || store.stat(&token))
+        .await
+        .map_err(|error| NativeError::task_failed(error.to_string()))?
+        .map_err(NativeError::from)
 }
 
 #[tauri::command]
@@ -999,14 +1170,21 @@ pub async fn take_pending_open_paths(
     pending: tauri::State<'_, PendingOpenPaths>,
     capabilities: tauri::State<'_, CapabilityStore>,
     exclude_paths: Option<Vec<String>>,
-) -> Result<PendingOpenDelivery, String> {
-    Ok(pending_delivery(
-        &pending,
-        &capabilities,
-        MAX_DIRECTORY_FILES,
-        MAX_DIRECTORY_BYTES,
-        &exclude_paths.unwrap_or_default(),
-    ))
+) -> Result<PendingOpenDelivery, NativeError> {
+    let store = capabilities.handle();
+    let pending = pending.handle();
+    tauri::async_runtime::spawn_blocking(move || -> Result<PendingOpenDelivery, String> {
+        Ok(pending_delivery(
+            &pending,
+            &store,
+            MAX_DIRECTORY_FILES,
+            MAX_DIRECTORY_BYTES,
+            &exclude_paths.unwrap_or_default(),
+        ))
+    })
+    .await
+    .map_err(|error| NativeError::task_failed(error.to_string()))?
+    .map_err(NativeError::from)
 }
 
 fn pending_delivery(
@@ -1074,18 +1252,25 @@ fn pending_delivery(
 }
 
 #[tauri::command]
-pub fn ack_pending_open_paths(
+pub async fn ack_pending_open_paths(
     pending: tauri::State<'_, PendingOpenPaths>,
     capabilities: tauri::State<'_, CapabilityStore>,
     processed: Option<Vec<ProcessedOpenPath>>,
     rejected_paths: Option<Vec<String>>,
-) -> Result<(), String> {
-    acknowledge_delivery(
-        &pending,
-        &capabilities,
-        &processed.unwrap_or_default(),
-        &rejected_paths.unwrap_or_default(),
-    )
+) -> Result<(), NativeError> {
+    let store = capabilities.handle();
+    let pending = pending.handle();
+    tauri::async_runtime::spawn_blocking(move || {
+        acknowledge_delivery(
+            &pending,
+            &store,
+            &processed.unwrap_or_default(),
+            &rejected_paths.unwrap_or_default(),
+        )
+    })
+    .await
+    .map_err(|error| NativeError::task_failed(error.to_string()))?
+    .map_err(NativeError::from)
 }
 
 fn acknowledge_delivery(
@@ -1131,7 +1316,7 @@ fn collect_os_explicit_paths(
             let canonical = path.canonicalize().ok()?;
             // The IPC boundary carries UTF-8 strings. A path that cannot be
             // represented there is skipped instead of lossily renamed.
-            canonical.to_str().map(str::to_owned)
+            canonical.to_str().map(strip_windows_verbatim_prefix)
         })
         .collect()
 }
@@ -1175,6 +1360,54 @@ mod tests {
             std::process::id(),
             Uuid::new_v4()
         ))
+    }
+
+    #[test]
+    fn path_locks_serialize_same_path_only_and_release_entries() {
+        use std::sync::mpsc;
+        use std::time::Duration;
+
+        let first = temp_path("md");
+        let second = temp_path("md");
+        fs::write(&first, "first").unwrap();
+        fs::write(&second, "second").unwrap();
+        let store = CapabilityStore::default();
+
+        let held = store.path_lock(&first).unwrap();
+        let first_guard = held.lock().unwrap();
+
+        let (other_tx, other_rx) = mpsc::channel();
+        let other_store = store.clone();
+        let other_path = second.clone();
+        let other = std::thread::spawn(move || {
+            let lock = other_store.path_lock(&other_path).unwrap();
+            let _guard = lock.lock().unwrap();
+            fs::write(&other_path, "updated").unwrap();
+            other_tx.send(()).unwrap();
+        });
+        other_rx
+            .recv_timeout(Duration::from_secs(2))
+            .expect("a different path must not wait for the held path lock");
+        other.join().unwrap();
+
+        let (same_tx, same_rx) = mpsc::channel();
+        let same_store = store.clone();
+        let same_path = first.clone();
+        let same = std::thread::spawn(move || {
+            let lock = same_store.path_lock(&same_path).unwrap();
+            let _guard = lock.lock().unwrap();
+            same_tx.send(()).unwrap();
+        });
+        assert!(same_rx.recv_timeout(Duration::from_millis(150)).is_err());
+        drop(first_guard);
+        drop(held);
+        same_rx
+            .recv_timeout(Duration::from_secs(2))
+            .expect("the same path must wait for the held path lock");
+        same.join().unwrap();
+        assert!(store.1.lock().unwrap().is_empty());
+        fs::remove_file(first).unwrap();
+        fs::remove_file(second).unwrap();
     }
 
     #[test]
@@ -1315,7 +1548,15 @@ mod tests {
             "",
             "..",
             " note.md",
+            "note.md ",
             "note.md.",
+            "CON.md",
+            "con",
+            "PRN.txt",
+            "AUX.md",
+            "NUL.md",
+            "COM1.md",
+            "LPT9.txt",
         ] {
             assert!(
                 store
@@ -1394,6 +1635,19 @@ mod tests {
         let raw = format!("{}/a/../evil.md", std::env::temp_dir().to_string_lossy());
         assert!(path_key(Path::new(&raw)).is_err());
         assert!(ensure_write_allowed(&temp_path("zip")).is_ok());
+    }
+
+    #[test]
+    fn display_path_strips_windows_verbatim_prefixes() {
+        assert_eq!(
+            strip_windows_verbatim_prefix(r"\\?\C:\notes\a.md"),
+            r"C:\notes\a.md"
+        );
+        assert_eq!(
+            strip_windows_verbatim_prefix(r"\\?\UNC\server\share\a.md"),
+            r"\\server\share\a.md"
+        );
+        assert_eq!(strip_windows_verbatim_prefix("/tmp/a.md"), "/tmp/a.md");
     }
 
     #[test]
@@ -1575,7 +1829,7 @@ mod tests {
         assert_eq!(delivery.grants.len(), 1);
         assert_eq!(
             delivery.grants[0].grant.path,
-            second.canonicalize().unwrap().to_string_lossy()
+            display_path(&second.canonicalize().unwrap())
         );
         assert_eq!(delivery.remaining, 0);
         for path in [first, second] {
@@ -1650,7 +1904,7 @@ mod tests {
             ],
             None,
         );
-        assert_eq!(paths, vec![path.canonicalize().unwrap().to_string_lossy()]);
+        assert_eq!(paths, vec![display_path(&path.canonicalize().unwrap())]);
         let store = CapabilityStore::default();
         let grant = store
             .grant_native_path(Path::new(&paths[0]), true)
@@ -1790,10 +2044,7 @@ mod tests {
             ],
             None,
         );
-        assert_eq!(
-            paths,
-            vec![valid.canonicalize().unwrap().to_string_lossy().into_owned()]
-        );
+        assert_eq!(paths, vec![display_path(&valid.canonicalize().unwrap())]);
         fs::remove_file(&valid).unwrap();
         fs::remove_file(&unsupported).unwrap();
         fs::remove_dir(&directory).unwrap();
@@ -1837,10 +2088,7 @@ mod tests {
                 Some(&grant.stat.unwrap().revision),
             )
             .unwrap();
-        assert_eq!(
-            renamed.path,
-            target.canonicalize().unwrap().to_string_lossy()
-        );
+        assert_eq!(renamed.path, display_path(&target.canonicalize().unwrap()));
         assert_eq!(fs::read_to_string(&target).unwrap(), "content");
         let names = fs::read_dir(&directory)
             .unwrap()
@@ -1916,10 +2164,7 @@ mod tests {
             [path.file_name().unwrap().to_string_lossy().into_owned()],
             path.parent(),
         );
-        assert_eq!(
-            result,
-            vec![path.canonicalize().unwrap().to_string_lossy().into_owned()]
-        );
+        assert_eq!(result, vec![display_path(&path.canonicalize().unwrap())]);
         fs::remove_file(path).unwrap();
     }
 }

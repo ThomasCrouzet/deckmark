@@ -8,7 +8,6 @@ import {
 	prepareJsonAction,
 	tokenizeJson,
 	setJsonSchemaValidator,
-	validateJsonAgainstSchema,
 	validateJsonValueAgainstSchema,
 	validateJsonValueAgainstSchemaDetailed
 } from './json-tools';
@@ -23,7 +22,6 @@ describe('optional schema callback compatibility', () => {
 			const document = analyzeJsonDocument('{"n":2}');
 			expect(validateJsonValueAgainstSchema(document.value)).toEqual(['schema issue']);
 			expect(parse).toHaveBeenCalledTimes(1);
-			expect(validateJsonAgainstSchema('{"n":2}')).toEqual(['schema issue']);
 			setJsonSchemaValidator(() => {
 				throw new Error('validator failure');
 			});
@@ -33,7 +31,6 @@ describe('optional schema callback compatibility', () => {
 				message: 'validator failure'
 			});
 			expect(() => validateJsonValueAgainstSchema(document.value)).toThrow('validator failure');
-			expect(validateJsonAgainstSchema('{')).toEqual([]);
 		} finally {
 			setJsonSchemaValidator(null);
 			parse.mockRestore();

@@ -405,3 +405,68 @@ test('keeps the comment form and its actions inside a shrinking visual viewport'
 	await page.keyboard.press('Escape');
 	await expect(dialog).toHaveCount(0);
 });
+
+test('keeps new document, export profiles and snippets dialogs inside a shrinking visual viewport', async ({
+	page
+}) => {
+	// New document dialog: every creation control stays reachable above the keyboard.
+	await page.getByTestId('welcome-new').click();
+	const newDoc = page.locator('[role="dialog"][aria-labelledby="new-document-title"]');
+	await expect(newDoc).toBeVisible();
+	await shrinkVisualViewport(page, 340, 180);
+	await expect
+		.poll(() => page.locator('.backdrop').evaluate((element) => (element as HTMLElement).style.top))
+		.toBe('180px');
+	await expectInsideVisibleRegion(page, newDoc);
+	await expectInsideVisibleRegion(page, newDoc.getByTestId('create-note'));
+	await expectInsideVisibleRegion(
+		page,
+		newDoc.getByRole('button', { name: 'Cancel', exact: true })
+	);
+	await restoreVisualViewport(page);
+	await page.keyboard.press('Escape');
+	await expect(newDoc).toBeHidden();
+
+	await page.getByTestId('welcome-new').click();
+	await page.getByTestId('create-note').click();
+	await expect(page.getByTestId('document-kind')).toHaveText('Note', { timeout: 15_000 });
+	await writeSourceContent(page, '# Review note\n\nA searchable review paragraph.\n');
+
+	// Export profiles dialog.
+	const palette = await openPalette(page);
+	await palette.getByRole('combobox').fill('export profiles');
+	await palette.getByRole('option').first().click();
+	const profiles = page.getByTestId('export-profiles');
+	await expect(profiles).toBeVisible();
+	await shrinkVisualViewport(page, 360, 120);
+	await expect
+		.poll(() =>
+			page.locator('.profile-backdrop').evaluate((element) => (element as HTMLElement).style.top)
+		)
+		.toBe('120px');
+	await expectInsideVisibleRegion(page, profiles);
+	await expectInsideVisibleRegion(
+		page,
+		profiles.getByRole('button', { name: 'Close', exact: true })
+	);
+	await restoreVisualViewport(page);
+	await page.keyboard.press('Escape');
+	await expect(profiles).toBeHidden();
+
+	// Code snippets dialog.
+	const paletteTwo = await openPalette(page);
+	await paletteTwo.getByRole('combobox').fill('snippets');
+	await paletteTwo.getByRole('option').first().click();
+	const snippets = page.getByTestId('snippets-dialog');
+	await expect(snippets).toBeVisible();
+	await shrinkVisualViewport(page, 320, 140);
+	await expect
+		.poll(() => snippets.evaluate((element) => (element as HTMLElement).style.top))
+		.toBe('140px');
+	await expectInsideVisibleRegion(page, await dialogPanel(snippets));
+	await expectInsideVisibleRegion(page, snippets.getByTestId('snippet-search'));
+	await expectInsideVisibleRegion(page, snippets.locator('header').first());
+	await restoreVisualViewport(page);
+	await page.keyboard.press('Escape');
+	await expect(snippets).toBeHidden();
+});

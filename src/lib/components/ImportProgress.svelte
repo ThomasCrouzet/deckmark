@@ -2,8 +2,14 @@
 	import { filesStore } from '#lib/files.svelte.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import { formatStorageBytes } from '#lib/storage.js';
+	import { tick } from 'svelte';
 	let { blocked = false }: { blocked?: boolean } = $props();
 	let dismissed = $state(false);
+	let heading = $state<HTMLHeadingElement | null>(null);
+	let focusedReport: unknown = null;
+	const report = $derived(
+		filesStore.importProgress ?? (!dismissed ? filesStore.lastImportReport : null)
+	);
 	$effect(() => {
 		const completed = filesStore.lastImportReport;
 		if (!completed) return;
@@ -13,9 +19,15 @@
 			return () => clearTimeout(timer);
 		}
 	});
-	const report = $derived(
-		filesStore.importProgress ?? (!dismissed ? filesStore.lastImportReport : null)
-	);
+	// Move focus only to a finished report that needs attention. A clean import opens
+	// its document and announces the summary through the status region instead.
+	$effect(() => {
+		const completed = filesStore.importProgress ? null : filesStore.lastImportReport;
+		if (!completed || completed === focusedReport) return;
+		if (!completed.failed && !completed.skipped && !completed.cancelled) return;
+		focusedReport = completed;
+		void tick().then(() => heading?.focus({ preventScroll: true }));
+	});
 	const reasons: Record<string, MessageKey> = {
 		'file-size': 'import.fileSize',
 		'batch-size': 'import.batchSize',
@@ -23,13 +35,14 @@
 		encoding: 'import.encoding',
 		binary: 'import.binary',
 		read: 'import.read',
-		depth: 'import.depth'
+		depth: 'import.depth',
+		frontmatter: 'import.frontmatter'
 	};
 </script>
 
 {#if report}
 	<section
-		class="mdsh-safe-fixed-bottom mdsh-safe-fixed-right fixed z-40 max-h-[50dvh] w-80 max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded border border-border bg-bg-1 p-3 text-xs text-fg shadow-lg"
+		class="mdsh-safe-fixed-bottom mdsh-safe-fixed-right fixed z-[var(--z-drawer)] max-h-[50dvh] w-80 max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded border border-border bg-bg-1 p-3 text-xs text-fg shadow-lg"
 		style:--mdsh-safe-gap-bottom="2rem"
 		style:--mdsh-safe-gap-right="0.75rem"
 		aria-label={t('import.title')}
@@ -37,7 +50,7 @@
 		aria-hidden={blocked ? 'true' : undefined}
 	>
 		<div role="status" aria-live="polite">
-			<p class="font-medium">
+			<h2 id="import-report-heading" bind:this={heading} tabindex="-1" class="font-medium">
 				{t(
 					filesStore.importProgress
 						? 'import.running'
@@ -45,7 +58,7 @@
 							? 'import.cancelled'
 							: 'import.complete'
 				)}
-			</p>
+			</h2>
 			<p class="mt-1">
 				{t('import.summary', {
 					processed: report.processed,
@@ -57,7 +70,7 @@
 			<p class="mt-1 text-fg-muted">{formatStorageBytes(report.bytes)}</p>
 		</div>
 		{#if report.issues.length > 0}
-			<details class="mt-2">
+			<details class="mt-2" open={report.issues.some((issue) => issue.reason === 'frontmatter')}>
 				<summary class="cursor-pointer">{t('import.details')}</summary>
 				<ul class="mt-1 space-y-1">
 					{#each report.issues as issue, index (index)}

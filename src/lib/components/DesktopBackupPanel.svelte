@@ -24,6 +24,7 @@
 	import { formatStorageBytes } from '#lib/storage.js';
 	import { notify } from '#lib/notify.svelte.js';
 	import { reportError } from '#lib/report.js';
+	import { nativeErrorMessage } from '#lib/native-error.js';
 
 	interface Props {
 		onRestore: (text: string) => Promise<void>;
@@ -78,7 +79,7 @@
 	}
 
 	function describeError(error: unknown): string {
-		return error instanceof Error ? error.message : String(error);
+		return nativeErrorMessage(error);
 	}
 
 	function showError(error: unknown, fallbackKey: MessageKey): void {

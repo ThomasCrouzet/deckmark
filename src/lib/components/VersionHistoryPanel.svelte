@@ -9,6 +9,7 @@
 	import { browser } from '$app/env';
 	import { t } from '#lib/i18n/index.js';
 	import { focusTrap } from '#lib/a11y/focusTrap.js';
+	import { isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import { filesStore } from '#lib/files.svelte.js';
 	import { promptStore } from '#lib/prompt.svelte.js';
 	import { notify } from '#lib/notify.svelte.js';
@@ -180,7 +181,7 @@
 
 {#if open}
 	<div
-		class="fixed inset-0 z-50 flex items-start justify-center bg-black/60 px-4 pb-4 backdrop-blur-sm
+		class="fixed inset-0 z-[var(--z-dialog)] flex items-start justify-center bg-black/60 px-4 pb-4 backdrop-blur-sm
 		       pt-[max(env(safe-area-inset-top),8vh)]"
 		style:padding-left="max(env(safe-area-inset-left), 1rem)"
 		style:padding-right="max(env(safe-area-inset-right), 1rem)"
@@ -188,7 +189,7 @@
 			if (e.target === e.currentTarget) onClose();
 		}}
 		onkeydown={(e) => {
-			if (e.key === 'Escape') onClose();
+			if (isClosingEscape(e)) onClose();
 		}}
 		inert={promptStore.open}
 		aria-hidden={promptStore.open ? 'true' : undefined}
@@ -244,7 +245,7 @@
 									aria-current={v.id === selectedId}
 								>
 									<span>{formatSaveAge(v.createdAt)}</span>
-									<span class="text-[10px] text-fg-dim">
+									<span class="text-xs text-fg-dim">
 										{i === 0
 											? t('versionHistory.mostRecent')
 											: t('versionHistory.versionLabel', { n: versions.length - i })}
@@ -288,7 +289,7 @@
 				</div>
 
 				<footer class="flex items-center justify-between gap-2 border-t border-border px-3 py-2">
-					<span class="text-[11px] text-fg-dim">
+					<span class="text-xs text-fg-dim">
 						{t('versionHistory.kept', { n: versions.length })}
 					</span>
 					<button

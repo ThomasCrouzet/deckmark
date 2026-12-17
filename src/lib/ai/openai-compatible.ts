@@ -1,16 +1,6 @@
 // Lazy OpenAI-compatible adapter. No AI module loads until a user action.
 
-import {
-	AiProviderError,
-	type AiChatRequest,
-	type AiProviderCapabilities,
-	type AiProviderConfig
-} from './types';
-
-export const CAPABILITIES: AiProviderCapabilities = {
-	streaming: true,
-	modelDiscovery: true
-};
+import { AiProviderError, type AiChatRequest, type AiProviderConfig } from './types';
 
 /** Model discovery is an id list, not a document. Keep it small and bounded. */
 export const MODEL_LIST_MAX_BYTES = 512 * 1024;

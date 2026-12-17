@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { X } from '@lucide/svelte';
 	import { focusTrap } from '#lib/a11y/focusTrap.js';
+	import { isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import { filesStore } from '#lib/files.svelte.js';
 	import { documentKindForFile } from '#lib/document-kind.js';
 	import {
@@ -135,7 +136,7 @@
 			tabindex="-1"
 			use:focusTrap
 			onkeydown={(event) => {
-				if (event.key === 'Escape') onClose();
+				if (isClosingEscape(event)) onClose();
 			}}
 			data-testid="linked-blocks-panel"
 		>
@@ -210,7 +211,7 @@
 	.blocks-backdrop {
 		position: fixed;
 		inset: 0;
-		z-index: 70;
+		z-index: var(--z-dialog-top);
 		display: grid;
 		place-items: center;
 		padding: 16px;
@@ -241,7 +242,7 @@
 	}
 	h3 {
 		margin: 12px 0 4px;
-		font-size: 11px;
+		font-size: 12px;
 		text-transform: uppercase;
 		letter-spacing: 0.05em;
 		color: var(--color-fg-dim);
@@ -281,7 +282,7 @@
 		border-radius: var(--radius-xs);
 		background: var(--color-bg-2);
 		color: var(--color-fg);
-		font-size: 11px;
+		font-size: 12px;
 	}
 	.link {
 		margin: 8px 0;
@@ -301,7 +302,7 @@
 		gap: 8px;
 		padding: 0;
 		border: 0;
-		font-size: 11px;
+		font-size: 12px;
 	}
 	.link em {
 		font-style: normal;
@@ -311,11 +312,11 @@
 		max-height: 120px;
 		overflow: auto;
 		white-space: pre-wrap;
-		font-size: 11px;
+		font-size: 12px;
 	}
 	.path,
 	.note {
-		font-size: 11px;
+		font-size: 12px;
 		color: var(--color-fg-muted);
 	}
 	.actions {

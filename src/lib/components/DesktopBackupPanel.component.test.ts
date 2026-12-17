@@ -317,9 +317,9 @@ describe('Desktop backup panel folder identity', () => {
 		expect(await screen.findByText('deckmark-backup-gone.json')).toBeInTheDocument();
 
 		await user.click(screen.getByRole('button', { name: 'Aperçu' }));
-		expect(await screen.findByRole('alert')).toHaveTextContent(
-			'Lecture de l’instantané impossible. missing file'
-		);
+		const alert = await screen.findByRole('alert');
+		expect(alert).toHaveTextContent('Lecture de l’instantané impossible.');
+		expect(alert).not.toHaveTextContent('missing file');
 		expect(screen.queryByTestId('desktop-backup-preview')).not.toBeInTheDocument();
 		expect(screen.getByText('deckmark-backup-gone.json')).toBeInTheDocument();
 	});

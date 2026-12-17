@@ -70,6 +70,7 @@ import { reportPersistenceError } from './storage';
 import type { FileItem } from './types';
 import { getDiskLinkEpoch } from './db';
 import { pathBasename } from './disk-link';
+import { nativeErrorCode } from './native-error.js';
 import { isBinaryDocument } from './document-kind';
 import { isDiskLinkingAvailable } from './disk-linking';
 export { isDiskLinkingAvailable } from './disk-linking';
@@ -714,8 +715,8 @@ async function saveToDiskDesktop(
 	try {
 		written = await tauriWritePath(pathRec.path, content, expectedRevision, false);
 	} catch (err) {
-		const message = err instanceof Error ? err.message : String(err);
-		if (message.includes('disk conflict')) {
+		const code = nativeErrorCode(err);
+		if (code === 'content_conflict') {
 			try {
 				const external = await tauriReadPath(pathRec.path);
 				const resolution = await diskConflictStore.resolve({
@@ -766,7 +767,7 @@ async function saveToDiskDesktop(
 			} catch (retryError) {
 				return reportDesktopWriteFailure(file, retryError);
 			}
-		} else if (message.includes('capability expired')) {
+		} else if (code === 'capability_expired') {
 			const picked = await tauriPickSaveTarget(name);
 			if (!picked) return failedResult();
 			if (durablePath !== null && picked.path !== durablePath) {
@@ -894,7 +895,7 @@ async function saveAsDesktop(id: string, file: FileItem): Promise<boolean> {
 	try {
 		savedPath = await tauriSaveExportText(file.content, file.name, existing?.path);
 	} catch (error) {
-		if (error instanceof Error && error.message.includes('save as source')) {
+		if (nativeErrorCode(error) === 'save_as_same_file') {
 			notify.error(t('disk.saveAsSameFile', { name: file.name }));
 			return false;
 		}

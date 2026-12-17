@@ -1,6 +1,10 @@
 import { test, expect, type Page } from '@playwright/test';
 import { openPalette, resetAppState } from './helpers';
 
+async function waitForSaved(page: Page): Promise<void> {
+	await expect(page.getByTestId('save-state')).toContainText(/enregistr|saved/);
+}
+
 /** Seed one project document so a touch test can inspect the project explorer. */
 async function seedProjectDocument(page: Page): Promise<void> {
 	await page.evaluate(async () => {
@@ -380,7 +384,7 @@ test.describe('Touch-only multi-file selection', () => {
 		await page.getByRole('button', { name: 'Menu' }).click();
 		await expect(toggle).toHaveAttribute('aria-pressed', 'false');
 		await expect(page.getByTestId('selection-count')).toHaveCount(0);
-		await expect(rows.nth(1)).toHaveAttribute('aria-pressed', 'false');
+		await expect(rows.nth(1)).not.toHaveAttribute('aria-pressed');
 	});
 
 	test('keeps focus in the drawer when the last file closes', async ({ page }) => {
@@ -610,4 +614,460 @@ test('table and board views fit an iPhone SE width', async ({ page }, testInfo) 
 		.getByTestId('collection-board')
 		.evaluate((element) => element.getBoundingClientRect().width);
 	expect(boardWidth).toBeGreaterThan(200);
+});
+
+test.describe('Mobile touch text and controls', () => {
+	test.beforeEach(async ({ page }, testInfo) => {
+		test.skip(!testInfo.project.name.startsWith('mobile-'), 'mobile-only');
+		await resetAppState(page);
+	});
+
+	test('shows an install entry in settings when the browser offers an install prompt', async ({
+		page
+	}) => {
+		await page.getByTestId('welcome-new').click();
+		await page.getByTestId('create-note').click();
+		await page.locator('button[data-mode="source"]').click();
+		await page.locator('.cm-content').fill('# Installation\n\nUn paragraphe.\n');
+		await waitForSaved(page);
+		await page.evaluate(() => {
+			const event = new Event('beforeinstallprompt', { cancelable: true });
+			Object.assign(event, {
+				prompt: () => {
+					(window as unknown as { __mdshInstallPrompted?: boolean }).__mdshInstallPrompted = true;
+					return Promise.resolve();
+				},
+				userChoice: Promise.resolve({ outcome: 'accepted' })
+			});
+			window.dispatchEvent(event);
+		});
+		await openPalette(page);
+		const palette = page.getByRole('dialog', { name: 'Palette de commandes' });
+		await palette.locator('input[type="text"]').fill('paramètres');
+		await palette.getByRole('option').first().click();
+		const settings = page.locator('[role="dialog"][aria-labelledby="settings-title"]');
+		await expect(settings).toBeVisible();
+		const install = settings.getByTestId('install-app');
+		await expect(install).toBeVisible();
+		await install.click();
+		await expect
+			.poll(() =>
+				page.evaluate(
+					() =>
+						(window as unknown as { __mdshInstallPrompted?: boolean }).__mdshInstallPrompted ===
+						true
+				)
+			)
+			.toBe(true);
+		await expect(install).toHaveCount(0);
+	});
+
+	test('shows a dismissible Add to Home Screen hint on iOS Safari', async ({ page }) => {
+		await page.addInitScript(() => {
+			Object.defineProperty(navigator, 'userAgent', {
+				configurable: true,
+				get: () =>
+					'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'
+			});
+			Object.defineProperty(navigator, 'standalone', {
+				configurable: true,
+				get: () => false
+			});
+		});
+		await page.reload();
+		await page.locator('.mdsh-shell[aria-busy="false"]:not([inert])').waitFor({ timeout: 15_000 });
+		const hint = page.getByTestId('ios-install-hint');
+		await expect(hint).toBeVisible();
+		await expect(hint).toContainText('écran d’accueil');
+		const dismiss = page.getByTestId('ios-install-dismiss');
+		const box = await dismiss.boundingBox();
+		expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+		expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+		await dismiss.click();
+		await expect(hint).toHaveCount(0);
+		await page.reload();
+		await page.locator('.mdsh-shell[aria-busy="false"]:not([inert])').waitFor({ timeout: 15_000 });
+		await expect(page.getByTestId('ios-install-hint')).toHaveCount(0);
+	});
+
+	test('keeps the iOS hint hidden when the app runs standalone', async ({ page }) => {
+		await page.addInitScript(() => {
+			Object.defineProperty(navigator, 'userAgent', {
+				configurable: true,
+				get: () =>
+					'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'
+			});
+			Object.defineProperty(navigator, 'standalone', {
+				configurable: true,
+				get: () => true
+			});
+		});
+		await page.reload();
+		await page.locator('.mdsh-shell[aria-busy="false"]:not([inert])').waitFor({ timeout: 15_000 });
+		await expect(page.getByTestId('ios-install-hint')).toHaveCount(0);
+	});
+
+	test('the installed app ships iOS launch images for common devices', async ({
+		page,
+		request
+	}) => {
+		const links = await page
+			.locator('link[rel="apple-touch-startup-image"]')
+			.evaluateAll((elements) =>
+				elements.map((element) => ({
+					href: (element as HTMLLinkElement).href,
+					media: element.getAttribute('media') ?? ''
+				}))
+			);
+		expect(links.length).toBeGreaterThanOrEqual(8);
+		const orientations = new Set<string>();
+		for (const link of links) {
+			expect(link.media).toMatch(/device-width/);
+			expect(link.media).toMatch(/device-height/);
+			expect(link.media).toMatch(/-webkit-device-pixel-ratio/);
+			const orientation = /orientation:\s*(portrait|landscape)/.exec(link.media)?.[1];
+			expect(orientation).toBeTruthy();
+			orientations.add(orientation!);
+			const response = await request.get(link.href);
+			expect(response.status(), link.href).toBe(200);
+			const bytes = await response.body();
+			expect(bytes.subarray(0, 8)).toEqual(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+			const width = bytes.readUInt32BE(16);
+			const height = bytes.readUInt32BE(20);
+			expect(width).toBeGreaterThan(0);
+			expect(height).toBeGreaterThan(0);
+			if (orientation === 'portrait') expect(height).toBeGreaterThan(width);
+			else expect(width).toBeGreaterThan(height);
+		}
+		expect([...orientations].sort()).toEqual(['landscape', 'portrait']);
+	});
+
+	test('the command palette wraps French command names on narrow phones', async ({ page }) => {
+		await page.setViewportSize({ width: 320, height: 568 });
+		await resetAppState(page);
+		await page.getByTestId('welcome-new').click();
+		await page.getByTestId('create-note').click();
+		await page.locator('button[data-mode="source"]').click();
+		await page.locator('.cm-content').fill('# Palette\n\nUn paragraphe.\n');
+		await waitForSaved(page);
+		await openPalette(page);
+		const palette = page.getByRole('dialog', { name: 'Palette de commandes' });
+		await palette.locator('input[type="text"]').fill('enregistrer');
+		const labels = palette.locator('.palette-command > span:not(.palette-command-index)');
+		await expect(labels.first()).toBeVisible();
+		const metrics = await labels.evaluateAll((elements) =>
+			elements.map((element) => ({
+				text: element.textContent?.trim() ?? '',
+				clientWidth: element.clientWidth,
+				scrollWidth: element.scrollWidth,
+				height: element.getBoundingClientRect().height
+			}))
+		);
+		expect(metrics.length).toBeGreaterThan(0);
+		for (const metric of metrics) {
+			expect(
+				metric.scrollWidth,
+				`${metric.text} is clipped (${metric.scrollWidth} > ${metric.clientWidth})`
+			).toBeLessThanOrEqual(metric.clientWidth + 1);
+		}
+		expect(metrics.some((metric) => metric.height > 24)).toBe(true);
+	});
+
+	test('the status bar and title metadata use at least 12 px text', async ({ page }) => {
+		await page.getByTestId('welcome-new').click();
+		await page.getByTestId('create-note').click();
+		await page.locator('button[data-mode="source"]').click();
+		await page
+			.locator('.cm-content')
+			.fill('# Statut\n\nUn paragraphe avec assez de mots pour produire des statistiques.\n');
+		await waitForSaved(page);
+		const sizes = await page.evaluate(() => {
+			const size = (element: Element | null) =>
+				element ? Number.parseFloat(getComputedStyle(element).fontSize) : 0;
+			return {
+				statusBar: size(document.querySelector('#app-statusbar')),
+				stats: size(document.querySelector('[data-testid="document-stats"] span')),
+				saveState: size(document.querySelector('[data-testid="save-state"]')),
+				typeBadge: size(document.querySelector('[data-testid="document-kind"]')),
+				titleSave: size(document.querySelector('.title-save'))
+			};
+		});
+		expect(sizes.statusBar).toBeGreaterThanOrEqual(12);
+		expect(sizes.stats).toBeGreaterThanOrEqual(12);
+		expect(sizes.saveState).toBeGreaterThanOrEqual(12);
+		expect(sizes.typeBadge).toBeGreaterThanOrEqual(12);
+		if (sizes.titleSave > 0) expect(sizes.titleSave).toBeGreaterThanOrEqual(12);
+	});
+
+	test('the Read mode annotate button is 44 px high on touch', async ({ page }) => {
+		await page.getByTestId('welcome-new').click();
+		await page.getByTestId('create-note').click();
+		await page.locator('button[data-mode="source"]').click();
+		await page.locator('.cm-content').fill('# Lecture\n\nUn paragraphe rendu.\n');
+		await waitForSaved(page);
+		await page.locator('[data-mode="read"]').click();
+		await page.locator('.annotation-bar').waitFor();
+		const toggle = page.getByTestId('annotation-toggle');
+		await expect(toggle).toBeVisible();
+		const box = await toggle.boundingBox();
+		expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+		expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+	});
+
+	test('the welcome shortcut legend does not show labels without keys on touch tablets', async ({
+		page
+	}) => {
+		await page.setViewportSize({ width: 810, height: 1080 });
+		await resetAppState(page);
+		await page.getByTestId('welcome-new').click();
+		await page.getByTestId('create-note').click();
+		await page.locator('button[data-mode="source"]').click();
+		await page.locator('.cm-content').fill('# Note\n\nUn paragraphe.\n');
+		await waitForSaved(page);
+		await page.getByTestId('home-logo').click();
+		await expect(page.getByTestId('welcome-new')).toBeVisible();
+		const shortcuts = page.locator('.welcome-shortcuts');
+		await expect(shortcuts).toBeHidden();
+		expect(
+			await page
+				.locator('kbd')
+				.first()
+				.evaluate((element) => getComputedStyle(element).display)
+		).toBe('none');
+	});
+
+	test('the snippets panel title stays readable on an iPhone SE', async ({ page }) => {
+		await page.setViewportSize({ width: 320, height: 568 });
+		await resetAppState(page);
+		await page.getByTestId('welcome-new').click();
+		await page.getByTestId('create-note').click();
+		await page.locator('button[data-mode="source"]').click();
+		await page.locator('.cm-content').fill('# Extraits\n\nUn paragraphe.\n');
+		await waitForSaved(page);
+		await openPalette(page);
+		const palette = page.getByRole('dialog', { name: 'Palette de commandes' });
+		await palette.locator('input[type="text"]').fill('Extraits');
+		await palette.getByRole('option').first().click();
+		const dialog = page.getByTestId('snippets-dialog');
+		await expect(dialog).toBeVisible();
+		const heading = dialog.locator('#snippets-title');
+		const metrics = await heading.evaluate((element) => {
+			const rect = element.getBoundingClientRect();
+			return {
+				width: rect.width,
+				clientWidth: element.clientWidth,
+				scrollWidth: element.scrollWidth,
+				height: rect.height
+			};
+		});
+		expect(metrics.width).toBeGreaterThanOrEqual(120);
+		expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
+	});
+
+	test('links graph nodes expose a 44 px touch target on phones', async ({ page }) => {
+		await page.getByTestId('welcome-new').click();
+		await page.getByTestId('create-note').click();
+		await page.locator('button[data-mode="source"]').click();
+		await page.locator('.cm-content').fill('# Graphe\n\nUn [[lien]] vers une note.\n');
+		await waitForSaved(page);
+		await openPalette(page);
+		const palette = page.getByRole('dialog', { name: 'Palette de commandes' });
+		await palette.locator('input[type="text"]').fill('Graphe des liens');
+		await palette.getByRole('option').first().click();
+		const dialog = page.getByRole('dialog', { name: 'Graphe des liens' });
+		await expect(dialog).toBeVisible();
+		const node = dialog.locator('.graph-node').first();
+		await expect(node).toBeVisible();
+		const box = await node.boundingBox();
+		expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+		expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+		const hit = await dialog
+			.locator('.graph-node-hit')
+			.first()
+			.evaluate((element) => {
+				const box = element.getBoundingClientRect();
+				return { width: box.width, height: box.height };
+			});
+		expect(hit.width).toBeGreaterThanOrEqual(44);
+		expect(hit.height).toBeGreaterThanOrEqual(44);
+	});
+
+	test('secondary panels keep 44 px touch targets for fields, toggles and links', async ({
+		page
+	}) => {
+		await page.getByTestId('welcome-new').click();
+		await page.getByTestId('create-note').click();
+		await page.locator('button[data-mode="source"]').click();
+		await page
+			.locator('.cm-content')
+			.fill('---\ntitle: Alpha\nstatus: actif\n---\n\n# Alpha\n\nUn paragraphe.\n');
+		await waitForSaved(page);
+
+		async function runPalette(query: string): Promise<void> {
+			await openPalette(page);
+			const palette = page.getByRole('dialog', { name: 'Palette de commandes' });
+			await palette.locator('input[type="text"]').fill(query);
+			await palette.getByRole('option').first().click();
+		}
+
+		async function offenders(selector: string): Promise<unknown[]> {
+			const scope = page.locator(selector);
+			await expect(scope).toBeVisible();
+			return scope.evaluate((root) => {
+				const small: Array<Record<string, unknown>> = [];
+				for (const element of root.querySelectorAll(
+					'input, select, textarea, button, a[href], summary, label'
+				)) {
+					const style = getComputedStyle(element);
+					const rect = element.getBoundingClientRect();
+					if (rect.width <= 0 || rect.height <= 0 || style.visibility === 'hidden') continue;
+					const input = element as HTMLInputElement;
+					const toggle =
+						element.tagName === 'INPUT' && (input.type === 'checkbox' || input.type === 'radio');
+					if (element.tagName === 'LABEL' && !element.querySelector('input')) continue;
+					const target = toggle ? (element.closest('label') ?? element) : element;
+					const box = target.getBoundingClientRect();
+					const minimum = 44 - 0.5;
+					if (box.height < minimum || (toggle && box.width < minimum)) {
+						small.push({
+							tag: element.tagName,
+							type: element.getAttribute('type'),
+							text: (element.textContent || element.getAttribute('aria-label') || '')
+								.trim()
+								.slice(0, 40),
+							width: Math.round(box.width),
+							height: Math.round(box.height)
+						});
+					}
+				}
+				return small;
+			});
+		}
+
+		await runPalette('paramètres');
+		expect(await offenders('[role="dialog"][aria-labelledby="settings-title"]')).toEqual([]);
+		await page.keyboard.press('Escape');
+		await expect(page.locator('[role="dialog"][aria-labelledby="settings-title"]')).toBeHidden();
+
+		await runPalette('profils');
+		expect(await offenders('[data-testid="export-profiles"]')).toEqual([]);
+		await page.keyboard.press('Escape');
+		await expect(page.getByTestId('export-profiles')).toBeHidden();
+
+		await runPalette('extraits');
+		expect(await offenders('[data-testid="snippets-dialog"]')).toEqual([]);
+		await page.keyboard.press('Escape');
+		await expect(page.getByTestId('snippets-dialog')).toBeHidden();
+
+		await runPalette('vues tableau');
+		expect(await offenders('[data-testid="collection-panel"]')).toEqual([]);
+	});
+
+	test('source editor text is at least 16 px on touch so iOS does not zoom', async ({ page }) => {
+		await page.getByTestId('welcome-new').click();
+		await page.getByTestId('create-note').click();
+		await page.locator('button[data-mode="source"]').click();
+		await page.locator('.cm-content').fill('# Source texte\n\nUn paragraphe.\n');
+		const fontSize = await page.locator('.cm-content').evaluate((element) => {
+			return Number.parseFloat(getComputedStyle(element).fontSize);
+		});
+		expect(fontSize).toBeGreaterThanOrEqual(16);
+	});
+});
+
+test('the docked sidebar returns when the viewport widens again after split view', async ({
+	page
+}, testInfo) => {
+	test.skip(!testInfo.project.name.startsWith('mobile-'), 'mobile-only');
+	await page.setViewportSize({ width: 1024, height: 768 });
+	await resetAppState(page);
+	const panel = page.locator('#files-panel');
+	await expect(panel).toBeVisible();
+	await expect(panel).not.toHaveAttribute('aria-hidden', 'true');
+	const widthBefore = await panel.evaluate((element) => element.getBoundingClientRect().width);
+	expect(widthBefore).toBeGreaterThanOrEqual(200);
+
+	// An iPad Split View narrowing closes the drawer and does not forget the
+	// docked state of the sidebar.
+	await page.setViewportSize({ width: 320, height: 768 });
+	await expect(panel).toHaveAttribute('aria-hidden', 'true');
+	await page.setViewportSize({ width: 1024, height: 768 });
+	await expect(panel).not.toHaveAttribute('aria-hidden', 'true');
+	const box = await panel.boundingBox();
+	expect(box?.width ?? 0).toBeGreaterThanOrEqual(200);
+	expect(box?.x ?? -1).toBeGreaterThanOrEqual(0);
+});
+
+test('the source editor caret stays above the software keyboard', async ({ page }, testInfo) => {
+	test.skip(!testInfo.project.name.startsWith('mobile-'), 'mobile-only');
+	await page.addInitScript(() => {
+		const target = new EventTarget();
+		const state = { height: window.innerHeight, offsetTop: 0 };
+		Object.defineProperty(target, 'height', { get: () => state.height });
+		Object.defineProperty(target, 'offsetTop', { get: () => state.offsetTop });
+		Object.defineProperties(target, {
+			width: { get: () => window.innerWidth },
+			offsetLeft: { get: () => 0 },
+			pageTop: { get: () => state.offsetTop },
+			pageLeft: { get: () => 0 },
+			scale: { get: () => 1 }
+		});
+		Object.defineProperty(window, 'visualViewport', {
+			configurable: true,
+			value: target
+		});
+		(
+			window as unknown as {
+				__mdshTestViewport: { set: (height: number, offsetTop: number) => void };
+			}
+		).__mdshTestViewport = {
+			set(height: number, offsetTop: number) {
+				state.height = height;
+				state.offsetTop = offsetTop;
+				target.dispatchEvent(new Event('resize'));
+				target.dispatchEvent(new Event('scroll'));
+			}
+		};
+	});
+	await page.setViewportSize({ width: 390, height: 600 });
+	await resetAppState(page);
+	await page.getByTestId('welcome-new').click();
+	await page.getByTestId('create-note').click();
+	await page.locator('button[data-mode="source"]').click();
+	const lines = Array.from({ length: 60 }, (_, index) => `Ligne ${index + 1} du document`).join(
+		'\n'
+	);
+	await page.locator('.cm-content').fill(`# Note longue\n\n${lines}\n`);
+	await waitForSaved(page);
+	const keyboardHeight = 280;
+	await page.evaluate(
+		(height) =>
+			(
+				window as unknown as { __mdshTestViewport: { set: (h: number, top: number) => void } }
+			).__mdshTestViewport.set(height, 0),
+		keyboardHeight
+	);
+	await page.locator('.cm-content').click({ position: { x: 12, y: 12 } });
+	await page.keyboard.press('Control+End');
+	await page.keyboard.press('Meta+ArrowDown');
+	const viewportHeight = await page.evaluate(() => window.innerHeight);
+	const expectedInset = viewportHeight - keyboardHeight;
+	await expect
+		.poll(
+			() =>
+				page.evaluate((keyboard) => {
+					const line = document.querySelector('.cm-activeLine');
+					const active = document.documentElement.style.getPropertyValue('--mdsh-keyboard-inset');
+					const bottom = line?.getBoundingClientRect().bottom ?? 9999;
+					const inset = Number.parseFloat(active);
+					return inset >= keyboard - 1 && bottom <= keyboard + 1 && bottom > 0;
+				}, keyboardHeight),
+			{ timeout: 4_000 }
+		)
+		.toBe(true);
+	expect(
+		await page.evaluate(() =>
+			document.documentElement.style.getPropertyValue('--mdsh-keyboard-inset')
+		)
+	).toBe(`${expectedInset}px`);
 });

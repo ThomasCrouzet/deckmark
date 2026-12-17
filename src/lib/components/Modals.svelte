@@ -11,6 +11,8 @@
 	import type { EditMode } from '#lib/types.js';
 	import type { DocumentKind } from '#lib/document-kind.js';
 	import { t } from '#lib/i18n/index.js';
+	import { visualViewportPanel } from '#lib/a11y/focusTrap.js';
+	import { isComposingKey, isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import type { createModals } from '#lib/ui/modals.svelte.js';
 	import type { createEditorWidth } from '#lib/ui/editor-width.svelte.js';
 	import type { createUiPrefs } from '#lib/ui/prefs.svelte.js';
@@ -114,12 +116,12 @@
 	}
 
 	function handlePendingKey(event: KeyboardEvent) {
-		if (event.key === 'Escape') {
+		if (isClosingEscape(event)) {
 			event.preventDefault();
 			modals.paletteOpen = false;
 		} else if (event.key === 'Enter') {
 			event.preventDefault();
-			if (!event.isComposing && event.keyCode !== 229) pendingSubmit = true;
+			if (!isComposingKey(event)) pendingSubmit = true;
 		}
 	}
 </script>
@@ -136,20 +138,24 @@
 		     slow load must not hide the dialog after a click. Show the named
 		     dialog at once and fill it when the module arrives. -->
 		<div
-			class="fixed inset-0 z-50 flex items-start justify-center bg-black/60 px-4 pb-4 backdrop-blur-sm
+			class="fixed inset-0 z-[var(--z-dialog)] flex items-start justify-center bg-black/60 px-4 pb-4 backdrop-blur-sm
 			       pt-[max(env(safe-area-inset-top),12vh)]"
 			style:padding-left="max(env(safe-area-inset-left), 1rem)"
 			style:padding-right="max(env(safe-area-inset-right), 1rem)"
 			role="dialog"
 			aria-modal="true"
-			aria-label={t(modals.paletteView === 'actions' ? 'actions.title' : 'palette.dialogLabel')}
+			aria-labelledby="palette-pending-title"
 			tabindex="-1"
 			data-palette-pending
+			use:visualViewportPanel
 		>
 			<div
 				class="mdsh-dialog-panel flex w-full max-w-xl items-center rounded-lg border border-border
 				       bg-bg-1 px-4 py-3 shadow-2xl"
 			>
+				<h2 id="palette-pending-title" class="sr-only">
+					{t(modals.paletteView === 'actions' ? 'actions.title' : 'palette.dialogLabel')}
+				</h2>
 				{#if modals.paletteView === 'actions'}
 					<p class="text-sm text-fg-muted" role="status" tabindex="-1" use:focusOnMount>
 						{t('palette.loading')}

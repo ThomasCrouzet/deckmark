@@ -410,17 +410,16 @@
 		color: var(--color-accent);
 	}
 	.welcome-shortcuts span {
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+		white-space: normal;
+		overflow-wrap: anywhere;
 		font-size: 10px;
 		text-transform: uppercase;
 		letter-spacing: 0.06em;
 		color: var(--color-fg-dim);
 	}
-	@media (max-width: 768px) {
-		/* Shortcut chips are hidden below this width (see app.css), so the legend
-		   would show labels without keys. */
+	@media (max-width: 768px), (any-pointer: coarse) {
+		/* Shortcut chips are hidden below this width or on touch pointers (see
+		   app.css), so the legend would show labels without keys. */
 		.welcome-shortcuts {
 			display: none;
 		}
@@ -797,7 +796,7 @@
 	   arrow head that points at the title. */
 	.welcome-visual-wire {
 		position: absolute;
-		z-index: 1;
+		z-index: var(--z-raised);
 		top: calc(var(--welcome-tab) + 0.75em + 0.81em);
 		right: calc(var(--welcome-slide-pad) + 1px);
 		left: var(--welcome-source-edge);

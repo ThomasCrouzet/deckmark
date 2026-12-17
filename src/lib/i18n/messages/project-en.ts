@@ -69,6 +69,10 @@ export const projectEn = {
 		'The file was renamed. Refresh the project to refresh its disk baseline.',
 	'projects.operationFailed':
 		'The project operation failed. Check the paths, file formats, and size limits, then try again.',
+	'projects.nativeOpenFailed': 'The disk folder could not be opened.',
+	'projects.nativeRefreshFailed': 'The project could not be refreshed from disk.',
+	'projects.nativeSaveFailed': 'The project could not be saved to disk.',
+	'projects.nativeDisconnectFailed': 'The disk folder could not be disconnected.',
 	'projects.binaryDocument':
 		'The document "{path}" contains a NUL character, so it looks like a binary file. Remove the character and try again.',
 	'projects.limits': 'Up to 300 documents, 64 MB per project, and 2 MB per image.',

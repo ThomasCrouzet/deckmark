@@ -18,8 +18,9 @@ node scripts/generate-brand-assets.mjs
 node scripts/generate-brand-assets.mjs --check
 ```
 
-The generator writes favicons, PWA icons, Apple icons, Desktop icons, and the
-Open Graph PNG. It uses the locked Playwright and Tauri tools. The maskable icon
+The generator writes favicons, PWA icons, Apple icons, iOS launch images for
+common iPhone and iPad sizes in both orientations, Desktop icons, and the Open
+Graph PNG. It uses the locked Playwright and Tauri tools. The maskable icon
 has an opaque background and keeps the symbol inside its safe area.
 
 ## Capture the current interface

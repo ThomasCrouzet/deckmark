@@ -20,29 +20,29 @@ const patches = [
 	{
 		name: 'Milkdown image patch',
 		packageDirectory: 'node_modules/@milkdown/components',
-		expectedVersion: '7.23.1',
+		expectedVersion: '7.24.0',
 		patchPath: resolve(root, 'patches/milkdown/image-proxy-race.patch'),
 		pristineDirectory: resolve(root, 'patches/milkdown/pristine')
 	},
 	{
 		name: 'Milkdown deferred KaTeX patch',
 		packageDirectory: 'node_modules/@milkdown/crepe',
-		expectedVersion: '7.23.1',
+		expectedVersion: '7.24.0',
 		patchPath: resolve(root, 'patches/milkdown/deferred-katex.patch')
 	},
 	{
-		// Milkdown 7.23.1 looks up the schema type for every parsed and
+		// Milkdown 7.24.0 looks up the schema type for every parsed and
 		// serialized node by spreading the node and mark maps into an object
 		// and scanning their match functions. The patch builds the target list
 		// once and caches each match by node type, which removes the repeated
 		// schema scan on large notes.
 		name: 'Milkdown schema lookup cache patch',
 		packageDirectory: 'node_modules/@milkdown/transformer',
-		expectedVersion: '7.23.1',
+		expectedVersion: '7.24.0',
 		patchPath: resolve(root, 'patches/milkdown/schema-lookup-cache.patch')
 	},
 	{
-		// Milkdown 7.23.1 creates the block handle's floating-ui subscription
+		// Milkdown 7.24.0 creates the block handle's floating-ui subscription
 		// at mount and keeps it for the life of the editor. That adds one
 		// scroll listener and one resize listener on the visual viewport for
 		// every open note, whether the handle is visible or not. The patch
@@ -50,7 +50,7 @@ const patches = [
 		// when the handle hides.
 		name: 'Milkdown block handle patch',
 		packageDirectory: 'node_modules/@milkdown/plugin-block',
-		expectedVersion: '7.23.1',
+		expectedVersion: '7.24.0',
 		patchPath: resolve(root, 'patches/milkdown/block-handle-viewport.patch')
 	}
 ];

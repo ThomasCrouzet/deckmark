@@ -6,10 +6,19 @@ import { resolve } from 'node:path';
 test.use({ trace: 'on' });
 
 // Reach each control through the browser tab order. Do not scroll or focus it with script.
+// A toolbar holds one tab stop, so arrow keys move inside it.
 async function tabTo(page: Page, target: Locator) {
 	for (let step = 0; step < 180; step++) {
-		if (await target.evaluate((element) => element === document.activeElement)) return;
-		await page.keyboard.press('Tab');
+		const position = await target.evaluate((element) => {
+			if (element === document.activeElement) return 'focused';
+			const toolbar = element.closest('[role="toolbar"]');
+			const active = document.activeElement;
+			return toolbar && active && active !== toolbar && toolbar.contains(active)
+				? 'toolbar'
+				: 'outside';
+		});
+		if (position === 'focused') return;
+		await page.keyboard.press(position === 'toolbar' ? 'ArrowRight' : 'Tab');
 	}
 	await expect(target).toBeFocused();
 }

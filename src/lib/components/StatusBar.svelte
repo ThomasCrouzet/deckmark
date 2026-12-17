@@ -268,7 +268,7 @@
 	<footer
 		id="app-statusbar"
 		class="flex min-h-6 flex-shrink-0 flex-nowrap items-center justify-between gap-3 overflow-hidden
-		       border-t border-border bg-bg px-3 font-mono text-[11px] text-fg-muted"
+		       border-t border-border bg-bg px-3 font-mono text-xs text-fg-muted"
 	>
 		{#if kind === 'note'}<div
 				class="hidden min-w-0 flex-nowrap items-center gap-3 overflow-hidden sm:flex"

@@ -110,6 +110,21 @@ test('serves the expected Web release and keeps a draft offline', async ({
 		});
 		await testInfo.attach('page.html', { body: html, contentType: 'text/html' });
 		expect.soft(htmlSha256, 'The page HTML must match the expected release.').toBe(expectedHtmlSha);
+		if (expectedBasePath === '') {
+			// Cloudflare Pages serves static/_headers and is the only verified target.
+			// GitHub Pages ignores that file and cannot send these headers.
+			const headers = response.headers();
+			expect.soft(headers['x-frame-options'], 'The host must deny framing.').toBe('DENY');
+			expect
+				.soft(headers['content-security-policy'], 'The host CSP must deny framing.')
+				.toContain("frame-ancestors 'none'");
+			expect
+				.soft(headers['x-content-type-options'], 'The host must disable MIME sniffing.')
+				.toBe('nosniff');
+			expect
+				.soft(headers['referrer-policy'], 'The host must send no referrer.')
+				.toBe('no-referrer');
+		}
 		await expect(page.locator('.mdsh-shell[aria-busy="false"]:not([inert])')).toBeVisible();
 		const appRoot = new URL('.', baseURL).href;
 		await test.step('Verify the served manifest identity', async () => {

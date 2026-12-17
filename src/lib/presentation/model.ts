@@ -11,11 +11,6 @@ export { isPresentation } from './detect';
 export const PRESENTATION_VERSION = 1 as const;
 export const DEFAULT_SLIDE_WIDTH = 1280;
 export const DEFAULT_SLIDE_HEIGHT = 720;
-export const PRESENTATION_ASPECT_RATIOS = {
-	'16:9': { width: 1280, height: 720 },
-	'4:3': { width: 960, height: 720 }
-} as const;
-
 export type PresentationElementType =
 	'text' | 'image' | 'rectangle' | 'rounded-rectangle' | 'ellipse' | 'line' | 'arrow';
 export type TextAlign = 'left' | 'center' | 'right';
@@ -87,7 +82,7 @@ const SOURCE_ELEMENT_TYPES = new Set<PresentationElementType>(['text', 'image'])
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 const THEME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 const PAINT_PATTERN = /^(?:none|transparent|#[0-9A-Fa-f]{3,8})$/;
-const SLIDE_SEPARATOR = /^ {0,3}-{3,}[ \t]*\r?$/;
+const SLIDE_SEPARATOR = /^-{3,}[ \t]*\r?$/;
 const METADATA_END = /^[ \t]*--!?>[ \t]*\r?$/;
 const SLIDE_MARKER = /^[ \t]*<!-- mdsh-slide:([A-Za-z0-9][A-Za-z0-9._:-]{0,127}) -->[ \t]*\r?$/;
 const ELEMENT_MARKER = /^[ \t]*<!-- mdsh-element:([A-Za-z0-9][A-Za-z0-9._:-]{0,127}) -->[ \t]*\r?$/;
@@ -535,7 +530,10 @@ function splitMarkdownSlides(body: string): string[] {
 	const hasFramedElements = framedEnds.size > 0;
 	let start = 0;
 	let removeLeadingGap = false;
-	for (const line of sourceLines(body)) {
+	let displayMath = false;
+	const lines = sourceLines(body);
+	for (let index = 0; index < lines.length; index++) {
+		const line = lines[index]!;
 		const framedEnd = ELEMENT_END_MARKER.exec(line.text);
 		if (
 			framedElementId &&
@@ -556,7 +554,9 @@ function splitMarkdownSlides(body: string): string[] {
 				framedElementId = ELEMENT_MARKER.exec(line.text)?.[1] ?? '';
 			}
 		}
-		if (!fence && !escapedLine && !framedElementId && SLIDE_SEPARATOR.test(line.text)) {
+		const isolatedDashRule =
+			(index === 0 || lines[index - 1]!.text.trim() === '') && SLIDE_SEPARATOR.test(line.text);
+		if (!fence && !displayMath && !escapedLine && !framedElementId && isolatedDashRule) {
 			let slide = removeEndingLineBreaks(body.slice(start, line.start), 2);
 			if (removeLeadingGap) slide = removeStartingLineBreak(slide);
 			slides.push(slide);
@@ -564,8 +564,18 @@ function splitMarkdownSlides(body: string): string[] {
 			removeLeadingGap = true;
 			continue;
 		}
+		const wasEscaped = escapedLine;
 		escapedLine = false;
-		fence = nextFence(line.text, fence);
+		if (fence) {
+			fence = nextFence(line.text, fence);
+		} else if (displayMath) {
+			if (line.text.includes('$$')) displayMath = false;
+		} else if (!wasEscaped && !framedElementId && /^ {0,3}\$\$/.test(line.text)) {
+			const opener = line.text.replace(/^ {0,3}/, '');
+			displayMath = !opener.slice(2).includes('$$');
+		} else {
+			fence = nextFence(line.text, fence);
+		}
 	}
 	let finalSlide = body.slice(start);
 	if (removeLeadingGap) finalSlide = removeStartingLineBreak(finalSlide);
@@ -1131,47 +1141,6 @@ function clamp(value: number, minimum: number, maximum: number): number {
 	return Math.min(maximum, Math.max(minimum, value));
 }
 
-export function clampElementToSlide(
-	element: PresentationElement,
-	deck: Pick<PresentationDeck, 'width' | 'height'>
-): PresentationElement {
-	if (element.type === 'line' || element.type === 'arrow') {
-		const startX = clamp(element.x, 0, deck.width);
-		const startY = clamp(element.y, 0, deck.height);
-		const endX = clamp(element.x + element.width, 0, deck.width);
-		const endY = clamp(element.y + element.height, 0, deck.height);
-		return { ...element, x: startX, y: startY, width: endX - startX, height: endY - startY };
-	}
-	const width = clamp(element.width, 1, deck.width);
-	const height = clamp(element.height, 1, deck.height);
-	return {
-		...element,
-		x: clamp(element.x, 0, deck.width - width),
-		y: clamp(element.y, 0, deck.height - height),
-		width,
-		height
-	};
-}
-
-export function translateElements(
-	elements: readonly PresentationElement[],
-	deltaX: number,
-	deltaY: number,
-	deck: Pick<PresentationDeck, 'width' | 'height'>
-): PresentationElement[] {
-	return elements.map((element) =>
-		clampElementToSlide({ ...element, x: element.x + deltaX, y: element.y + deltaY }, deck)
-	);
-}
-
-export function resizeElement(
-	element: PresentationElement,
-	rect: Pick<PresentationElement, 'x' | 'y' | 'width' | 'height'>,
-	deck: Pick<PresentationDeck, 'width' | 'height'>
-): PresentationElement {
-	return clampElementToSlide({ ...element, ...rect }, deck);
-}
-
 export function insertSlide(
 	deck: PresentationDeck,
 	index: number,
@@ -1180,11 +1149,6 @@ export function insertSlide(
 	const slides = [...deck.slides];
 	slides.splice(clamp(Math.trunc(index), 0, slides.length), 0, slide);
 	return validateDeck({ ...deck, slides }, true);
-}
-
-export function removeSlide(deck: PresentationDeck, slideId: string): PresentationDeck {
-	const slides = deck.slides.filter((slide) => slide.id !== slideId);
-	return validateDeck({ ...deck, slides: slides.length > 0 ? slides : [createSlide()] }, true);
 }
 
 export function moveSlide(
@@ -1225,105 +1189,4 @@ export function duplicateSlide(deck: PresentationDeck, slideId: string): Present
 		elements: cloneElementsWithIds(source.elements)
 	});
 	return insertSlide(deck, index + 1, clone);
-}
-
-export function insertElement(
-	deck: PresentationDeck,
-	slideId: string,
-	element: PresentationElement,
-	index?: number
-): PresentationDeck {
-	const slides = deck.slides.map((slide) => {
-		if (slide.id !== slideId) return slide;
-		const elements = [...slide.elements];
-		elements.splice(
-			index === undefined ? elements.length : clamp(Math.trunc(index), 0, elements.length),
-			0,
-			element
-		);
-		return { ...slide, elements };
-	});
-	return validateDeck({ ...deck, slides }, true);
-}
-
-export function updateElement(
-	deck: PresentationDeck,
-	slideId: string,
-	elementId: string,
-	changes: Partial<Omit<PresentationElement, 'id' | 'type'>>
-): PresentationDeck {
-	const slides = deck.slides.map((slide) =>
-		slide.id === slideId
-			? {
-					...slide,
-					elements: slide.elements.map((element) =>
-						element.id === elementId ? { ...element, ...changes } : element
-					)
-				}
-			: slide
-	);
-	return validateDeck({ ...deck, slides }, true);
-}
-
-export function removeElements(
-	deck: PresentationDeck,
-	slideId: string,
-	elementIds: ReadonlySet<string>
-): PresentationDeck {
-	const slides = deck.slides.map((slide) => {
-		if (slide.id !== slideId) return slide;
-		const elements = slide.elements
-			.filter((element) => !elementIds.has(element.id))
-			.map((element) => {
-				const clone = { ...element };
-				if (clone.startId && elementIds.has(clone.startId)) delete clone.startId;
-				if (clone.endId && elementIds.has(clone.endId)) delete clone.endId;
-				return clone;
-			});
-		return { ...slide, elements };
-	});
-	return validateDeck({ ...deck, slides }, true);
-}
-
-export function duplicateElements(
-	deck: PresentationDeck,
-	slideId: string,
-	elementIds: ReadonlySet<string>,
-	offset = 24
-): PresentationDeck {
-	const slides = deck.slides.map((slide) => {
-		if (slide.id !== slideId) return slide;
-		const selected = slide.elements.filter((element) => elementIds.has(element.id));
-		const clones = translateElements(cloneElementsWithIds(selected), offset, offset, deck);
-		return { ...slide, elements: [...slide.elements, ...clones] };
-	});
-	return validateDeck({ ...deck, slides }, true);
-}
-
-export type ElementLayerMove = 'front' | 'back' | 'forward' | 'backward';
-
-export function moveElementLayer(
-	deck: PresentationDeck,
-	slideId: string,
-	elementId: string,
-	move: ElementLayerMove
-): PresentationDeck {
-	const slides = deck.slides.map((slide) => {
-		if (slide.id !== slideId) return slide;
-		const current = slide.elements.findIndex((element) => element.id === elementId);
-		if (current < 0) return slide;
-		const elements = [...slide.elements];
-		const [element] = elements.splice(current, 1);
-		const target =
-			move === 'front'
-				? elements.length
-				: move === 'back'
-					? 0
-					: move === 'forward'
-						? Math.min(elements.length, current + 1)
-						: Math.max(0, current - 1);
-		elements.splice(target, 0, element!);
-		return { ...slide, elements };
-	});
-	return { ...deck, slides };
 }

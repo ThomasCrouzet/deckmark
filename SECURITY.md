@@ -42,10 +42,15 @@ The enforced layer is an HTTP response header from the host:
 - `X-Frame-Options: DENY`
 - `Content-Security-Policy: frame-ancestors 'none'`
 
-The repository ships both values in `static/_headers`. Cloudflare Pages serves that file. GitHub Pages ignores it, so the same values must be set in the hosting configuration for a GitHub Pages deployment. Verify the live response headers after a deployment:
+The repository ships both values and two request-hardening headers in `static/_headers`:
+
+- `X-Content-Type-Options: nosniff` stops MIME sniffing of served files.
+- `Referrer-Policy: no-referrer` keeps the page URL out of outbound referrers.
+
+Cloudflare Pages serves that file and is the only verified production target. GitHub Pages ignores that file and cannot send these response headers, so this project claims no header coverage for a GitHub Pages deployment. Verify the live response headers on Cloudflare after a deployment:
 
 ```sh
-curl -sI https://www.deckmark.dev/ | grep -Ei 'x-frame-options|content-security-policy'
+curl -sI https://www.deckmark.dev/ | grep -Ei 'x-frame-options|content-security-policy|x-content-type-options|referrer-policy'
 ```
 
 Imported PDFs use the browser PDF viewer. The production Web CSP permits local

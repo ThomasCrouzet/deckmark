@@ -1,11 +1,13 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
-	import { focusTrap } from '#lib/a11y/focusTrap.js';
+	import { focusTrap, visualViewportPanel } from '#lib/a11y/focusTrap.js';
+	import { isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import { i18n } from '#lib/i18n/index.js';
 	import { interpolate, type Locale } from '#lib/i18n/locale.js';
 	import { gitEn, type GitMessageKey } from '#lib/i18n/messages/git-en.js';
 	import { gitFr } from '#lib/i18n/messages/git-fr.js';
 	import { promptStore } from '#lib/prompt.svelte.js';
+	import { nativeErrorCode, nativeErrorMessage } from '#lib/native-error.js';
 	import {
 		gitCommit,
 		gitDiff,
@@ -160,7 +162,7 @@
 
 	/** The native command rejects output above 1 MiB before Git returns a diff. */
 	function isGitOutputTooLarge(error: unknown): boolean {
-		return /exceeds the 1 MiB limit/i.test(String(error));
+		return nativeErrorCode(error) === 'git_output_too_large';
 	}
 
 	function goToDiffPage(page: number, align: 'start' | 'end' = 'start'): void {
@@ -211,7 +213,7 @@
 					errorMessage = '';
 				} else {
 					diffTooLarge = false;
-					errorMessage = tg('git.operationFailed', { message: String(error) });
+					errorMessage = tg('git.operationFailed', { message: nativeErrorMessage(error) });
 				}
 			}
 		} finally {
@@ -238,7 +240,7 @@
 			if (selectedPath) await loadDiff();
 		} catch (error) {
 			if (request === refreshCounter) {
-				errorMessage = tg('git.operationFailed', { message: String(error) });
+				errorMessage = tg('git.operationFailed', { message: nativeErrorMessage(error) });
 			}
 		} finally {
 			if (request === refreshCounter) {
@@ -280,7 +282,7 @@
 			else await gitUnstage(rootId, pathsFor(file));
 			await refresh();
 		} catch (error) {
-			errorMessage = tg('git.operationFailed', { message: String(error) });
+			errorMessage = tg('git.operationFailed', { message: nativeErrorMessage(error) });
 		} finally {
 			busy = false;
 			await tick();
@@ -327,7 +329,7 @@
 				errorMessage = tg('git.commit.reviewRequired');
 				await refresh();
 			} else {
-				errorMessage = tg('git.operationFailed', { message: String(error) });
+				errorMessage = tg('git.operationFailed', { message: nativeErrorMessage(error) });
 			}
 		} finally {
 			busy = false;
@@ -341,7 +343,7 @@
 	}
 
 	function onKeydown(event: KeyboardEvent): void {
-		if (event.key === 'Escape' && !busy && !promptStore.open) {
+		if (isClosingEscape(event) && !busy && !promptStore.open) {
 			event.stopPropagation();
 			onClose();
 		}
@@ -357,8 +359,9 @@
 </script>
 
 <div
-	class="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-3"
+	class="fixed inset-0 z-[var(--z-dialog-raised)] flex items-center justify-center bg-black/60 p-3"
 	role="presentation"
+	use:visualViewportPanel={'[role="dialog"]'}
 >
 	<div
 		class="flex max-h-[92dvh] w-full max-w-6xl flex-col overflow-hidden rounded-lg border border-border bg-bg-1 text-fg shadow-xl"

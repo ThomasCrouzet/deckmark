@@ -15,6 +15,8 @@
 	import { t, i18n, LOCALES, LOCALE_LABELS, type MessageKey } from '#lib/i18n/index.js';
 	import { IS_DESKTOP_EDITION } from '#lib/edition.js';
 	import { focusTrap, visualViewportPanel } from '#lib/a11y/focusTrap.js';
+	import { isComposingKey, isClosingEscape } from '#lib/ui/keyboard-escape.js';
+	import { pwaInstall } from '#lib/pwa-install.svelte.js';
 	import { coreCommands } from '#lib/ui/commands.js';
 	import { keyboardStore, type ShortcutError } from '#lib/ui/keyboard.svelte.js';
 	import { formatKbd, isMac } from '#lib/platform.js';
@@ -149,8 +151,7 @@
 		);
 	}
 	function captureShortcut(event: KeyboardEvent, id: string): void {
-		if (event.key === 'Tab' || event.key === 'Escape' || event.isComposing || event.keyCode === 229)
-			return;
+		if (event.key === 'Tab' || event.key === 'Escape' || isComposingKey(event)) return;
 		if (['Control', 'Meta', 'Shift', 'Alt'].includes(event.key)) return;
 		event.preventDefault();
 		event.stopPropagation();
@@ -365,6 +366,18 @@
 			label: t('settings.shortcutInsertIndentation'),
 			context: t('settings.shortcutEditMode'),
 			shortcuts: ['Tab']
+		},
+		{
+			id: 'release-focus',
+			label: t('settings.shortcutReleaseFocus'),
+			context: t('settings.shortcutEditMode'),
+			shortcuts: ['Escape', 'Tab']
+		},
+		{
+			id: 'formatting-toolbar',
+			label: t('settings.shortcutFormattingToolbar'),
+			context: t('settings.shortcutEditMode'),
+			shortcuts: ['Alt+F10']
 		},
 		{
 			id: 'new-list-item',
@@ -675,7 +688,7 @@
 {#if open}
 	<div
 		bind:this={dialogEl}
-		class="fixed inset-0 z-50 flex items-start justify-center bg-black/60 px-4 pb-4 backdrop-blur-sm
+		class="fixed inset-0 z-[var(--z-dialog)] flex items-start justify-center bg-black/60 px-4 pb-4 backdrop-blur-sm
 		       pt-[max(env(safe-area-inset-top),10vh)]"
 		style:padding-left="max(env(safe-area-inset-left), 1rem)"
 		style:padding-right="max(env(safe-area-inset-right), 1rem)"
@@ -683,8 +696,8 @@
 			if (e.target === e.currentTarget) onClose();
 		}}
 		onkeydown={(e) => {
-			if (e.isComposing || e.keyCode === 229 || e.defaultPrevented) return;
-			if (e.key === 'Escape') onClose();
+			if (isComposingKey(e) || e.defaultPrevented) return;
+			if (isClosingEscape(e)) onClose();
 		}}
 		role="dialog"
 		aria-modal="true"
@@ -1168,6 +1181,16 @@
 						})}
 					</p>
 					<p class="mt-1" data-testid="about-author">{t('settings.authorCredit')}</p>
+					{#if pwaInstall.canInstall}
+						<button
+							type="button"
+							class="mt-2 rounded-md border border-border px-3 py-1.5 text-xs text-fg-muted hover:bg-bg-2"
+							data-testid="install-app"
+							onclick={() => void pwaInstall.promptInstall()}
+						>
+							{t('settings.installApp')}
+						</button>
+					{/if}
 					{#if isDesktop()}
 						<p class="mt-1" data-testid="installed-version">
 							{t('settings.installedVersion', { version })}

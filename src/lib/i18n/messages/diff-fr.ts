@@ -24,8 +24,6 @@ export const diffFr = {
 	'replacePreview.description':
 		'Examine chaque fichier modifié. Aucun document ne change avant votre confirmation.',
 	'replacePreview.fileCount': '{files} fichier(s), {occurrences} remplacement(s)',
-	'replacePreview.next': 'Fichier suivant',
-	'replacePreview.previous': 'Fichier précédent',
 	'replacePreview.stale':
 		'Un fichier de l’aperçu a changé. Créez un nouvel aperçu avant le remplacement.',
 	'replacePreview.title': 'Aperçu du remplacement'

@@ -14,6 +14,8 @@
 	import { renderMermaidPreview } from '../milkdown-mermaid-preview';
 	import { reportError } from '#lib/report.js';
 	import { i18n, t } from '#lib/i18n/index.js';
+	import { ensureKatexCss } from '#lib/render/katex-stylesheet.js';
+	import { hasMath } from '#lib/render/markdown-source.js';
 	import { blockEditLabels, toolbarLabels } from '#lib/editor-labels.js';
 	import { notify } from '#lib/notify.svelte.js';
 	import { filesStore } from '#lib/files.svelte.js';
@@ -31,6 +33,7 @@
 		type IncrementalMarkdownState
 	} from '#lib/markdown-incremental.js';
 	import { themeStore } from '#lib/ui/theme.svelte.js';
+	import { isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import { consumeEditorFocus } from '#lib/ui/editor-focus.js';
 	import { documentKind } from '#lib/document-kind.js';
 	import { editorDocumentPolicy, structureNeedsContainment } from '#lib/editor-document-policy.js';
@@ -292,6 +295,7 @@
 
 	async function mount(initial: string, token: number, idForMount: string) {
 		if (!container) return;
+		if (hasMath(initial)) ensureKatexCss();
 		loadError = false;
 		structuralContainment = false;
 		// One sheet per mount. It carries the measured fallback lengths and lives
@@ -322,7 +326,6 @@
 				remarkPreserveEmptyLinePlugin,
 				syncHeadingIdPlugin,
 				incrementalHeadingIds,
-				listener,
 				linkTooltipConfig: linkTooltipConfigCtx,
 				imageBlockConfig: imageBlockConfigCtx,
 				inlineImageConfig: inlineImageConfigCtx,
@@ -335,6 +338,9 @@
 				installTableParagraph,
 				installTableClipboard,
 				configureTableTextSelection,
+				installEditorSchemaFixes,
+				installDividerSelectionFix,
+				installToolbarKeyboardFix,
 				replaceAll,
 				sinkListItem,
 				liftListItem
@@ -751,6 +757,7 @@
 						queueMicrotask(applyImageAlternatives);
 						if (token === mountToken) {
 							publishedRevision = revision;
+							if (hasMath(portableMarkdown)) ensureKatexCss();
 							onChange(portableMarkdown, idForMount, portableEdit ?? undefined);
 						} else onFlush?.(idForMount, portableMarkdown, portableEdit ?? undefined);
 					});
@@ -887,13 +894,62 @@
 		// Tab must indent the text at the caret. The browser default moves focus to
 		// the next control instead, which can scroll the page to the end. Lists keep
 		// their structural indent and tables keep their cell navigation.
+		let releaseTabWithEscape = false;
 		const tabIndentPlugin = prosePlugin(
 			() =>
 				new Plugin({
 					props: {
 						handleKeyDown(view: EditorView, event: KeyboardEvent) {
+							if (isClosingEscape(event) && view.editable) {
+								releaseTabWithEscape = true;
+								return false;
+							}
+							if (event.key !== 'Tab') {
+								releaseTabWithEscape = false;
+								return false;
+							}
+							if (releaseTabWithEscape) {
+								releaseTabWithEscape = false;
+								// Leave the editor in document order without letting ProseMirror
+								// insert a tab character.
+								const candidates = Array.from(
+									view.dom.ownerDocument.querySelectorAll<HTMLElement>(
+										'a[href], button, input, select, textarea, [tabindex]'
+									)
+								).filter(
+									(element) =>
+										!view.dom.contains(element) &&
+										!element.closest('[inert]') &&
+										element.tabIndex >= 0 &&
+										element.getClientRects().length > 0 &&
+										getComputedStyle(element).visibility !== 'hidden' &&
+										!('disabled' in element && (element as HTMLButtonElement).disabled) &&
+										element.getAttribute('aria-hidden') !== 'true'
+								);
+								const next = event.shiftKey
+									? candidates
+											.filter(
+												(element) =>
+													(view.dom.compareDocumentPosition(element) &
+														Node.DOCUMENT_POSITION_PRECEDING) !==
+													0
+											)
+											.at(-1)
+									: candidates.find(
+											(element) =>
+												(view.dom.compareDocumentPosition(element) &
+													Node.DOCUMENT_POSITION_FOLLOWING) !==
+												0
+										);
+								event.preventDefault();
+								if (next) {
+									next.focus();
+									return true;
+								}
+								view.dom.blur();
+								return true;
+							}
 							if (
-								event.key !== 'Tab' ||
 								event.altKey ||
 								event.ctrlKey ||
 								event.metaKey ||
@@ -1168,9 +1224,9 @@
 			}
 		});
 		await instance.editor.remove(remarkPreserveEmptyLinePlugin);
-		// The revision plugin owns publication. The unused listener serializes
-		// the complete document during initialization even with no subscribers.
-		await instance.editor.remove(listener);
+		// Milkdown 7.24.0 needs the listener context for Crepe creation tracking.
+		// The revision plugin owns publication; the listener serializes only
+		// when a subscriber exists.
 		await instance.editor.remove(syncHeadingIdPlugin);
 		instance.editor.use(incrementalHeadingIds);
 		instance.editor.use(wikiLinkPlugins);
@@ -1179,6 +1235,9 @@
 		installTableParagraph(instance.editor);
 		installTableClipboard(instance.editor);
 		await configureTableTextSelection(instance.editor);
+		installEditorSchemaFixes(instance.editor);
+		installDividerSelectionFix(instance.editor);
+		installToolbarKeyboardFix(instance.editor);
 		instance.editor.use(imageTitlePlugin);
 		instance.editor.use(headingLevelPlugin);
 		instance.editor.use(tabIndentPlugin);

@@ -1,10 +1,12 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import { X } from '@lucide/svelte';
-	import { focusTrap } from '#lib/a11y/focusTrap.js';
+	import { focusTrap, visualViewportPanel } from '#lib/a11y/focusTrap.js';
+	import { isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import { filesStore } from '#lib/files.svelte.js';
 	import { parseFrontmatter } from '#lib/frontmatter.js';
 	import {
+		FrontmatterEditError,
 		parseNumericInput,
 		readFrontmatterKeys,
 		readFrontmatterProperties,
@@ -12,6 +14,7 @@
 		type FrontmatterProperty,
 		type FrontmatterValue
 	} from '#lib/frontmatter-edit.js';
+	import { reportWarning } from '#lib/report.js';
 	import { t } from '#lib/i18n/index.js';
 
 	let { open, onClose }: { open: boolean; onClose: () => void } = $props();
@@ -159,10 +162,13 @@
 			}
 			onClose();
 		} catch (reason) {
-			saveError =
-				reason instanceof Error && reason.message
-					? `${t('properties.saveFailed')} ${reason.message}`
-					: t('properties.saveFailed');
+			reportWarning('frontmatter save', reason);
+			if (reason instanceof FrontmatterEditError)
+				saveError =
+					reason.code === 'invalid-key'
+						? t('properties.invalidKey')
+						: t('properties.unsupportedValue', { key: reason.key ?? '' });
+			else saveError = t('properties.saveFailed');
 		} finally {
 			busy = false;
 		}
@@ -174,7 +180,7 @@
 </script>
 
 {#if open}
-	<div class="fm-backdrop">
+	<div class="fm-backdrop" use:visualViewportPanel={'.fm-panel'}>
 		<div
 			class="fm-panel"
 			role="dialog"
@@ -183,7 +189,7 @@
 			tabindex="-1"
 			use:focusTrap
 			onkeydown={(event) => {
-				if (event.key === 'Escape') onClose();
+				if (isClosingEscape(event)) onClose();
 			}}
 			data-testid="frontmatter-panel"
 		>
@@ -322,7 +328,7 @@
 	.fm-backdrop {
 		position: fixed;
 		inset: 0;
-		z-index: 70;
+		z-index: var(--z-dialog-top);
 		display: grid;
 		place-items: center;
 		padding: 16px;

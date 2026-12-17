@@ -30,6 +30,7 @@
 	import type { EditorWidth } from '#lib/ui/editor-width.svelte.js';
 	import { PRINT_PAGE, PRINT_TEXT_WIDTH_MM } from '#lib/render/print-geometry.js';
 	import { coreCommands } from '#lib/ui/commands.js';
+	import { isComposingKey, isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import { filterCommands } from '#lib/palette-rank.js';
 	import { keyboardStore } from '#lib/ui/keyboard.svelte.js';
 	import { aiStore } from '#lib/ai/store.svelte.js';
@@ -454,7 +455,6 @@
 						id: 'save-disk',
 						label: t('palette.saveToDisk'),
 						keywords: t('palette.saveToDiskKeywords'),
-						kbd: keyboardStore.label('save-as') ?? formatKbd('⌘⇧S'),
 						icon: HardDriveDownload,
 						enabled: () => filesStore.active !== null,
 						run: onSaveToDisk
@@ -1052,8 +1052,8 @@
 	}
 
 	function handleKey(e: KeyboardEvent) {
-		if (e.isComposing || e.keyCode === 229 || e.defaultPrevented) return;
-		if (e.key === 'Escape') {
+		if (isComposingKey(e) || e.defaultPrevented) return;
+		if (isClosingEscape(e)) {
 			e.preventDefault();
 			onClose();
 		} else if (e.key === 'ArrowDown') {
@@ -1072,7 +1072,7 @@
 
 {#if open}
 	<div
-		class="fixed inset-0 z-50 flex items-start justify-center bg-black/60 px-4 pb-4 backdrop-blur-sm
+		class="fixed inset-0 z-[var(--z-dialog)] flex items-start justify-center bg-black/60 px-4 pb-4 backdrop-blur-sm
 		       pt-[max(env(safe-area-inset-top),12vh)]"
 		style:padding-left="max(env(safe-area-inset-left), 1rem)"
 		style:padding-right="max(env(safe-area-inset-right), 1rem)"
@@ -1080,12 +1080,12 @@
 			if (e.target === e.currentTarget) onClose();
 		}}
 		onkeydown={(e) => {
-			if (e.isComposing || e.keyCode === 229 || e.defaultPrevented) return;
-			if (e.key === 'Escape') onClose();
+			if (isComposingKey(e) || e.defaultPrevented) return;
+			if (isClosingEscape(e)) onClose();
 		}}
 		role="dialog"
 		aria-modal="true"
-		aria-label={t(view === 'actions' ? 'actions.title' : 'palette.dialogLabel')}
+		aria-labelledby="cmd-palette-title"
 		tabindex="-1"
 		use:focusTrap
 		use:visualViewportPanel
@@ -1099,7 +1099,7 @@
 			{/if}
 			{#if view === 'actions'}
 				<header class="flex items-center justify-between border-b border-border px-4 py-2">
-					<h2 class="text-sm font-medium">{t('actions.title')}</h2>
+					<h2 id="cmd-palette-title" class="text-sm font-medium">{t('actions.title')}</h2>
 					<button
 						bind:this={closeButton}
 						class="p-2"
@@ -1137,6 +1137,7 @@
 					</button>
 				</div>
 			{:else}
+				<h2 id="cmd-palette-title" class="sr-only">{t('palette.dialogLabel')}</h2>
 				<!-- §B1.5 - ARIA combobox + listbox pattern: the input drives the listbox
 			     via aria-activedescendant. Before: no role nor announcement of
 			     the highlighted item, the SR saw just a text field without context. -->
@@ -1235,7 +1236,7 @@
 									data-index={(i + 1).toString().padStart(2, '0')}
 								></span>
 								<cmd.icon size={14} class="flex-shrink-0 text-fg-dim" aria-hidden="true" />
-								<span class="flex-1 truncate">{cmd.label}</span>
+								<span class="palette-command-label flex-1">{cmd.label}</span>
 								{#if cmd.kbd}
 									<kbd class="flex-shrink-0 text-xs text-fg-dim" aria-hidden="true">{cmd.kbd}</kbd>
 								{/if}
@@ -1273,6 +1274,22 @@
 	.palette-command {
 		position: relative;
 		border-block: 1px solid transparent;
+	}
+	.palette-command-label {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	@media (max-width: 480px) {
+		.palette-command-label {
+			display: -webkit-box;
+			overflow-wrap: anywhere;
+			white-space: normal;
+			-webkit-box-orient: vertical;
+			-webkit-line-clamp: 2;
+			line-clamp: 2;
+		}
 	}
 	.palette-command:hover,
 	.palette-command[aria-selected='true'] {

@@ -33,6 +33,18 @@ test.describe('KaTeX and Mermaid rendering in read mode', () => {
 		await resetAppState(page);
 	});
 
+	test('does not load KaTeX for a Read note without math', async ({ page }) => {
+		await seedFiles(page, [{ name: 'plain', content: '# Plain\n\nA note priced at $10.' }]);
+		const katexRequests: string[] = [];
+		page.on('request', (request) => {
+			if (new URL(request.url()).pathname.includes('/katex/')) katexRequests.push(request.url());
+		});
+		await page.locator('button[data-mode="read"]').click();
+		await expect(page.locator('.mdsh-preview')).toContainText('A note priced at $10.');
+		await expect(page.locator('link[data-mdsh-katex]')).toHaveCount(0);
+		expect(katexRequests).toEqual([]);
+	});
+
 	for (const mode of ['read', 'wysiwyg'] as const) {
 		test(`keeps the complete flowchart visible in ${mode} with reduced motion`, async ({
 			page

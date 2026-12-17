@@ -84,6 +84,20 @@ async function setVisualViewport(
 	);
 }
 
+/**
+ * The app shell keeps its own visual-viewport listeners for the keyboard inset.
+ * Read them on the welcome screen, so each check counts only the listeners that
+ * the slide editor adds.
+ */
+async function shellListeners(page: Page) {
+	await expect(page.getByTestId('welcome-new')).toBeVisible();
+	return page.evaluate(() => {
+		const viewport = (window as unknown as { __mdshVisualViewport: FakeVisualViewport })
+			.__mdshVisualViewport;
+		return { scroll: viewport.listenerCount('scroll'), resize: viewport.listenerCount('resize') };
+	});
+}
+
 async function editorState(page: Page) {
 	return page.evaluate(() => {
 		const root = document.querySelector('.presentation-editor');
@@ -143,6 +157,7 @@ test('recomputes focused-control visibility on visual-viewport scroll without re
 }) => {
 	await installVisualViewport(page);
 	await resetAppState(page);
+	const shell = await shellListeners(page);
 	await page.getByTestId('welcome-new').click();
 	await page.getByTestId('create-presentation').click();
 	const editor = page.getByTestId('presentation-editor');
@@ -157,8 +172,8 @@ test('recomputes focused-control visibility on visual-viewport scroll without re
 
 	const before = await editorState(page);
 	expect(before.fieldTag).toBe('TEXTAREA');
-	expect(before.scrollListeners).toBe(1);
-	expect(before.resizeListeners).toBe(1);
+	expect(before.scrollListeners).toBe(shell.scroll + 1);
+	expect(before.resizeListeners).toBe(shell.resize + 1);
 	expect(before.maxHeight).toBeGreaterThan(0);
 	expect(before.fieldBottom).toBeLessThanOrEqual(before.offsetTop + before.height + 0.5);
 
@@ -193,24 +208,25 @@ test('recomputes focused-control visibility on visual-viewport scroll without re
 test('removes the visual-viewport listeners when the presentation closes', async ({ page }) => {
 	await installVisualViewport(page);
 	await resetAppState(page);
+	const shell = await shellListeners(page);
 	await page.getByTestId('welcome-new').click();
 	await page.getByTestId('create-presentation').click();
 	const editor = page.getByTestId('presentation-editor');
 	await expect(editor).toBeVisible({ timeout: 15_000 });
-	await expect.poll(async () => (await editorState(page)).scrollListeners).toBe(1);
-	await expect.poll(async () => (await editorState(page)).resizeListeners).toBe(1);
+	await expect.poll(async () => (await editorState(page)).scrollListeners).toBe(shell.scroll + 1);
+	await expect.poll(async () => (await editorState(page)).resizeListeners).toBe(shell.resize + 1);
 
 	await page.keyboard.press('ControlOrMeta+n');
 	await page.getByTestId('create-note').click();
 	await expect(page.getByTestId('document-kind')).toHaveText('Note', { timeout: 15_000 });
-	await expect.poll(async () => (await editorState(page)).scrollListeners).toBe(0);
-	await expect.poll(async () => (await editorState(page)).resizeListeners).toBe(0);
+	await expect.poll(async () => (await editorState(page)).scrollListeners).toBe(shell.scroll);
+	await expect.poll(async () => (await editorState(page)).resizeListeners).toBe(shell.resize);
 
 	// A note holds no visual-viewport listener of its own. Without this check
 	// the counts above also pass while the note editor has not mounted yet, so
 	// a note editor listener would only fail them under load.
 	await expect(page.locator('.milkdown .ProseMirror')).toBeVisible({ timeout: 20_000 });
 	const noteState = await editorState(page);
-	expect(noteState.scrollListeners).toBe(0);
-	expect(noteState.resizeListeners).toBe(0);
+	expect(noteState.scrollListeners).toBe(shell.scroll);
+	expect(noteState.resizeListeners).toBe(shell.resize);
 });

@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { X } from '@lucide/svelte';
-	import { focusTrap } from '#lib/a11y/focusTrap.js';
+	import { focusTrap, visualViewportPanel } from '#lib/a11y/focusTrap.js';
+	import { isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import { filesStore } from '#lib/files.svelte.js';
 	import {
 		buildCollection,
@@ -16,7 +17,7 @@
 		type CollectionRow,
 		type CollectionView
 	} from '#lib/collection.js';
-	import { t } from '#lib/i18n/index.js';
+	import { i18n, t } from '#lib/i18n/index.js';
 
 	let { open, onClose }: { open: boolean; onClose: () => void } = $props();
 
@@ -236,7 +237,7 @@
 
 	function cell(row: CollectionRow, key: string): string {
 		if (key === 'title') return row.title;
-		if (key === 'updatedAt') return new Date(row.updatedAt).toLocaleString();
+		if (key === 'updatedAt') return new Date(row.updatedAt).toLocaleString(i18n.locale);
 		const value = row.values[key];
 		if (value === undefined) return '';
 		return Array.isArray(value) ? value.join(', ') : String(value);
@@ -304,7 +305,7 @@
 </script>
 
 {#if open}
-	<div class="collection-backdrop">
+	<div class="collection-backdrop" use:visualViewportPanel={'.collection-panel'}>
 		<div
 			class="collection-panel"
 			role="dialog"
@@ -313,7 +314,7 @@
 			tabindex="-1"
 			use:focusTrap
 			onkeydown={(event) => {
-				if (event.key === 'Escape') onClose();
+				if (isClosingEscape(event)) onClose();
 			}}
 			data-testid="collection-panel"
 		>
@@ -548,7 +549,7 @@
 	.collection-backdrop {
 		position: fixed;
 		inset: 0;
-		z-index: 70;
+		z-index: var(--z-dialog-top);
 		display: grid;
 		place-items: center;
 		padding: 16px;
@@ -593,7 +594,7 @@
 		gap: 6px;
 		padding: 8px 16px;
 		border-bottom: 1px solid var(--color-border);
-		font-size: 11px;
+		font-size: 12px;
 		color: var(--color-fg-muted);
 	}
 	.collection-controls input,
@@ -628,7 +629,7 @@
 		margin: 0;
 		padding: 6px 16px;
 		border-bottom: 1px solid var(--color-border);
-		font-size: 11px;
+		font-size: 12px;
 		color: var(--color-danger);
 	}
 	.collection-body {
@@ -657,7 +658,7 @@
 		padding: 6px 8px;
 		border: 1px solid var(--color-danger);
 		border-radius: var(--radius-xs);
-		font-size: 11px;
+		font-size: 12px;
 		color: var(--color-danger);
 	}
 	.table-scroll {
@@ -681,13 +682,13 @@
 	}
 	.collection-range {
 		margin: 6px 0 0;
-		font-size: 11px;
+		font-size: 12px;
 		color: var(--color-fg-muted);
 	}
 	.collection-more {
 		display: block;
 		margin: 8px auto 0;
-		font-size: 11px;
+		font-size: 12px;
 		color: var(--color-fg-muted);
 	}
 	th,
@@ -733,7 +734,7 @@
 		border-radius: var(--radius-xs);
 		background: var(--color-bg-2);
 		color: var(--color-fg);
-		font-size: 11px;
+		font-size: 12px;
 		text-align: left;
 	}
 	.board-card span {
@@ -743,7 +744,7 @@
 		margin: 0;
 		padding: 8px 16px;
 		border-top: 1px solid var(--color-border);
-		font-size: 11px;
+		font-size: 12px;
 		color: var(--color-fg-muted);
 	}
 

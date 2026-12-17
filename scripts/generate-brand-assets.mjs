@@ -15,7 +15,7 @@
  */
 import { chromium } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -23,6 +23,13 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const GRAPHITE = '#0b0c0d';
+const LAUNCH_DEVICES = [
+	{ name: 'iphone-se', width: 375, height: 667, ratio: 2 },
+	{ name: 'iphone-13', width: 390, height: 844, ratio: 3 },
+	{ name: 'iphone-15-pro-max', width: 430, height: 932, ratio: 3 },
+	{ name: 'ipad-10-2', width: 810, height: 1080, ratio: 2 },
+	{ name: 'ipad-pro-12-9', width: 1024, height: 1366, ratio: 2 }
+];
 const DESKTOP_PNG_SIZES = {
 	'32x32.png': 32,
 	'64x64.png': 64,
@@ -117,6 +124,47 @@ async function renderPng(page, svg, width, height, { opaque = false, safeCircle 
 }
 
 /**
+ * Render a launch screen at the device pixel size: the app background with the
+ * lockup centered. The page draws the supplied SVG into a canvas.
+ * @param {import('@playwright/test').Page} page
+ * @param {string} logo
+ * @param {number} width
+ * @param {number} height
+ */
+async function renderLaunchPng(page, logo, width, height) {
+	const dataUrl = await page.evaluate(
+		async ({ logo, width, height, background }) => {
+			const image = new Image();
+			image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(logo)}`;
+			await image.decode();
+			const canvas = document.createElement('canvas');
+			canvas.width = width;
+			canvas.height = height;
+			const context = canvas.getContext('2d');
+			if (!context) throw new Error('Canvas 2D is not available');
+			context.fillStyle = background;
+			context.fillRect(0, 0, width, height);
+			const targetWidth = Math.min(width, height) * 0.36;
+			const scale = targetWidth / image.naturalWidth;
+			const drawWidth = image.naturalWidth * scale;
+			const drawHeight = image.naturalHeight * scale;
+			context.drawImage(
+				image,
+				(width - drawWidth) / 2,
+				(height - drawHeight) / 2,
+				drawWidth,
+				drawHeight
+			);
+			return canvas.toDataURL('image/png');
+		},
+		{ logo, width, height, background: GRAPHITE }
+	);
+	const png = Buffer.from(dataUrl.slice(dataUrl.indexOf(',') + 1), 'base64');
+	checkPng(png, width, height, 'Launch image');
+	return png;
+}
+
+/**
  * Store PNG images in a standard multi-size ICO container.
  * @param {{ size: number, png: Buffer }[]} images
  */
@@ -197,6 +245,21 @@ export async function generateBrandAssets({ check = false, ogOnly = false } = {}
 				faviconImages.push({ size, png: await renderPng(page, icon, size, size) });
 			}
 			assets.set('static/favicon.ico', createIco(faviconImages));
+			const launchLogo = await readFile(join(ROOT, 'static/brand/logo-dark.svg'), 'utf8');
+			await mkdir(join(ROOT, 'static/launch'), { recursive: true });
+			for (const device of LAUNCH_DEVICES) {
+				for (const orientation of ['portrait', 'landscape']) {
+					const cssWidth = orientation === 'portrait' ? device.width : device.height;
+					const cssHeight = orientation === 'portrait' ? device.height : device.width;
+					const pngWidth = cssWidth * device.ratio;
+					const pngHeight = cssHeight * device.ratio;
+					const name = `launch-${device.name}-${orientation}-${pngWidth}x${pngHeight}.png`;
+					assets.set(
+						`static/launch/${name}`,
+						await renderLaunchPng(page, launchLogo, pngWidth, pngHeight)
+					);
+				}
+			}
 		}
 	} finally {
 		await browser.close();

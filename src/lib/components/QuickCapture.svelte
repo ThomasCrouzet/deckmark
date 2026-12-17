@@ -4,6 +4,7 @@
 	import { onMount } from 'svelte';
 	import { browser } from '$app/env';
 	import { t, i18n } from '#lib/i18n/index.js';
+	import { isComposingKey, isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import { themeStore } from '#lib/ui/theme.svelte.js';
 	import { db, type ProjectRow } from '#lib/db.js';
 	import { normalizeRename } from '#lib/file-utils.js';
@@ -196,8 +197,8 @@
 	function handleKeydown(event: KeyboardEvent): void {
 		// An active IME owns Escape and Enter. Key code 229 covers the browsers
 		// that report the end of a composition with `isComposing` false.
-		if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
-		if (event.key === 'Escape') {
+		if (event.defaultPrevented || isComposingKey(event)) return;
+		if (isClosingEscape(event)) {
 			event.preventDefault();
 			void cancel();
 			return;

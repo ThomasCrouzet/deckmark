@@ -7,6 +7,7 @@
 	import { docsCheckEn, type DocsCheckMessageKey } from '#lib/i18n/messages/docs-check-en.js';
 	import { docsCheckFr } from '#lib/i18n/messages/docs-check-fr.js';
 	import { focusTrap } from '#lib/a11y/focusTrap.js';
+	import { isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import { notify } from '#lib/notify.svelte.js';
 	import { reportError } from '#lib/report.js';
 	import { projectDocumentSources } from '#lib/projects.js';
@@ -167,7 +168,7 @@
 </script>
 
 <div
-	class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3"
+	class="fixed inset-0 z-[var(--z-dialog)] flex items-center justify-center bg-black/50 p-3"
 	role="presentation"
 >
 	<div
@@ -179,7 +180,7 @@
 		tabindex="-1"
 		use:focusTrap
 		onkeydown={(event) => {
-			if (event.key === 'Escape' && !busy) {
+			if (isClosingEscape(event) && !busy) {
 				event.stopPropagation();
 				close();
 			}

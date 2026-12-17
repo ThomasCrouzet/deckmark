@@ -4,6 +4,7 @@
 //! selects with the native folder dialog. Each snapshot uses an atomic write.
 //! Retention removes only files that match the snapshot name pattern.
 
+use crate::native_error::NativeError;
 use cap_fs_ext::{FollowSymlinks, OpenOptionsFollowExt};
 use cap_std::ambient_authority;
 use cap_std::fs::{Dir, OpenOptions as CapOpenOptions};
@@ -528,12 +529,15 @@ pub async fn desktop_backup_pick_root(
     app: tauri::AppHandle,
     roots: tauri::State<'_, BackupRoots>,
     title: String,
-) -> Result<Option<BackupRoot>, String> {
+) -> Result<Option<BackupRoot>, NativeError> {
     #[cfg(feature = "native-smoke")]
     if let Some(path) =
         std::env::var_os("MDSH_NATIVE_BACKUP_ROOT").filter(|value| !value.is_empty())
     {
-        return roots.selected_root(PathBuf::from(path)).map(Some);
+        return roots
+            .selected_root(PathBuf::from(path))
+            .map(Some)
+            .map_err(NativeError::from);
     }
     let selected = tauri::async_runtime::spawn_blocking(move || {
         app.dialog().file().set_title(title).blocking_pick_folder()
@@ -543,6 +547,7 @@ pub async fn desktop_backup_pick_root(
     selected
         .map(|path| roots.selected_root(path.into_path().map_err(|error| error.to_string())?))
         .transpose()
+        .map_err(NativeError::from)
 }
 
 #[tauri::command]
@@ -551,11 +556,12 @@ pub async fn desktop_backup_write(
     root_id: String,
     payload: String,
     keep: u32,
-) -> Result<BackupWrite, String> {
+) -> Result<BackupWrite, NativeError> {
     let root = roots.resolve(&root_id)?;
     tauri::async_runtime::spawn_blocking(move || write_snapshot(&root, payload.as_bytes(), keep))
         .await
         .map_err(|error| error.to_string())?
+        .map_err(NativeError::from)
 }
 
 #[tauri::command]
@@ -563,22 +569,24 @@ pub async fn desktop_backup_cleanup(
     roots: tauri::State<'_, BackupRoots>,
     root_id: String,
     keep: u32,
-) -> Result<RetentionResult, String> {
+) -> Result<RetentionResult, NativeError> {
     let root = roots.resolve(&root_id)?;
     tauri::async_runtime::spawn_blocking(move || apply_retention(&root, keep))
         .await
         .map_err(|error| error.to_string())?
+        .map_err(NativeError::from)
 }
 
 #[tauri::command]
 pub async fn desktop_backup_list(
     roots: tauri::State<'_, BackupRoots>,
     root_id: String,
-) -> Result<Vec<BackupEntry>, String> {
+) -> Result<Vec<BackupEntry>, NativeError> {
     let root = roots.resolve(&root_id)?;
     tauri::async_runtime::spawn_blocking(move || snapshot_entries(&root))
         .await
         .map_err(|error| error.to_string())?
+        .map_err(NativeError::from)
 }
 
 #[tauri::command]
@@ -586,11 +594,12 @@ pub async fn desktop_backup_read(
     roots: tauri::State<'_, BackupRoots>,
     root_id: String,
     file_name: String,
-) -> Result<String, String> {
+) -> Result<String, NativeError> {
     let root = roots.resolve(&root_id)?;
     tauri::async_runtime::spawn_blocking(move || read_snapshot(&root, &file_name))
         .await
         .map_err(|error| error.to_string())?
+        .map_err(NativeError::from)
 }
 
 #[cfg(test)]

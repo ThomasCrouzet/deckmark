@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseFrontmatter } from './frontmatter';
 import {
+	FrontmatterEditError,
 	readFrontmatterKeys,
 	readFrontmatterProperties,
 	setFrontmatterProperty,
@@ -56,6 +57,30 @@ describe('front matter property edits', () => {
 
 	it('rejects unsafe keys', () => {
 		expect(() => setFrontmatterProperty(source, 'a: b', 'x')).toThrow('Invalid');
+	});
+
+	it('reports a typed code for an unsafe key and an unsupported YAML style', () => {
+		const keyError = (() => {
+			try {
+				setFrontmatterProperty(source, 'a: b', 'x');
+			} catch (error) {
+				return error;
+			}
+			return null;
+		})();
+		expect(keyError).toBeInstanceOf(FrontmatterEditError);
+		expect((keyError as FrontmatterEditError).code).toBe('invalid-key');
+		const styleError = (() => {
+			try {
+				setFrontmatterProperty('---\nmeta:\n  owner: Ada\n---\n', 'meta', 'x');
+			} catch (error) {
+				return error;
+			}
+			return null;
+		})();
+		expect(styleError).toBeInstanceOf(FrontmatterEditError);
+		expect((styleError as FrontmatterEditError).code).toBe('unsupported-value');
+		expect((styleError as FrontmatterEditError).key).toBe('meta');
 	});
 
 	it('reads block-style sequence values', () => {

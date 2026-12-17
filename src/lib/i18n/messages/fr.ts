@@ -84,8 +84,6 @@ export const fr: Record<MessageKey, string> = {
 	'statusBar.diskManual': 'Enregistrement disque manuel',
 	'statusBar.backupDue': 'Sauvegarder vos documents',
 	'statusBar.dismissReminder': 'Me rappeler la sauvegarde la semaine prochaine',
-	'settings.backupSummary':
-		'Sauvegarde du {date} : {drafts} document(s), {workspaces} espace(s) de travail, {templates} modèle(s).',
 	'settings.verifyBackup': 'Vérifier une sauvegarde...',
 	'settings.backupValid': 'Sauvegarde vérifiée. Votre bibliothèque est inchangée.',
 	'settings.backupDownloadHint':
@@ -104,6 +102,8 @@ export const fr: Record<MessageKey, string> = {
 		'La propriété « {key} » existe déjà dans la source et peut utiliser un style YAML complexe. Modifiez-la ou supprimez-la en mode Source.',
 	'properties.saveFailed':
 		"Les propriétés n'ont pas été enregistrées. Vos modifications sont conservées. Vérifiez la source, puis réessayez.",
+	'properties.unsupportedValue':
+		'La propriété « {key} » utilise un style YAML que ce panneau ne peut pas modifier. Modifiez-la en mode Source.',
 	'properties.invalidNumber':
 		'Saisissez un nombre complet ou supprimez la propriété. Le texte saisi est conservé.',
 	'properties.note':
@@ -304,6 +304,8 @@ export const fr: Record<MessageKey, string> = {
 	// common
 	'import.depth': 'Profondeur maximale des dossiers atteinte',
 	'import.read': 'Impossible de lire le fichier',
+	'import.frontmatter':
+		'Le front matter n’est pas un YAML valide. Le titre reprend le nom du fichier.',
 	'import.binary': 'Fichier binaire ignoré',
 	'import.encoding': 'Encodage du texte invalide ou non pris en charge',
 	'import.fileCount': 'Nombre maximal de fichiers atteint',
@@ -318,6 +320,9 @@ export const fr: Record<MessageKey, string> = {
 	'import.cancelled': 'Import annulé. Les documents déjà importés sont conservés.',
 	'import.running': 'Import en cours',
 	'import.title': 'Bilan d’import',
+	'install.dismiss': 'Masquer',
+	'install.iosHint':
+		'Ajouter DeckMark à l’écran d’accueil : touchez Partager, puis « Sur l’écran d’accueil ».',
 	'page.renderDocument': 'Afficher le document',
 	'page.largeDocumentMessage':
 		'Ce document s’ouvre en mode Source pour conserver la réactivité de l’application. L’édition visuelle ou la lecture peut prendre plus de temps. Continuer ?',
@@ -381,6 +386,8 @@ export const fr: Record<MessageKey, string> = {
 	'settings.shortcutCodeBlock': 'Bloc de code',
 	'settings.shortcutHardBreak': 'Saut de ligne forcé',
 	'settings.shortcutInsertIndentation': 'Insérer une indentation',
+	'settings.shortcutReleaseFocus': 'Quitter le focus de l’éditeur',
+	'settings.shortcutFormattingToolbar': 'Barre de mise en forme',
 	'settings.shortcutNewListItem': 'Nouvel élément de liste',
 	'settings.shortcutIndentListItem': 'Indenter l’élément de liste',
 	'settings.shortcutOutdentListItem': 'Désindenter l’élément de liste',
@@ -403,8 +410,6 @@ export const fr: Record<MessageKey, string> = {
 	'settings.shortcuts': 'Raccourcis clavier',
 	'welcome.persistence':
 		'Les brouillons sont enregistrés dans ce navigateur. Exportez une sauvegarde pour les protéger contre une perte du stockage.',
-	'sidebar.purgeMessage':
-		'Cette action supprime aussi son historique des versions. Elle est irréversible.',
 	'sidebar.purgeConfirm': 'Supprimer définitivement ce document ?',
 	'sidebar.purge': 'Supprimer définitivement {name}',
 	'toast.deleted': 'Mis à la corbeille',
@@ -422,6 +427,35 @@ export const fr: Record<MessageKey, string> = {
 		'Ce lien n’a pas pu être ouvert. Seuls les liens HTTP et HTTPS s’ouvrent dans votre navigateur.',
 	'desktop.closeFailed':
 		'La fenêtre reste ouverte car les dernières modifications n’ont pas pu être enregistrées. Réessayez ou exportez une copie.',
+	'nativeError.capabilityExpired':
+		"L'accès au fichier a expiré. Sélectionnez de nouveau le fichier.",
+	'nativeError.capabilityReadOnly': 'Ce fichier a été ouvert en lecture seule.',
+	'nativeError.diskConflict':
+		'Le fichier a changé sur le disque depuis son ouverture. Choisissez comment continuer.',
+	'nativeError.contentTooLarge': 'Le fichier ou la sélection dépasse la limite de taille.',
+	'nativeError.extensionNotAllowed': "Cette extension de fichier n'est pas autorisée.",
+	'nativeError.gitCommandFailed': "Git n'a pas pu terminer l'opération.",
+	'nativeError.gitCommitMessageInvalid':
+		'Le message de validation est vide, trop long ou contient des caractères non pris en charge.',
+	'nativeError.gitInvalidPath': "Le chemin sélectionné n'est pas valide pour cette opération Git.",
+	'nativeError.gitNoStagedChanges': "Aucune modification indexée n'est à valider.",
+	'nativeError.gitOutputTooLarge': 'La sortie Git dépasse la limite de 1 Mio.',
+	'nativeError.gitRepositoryInvalid': "Le dossier du dépôt Git n'est pas valide.",
+	'nativeError.gitReviewRequired':
+		'Vérifiez de nouveau les modifications indexées avant de valider.',
+	'nativeError.gitUnavailable': "Git n'a pas pu démarrer. Vérifiez que Git est installé.",
+	'nativeError.invalidPath': "Le nom du fichier ou du dossier n'est pas valide.",
+	'nativeError.operationFailed': "L'opération de bureau a échoué.",
+	'nativeError.pathChanged':
+		'Le fichier ou le dossier a changé depuis son autorisation. Sélectionnez-le de nouveau.',
+	'nativeError.registryInvalid':
+		"Les paramètres d'accès du bureau enregistrés ne sont pas valides.",
+	'nativeError.saveAsSameFile':
+		'Enregistrer sous ne peut pas sélectionner la source liée. Choisissez un autre nom.',
+	'nativeError.tooManyFiles': 'La sélection contient trop de fichiers.',
+	'nativeError.unsupportedContent': "Le contenu du fichier n'est pas pris en charge comme texte.",
+	'nativeError.unsupportedPath':
+		'Les liens symboliques et les types de fichiers non pris en charge sont refusés.',
 	'editor.imageCaption': 'Légende de l’image',
 	'editor.imageLinkPlaceholder': 'Lien de l’image (bloqué sans consentement)',
 	'editor.imageUpload': 'Importer une image',
@@ -440,7 +474,6 @@ export const fr: Record<MessageKey, string> = {
 	'palette.availableCount': 'Disponibles : {n}',
 	'palette.requiresDocument': 'Ouvrez un document pour utiliser cette commande.',
 	'palette.settingsKeywords': 'parametres reglages preferences options settings',
-	'palette.exportMarkdownKeywords': 'enregistrer sauvegarder telecharger markdown',
 	'palette.exportPdfKeywords': 'imprimer impression imprimante pdf print',
 	'palette.download': 'Télécharger',
 	'palette.downloadKeywords': 'exporter telecharger enregistrer copie markdown',
@@ -476,8 +509,6 @@ export const fr: Record<MessageKey, string> = {
 	'export.remoteImagesPrompt':
 		'{n} image(s) externe(s) seront téléchargées. Leurs hébergeurs recevront une requête.',
 	'export.remoteImagesConfirm': 'Autoriser et exporter',
-	'export.mediaMissing':
-		'Certaines images sont indisponibles. Reliez-les ou retirez-les avant de les exporter.',
 	'export.mediaFailed':
 		'{n} image(s) n’ont pas pu être préparées : {sources}. L’export a été annulé.',
 	'export.printDialogOpened':
@@ -495,11 +526,6 @@ export const fr: Record<MessageKey, string> = {
 	// disk
 	'disk.fileFilter': 'Markdown et texte',
 	'disk.openPartial': '{n} fichier(s) ouvert(s), {failed} ignoré(s) (illisibles).',
-	'disk.overwriteCancel': 'Annuler',
-	'disk.overwriteConfirm': 'Écraser',
-	'disk.overwriteMessage':
-		"« {name} » a été modifié hors de DeckMark depuis son ouverture. Écraser quand même la version disque par celle de l'éditeur ?",
-	'disk.overwriteTitle': 'Le fichier disque a changé',
 	'disk.downloadedCopy':
 		'Copie de « {name} » téléchargée. La source sur le disque reste inchangée.',
 	'disk.permissionDenied':
@@ -520,6 +546,7 @@ export const fr: Record<MessageKey, string> = {
 	'desktopMenu.undo': 'Annuler',
 	'desktopMenu.redo': 'Rétablir',
 	'desktopMenu.window': 'Fenêtre',
+	'desktopMenu.closeWindow': 'Fermer la fenêtre',
 	'desktopMenu.exportHtml': 'Exporter en HTML',
 	'desktopMenu.exportMarkdown': 'Exporter en Markdown',
 	'desktopMenu.exportPdf': 'Exporter en PDF',
@@ -528,6 +555,10 @@ export const fr: Record<MessageKey, string> = {
 	'desktopMenu.new': 'Nouveau',
 	'desktopMenu.open': 'Ouvrir...',
 	'desktopMenu.quit': 'Quitter',
+	'desktopMenu.cut': 'Couper',
+	'desktopMenu.copy': 'Copier',
+	'desktopMenu.paste': 'Coller',
+	'desktopMenu.selectAll': 'Tout sélectionner',
 	'desktopMenu.save': 'Enregistrer',
 	'desktopMenu.saveAs': 'Enregistrer sous...',
 	'desktopMenu.saveToDisk': 'Enregistrer sur le disque',
@@ -563,6 +594,11 @@ export const fr: Record<MessageKey, string> = {
 	'editor.placeholder': 'Écrivez votre markdown ici - ou tapez /  pour les commandes',
 	'editor.ariaLabel': 'Éditeur du document Markdown',
 	'editor.slashListboxLabel': 'Commandes slash',
+	'editor.formattingToolbar': 'Barre de mise en forme',
+	'editor.tableSelectRow': 'Sélectionner la ligne',
+	'editor.tableSelectColumn': 'Sélectionner la colonne',
+	'editor.blockAdd': 'Ajouter un bloc',
+	'editor.blockDrag': 'Déplacer le bloc',
 	'editor.previewLabel': 'Aperçu',
 	'editor.previewLoading': 'Rendu Mermaid…',
 	'editor.wikiLinkHint': '{key}+clic pour ouvrir ce lien',
@@ -577,8 +613,8 @@ export const fr: Record<MessageKey, string> = {
 	'export.creatingZip': 'Création du ZIP…',
 	'export.htmlExported': 'HTML exporté.',
 	'export.htmlFailed': "L'export HTML a échoué.",
+	'export.mdExported': 'Exporté : {name}.',
 	'export.mdFailed': "L'export Markdown a échoué.",
-	'export.pdfExported': 'PDF exporté.',
 	'export.pdfFailed': "L'export PDF a échoué.",
 	'export.preparingHtml': 'Préparation du HTML…',
 	'export.preparingPdf': 'Préparation du PDF…',
@@ -630,9 +666,6 @@ export const fr: Record<MessageKey, string> = {
 	'modals.labelProperties': 'Propriétés du document',
 	'modals.labelComments': 'Commentaires éditoriaux',
 	'modals.labelCollection': 'Vues tableau et tableau blanc',
-	'modals.labelExportProfiles': 'Profils d’export',
-	'modals.labelLinkedBlocks': 'Blocs de contenu liés',
-	'modals.labelSemantic': 'Index de recherche local',
 	'palette.semantic': 'Ouvrir l’index de recherche local',
 	'palette.semanticHint':
 		'Recherche sémantique légère facultative, hors ligne, pour les documents du projet',
@@ -878,7 +911,6 @@ export const fr: Record<MessageKey, string> = {
 	'ai.patchCheckpointFailed': 'Le point de restauration a échoué. Aucun fichier n’a été modifié.',
 	'ai.patchRevertConflict': 'Un fichier a changé après l’application. L’annulation est refusée.',
 	'modals.labelPalette': 'Palette de commandes',
-	'modals.labelPresentation': 'Mode présentation',
 	'modals.labelSearch': 'Recherche',
 	'modals.labelSettings': 'Réglages',
 	'modals.labelToc': 'Table des matières',
@@ -895,7 +927,6 @@ export const fr: Record<MessageKey, string> = {
 	'page.modeWysiwyg': 'Mode WYSIWYG',
 	'page.openFromDiskError': "Impossible d'ouvrir le fichier depuis le disque.",
 	'page.saveToDiskError': "Impossible d'enregistrer sur le disque.",
-	'page.switchToSourceForSearch': 'Passage en mode source pour la recherche dans le fichier',
 	'page.typewriterModeOff': 'Mode typewriter désactivé',
 	'page.typewriterModeOn': 'Mode typewriter activé',
 
@@ -915,7 +946,6 @@ export const fr: Record<MessageKey, string> = {
 	'palette.enableTypewriter': 'Activer le mode typewriter',
 	'palette.exportAll': 'Exporter tous les fichiers (ZIP)',
 	'palette.exportHtml': 'Exporter en HTML',
-	'palette.exportMarkdown': 'Exporter en markdown',
 	'palette.exportPdf': 'Exporter en PDF',
 	'palette.focusModeHint': 'Masque toolbar, sidebar et status bar',
 	'palette.hideToc': 'Masquer la table des matières',
@@ -945,11 +975,8 @@ export const fr: Record<MessageKey, string> = {
 	'palette.newFile': 'Nouveau fichier',
 	'palette.newFromTemplate': 'Nouveau : {name}',
 	'palette.noCommand': 'Aucune commande.',
-	'palette.openFileHint': 'Ouvrir le fichier',
 	'palette.openWikiLink': 'Ouvrir le lien sous le curseur',
 	'palette.openWikiLinkHint': 'Mode édition : suivre le lien wiki au curseur',
-	'palette.presentationMode': 'Mode présentation',
-	'palette.presentationModeHint': 'Diapositives plein écran (séparées par ---)',
 	'palette.saveAsTemplate': 'Enregistrer le fichier comme modèle…',
 	'palette.saveAsTemplateHint': 'Réutilisable via « Nouveau : … »',
 	'palette.saveWorkspace': 'Sauvegarder l’espace de travail courant',
@@ -986,12 +1013,6 @@ export const fr: Record<MessageKey, string> = {
 
 	// presentation
 	'presentation.dialogAria': 'Mode présentation',
-	'presentation.emptyAfter': ').',
-	'presentation.emptyBefore':
-		'Rien à présenter. Ajoutez du contenu (séparez les diapos par une ligne',
-	'presentation.nextAria': 'Diapositive suivante',
-	'presentation.prevAria': 'Diapositive précédente',
-	'presentation.quitAria': 'Quitter la présentation (Échap)',
 
 	// print
 	'print.iframeTitle': 'Aperçu d’impression',
@@ -1023,9 +1044,6 @@ export const fr: Record<MessageKey, string> = {
 	'search.caseSensitive': 'Sensible à la casse',
 	'search.caseSensitiveLabel': 'Recherche sensible à la casse',
 	'search.close': 'Fermer',
-	'search.confirmInFiles': 'Dans {n} fichier(s).',
-	'search.confirmTitle': 'Remplacer {n} occurrence(s) ?',
-	'search.confirmUndoable': "Annulable via l'historique des versions de chaque fichier.",
 	'search.dialogLabel': 'Recherche dans tous les fichiers',
 	'search.inputLabel': 'Rechercher dans tous les fichiers',
 	'search.invalidRegex': 'Regex invalide : {error}',
@@ -1054,12 +1072,8 @@ export const fr: Record<MessageKey, string> = {
 	'settings.exportingBackup': 'Préparation de la sauvegarde…',
 	'settings.backupExported': 'Sauvegarde exportée.',
 	'settings.backupReadFailed': 'Impossible de lire le fichier de sauvegarde.',
-	'settings.backupRestored':
-		'Sauvegarde restaurée : {drafts} fichier(s), {workspaces} espace(s) de travail.',
 	'settings.close': 'Fermer',
 	'settings.data': 'Données',
-	'settings.dataDescription':
-		'Les sauvegardes incluent les brouillons, espaces, modèles et extraits. La corbeille, l’historique des versions et les permissions disque ne sont pas portables et sont exclus.',
 	'settings.storageHealth': 'État du stockage',
 	'settings.storagePersistent': 'Stockage navigateur persistant',
 	'settings.storageBestEffort': 'Stockage du navigateur sans garantie de conservation',
@@ -1085,6 +1099,7 @@ export const fr: Record<MessageKey, string> = {
 	'settings.exportEncrypted': 'Exporter (chiffré)…',
 	'settings.focusMode': 'Mode focus',
 	'settings.importBackup': 'Importer une sauvegarde…',
+	'settings.installApp': 'Installer l’application',
 	'settings.language': 'Langue',
 	'settings.merge': 'Fusionner',
 	'settings.passphrase': 'Phrase secrète',
@@ -1120,7 +1135,6 @@ export const fr: Record<MessageKey, string> = {
 	'sidebar.showMore': 'Afficher {n} de plus',
 	'sidebar.backlinksCount': 'Rétroliens ({n})',
 	'sidebar.brokenDiskLink': 'Lien disque rompu',
-	'sidebar.brokenDiskLinkHint': 'Lien disque rompu - relier le fichier ou dissocier',
 	'sidebar.close': 'Fermer',
 	'sidebar.closeFile': 'Fermer {label}',
 	'sidebar.closePanel': 'Fermer le panneau',
@@ -1193,7 +1207,6 @@ export const fr: Record<MessageKey, string> = {
 	'storage.hintTemporary': 'Aucun lien disque. Utilisez Enregistrer sous pour garder une copie.',
 	'storage.hintDisk': 'Enregistrer sur le disque écrit le fichier lié.',
 	'storage.hintBroken': 'Reliez le fichier ou utilisez Enregistrer sous.',
-	'storage.hintPending': 'Les modifications sont enregistrées localement et attendent le disque.',
 	'storage.hintError': 'Le navigateur n’a pas pu enregistrer le brouillon.',
 	'storage.hintConflict': 'Le fichier disque a changé hors de l’application.',
 	'scroll.navigation': 'Actions de défilement du document',
@@ -1254,7 +1267,6 @@ export const fr: Record<MessageKey, string> = {
 	'templates.userDescription': 'Modèle personnel',
 
 	// toast
-	'toast.closed': 'Fermé',
 	'toast.overflowClosed': 'et {n} autre(s) fermé(s)',
 	'toast.undo': 'Annuler',
 	'toast.undoClose': 'Annuler la fermeture',
@@ -1273,24 +1285,17 @@ export const fr: Record<MessageKey, string> = {
 	'toolbar.focus': 'Focus',
 	'toolbar.editMode': "Mode d'édition",
 	'toolbar.export': 'Exporter',
-	'toolbar.exportPdf': 'Exporter en PDF',
 	'toolbar.fileNameLabel': 'Nom du fichier (Entrée pour valider, Échap pour annuler)',
-	'toolbar.linked': 'lié',
-	'toolbar.linkedToDisk': 'Lié à un fichier sur le disque',
 	'toolbar.menu': 'Menu',
 	'toolbar.noFileOpen': 'Aucun fichier ouvert',
-	'toolbar.notExported': 'Non exporté',
 	'toolbar.panel': 'Panneau',
 	'toolbar.reading': 'Lecture',
 	'toolbar.readingMode': 'Mode lecture',
 	'toolbar.save': 'Enregistrer',
-	'toolbar.saveAs': 'Enregistrer sous',
-	'toolbar.saveToDisk': 'Enregistrer sur le disque',
 	'toolbar.sourceMarkdown': 'Source markdown',
 	'toolbar.sourceMode': 'Mode source',
 	'toolbar.togglePanel': 'Afficher/masquer le panneau',
 	'toolbar.toolbarLabel': "Barre d'outils",
-	'toolbar.unexportedChanges': 'Modifications non exportées',
 	'toolbar.untitled': 'Sans titre',
 	'toolbar.wysiwygEdit': 'Édition WYSIWYG',
 	'toolbar.wysiwygMode': 'Mode WYSIWYG',
@@ -1323,7 +1328,6 @@ export const fr: Record<MessageKey, string> = {
 	// welcome
 	'welcome.titleText': 'Notes et présentations Markdown, sur votre appareil',
 	'welcome.importMd': 'Importer .md',
-	'welcome.initializeLabel': 'Initialiser l’espace',
 	'welcome.legendCloseTab': "Fermer l'onglet",
 	'welcome.legendExport': 'Exporter',
 	'welcome.legendModes': 'Éditer / Lire / Source',
@@ -1332,7 +1336,6 @@ export const fr: Record<MessageKey, string> = {
 	'welcome.openDemo': 'Ouvrir un document de démo',
 	'welcome.privacy': 'Aucun serveur. Aucune télémétrie. Vos fichiers restent chez vous.',
 	'welcome.tagline': 'Écrivez des notes et créez des présentations.',
-	'welcome.taglineLine2': 'WYSIWYG, lecture, source - tout dans votre navigateur.',
 	'welcome.systemLabel': 'Espace Markdown local',
 
 	// workspaces

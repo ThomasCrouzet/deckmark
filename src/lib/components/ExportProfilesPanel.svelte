@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import { X } from '@lucide/svelte';
-	import { focusTrap } from '#lib/a11y/focusTrap.js';
+	import { focusTrap, visualViewportPanel } from '#lib/a11y/focusTrap.js';
+	import { isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import { i18n, t } from '#lib/i18n/index.js';
 	import {
 		activeProfile,
@@ -232,7 +233,7 @@
 </script>
 
 {#if open}
-	<div class="profile-backdrop">
+	<div class="profile-backdrop" use:visualViewportPanel={'.profile-panel'}>
 		<div
 			class="profile-panel"
 			role="dialog"
@@ -241,7 +242,7 @@
 			tabindex="-1"
 			use:focusTrap
 			onkeydown={(event) => {
-				if (event.key === 'Escape') onClose();
+				if (isClosingEscape(event)) onClose();
 			}}
 			data-testid="export-profiles"
 		>
@@ -423,7 +424,7 @@
 	.profile-backdrop {
 		position: fixed;
 		inset: 0;
-		z-index: 70;
+		z-index: var(--z-dialog-top);
 		display: grid;
 		place-items: center;
 		padding: 16px;
@@ -495,11 +496,11 @@
 	}
 	.profile-list em {
 		font-style: normal;
-		font-size: 10px;
+		font-size: 12px;
 		color: var(--color-fg-muted);
 	}
 	.profile-list strong {
-		font-size: 10px;
+		font-size: 12px;
 		color: var(--color-accent);
 	}
 	.profile-form {
@@ -513,7 +514,7 @@
 		min-width: 0;
 		flex-direction: column;
 		gap: 2px;
-		font-size: 11px;
+		font-size: 12px;
 		color: var(--color-fg-muted);
 	}
 	.profile-form label.check {
@@ -545,7 +546,7 @@
 		border-radius: var(--radius-xs);
 		background: var(--color-bg-2);
 		color: var(--color-fg);
-		font-size: 11px;
+		font-size: 12px;
 	}
 	.profile-actions .primary {
 		border-color: var(--color-accent);
@@ -554,7 +555,7 @@
 	.profile-note {
 		grid-column: 1 / -1;
 		margin: 0;
-		font-size: 11px;
+		font-size: 12px;
 		color: var(--color-fg-muted);
 	}
 	.error {

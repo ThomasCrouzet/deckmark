@@ -195,7 +195,12 @@ export async function importSource(page: Page, source: string, name = 'fidelity'
 		mimeType: 'text/markdown',
 		buffer: Buffer.from(source)
 	});
-	await page.getByRole('button', { name: 'Fermer le bilan d’import', exact: true }).click();
+	const closeReport = page.getByRole('button', { name: 'Fermer le bilan d’import', exact: true });
+	await expect(closeReport).toBeVisible();
+	// The report dismisses itself after six seconds. Activate the visible button
+	// directly so a busy CI worker cannot lose Playwright's stability check to
+	// that timer.
+	await closeReport.evaluate((button) => (button as HTMLButtonElement).click());
 }
 
 export async function editCodeLine(

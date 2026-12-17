@@ -363,14 +363,14 @@
 		top: -16px;
 		padding-block: 8px;
 		background: var(--color-bg-1);
-		z-index: 1;
+		z-index: var(--z-raised);
 	}
-	@container (max-width: 800px) {
+	@container (max-width: 1000px) {
 		.slide-inspector {
 			position: absolute;
 			bottom: 44px;
 			right: 0;
-			z-index: 15;
+			z-index: var(--z-sticky);
 			width: 100%;
 			max-height: 65%;
 			border-left: 0;

@@ -447,7 +447,7 @@ test('hybrid pointer keeps the sidebar out of a permanent drawer across breakpoi
 	await seedLibrary(page, 3, 2);
 
 	const sidebar = page.locator('#files-panel');
-	const overlay = page.locator('button.z-30');
+	const overlay = page.locator('button.fixed.inset-0');
 	const toggle = page.locator('#app-toolbar button[aria-controls="files-panel"]:visible');
 	await expect(page.locator('html')).toHaveAttribute('data-touch-capable', 'true');
 	await expect(sidebar).toBeVisible();

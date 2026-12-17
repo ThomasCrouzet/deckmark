@@ -47,14 +47,12 @@ export const snippetsEn = {
 	'snippets.update': 'Update snippet',
 	'snippets.cancel': 'Cancel',
 	'snippets.duplicate': 'A snippet with the same code and language already exists: {title}.',
-	'snippets.duplicateFound': 'Duplicate snippet. Change the code or edit the existing snippet.',
 	'snippets.saved': 'Snippet saved.',
 	'snippets.updated': 'Snippet updated.',
 	'snippets.deleted': 'Snippet deleted.',
 	'snippets.export': 'Export snippets...',
 	'snippets.import': 'Import snippets...',
 	'snippets.exported': 'Snippets exported.',
-	'snippets.imported': 'Imported {n} snippet(s).',
 	'snippets.importReport':
 		'Imported {added} new, preserved {preserved} conflicting, and left {unchanged} unchanged snippet(s).',
 	'snippets.importFailed': 'Could not import the snippets.',
@@ -69,11 +67,9 @@ export const snippetsEn = {
 	'snippets.loadError': 'Could not load snippets.',
 	'snippets.selectionMissing': 'No text is selected. The active file is used.',
 	'snippets.fileMissing': 'Open a text or code file first.',
-	'snippets.preview': 'Preview',
 	'snippets.tagsNone': 'No tags',
 	'snippets.untitled': 'Untitled snippet',
 	'snippets.listLabel': 'Snippet search results',
-	'snippets.detailLabel': 'Selected snippet',
 	'snippets.close': 'Close snippets',
 	'snippets.exportHint':
 		'The JSON export keeps exact code, language, tags, folder, project scope, and placeholders.',
@@ -82,9 +78,5 @@ export const snippetsEn = {
 	'snippets.fileTitle': '{name} snippet',
 	'snippets.selectionFallback': 'Selected text',
 	'snippets.fileFallback': 'Snippet',
-	'snippets.duplicateBlocked': 'Snippet not saved because it duplicates an existing entry.',
-	'snippets.showAll': 'Show all snippets',
-	'snippets.filters': 'Snippet filters',
-	'snippets.actions': 'Snippet actions',
-	'snippets.editorLabel': 'Snippet code editor'
+	'snippets.filters': 'Snippet filters'
 } as const;

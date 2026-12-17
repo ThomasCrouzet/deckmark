@@ -5,6 +5,7 @@
 	import { t, i18n } from '#lib/i18n/index.js';
 	import { normalizeCommandSearch } from '#lib/ui/commands.js';
 	import { focusTrap, visualViewportPanel } from '#lib/a11y/focusTrap.js';
+	import { isComposingKey, isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import { promptStore } from '#lib/prompt.svelte.js';
 	import { X, Search, Trash2, FileText, Presentation, Code2, Image } from '@lucide/svelte';
 	import Toasts from './Toasts.svelte';
@@ -93,15 +94,15 @@
 
 <svelte:window
 	onkeydown={(event) => {
-		if (event.isComposing || event.keyCode === 229 || event.defaultPrevented) return;
-		if (event.key !== 'Escape' || filesStore.trashBusy) return;
+		if (isComposingKey(event) || event.defaultPrevented) return;
+		if (!isClosingEscape(event) || filesStore.trashBusy) return;
 		if (root?.contains(event.target as Node)) return;
 		if (event.target instanceof Element && event.target.closest('[role="dialog"]')) return;
 		onClose();
 	}}
 />
 <div
-	class="fixed inset-0 z-50 flex items-start justify-center bg-black/60 p-4 pt-[max(env(safe-area-inset-top),8vh)]"
+	class="fixed inset-0 z-[var(--z-dialog)] flex items-start justify-center bg-black/60 p-4 pt-[max(env(safe-area-inset-top),8vh)]"
 	role="dialog"
 	aria-modal="true"
 	aria-label={t('library.title')}
@@ -115,8 +116,8 @@
 		if (event.target === event.currentTarget && !filesStore.trashBusy) onClose();
 	}}
 	onkeydown={(event) => {
-		if (event.isComposing || event.keyCode === 229 || event.defaultPrevented) return;
-		if (event.key === 'Escape' && !filesStore.trashBusy) onClose();
+		if (isComposingKey(event) || event.defaultPrevented) return;
+		if (isClosingEscape(event) && !filesStore.trashBusy) onClose();
 	}}
 >
 	<section
@@ -147,7 +148,7 @@
 				aria-label={t('library.filter')}
 				placeholder={t('library.filter')}
 				onkeydown={(event) => {
-					if (event.isComposing || event.keyCode === 229 || event.defaultPrevented) return;
+					if (isComposingKey(event) || event.defaultPrevented) return;
 					if (event.key === 'Enter' && matches[0]) {
 						event.preventDefault();
 						open(matches[0].id);
@@ -242,7 +243,7 @@
 					data-document-id={file.id}
 				>
 					<label
-						class="relative z-10 flex min-h-11 min-w-11 cursor-pointer items-center justify-center"
+						class="relative z-[var(--z-control)] flex min-h-11 min-w-11 cursor-pointer items-center justify-center"
 					>
 						<input
 							type="checkbox"
@@ -261,7 +262,7 @@
 						 visible and not interactive, so the accessible name holds only
 						 the document label and the whole card stays one click target. -->
 					<button
-						class="absolute inset-0 z-0 cursor-pointer focus-visible:z-20 disabled:cursor-default"
+						class="absolute inset-0 z-[var(--z-base)] cursor-pointer focus-visible:z-[var(--z-menu)] disabled:cursor-default"
 						onclick={() => open(file.id)}
 						disabled={filesStore.trashBusy}
 						aria-label={t('library.openDocument', { name: file.relativePath ?? file.name })}
@@ -293,7 +294,7 @@
 						</span>
 					</div>
 					<button
-						class="relative z-10 rounded p-3 text-fg-muted hover:text-danger"
+						class="relative z-[var(--z-control)] rounded p-3 text-fg-muted hover:text-danger"
 						onclick={() => void remove(file.id)}
 						disabled={filesStore.trashBusy}
 						aria-label={`${t('palette.deleteFile')}: ${file.name}`}

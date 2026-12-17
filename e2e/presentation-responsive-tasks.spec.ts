@@ -124,13 +124,21 @@ test('gesture guides clear at pointer cancel, undo and slide switch', async ({
 	}
 	await target.press('Enter');
 	await expect(target).toHaveAttribute('aria-pressed', 'true');
-	const beforeKey = (await target.boundingBox())!;
+	// Selecting the object can resize the canvas, so read the object and canvas in
+	// one frame and compare positions in deck units, not in screen pixels.
+	const canvas = editor.getByTestId('slide-canvas');
+	const deckX = async () =>
+		target.evaluate(
+			(node, canvasNode) => {
+				const objectBox = node.getBoundingClientRect();
+				const canvasBox = canvasNode!.getBoundingClientRect();
+				return ((objectBox.x - canvasBox.x) * 1280) / canvasBox.width;
+			},
+			await canvas.elementHandle()
+		);
+	const beforeKey = await deckX();
 	await page.keyboard.press('ArrowRight');
-	const afterKey = (await target.boundingBox())!;
-	expect(afterKey.x - beforeKey.x).toBeCloseTo(
-		(await editor.getByTestId('slide-canvas').boundingBox())!.width / 1280,
-		1
-	);
+	await expect.poll(async () => Math.round((await deckX()) - beforeKey)).toBe(1);
 	await info.attach('gesture-lifecycle.json', {
 		body: JSON.stringify(
 			{
@@ -140,7 +148,7 @@ test('gesture guides clear at pointer cancel, undo and slide switch', async ({
 					? 'Trusted Chromium CDP touch'
 					: 'Trusted mouse with synthetic pointercancel',
 				samples,
-				keyboardDelta: afterKey.x - beforeKey.x,
+				keyboardDeltaDeckUnits: (await deckX()) - beforeKey,
 				limits: 'Emulated input, not a physical device.'
 			},
 			null,

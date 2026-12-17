@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { onDestroy, onMount, tick } from 'svelte';
 	import { Braces, Code, FileText, Presentation, Search } from '@lucide/svelte';
-	import { focusTrap } from '#lib/a11y/focusTrap.js';
+	import { focusTrap, visualViewportPanel } from '#lib/a11y/focusTrap.js';
+	import { isComposingKey, isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import { t } from '#lib/i18n/index.js';
 	import type { DocumentKind } from '#lib/document-kind.js';
 	import { stripMdExtension } from '#lib/file-names.js';
@@ -167,7 +168,7 @@
 	}
 </script>
 
-<div class="backdrop bg-black/60 backdrop-blur-sm">
+<div class="backdrop bg-black/60 backdrop-blur-sm" use:visualViewportPanel={'.dialog'}>
 	<div
 		class="dialog mdsh-dialog-panel"
 		role="dialog"
@@ -176,8 +177,8 @@
 		tabindex="-1"
 		use:focusTrap
 		onkeydown={(event) => {
-			if (event.isComposing || event.keyCode === 229 || event.defaultPrevented) return;
-			if (event.key === 'Escape') {
+			if (isComposingKey(event) || event.defaultPrevented) return;
+			if (isClosingEscape(event)) {
 				event.preventDefault();
 				event.stopPropagation();
 				if (busy) return;
@@ -359,7 +360,7 @@
 	.backdrop {
 		position: fixed;
 		inset: 0;
-		z-index: 60;
+		z-index: var(--z-dialog-raised);
 		display: grid;
 		place-items: center;
 		padding: 16px;

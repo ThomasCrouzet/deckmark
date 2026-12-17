@@ -129,22 +129,22 @@ test('reconciles the properties inspector with the editor width on live resize',
 	const toggle = editor.getByTestId('slide-properties');
 	const evidence = [await state(editor, page)];
 
-	// The usable editor width is below the 800 px side-panel breakpoint, so the
+	// The usable editor width is below the 1000 px side-panel breakpoint, so the
 	// inspector starts closed even though the outer window is wider than 768 px.
-	await expect.poll(() => editorWidth(editor)).toBeLessThan(800);
+	await expect.poll(() => editorWidth(editor)).toBeLessThan(1000);
 	await expect(inspector).toHaveCount(0);
 	await expect(toggle).toHaveAttribute('aria-pressed', 'false');
 
 	// Widen the same open deck. No reload is involved.
 	await page.setViewportSize({ width: 1500, height: 800 });
-	await expect.poll(() => editorWidth(editor)).toBeGreaterThan(800);
+	await expect.poll(() => editorWidth(editor)).toBeGreaterThan(1000);
 	await expect(inspector).toBeVisible();
 	await expect(toggle).toHaveAttribute('aria-pressed', 'true');
 	evidence.push(await state(editor, page));
 
 	// Narrow again: the automatic choice closes the side panel.
 	await page.setViewportSize({ width: 900, height: 800 });
-	await expect.poll(() => editorWidth(editor)).toBeLessThan(800);
+	await expect.poll(() => editorWidth(editor)).toBeLessThan(1000);
 	await expect(inspector).toHaveCount(0);
 	await expect(toggle).toHaveAttribute('aria-pressed', 'false');
 	evidence.push(await state(editor, page));
@@ -163,7 +163,7 @@ test('reconciles the properties inspector with the editor width on live resize',
 	// An explicit open on a narrow editor survives later resizes and stays
 	// dismissable while it covers the canvas.
 	await page.setViewportSize({ width: 900, height: 800 });
-	await expect.poll(() => editorWidth(editor)).toBeLessThan(800);
+	await expect.poll(() => editorWidth(editor)).toBeLessThan(1000);
 	await toggle.click();
 	await expect(inspector).toBeVisible();
 	const close = inspector.getByRole('button', { name: 'Close', exact: true });
@@ -192,7 +192,7 @@ test('reconciles the properties inspector with the editor width on live resize',
 			{
 				command:
 					'npx playwright test e2e/presentation-inspector-width.spec.ts --project=chromium --workers=1 --retries=0',
-				breakpoint: 800,
+				breakpoint: 1000,
 				sidebar: 'open',
 				cases: evidence
 			},
@@ -215,7 +215,7 @@ test('returns focus to Properties when an automatic resize closes the inspector'
 	const editor = await createPresentation(page);
 	const inspector = editor.getByTestId('slide-inspector');
 	const toggle = editor.getByTestId('slide-properties');
-	await expect.poll(() => editorWidth(editor)).toBeGreaterThan(800);
+	await expect.poll(() => editorWidth(editor)).toBeGreaterThan(1000);
 	await expect(inspector).toBeVisible();
 	await editor.getByTestId('slide-add-text').click();
 	const object = editor.getByTestId('slide-object').first();
@@ -228,7 +228,7 @@ test('returns focus to Properties when an automatic resize closes the inspector'
 	const before = await snapshot(editor, page, 'wide-inspector-focused');
 
 	await page.setViewportSize({ width: 900, height: 800 });
-	await expect.poll(() => editorWidth(editor)).toBeLessThan(800);
+	await expect.poll(() => editorWidth(editor)).toBeLessThan(1000);
 	await expect(inspector).toHaveCount(0);
 	await expect(toggle).toHaveAttribute('aria-pressed', 'false');
 	await expect(toggle).toBeFocused();
@@ -256,7 +256,7 @@ test('returns focus to Properties when an automatic resize closes the inspector'
 test('chooses the inspector default from the usable editor width with the sidebar open or closed', async ({
 	page
 }, info) => {
-	await page.setViewportSize({ width: 960, height: 800 });
+	await page.setViewportSize({ width: 1200, height: 800 });
 	await resetEnglishApp(page, 'closed');
 	const sidebar = page.locator('#files-panel');
 	await expect(sidebar).toBeHidden();
@@ -267,19 +267,19 @@ test('chooses the inspector default from the usable editor width with the sideba
 	const evidence = [await snapshot(editor, page, 'sidebar-closed')];
 
 	// The window is wider than the 768 px window rule. The closed sidebar leaves
-	// a usable editor width above 800 px, so the side inspector starts open.
-	await expect.poll(() => editorWidth(editor)).toBeGreaterThan(800);
+	// a usable editor width above 1000 px, so the side inspector starts open.
+	await expect.poll(() => editorWidth(editor)).toBeGreaterThan(1000);
 	await expect(inspector).toBeVisible();
 	await expect(toggle).toHaveAttribute('aria-pressed', 'true');
 	await expect(sidebarToggle).toHaveAttribute('aria-expanded', 'false');
 	await capture(page, info, 'inspector-sidebar-closed');
 
-	// Opening the sidebar narrows the editor below 800 px. The same window now
+	// Opening the sidebar narrows the editor below 1000 px. The same window now
 	// chooses the closed inspector even though its outer width did not change.
 	await sidebarToggle.click();
 	await expect(sidebar).toBeVisible();
 	await expect(sidebarToggle).toHaveAttribute('aria-expanded', 'true');
-	await expect.poll(() => editorWidth(editor)).toBeLessThan(800);
+	await expect.poll(() => editorWidth(editor)).toBeLessThan(1000);
 	await expect(inspector).toHaveCount(0);
 	await expect(toggle).toHaveAttribute('aria-pressed', 'false');
 	await expect(editor.getByTestId('slide-add-text')).toBeVisible();
@@ -290,7 +290,7 @@ test('chooses the inspector default from the usable editor width with the sideba
 	await sidebarToggle.click();
 	await expect(sidebar).toBeHidden();
 	await expect(sidebarToggle).toHaveAttribute('aria-expanded', 'false');
-	await expect.poll(() => editorWidth(editor)).toBeGreaterThan(800);
+	await expect.poll(() => editorWidth(editor)).toBeGreaterThan(1000);
 	await expect(inspector).toBeVisible();
 	await expect(toggle).toHaveAttribute('aria-pressed', 'true');
 	evidence.push(await snapshot(editor, page, 'sidebar-closed-again'));
@@ -308,7 +308,7 @@ test('chooses the inspector default from the usable editor width with the sideba
 			environment: info.config.metadata.environment,
 			browser: `${info.project.name} ${page.context().browser()?.version() ?? ''}`.trim(),
 			simulation: 'desktop Chromium viewport, not an iPad or a native window',
-			breakpoint: 800,
+			breakpoint: 1000,
 			cases: evidence
 		},
 		page
@@ -337,9 +337,9 @@ test('keeps the toolbar and the selected object usable while the inspector chang
 	];
 	const evidence = [];
 
-	// The sidebar holds the editor below 800 px, so a deck starts with an
+	// The sidebar holds the editor below 1000 px, so a deck starts with an
 	// overlay-capable width and the automatic inspector closed.
-	await expect.poll(() => editorWidth(editor)).toBeLessThan(800);
+	await expect.poll(() => editorWidth(editor)).toBeLessThan(1000);
 	await expect(inspector).toHaveCount(0);
 
 	await editor.getByTestId('slide-add-text').click();
@@ -378,7 +378,7 @@ test('keeps the toolbar and the selected object usable while the inspector chang
 	await close.focus();
 	await expect(close).toBeFocused();
 	await page.setViewportSize({ width: 1500, height: 800 });
-	await expect.poll(() => editorWidth(editor)).toBeGreaterThan(800);
+	await expect.poll(() => editorWidth(editor)).toBeGreaterThan(1000);
 	await expect(inspector).toBeVisible();
 	await expect(close).toBeFocused();
 	await expect(object).toHaveAttribute('aria-pressed', 'true');
@@ -390,7 +390,7 @@ test('keeps the toolbar and the selected object usable while the inspector chang
 	// A 720 px viewport stands in for a narrow window. The sidebar collapses to
 	// a closed drawer. The explicit open preference must survive that change.
 	await page.setViewportSize({ width: 720, height: 800 });
-	await expect.poll(() => editorWidth(editor)).toBeLessThan(800);
+	await expect.poll(() => editorWidth(editor)).toBeLessThan(1000);
 	const drawer = page.locator('#files-panel');
 	const drawerToggle = page.locator('#app-toolbar button[aria-controls="files-panel"]:visible');
 	await expect(drawer).toHaveAttribute('aria-hidden', 'true');
@@ -438,7 +438,7 @@ test('keeps the toolbar and the selected object usable while the inspector chang
 			environment: info.config.metadata.environment,
 			browser: `${info.project.name} ${page.context().browser()?.version() ?? ''}`.trim(),
 			simulation: 'desktop Chromium viewport, not an iPad, a native window or platform zoom',
-			breakpoint: 800,
+			breakpoint: 1000,
 			cases: evidence
 		},
 		page

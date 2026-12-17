@@ -5,6 +5,7 @@
 //! Git runs without a shell, with explicit arguments, a bounded run time,
 //! and a bounded output size.
 
+use crate::native_error::NativeError;
 use crate::projects::ProjectStore;
 use serde::Serialize;
 use std::collections::BTreeSet;
@@ -923,11 +924,12 @@ fn commit_for_root(
 pub async fn git_status(
     projects: tauri::State<'_, ProjectStore>,
     root_id: String,
-) -> Result<GitStatus, String> {
+) -> Result<GitStatus, NativeError> {
     let session = projects.authorize(&root_id)?;
     tauri::async_runtime::spawn_blocking(move || status_for_root(&session.path))
         .await
         .map_err(|error| error.to_string())?
+        .map_err(NativeError::from)
 }
 
 #[tauri::command]
@@ -936,13 +938,14 @@ pub async fn git_diff(
     root_id: String,
     path: Option<String>,
     staged: bool,
-) -> Result<String, String> {
+) -> Result<String, NativeError> {
     let session = projects.authorize(&root_id)?;
     tauri::async_runtime::spawn_blocking(move || {
         diff_for_root(&session.path, path.as_deref(), staged)
     })
     .await
     .map_err(|error| error.to_string())?
+    .map_err(NativeError::from)
 }
 
 #[tauri::command]
@@ -950,11 +953,12 @@ pub async fn git_log(
     projects: tauri::State<'_, ProjectStore>,
     root_id: String,
     limit: usize,
-) -> Result<Vec<GitCommit>, String> {
+) -> Result<Vec<GitCommit>, NativeError> {
     let session = projects.authorize(&root_id)?;
     tauri::async_runtime::spawn_blocking(move || log_for_root(&session.path, limit))
         .await
         .map_err(|error| error.to_string())?
+        .map_err(NativeError::from)
 }
 
 #[tauri::command]
@@ -962,11 +966,12 @@ pub async fn git_stage(
     projects: tauri::State<'_, ProjectStore>,
     root_id: String,
     paths: Vec<String>,
-) -> Result<(), String> {
+) -> Result<(), NativeError> {
     let session = projects.authorize(&root_id)?;
     tauri::async_runtime::spawn_blocking(move || stage_for_root(&session.path, &paths))
         .await
         .map_err(|error| error.to_string())?
+        .map_err(NativeError::from)
 }
 
 #[tauri::command]
@@ -974,11 +979,12 @@ pub async fn git_unstage(
     projects: tauri::State<'_, ProjectStore>,
     root_id: String,
     paths: Vec<String>,
-) -> Result<(), String> {
+) -> Result<(), NativeError> {
     let session = projects.authorize(&root_id)?;
     tauri::async_runtime::spawn_blocking(move || unstage_for_root(&session.path, &paths))
         .await
         .map_err(|error| error.to_string())?
+        .map_err(NativeError::from)
 }
 
 #[tauri::command]
@@ -989,7 +995,7 @@ pub async fn git_commit(
     expected_tree: String,
     expected_head: Option<String>,
     expected_branch: Option<String>,
-) -> Result<GitCommitResult, String> {
+) -> Result<GitCommitResult, NativeError> {
     let session = projects.authorize(&root_id)?;
     tauri::async_runtime::spawn_blocking(move || {
         commit_for_root(
@@ -1002,6 +1008,7 @@ pub async fn git_commit(
     })
     .await
     .map_err(|error| error.to_string())?
+    .map_err(NativeError::from)
 }
 
 #[cfg(test)]

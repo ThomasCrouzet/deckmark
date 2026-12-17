@@ -3,7 +3,7 @@
 	import { page } from '$app/state';
 	import { readPreference, writePreference } from '#lib/preferences.js';
 	import { browser } from '$app/env';
-	import { t, i18n } from '#lib/i18n/index.js';
+	import { t } from '#lib/i18n/index.js';
 	import { IS_DESKTOP_EDITION } from '#lib/edition.js';
 	import { captureSettings } from '#lib/capture-settings.svelte.js';
 	import { loadQuickCapture } from '#lib/capture-surface.js';
@@ -37,6 +37,7 @@
 	import { themeStore } from '#lib/ui/theme.svelte.js';
 	import { requestEditorFocus, requestModeEditorFocus } from '#lib/ui/editor-focus.js';
 	import { registerPwaUpdates } from '#lib/ui/pwa-update.js';
+	import { pwaInstall } from '#lib/pwa-install.svelte.js';
 	import { buildDropHandlers } from '#lib/ui/image-drop.svelte.js';
 	import { schedulePrefetch } from '#lib/ui/prefetch.svelte.js';
 	import { createFileIntents } from '#lib/ui/file-intents.svelte.js';
@@ -182,9 +183,16 @@
 	let sidebarOpen = $state(false);
 	let viewportWidth = $state(1024);
 	let previousMobile = false;
+	let restoreSidebarOnWide = false;
 	$effect(() => {
 		const mobile = viewportWidth < 768;
-		if (mobile && !previousMobile) sidebarOpen = false;
+		if (mobile && !previousMobile) {
+			restoreSidebarOnWide = sidebarOpen;
+			sidebarOpen = false;
+		} else if (!mobile && previousMobile) {
+			if (restoreSidebarOnWide) sidebarOpen = true;
+			restoreSidebarOnWide = false;
+		}
 		previousMobile = mobile;
 	});
 	let dragOver = $state(false);
@@ -316,9 +324,6 @@
 			// on light/system preferences.
 			themeStore.load();
 			aiStore.load();
-			// Locale applied on mount (after hydration: the prerendered render and
-			// the first client render are in English by default, no mismatch).
-			i18n.load();
 			const saved = readPreference('mdsh:sidebar');
 			sidebarOpen = window.innerWidth >= 768 && saved !== 'closed';
 			const savedMode = readPreference('mdsh:mode') as EditMode | null;
@@ -897,7 +902,7 @@
 			<module.default />
 		{/if}
 	{:catch _error}
-		<div role="alert" class="fixed inset-0 z-[80] bg-bg p-6 text-fg">
+		<div role="alert" class="fixed inset-0 z-[var(--z-alert)] bg-bg p-6 text-fg">
 			{t('capture.loadFailed')}
 		</div>
 	{/await}
@@ -907,7 +912,7 @@
 	 screen, suggesting data loss. -->
 	{#if filesStore.loadError}
 		<div
-			class="mdsh-safe-fixed-top fixed inset-x-0 z-[70] flex items-center justify-center border-b border-danger bg-bg-1 px-4 py-2 text-center text-sm text-danger"
+			class="mdsh-safe-fixed-top fixed inset-x-0 z-[var(--z-dialog-top)] flex items-center justify-center border-b border-danger bg-bg-1 px-4 py-2 text-center text-sm text-danger"
 			style:padding-left="max(1rem, var(--mdsh-safe-left, 0px))"
 			style:padding-right="max(1rem, var(--mdsh-safe-right, 0px))"
 			role="alert"
@@ -1013,6 +1018,23 @@
 			</main>
 
 			<div class="contents" inert={modals.presenting}>
+				{#if pwaInstall.iosHint}
+					<div
+						class="mdsh-install-hint flex flex-shrink-0 items-center gap-2 border-t border-border bg-bg-1 px-3 py-2 text-xs text-fg-muted"
+						role="status"
+						data-testid="ios-install-hint"
+					>
+						<span class="min-w-0 flex-1">{t('install.iosHint')}</span>
+						<button
+							type="button"
+							class="shrink-0 rounded px-2 underline"
+							data-testid="ios-install-dismiss"
+							onclick={() => pwaInstall.dismissHint()}
+						>
+							{t('install.dismiss')}
+						</button>
+					</div>
+				{/if}
 				<StatusBar {kind} onOpenSettings={modals.openSettings} />
 			</div>
 		</div>
@@ -1022,7 +1044,7 @@
 		<button
 			inert={modals.anyOpen || promptStore.open || projectsOpen || !!diskConflictStore.pending}
 			type="button"
-			class="mdsh-safe-fixed-top mdsh-safe-fixed-right fixed z-[75] min-h-10 rounded border border-accent bg-bg-1 px-3 text-xs font-medium text-accent shadow-lg"
+			class="mdsh-safe-fixed-top mdsh-safe-fixed-right fixed z-[var(--z-focus)] min-h-10 rounded border border-accent bg-bg-1 px-3 text-xs font-medium text-accent shadow-lg"
 			style:--mdsh-safe-gap-top="0.5rem"
 			style:--mdsh-safe-gap-right="0.5rem"
 			onclick={prefs.toggleFocusMode}
@@ -1039,7 +1061,7 @@
 		{#await import('#lib/components/DiskConflictPanel.svelte') then module}
 			<module.default />
 		{:catch _error}
-			<div role="alert" class="fixed inset-0 z-[80] bg-bg p-6 text-fg">
+			<div role="alert" class="fixed inset-0 z-[var(--z-alert)] bg-bg p-6 text-fg">
 				{t('projects.operationFailed')}<button onclick={() => diskConflictStore.choose('cancel')}>
 					{t('diskConflict.cancel')}
 				</button>
@@ -1060,7 +1082,7 @@
 				onOpenDocsSite={(projectId) => modals.openDocsSite(projectId)}
 			/>
 		{:catch _error}
-			<div role="alert" class="fixed inset-0 z-50 bg-bg p-6 text-fg">
+			<div role="alert" class="fixed inset-0 z-[var(--z-dialog)] bg-bg p-6 text-fg">
 				{t('projects.operationFailed')}
 				<button onclick={() => (projectsOpen = false)}>{t('projects.close')}</button>
 			</div>

@@ -15,6 +15,7 @@
 	import type { SearchRequest, SearchResponse } from '#lib/workers/search.worker.js';
 	import { corpusFingerprint, SEARCH_MAX_HITS } from '#lib/search-core.js';
 	import { focusTrap, visualViewportPanel } from '#lib/a11y/focusTrap.js';
+	import { isComposingKey, isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import {
 		Search,
 		X,
@@ -502,8 +503,8 @@
 	}
 
 	function handleKey(e: KeyboardEvent) {
-		if (e.isComposing || e.keyCode === 229 || e.defaultPrevented || promptStore.open) return;
-		if (e.key === 'Escape') {
+		if (isComposingKey(e) || e.defaultPrevented || promptStore.open) return;
+		if (isClosingEscape(e)) {
 			e.preventDefault();
 			e.stopPropagation();
 			if (replacementPreview) {
@@ -525,7 +526,7 @@
 
 {#if open}
 	<div
-		class="fixed inset-0 z-50 flex items-start justify-center bg-black/60 px-4 pb-4 backdrop-blur-sm
+		class="fixed inset-0 z-[var(--z-dialog)] flex items-start justify-center bg-black/60 px-4 pb-4 backdrop-blur-sm
 		       pt-[max(env(safe-area-inset-top),10vh)]"
 		style:padding-left="max(env(safe-area-inset-left), 1rem)"
 		style:padding-right="max(env(safe-area-inset-right), 1rem)"
@@ -533,8 +534,8 @@
 			if (e.target === e.currentTarget) onClose();
 		}}
 		onkeydown={(e) => {
-			if (e.isComposing || e.keyCode === 229 || e.defaultPrevented || promptStore.open) return;
-			if (e.key === 'Escape') {
+			if (isComposingKey(e) || e.defaultPrevented || promptStore.open) return;
+			if (isClosingEscape(e)) {
 				if (replacementPreview) {
 					e.preventDefault();
 					closeReplacementPreview();
@@ -543,7 +544,7 @@
 		}}
 		role="dialog"
 		aria-modal="true"
-		aria-label={t('search.dialogLabel')}
+		aria-labelledby="search-dialog-title"
 		inert={promptStore.open}
 		aria-hidden={promptStore.open ? 'true' : undefined}
 		tabindex="-1"
@@ -554,6 +555,7 @@
 			class="mdsh-dialog-panel flex w-full max-w-2xl flex-col overflow-hidden rounded-lg border border-border
 			       bg-bg-1 shadow-2xl animate-fade-in"
 		>
+			<h2 id="search-dialog-title" class="sr-only">{t('search.dialogLabel')}</h2>
 			<!-- §B1.5 - ARIA combobox + listbox pattern identical to CommandPalette. -->
 			<div
 				class="search-input-row flex flex-wrap items-center gap-2 border-b border-border px-3 py-2"

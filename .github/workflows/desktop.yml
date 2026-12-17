@@ -96,7 +96,7 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
         run: node scripts/ci-tier.mjs --event-name "$EVENT_NAME" --event "$GITHUB_EVENT_PATH" >> "$GITHUB_OUTPUT"
       - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version-file: .node-version
       - name: Select the Cargo audit scope
@@ -194,7 +194,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
       - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version-file: .node-version
       - name: Verify GLib source and security backport
@@ -267,7 +267,7 @@ jobs:
           ref: ${{ needs.changes.outputs.sha }}
           persist-credentials: false
       - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version-file: .node-version
           cache: npm
@@ -317,7 +317,7 @@ jobs:
           ref: ${{ needs.changes.outputs.sha }}
           persist-credentials: false
       - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version-file: .node-version
           cache: npm
@@ -400,7 +400,7 @@ jobs:
         if: runner.os == 'macOS'
         run: test "$(uname -m)" = 'arm64'
       - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version-file: .node-version
           cache: npm
@@ -488,7 +488,7 @@ jobs:
         if: runner.os == 'macOS'
         run: test "$(uname -m)" = 'arm64'
       - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version-file: .node-version
           cache: npm
@@ -564,7 +564,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version-file: .node-version
       - name: Check validation result
@@ -620,7 +620,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
       - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version-file: .node-version
           cache: npm
@@ -718,7 +718,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version-file: .node-version
       - name: Plan the release
@@ -792,7 +792,7 @@ jobs:
           ref: ${{ needs.plan-release.outputs.sha }}
           persist-credentials: false
       - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version-file: .node-version
           cache: npm
@@ -1031,6 +1031,45 @@ jobs:
           codesign --force --options runtime --timestamp --sign "$APPLE_SIGNING_IDENTITY" "$app"
           echo "Signed $app"
 
+      - name: Notarize and staple the application
+        # The DMG carries this application. Notarize the application first so
+        # the ticket is attached to DeckMark.app before disk image creation.
+        env:
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          app=$(find signed -mindepth 1 -maxdepth 1 -type d -name '*.app' | head -n 1)
+          test -d "$app"
+          archive="$RUNNER_TEMP/DeckMark-app.zip"
+          ditto -c -k --keepParent "$app" "$archive"
+          printf '%s' "$APPLE_API_KEY_P8" > "$RUNNER_TEMP/AuthKey.p8"
+          key="$RUNNER_TEMP/AuthKey.p8"
+          submit() {
+            xcrun notarytool submit "$archive" --key "$key" --key-id "$APPLE_API_KEY" \
+              --issuer "$APPLE_API_ISSUER" --wait --timeout 30m --output-format json
+          }
+          if ! submit > "$RUNNER_TEMP/notary-app.json"; then
+            echo 'The application notarization request failed.' >&2
+            xcrun notarytool log "$(jq -r '.id // empty' "$RUNNER_TEMP/notary-app.json" 2>/dev/null)" \
+              --key "$key" --key-id "$APPLE_API_KEY" --issuer "$APPLE_API_ISSUER" || true
+            rm -f "$archive" "$key"
+            exit 1
+          fi
+          status=$(jq -r '.status' "$RUNNER_TEMP/notary-app.json")
+          id=$(jq -r '.id' "$RUNNER_TEMP/notary-app.json")
+          echo "notarytool status: $status, submission $id"
+          if [ "$status" != 'Accepted' ]; then
+            xcrun notarytool log "$id" --key "$key" --key-id "$APPLE_API_KEY" --issuer "$APPLE_API_ISSUER"
+            rm -f "$archive" "$key"
+            exit 1
+          fi
+          xcrun stapler staple "$app"
+          xcrun stapler validate "$app"
+          rm -f "$archive" "$key"
+
       - name: Build the disk image
         # The installer name keeps the Tauri form with the aarch64 suffix. The
         # collector renames it to DeckMark_<version>_macOS_Apple-Silicon.dmg,
@@ -1098,6 +1137,22 @@ jobs:
           xcrun stapler staple "$dmg"
           xcrun stapler validate "$dmg"
 
+      - name: Validate the application in the mounted disk image
+        run: |
+          set -euo pipefail
+          dmg=$(/bin/ls out/*.dmg)
+          mountpoint="$RUNNER_TEMP/deckmark-dmg-mount"
+          rm -rf "$mountpoint"
+          mkdir -p "$mountpoint"
+          hdiutil attach "$dmg" -readonly -nobrowse -noautoopen -mountpoint "$mountpoint" > /dev/null
+          trap 'hdiutil detach "$mountpoint" -quiet || true' EXIT
+          mounted_app=$(find "$mountpoint" -mindepth 1 -maxdepth 1 -type d -name '*.app' | head -n 1)
+          test -d "$mounted_app"
+          xcrun stapler validate "$mounted_app"
+          codesign --verify --deep --strict --verbose=2 "$mounted_app"
+          hdiutil detach "$mountpoint" -quiet
+          trap - EXIT
+
       - name: Verify the signature and the notarization
         # Every gate is blocking. A skipped gate publishes an application that
         # Gatekeeper rejects.
@@ -1160,7 +1215,7 @@ jobs:
           ref: ${{ needs.plan-release.outputs.sha }}
           persist-credentials: false
       - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version-file: .node-version
       - name: Download build artifacts
@@ -1469,7 +1524,7 @@ jobs:
           ref: ${{ needs.plan-release.outputs.sha }}
           persist-credentials: false
       - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version-file: .node-version
       - name: Download the CLI build deliverables of this run

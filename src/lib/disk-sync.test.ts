@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi, type Mock } from 'vitest';
+import { NativeCommandError } from './native-error.js';
 import { notify } from './notify.svelte';
 import { diskConflictStore } from './disk-conflict.svelte';
 import type { FileItem } from './types';
@@ -745,7 +746,10 @@ describe('saveToDisk desktop capability backend', () => {
 		const { deps } = desktopDeps(file);
 		vi.mocked(fsa.getPathLink).mockResolvedValue({ kind: 'path', path: '/tmp/note.md' });
 		vi.mocked(diskTauri.tauriWritePath).mockRejectedValue(
-			new Error('disk conflict: target changed since it was opened')
+			new NativeCommandError(
+				'content_conflict',
+				'disk conflict: target changed since it was opened'
+			)
 		);
 		const confirmSpy = vi.spyOn(diskConflictStore, 'resolve').mockResolvedValue('cancel');
 
@@ -760,7 +764,12 @@ describe('saveToDisk desktop capability backend', () => {
 		const { deps } = desktopDeps(file);
 		vi.mocked(fsa.getPathLink).mockResolvedValue({ kind: 'path', path: '/tmp/note.md' });
 		vi.mocked(diskTauri.tauriWritePath)
-			.mockRejectedValueOnce(new Error('disk conflict: target changed since it was opened'))
+			.mockRejectedValueOnce(
+				new NativeCommandError(
+					'content_conflict',
+					'disk conflict: target changed since it was opened'
+				)
+			)
 			.mockResolvedValueOnce({
 				lastModified: 30,
 				size: 7,
@@ -796,7 +805,12 @@ describe('saveToDisk desktop capability backend', () => {
 		const { deps, onSyncName } = desktopDeps(file);
 		vi.mocked(fsa.getPathLink).mockResolvedValue({ kind: 'path', path: '/tmp/note.md' });
 		vi.mocked(diskTauri.tauriWritePath)
-			.mockRejectedValueOnce(new Error('Disk capability expired. Choose the file again.'))
+			.mockRejectedValueOnce(
+				new NativeCommandError(
+					'capability_expired',
+					'Disk capability expired. Choose the file again.'
+				)
+			)
 			.mockResolvedValueOnce({
 				lastModified: 50,
 				size: 7,
@@ -842,7 +856,12 @@ describe('saveToDisk desktop capability backend', () => {
 			storedPath = null;
 		});
 		vi.mocked(diskTauri.tauriWritePath)
-			.mockRejectedValueOnce(new Error('Disk capability expired. Choose the file again.'))
+			.mockRejectedValueOnce(
+				new NativeCommandError(
+					'capability_expired',
+					'Disk capability expired. Choose the file again.'
+				)
+			)
 			.mockResolvedValue({
 				lastModified: 50,
 				size: 7,
@@ -882,7 +901,10 @@ describe('saveToDisk desktop capability backend', () => {
 		const { deps, onSyncName } = desktopDeps(file);
 		vi.mocked(fsa.getPathLink).mockResolvedValue({ kind: 'path', path: '/tmp/note.md' });
 		vi.mocked(diskTauri.tauriWritePath).mockRejectedValueOnce(
-			new Error('Disk capability expired. Choose the file again.')
+			new NativeCommandError(
+				'capability_expired',
+				'Disk capability expired. Choose the file again.'
+			)
 		);
 		vi.mocked(diskTauri.tauriPickSaveTarget).mockResolvedValue({
 			kind: 'path',
@@ -909,7 +931,10 @@ describe('saveToDisk desktop capability backend', () => {
 			vi.mocked(diskTauri.tauriWritePath).mockImplementation(
 				async (_path, content, expectedRevision) => {
 					if (expectedRevision !== disk.revision) {
-						throw new Error('disk conflict: target changed since it was opened');
+						throw new NativeCommandError(
+							'content_conflict',
+							'disk conflict: target changed since it was opened'
+						);
 					}
 					disk.content = content;
 					disk.revision = `sha256:written-${disk.lastModified + 1}`;

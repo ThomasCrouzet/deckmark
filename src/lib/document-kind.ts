@@ -130,22 +130,10 @@ export function documentKindForFile(file: DocumentTypeInfo): DocumentKind {
 	return documentKind(file.content ?? '');
 }
 
-export function isNoteFile(file: DocumentTypeInfo): boolean {
-	return documentKindForFile(file) === 'note';
-}
-
-export function isPresentationFile(file: DocumentTypeInfo): boolean {
-	return documentKindForFile(file) === 'presentation';
-}
-
 export type TextDocumentKind = 'note' | 'presentation' | 'code';
 
 export function isTextDocumentKind(kind: DocumentKind): kind is TextDocumentKind {
 	return kind === 'note' || kind === 'presentation' || kind === 'code';
-}
-
-export function isTextDocument(file: DocumentTypeInfo): boolean {
-	return isTextDocumentKind(documentKindForFile(file));
 }
 
 export function isBinaryDocument(file: DocumentTypeInfo): boolean {
@@ -166,63 +154,4 @@ export function documentKindLabelKey(
 	if (kind === 'image') return 'documents.image';
 	if (kind === 'pdf') return 'documents.pdf';
 	return 'documents.note';
-}
-
-export interface DocumentCapabilities {
-	edit: boolean;
-	source: boolean;
-	read: boolean;
-	present: boolean;
-	format: boolean;
-	annotate: boolean;
-}
-
-export function documentCapabilities(kind: DocumentKind): DocumentCapabilities {
-	switch (kind) {
-		case 'presentation':
-			return {
-				edit: true,
-				source: false,
-				read: false,
-				present: true,
-				format: false,
-				annotate: false
-			};
-		case 'code':
-			return {
-				edit: true,
-				source: true,
-				read: false,
-				present: false,
-				format: false,
-				annotate: false
-			};
-		case 'image':
-			return {
-				edit: false,
-				source: false,
-				read: true,
-				present: false,
-				format: false,
-				annotate: true
-			};
-		case 'pdf':
-			return {
-				edit: false,
-				source: false,
-				read: true,
-				present: false,
-				format: false,
-				annotate: false
-			};
-		default:
-			return {
-				edit: true,
-				source: true,
-				read: true,
-				present: false,
-				format: true,
-				annotate: false
-			};
-	}
 }
