@@ -256,6 +256,31 @@ test('the signing job isolates the Apple secrets from the dependency build', () 
 	assert.match(tap['runs-on'], /^ubuntu-/);
 });
 
+test('the macOS signing job staples the application before the disk image', () => {
+	const workflow = load(read('.github/workflows/desktop.yml'));
+	const steps = workflow.jobs['sign-macos'].steps;
+	const index = (name) => steps.findIndex((step) => step.name === name);
+	const signing = index('Sign the application');
+	const notarizeApp = index('Notarize and staple the application');
+	const buildDmg = index('Build the disk image');
+	const notarizeDmg = index('Sign and notarize the disk image');
+	const staple = index('Staple the ticket');
+	const mounted = index('Validate the application in the mounted disk image');
+	assert.ok(signing >= 0 && notarizeApp > signing, 'notarizes the signed application');
+	assert.ok(buildDmg > notarizeApp, 'builds the disk image after the application staple');
+	assert.ok(notarizeDmg > buildDmg && staple > notarizeDmg, 'notarizes and staples the disk image');
+	assert.ok(mounted > staple, 'validates the installed application');
+	const appStep = steps[notarizeApp].run;
+	assert.match(appStep, /ditto -c -k --keepParent "\$app"/);
+	assert.match(appStep, /notarytool submit "\$archive"/);
+	assert.match(appStep, /xcrun stapler staple "\$app"/);
+	assert.match(appStep, /xcrun stapler validate "\$app"/);
+	const mountedStep = steps[mounted].run;
+	assert.match(mountedStep, /hdiutil attach "\$dmg" -readonly/);
+	assert.match(mountedStep, /xcrun stapler validate "\$mounted_app"/);
+	assert.match(mountedStep, /hdiutil detach/);
+});
+
 test('the Homebrew cask template agrees with the application bundle', () => {
 	const tauri = JSON.parse(read('src-tauri/tauri.conf.json'));
 	const version = '2.7.0';
