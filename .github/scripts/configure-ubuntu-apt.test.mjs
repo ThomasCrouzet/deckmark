@@ -350,7 +350,7 @@ test('a one-line source keeps options, suite and components after repair', () =>
 	assert.doesNotMatch(readState(context, 'curl.log'), /dists\/main\//);
 });
 
-test('a non-Ubuntu source is never rewritten', () => {
+test('a non-Ubuntu deb822 stanza is disabled and never probed', () => {
 	const context = fixture({
 		sources: `${deb822}
 Types: deb
@@ -361,7 +361,30 @@ Components: main
 	});
 	const result = run(context);
 	assert.equal(result.status, 0, result.stderr);
-	assert.match(read(context, 'sources.list.d/ubuntu.sources'), /packages\.microsoft\.com/);
+	const sources = read(context, 'sources.list.d/ubuntu.sources');
+	assert.match(
+		sources,
+		/URIs: https:\/\/packages\.microsoft\.com\S*\nSuites: noble\nComponents: main\nEnabled: no/
+	);
+	assert.equal(sources.match(/Enabled: no/g).length, 1);
+	assert.match(sources, /URIs: http:\/\/security\.ubuntu\.com\/ubuntu/);
+	assert.doesNotMatch(readState(context, 'curl.log'), /packages\.microsoft\.com/);
+});
+
+test('a non-Ubuntu one-line source is commented out and never probed', () => {
+	const context = fixture({});
+	writeFileSync(
+		join(context.apt, 'sources.list.d', 'microsoft-prod.list'),
+		'deb [arch=amd64,arm64,armhf] https://packages.microsoft.com/ubuntu/24.04/prod noble main\n'
+	);
+	const result = run(context);
+	assert.equal(result.status, 0, result.stderr);
+	assert.equal(
+		read(context, 'sources.list.d/microsoft-prod.list'),
+		'# Disabled by configure-ubuntu-apt.sh: deb [arch=amd64,arm64,armhf] https://packages.microsoft.com/ubuntu/24.04/prod noble main\n'
+	);
+	assert.match(result.stdout, /Disabled non-Ubuntu APT source https:\/\/packages\.microsoft\.com/);
+	assert.doesNotMatch(readState(context, 'curl.log'), /packages\.microsoft\.com/);
 });
 
 test('index verification rejects a refresh that silently ignored failures', () => {

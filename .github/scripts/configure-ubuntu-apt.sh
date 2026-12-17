@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 # Prepare Ubuntu APT for CI dependency installation and fail fast.
 #
-# The helper does four things:
+# The helper does five things:
 #   1. Prefer the archive mirrors declared by the runner mirror list.
 #   2. Write bounded APT network settings.
-#   3. Probe every configured source before package work starts.
-#   4. Move a dead Ubuntu pocket to a mirror that serves the same suite.
+#   3. Disable non-Ubuntu sources. CI installs only Ubuntu packages, and the
+#      runner image ships third-party sources (for example
+#      packages.microsoft.com) that can fail the index refresh.
+#   4. Probe every remaining source before package work starts.
+#   5. Move a dead Ubuntu pocket to a mirror that serves the same suite.
 #
 # Probes are read-only. Every path and the privilege command are configurable
 # so tests can run against synthetic files and command shims without touching
@@ -94,6 +97,61 @@ Acquire::ftp::Timeout "15";
 EOF
 run_root install -m 0644 "$work/apt-network.conf" "$conf_file"
 
+# Step 2b: disable every source that is not an Ubuntu archive. A deb822
+# stanza gets "Enabled: no"; a one-line entry is commented out.
+disable_third_party() {
+  local file=$1 kind=$2 temp
+  temp=$(mktemp)
+  if [[ $kind == deb822 ]]; then
+    awk '
+      BEGIN { RS = ""; FS = "\n"; ORS = "" }
+      {
+        uris = ""; enabled = ""
+        for (i = 1; i <= NF; i++) {
+          line = $i; sub(/^[ \t]+/, "", line)
+          if (line ~ /^#/) continue
+          if (line ~ /^URIs:/) { uris = line; sub(/^URIs:[ \t]*/, "", uris) }
+          if (line ~ /^Enabled:/) { enabled = line; sub(/^Enabled:[ \t]*/, "", enabled) }
+        }
+        ubuntu = 0
+        n = split(uris, u, /[ \t]+/)
+        for (a = 1; a <= n; a++) {
+          if (u[a] ~ /^mirror\+file:/ || u[a] ~ /^https?:\/\/([^\/:]+\.)?ubuntu\.com([\/:]|$)/) ubuntu = 1
+        }
+        out = $0
+        if (uris != "" && !ubuntu && enabled != "no") {
+          out = out "\nEnabled: no"
+          printf "DISABLED\t%s\n", uris > "/dev/stderr"
+        }
+        printf "%s%s\n", (NR > 1 ? "\n" : ""), out
+      }' "$file" > "$temp" 2> "$work/disabled"
+  else
+    awk '
+      {
+        line = $0; sub(/^[ \t]+/, "", line)
+        n = split(line, w, /[ \t]+/)
+        if (w[1] == "deb" || w[1] == "deb-src") {
+          i = 2
+          if (i <= n && w[i] ~ /^\[/) { while (i <= n && w[i] !~ /\]$/) i++; i++ }
+          uri = w[i]
+          if (uri !~ /^mirror\+file:/ && uri !~ /^https?:\/\/([^\/:]+\.)?ubuntu\.com([\/:]|$)/) {
+            printf "DISABLED\t%s\n", uri > "/dev/stderr"
+            print "# Disabled by configure-ubuntu-apt.sh: " $0
+            next
+          }
+        }
+        print
+      }' "$file" > "$temp" 2> "$work/disabled"
+  fi
+  if [[ -s $work/disabled ]]; then
+    run_root install -m 0644 "$temp" "$file"
+    while IFS=$'\t' read -r _ uri; do
+      echo "Disabled non-Ubuntu APT source ${uri} in ${file}."
+    done < "$work/disabled"
+  fi
+  rm -f "$temp" "$work/disabled"
+}
+
 # Step 3: list source entries. Each line is: ENTRY, file, kind, token, suite.
 entries=$work/entries
 : > "$entries"
@@ -172,6 +230,14 @@ mapfile -t source_files < <(
     fi
   } | awk '!seen[$0]++'
 )
+
+for file in "${source_files[@]}"; do
+  [[ -f $file ]] || continue
+  case $file in
+    *.sources) disable_third_party "$file" deb822 ;;
+    *) disable_third_party "$file" line ;;
+  esac
+done
 
 for file in "${source_files[@]}"; do
   [[ -f $file ]] || continue
