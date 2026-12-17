@@ -1,4 +1,4 @@
-// Native checks for the desktop backup snapshots and the signed update gate.
+// Native checks for the desktop backup snapshots and the inactive update gate.
 // Called from native-smoke.mjs after the main window is ready.
 
 import assert from 'node:assert/strict';
@@ -27,47 +27,27 @@ export async function checkDesktopTools({ executeAsync, passed, output }) {
 		}
 	};
 
-	const status = await executeAsync(
-		`const done = arguments[arguments.length - 1];
-		window.__TAURI__.core.invoke('update_status').then(done, error => done({ error: String(error) }));`
-	);
-	assert.equal(status.error, undefined, 'update_status must resolve');
-	assert.equal(status.configured, false, 'unsigned builds must keep updates disabled');
-	assert.equal(status.blockedReason, 'signing-required');
-	passed('native updates stay blocked without a signing key');
-
-	const install = await attempt(
-		`const done = arguments[arguments.length - 1];
-		(async () => {
-			try {
-				await window.__TAURI__.core.invoke('update_install');
-				done({ ok: true });
-			} catch (error) {
-				done({ error: String(error) });
-			}
-		})();`
-	);
-	assert.match(String(install.error), /manual-install-required/);
-	passed('native updates never install automatically');
-
-	const manifest = JSON.stringify({
-		schemaVersion: 1,
-		version: '9.9.9',
-		channel: 'beta',
-		platform: 'linux-x86_64',
-		url: 'https://example.test/deckmark.AppImage',
-		sha256: 'a'.repeat(64),
-		notes: ''
-	});
-	const rejected = await attempt(
-		`const done = arguments[arguments.length - 1];
-		window.__TAURI__.core.invoke('update_verify_manifest', { manifest: arguments[0], signature: 'AAAA' })
-			.then(done, error => done({ error: String(error) }));`,
-		[manifest]
-	);
-	// Without a configured key the boundary fails closed before signature checks.
-	assert.match(String(rejected.error), /signing-required/);
-	passed('native update manifest fails closed without a signing key');
+	// Update delivery is on standby. The default build and the release builds
+	// omit the updater feature, so the four commands must not be registered.
+	const updateCommands = [
+		'update_status',
+		'update_check',
+		'update_verify_manifest',
+		'update_install'
+	];
+	for (const command of updateCommands) {
+		const result = await attempt(
+			`const done = arguments[arguments.length - 1];
+			window.__TAURI__.core.invoke(arguments[0]).then(done, error => done({ error: String(error) }));`,
+			[command]
+		);
+		assert.match(
+			String(result.error),
+			new RegExp(`Command ${command} not found`),
+			`${command} must stay unregistered without the updater feature`
+		);
+	}
+	passed('native update commands stay unregistered without the updater feature');
 
 	// Backup snapshots: write two, keep the newest, preserve unrelated files.
 	writeFileSync(join(directory, 'notes.txt'), 'keep me');
@@ -138,7 +118,7 @@ export async function checkDesktopTools({ executeAsync, passed, output }) {
 	passed('native backup reads stay confined to the approved folder');
 
 	return {
-		update: { configured: status.configured, blockedReason: status.blockedReason },
+		update: { exposed: false },
 		backup: { path: second.path, retained: listed.length }
 	};
 }

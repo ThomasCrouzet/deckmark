@@ -8,12 +8,18 @@ release can reactivate the feature.
 
 - Settings does not show an update section.
 - The application performs no update request and contacts no update server.
-- Automatic installation does not exist: the `update_install` command always
-  returns `manual-install-required`.
-- The native commands and their tests stay in the binary, so the boundary does
-  not regress. `update_status` reports `signing-required` because no public key
-  is configured.
+- Automatic installation does not exist. The `update_install` command always
+  returns `manual-install-required` when it is built.
+- The update module and the four update commands compile only with the
+  non-default `updater` Cargo feature. The default build and release builds
+  expose no update command. The tests stay with the module, so the boundary does
+  not regress. `update_status` reports `signing-required` when no public key is
+  configured.
 - Users update DeckMark Desktop by downloading and installing a new release.
+
+The plain `cargo test --manifest-path src-tauri/Cargo.toml update::` command
+runs no update test in the default build. Use the `updater` feature to compile
+and test the module.
 
 This matches `docs/decisions/desktop-signing.md` and
 `docs/decisions/desktop-updates-standby.md`.
@@ -36,9 +42,10 @@ This matches `docs/decisions/desktop-signing.md` and
 | `DECKMARK_UPDATE_BASE_URL` | HTTPS base URL that serves `latest.json` and `latest.json.sig`. |
 | `DECKMARK_UPDATE_CHANNEL` | `beta` by default; `stable` for a stable channel. |
 
-These variables are used only after the standby decision is lifted. When the
-public key is missing, the native boundary stays closed. When it is present, a
-future release can show the key fingerprint and a manual check button again.
+These variables are used only after the standby decision is lifted and the
+build enables the `updater` feature. When the public key is missing, the native
+boundary stays closed. When it is present, a future release can show the key
+fingerprint and a manual check button again.
 
 ## Manifest contract
 
@@ -82,18 +89,18 @@ intact. The manifest and package checksums provide the recovery record.
 DeckMark Web has no release updater and no update server. The service worker does
 check its own app shell: it polls the host each hour and when the page returns
 to the foreground, and an update prompt offers a reload when a new shell waits.
-That request uses only app files from the same host. The settings panel renders
-the update section only in the desktop edition, and the native commands exist
-only in the Rust binary.
+That request uses only app files from the same host. No edition renders an update
+section, and the update commands are compiled only with the `updater` feature.
 
 ## Standby checks
 
 ```sh
-cargo test --manifest-path src-tauri/Cargo.toml update::
+cargo test --manifest-path src-tauri/Cargo.toml --features updater update::
 ```
 
 The tests cover signature validation, tampering, cross-platform manifests,
 version ordering, endpoint validation, and the manual-install gate. The native
-smoke also asserts that the settings dialog has no update panel and that
-`update_install` is rejected. `e2e/update-gate.spec.ts` asserts that DeckMark Web
-has no update panel and sends no external request.
+smoke asserts that the settings dialog has no update panel and that the four
+update commands are not registered in the default build.
+`e2e/update-gate.spec.ts` asserts that DeckMark Web has no update panel and
+sends no external request.

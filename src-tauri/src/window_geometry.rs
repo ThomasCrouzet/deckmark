@@ -183,6 +183,7 @@ pub fn decoration_size(inner: (f64, f64), outer: (f64, f64)) -> (f64, f64) {
 }
 
 /// Returns the minimum content size for a window label.
+#[cfg(any(feature = "native-smoke", test))]
 pub fn minimum_for(label: &str) -> (f64, f64) {
     if label == "capture" {
         CAPTURE_MINIMUM

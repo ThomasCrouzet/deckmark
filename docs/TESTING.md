@@ -3051,7 +3051,7 @@ WebView. The suite now also records:
   windows instead of opening a second WebDriver session. The artifact is
   `native-capture.json`.
 - The update standby state: the settings dialog has no update panel, and the
-  native install command stays rejected.
+  four update commands are not registered.
 - Process memory for the application process tree, startup, reload, save, close
   and template timings, and platform identity from the driver capabilities.
 - A failure screenshot, the page state and the last driver response.
@@ -3061,8 +3061,9 @@ The suite does not claim coverage for features that do not exist. The
 check for an absent feature. Add one only when the product provides an
 observable workflow and the browser suite has a matching case. Desktop AI and
 Git have Rust coverage but no interactive WebView capture, because they depend
-on credentials or on a repository. Backup snapshots and signed update checks
-have native command coverage in `native-desktop-tools.mjs`.
+on credentials or on a repository. Backup snapshots have native command coverage
+in `native-desktop-tools.mjs`, which also checks that the update commands stay
+unregistered.
 
 The repository keeps browser E2E on Chromium, Firefox and WebKit. A Chromium
 browser pass is not a native desktop pass, and a headless WebKit pass is not a

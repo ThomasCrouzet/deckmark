@@ -5,11 +5,13 @@ mod disk;
 #[cfg(feature = "native-smoke")]
 mod disk_gate;
 mod git;
+#[cfg(any(feature = "updater", test))]
 mod http_body;
 mod native_error;
 mod printing;
 mod projects;
 mod shell;
+#[cfg(feature = "updater")]
 mod update;
 mod vault;
 mod window_geometry;
@@ -137,9 +139,13 @@ pub fn run() {
             printing::desktop_print,
             shell::desktop_smoke_key,
             shell::desktop_smoke_cancel_dialog,
+            #[cfg(feature = "updater")]
             update::update_status,
+            #[cfg(feature = "updater")]
             update::update_check,
+            #[cfg(feature = "updater")]
             update::update_verify_manifest,
+            #[cfg(feature = "updater")]
             update::update_install,
             vault::vault_set,
             vault::vault_status,

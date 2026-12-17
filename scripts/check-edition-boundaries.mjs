@@ -27,6 +27,10 @@ const forbidden = [
 	'vault_delete',
 	'ai_chat',
 	'keyring',
+	'update_status',
+	'update_check',
+	'update_verify_manifest',
+	'update_install',
 	'desktop_capture_',
 	'mdsh://capture-reset'
 ];
