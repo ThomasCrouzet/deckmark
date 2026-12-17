@@ -1,6 +1,7 @@
 import { SerializerReady, serializerCtx, type Editor } from '@milkdown/kit/core';
 import type { MilkdownPlugin } from '@milkdown/kit/ctx';
 import { linkSchema } from '@milkdown/kit/preset/commonmark';
+import { imageBlockSchema } from '@milkdown/kit/component/image-block';
 
 /**
  * Schema overrides that keep generated Markdown faithful to the source text.
@@ -50,5 +51,20 @@ export function installEditorSchemaFixes(editor: Editor): void {
 			...getPrevious(innerCtx),
 			inclusive: false
 		}));
+		ctx.update(imageBlockSchema.key, (getPrevious) => (innerCtx) => {
+			const previous = getPrevious(innerCtx);
+			const run = previous.toMarkdown.runner;
+			return {
+				...previous,
+				toMarkdown: {
+					...previous.toMarkdown,
+					runner: (state: Parameters<typeof run>[0], node: Parameters<typeof run>[1]) => {
+						const src = node.attrs.src;
+						if (typeof src !== 'string' || src.trim() === '') return;
+						run(state, node);
+					}
+				}
+			};
+		});
 	});
 }
