@@ -535,7 +535,10 @@ function splitMarkdownSlides(body: string): string[] {
 	const hasFramedElements = framedEnds.size > 0;
 	let start = 0;
 	let removeLeadingGap = false;
-	for (const line of sourceLines(body)) {
+	let displayMath = false;
+	const lines = sourceLines(body);
+	for (let index = 0; index < lines.length; index++) {
+		const line = lines[index]!;
 		const framedEnd = ELEMENT_END_MARKER.exec(line.text);
 		if (
 			framedElementId &&
@@ -556,7 +559,9 @@ function splitMarkdownSlides(body: string): string[] {
 				framedElementId = ELEMENT_MARKER.exec(line.text)?.[1] ?? '';
 			}
 		}
-		if (!fence && !escapedLine && !framedElementId && SLIDE_SEPARATOR.test(line.text)) {
+		const isolatedDashRule =
+			(index === 0 || lines[index - 1]!.text.trim() === '') && SLIDE_SEPARATOR.test(line.text);
+		if (!fence && !displayMath && !escapedLine && !framedElementId && isolatedDashRule) {
 			let slide = removeEndingLineBreaks(body.slice(start, line.start), 2);
 			if (removeLeadingGap) slide = removeStartingLineBreak(slide);
 			slides.push(slide);
@@ -564,8 +569,17 @@ function splitMarkdownSlides(body: string): string[] {
 			removeLeadingGap = true;
 			continue;
 		}
+		const wasEscaped = escapedLine;
 		escapedLine = false;
-		fence = nextFence(line.text, fence);
+		if (fence) {
+			fence = nextFence(line.text, fence);
+		} else if (displayMath) {
+			if (line.text.includes('$$')) displayMath = false;
+		} else if (!wasEscaped && !framedElementId && line.text.startsWith('$$')) {
+			displayMath = !line.text.slice(2).includes('$$');
+		} else {
+			fence = nextFence(line.text, fence);
+		}
 	}
 	let finalSlide = body.slice(start);
 	if (removeLeadingGap) finalSlide = removeStartingLineBreak(finalSlide);
