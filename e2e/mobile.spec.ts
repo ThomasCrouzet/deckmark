@@ -618,6 +618,41 @@ test.describe('Mobile touch text and controls', () => {
 		await resetAppState(page);
 	});
 
+	test('the installed app ships iOS launch images for common devices', async ({
+		page,
+		request
+	}) => {
+		const links = await page
+			.locator('link[rel="apple-touch-startup-image"]')
+			.evaluateAll((elements) =>
+				elements.map((element) => ({
+					href: (element as HTMLLinkElement).href,
+					media: element.getAttribute('media') ?? ''
+				}))
+			);
+		expect(links.length).toBeGreaterThanOrEqual(8);
+		const orientations = new Set<string>();
+		for (const link of links) {
+			expect(link.media).toMatch(/device-width/);
+			expect(link.media).toMatch(/device-height/);
+			expect(link.media).toMatch(/-webkit-device-pixel-ratio/);
+			const orientation = /orientation:\s*(portrait|landscape)/.exec(link.media)?.[1];
+			expect(orientation).toBeTruthy();
+			orientations.add(orientation!);
+			const response = await request.get(link.href);
+			expect(response.status(), link.href).toBe(200);
+			const bytes = await response.body();
+			expect(bytes.subarray(0, 8)).toEqual(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+			const width = bytes.readUInt32BE(16);
+			const height = bytes.readUInt32BE(20);
+			expect(width).toBeGreaterThan(0);
+			expect(height).toBeGreaterThan(0);
+			if (orientation === 'portrait') expect(height).toBeGreaterThan(width);
+			else expect(width).toBeGreaterThan(height);
+		}
+		expect([...orientations].sort()).toEqual(['landscape', 'portrait']);
+	});
+
 	test('the command palette wraps French command names on narrow phones', async ({ page }) => {
 		await page.setViewportSize({ width: 320, height: 568 });
 		await resetAppState(page);
