@@ -80,3 +80,35 @@ test('moves focus to the import report heading and announces its summary', async
 	await expect(heading).toBeFocused();
 	await expect(report.getByRole('status')).toContainText('Import terminé');
 });
+
+test('sidebar rows keep one current state and omit selection toggles outside selection mode', async ({
+	page
+}) => {
+	await resetAppState(page);
+	await seedFiles(page, [
+		{ name: 'one', content: '# One\n' },
+		{ name: 'two', content: '# Two\n' }
+	]);
+	const rows = page.locator('aside ul[aria-label*="Fichiers ouverts"] button[data-file-id]');
+	await expect(rows).toHaveCount(2);
+	const active = page.locator(
+		'aside ul[aria-label*="Fichiers ouverts"] button[aria-current="true"]'
+	);
+	await expect(active).toHaveCount(1);
+	await expect(active).not.toHaveAttribute('aria-pressed');
+	await expect(rows.nth(0)).not.toHaveAttribute('aria-pressed');
+	const activeId = await active.getAttribute('data-file-id');
+	const activeRow = page.locator(
+		`aside ul[aria-label*="Fichiers ouverts"] button[data-file-id="${activeId}"]`
+	);
+
+	await active.focus();
+	await page.keyboard.press('Space');
+	await expect(activeRow).toHaveAttribute('aria-pressed', 'true');
+	await expect(activeRow).not.toHaveAttribute('aria-current');
+	const otherRow = page.locator(
+		`aside ul[aria-label*="Fichiers ouverts"] button[data-file-id]:not([data-file-id="${activeId}"])`
+	);
+	await expect(otherRow).toHaveAttribute('aria-pressed', 'false');
+	await expect(otherRow).not.toHaveAttribute('aria-current');
+});
