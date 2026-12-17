@@ -1544,6 +1544,7 @@
 				{#if !presenting}<div
 						class="selection-tools"
 						role="toolbar"
+						tabindex={editor.selected.length ? undefined : 0}
 						aria-label={t('slides.objects')}
 						aria-describedby={!editor.selected.length ? `${guidanceId}-selection` : undefined}
 						use:rovingToolbar
