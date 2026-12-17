@@ -63,9 +63,18 @@ impl PathLock {
 impl Drop for PathLock {
     fn drop(&mut self) {
         if let Ok(mut table) = self.table.lock() {
-            if table.get(&self.key).is_some_and(|entry| {
-                Arc::ptr_eq(entry, &self.lock) && Arc::strong_count(entry) == 2
-            }) {
+            // Release this handle while the table is locked. Otherwise two handles
+            // dropped at the same time can each see the other one and keep the entry.
+            let lock = std::mem::replace(&mut self.lock, Arc::new(Mutex::new(())));
+            let ours = table
+                .get(&self.key)
+                .is_some_and(|entry| Arc::ptr_eq(entry, &lock));
+            drop(lock);
+            if ours
+                && table
+                    .get(&self.key)
+                    .is_some_and(|entry| Arc::strong_count(entry) == 1)
+            {
                 table.remove(&self.key);
             }
         }
