@@ -331,7 +331,7 @@ export function sourceTheme(): Extension {
 	return EditorView.theme({
 		'&': {
 			height: '100%',
-			fontSize: '14.5px',
+			fontSize: 'var(--mdsh-source-font-size, 14.5px)',
 			fontFamily: 'var(--font-mono)',
 			backgroundColor: 'transparent',
 			color: 'var(--color-fg)'

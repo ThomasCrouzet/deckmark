@@ -258,6 +258,14 @@ body.typewriter-mode .mdsh-editor {
 	--mdsh-safe-right: env(safe-area-inset-right, 0px);
 	--mdsh-safe-bottom: env(safe-area-inset-bottom, 0px);
 	--mdsh-safe-left: env(safe-area-inset-left, 0px);
+	/* Keep desktop source text at 14.5 px. Touch screens use 16 px so iOS
+	   Safari does not zoom the page when the editor receives focus. */
+	--mdsh-source-font-size: 14.5px;
+	--mdsh-keyboard-inset: 0px;
+}
+
+:root[data-touch-capable='true'] {
+	--mdsh-source-font-size: max(16px, 14.5px);
 }
 
 /* ==========================================================================

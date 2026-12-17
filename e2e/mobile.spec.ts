@@ -611,3 +611,21 @@ test('table and board views fit an iPhone SE width', async ({ page }, testInfo) 
 		.evaluate((element) => element.getBoundingClientRect().width);
 	expect(boardWidth).toBeGreaterThan(200);
 });
+
+test.describe('Mobile touch text and controls', () => {
+	test.beforeEach(async ({ page }, testInfo) => {
+		test.skip(!testInfo.project.name.startsWith('mobile-'), 'mobile-only');
+		await resetAppState(page);
+	});
+
+	test('source editor text is at least 16 px on touch so iOS does not zoom', async ({ page }) => {
+		await page.getByTestId('welcome-new').click();
+		await page.getByTestId('create-note').click();
+		await page.locator('button[data-mode="source"]').click();
+		await page.locator('.cm-content').fill('# Source texte\n\nUn paragraphe.\n');
+		const fontSize = await page.locator('.cm-content').evaluate((element) => {
+			return Number.parseFloat(getComputedStyle(element).fontSize);
+		});
+		expect(fontSize).toBeGreaterThanOrEqual(16);
+	});
+});
