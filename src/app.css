@@ -571,7 +571,9 @@ body.typewriter-mode .mdsh-editor {
 :root[data-touch-capable='true']
 	input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='hidden']),
 :root[data-touch-capable='true'] select,
-:root[data-touch-capable='true'] textarea,
+/* The slide editor notes field is sized by its compact layout (26 px on a
+   phone) and must not grow the footer below the canvas. */
+:root[data-touch-capable='true'] textarea:not(.notes *),
 :root[data-touch-capable='true']
 	[role='dialog']
 	input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='hidden']),
