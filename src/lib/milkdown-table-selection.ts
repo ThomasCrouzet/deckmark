@@ -30,7 +30,8 @@ class TableTextNodeView extends TableNodeView {
 
 	constructor(...args: ConstructorParameters<typeof TableNodeView>) {
 		super(...args);
-		this.dom.addEventListener('focusin', this.refreshControls);
+		this.dom.addEventListener('focusin', this.handleFocusIn);
+		this.dom.addEventListener('keydown', this.handleKeyDown);
 		window.addEventListener('mdsh:locale-change', this.refreshControls);
 		this.observer.observe(this.dom, {
 			subtree: true,
@@ -39,6 +40,57 @@ class TableTextNodeView extends TableNodeView {
 		});
 		this.refreshControls();
 	}
+
+	private readonly handleFocusIn = (event: FocusEvent) => {
+		this.refreshControls();
+		const target = event.target;
+		if (!(target instanceof Element)) return;
+		const cell = target.closest('th, td');
+		if (!cell || !this.contentDOM.contains(cell)) return;
+		// Keyboard focus does not move the pointer. Synthesize the pointer move the
+		// table view uses to reveal and position its handles for this cell.
+		const rect = cell.getBoundingClientRect();
+		if (rect.width > 0 && rect.height > 0) {
+			cell.dispatchEvent(
+				new PointerEvent('pointermove', {
+					bubbles: true,
+					clientX: rect.left + 1,
+					clientY: rect.top + rect.height / 2,
+					pointerType: 'mouse'
+				})
+			);
+			requestAnimationFrame(() => this.refreshControls());
+		}
+	};
+
+	private readonly handleKeyDown = (event: KeyboardEvent) => {
+		if (event.key !== 'Enter' && event.key !== ' ') return;
+		const target = event.target;
+		if (!(target instanceof HTMLElement)) return;
+		const button = target.closest<HTMLElement>('button');
+		if (button && this.dom.contains(button)) {
+			if (button.closest('.button-group')) {
+				// Alignment and delete controls listen to pointerdown only.
+				event.preventDefault();
+				event.stopPropagation();
+				button.dispatchEvent(
+					new PointerEvent('pointerdown', {
+						bubbles: true,
+						cancelable: true,
+						pointerType: 'keyboard'
+					})
+				);
+			}
+			return;
+		}
+		const handle = target.closest<HTMLElement>(
+			'[data-role="row-drag-handle"], [data-role="col-drag-handle"]'
+		);
+		if (!handle || !this.dom.contains(handle)) return;
+		event.preventDefault();
+		event.stopPropagation();
+		handle.click();
+	};
 
 	private readonly refreshControls = () => {
 		for (const { selector, keys } of controlLabels)
@@ -49,6 +101,17 @@ class TableTextNodeView extends TableNodeView {
 					control.title = t(key);
 				}
 				control.tabIndex = this.isShown(control) ? 0 : -1;
+			});
+		const handles: [string, MessageKey][] = [
+			['[data-role="row-drag-handle"]', 'editor.tableSelectRow'],
+			['[data-role="col-drag-handle"]', 'editor.tableSelectColumn']
+		];
+		for (const [selector, key] of handles)
+			this.dom.querySelectorAll<HTMLElement>(selector).forEach((handle) => {
+				handle.setAttribute('role', 'button');
+				handle.setAttribute('aria-label', t(key));
+				handle.title = t(key);
+				handle.tabIndex = this.isShown(handle) ? 0 : -1;
 			});
 	};
 
@@ -73,7 +136,8 @@ class TableTextNodeView extends TableNodeView {
 
 	override destroy(): void {
 		this.observer.disconnect();
-		this.dom.removeEventListener('focusin', this.refreshControls);
+		this.dom.removeEventListener('focusin', this.handleFocusIn);
+		this.dom.removeEventListener('keydown', this.handleKeyDown);
 		window.removeEventListener('mdsh:locale-change', this.refreshControls);
 		super.destroy();
 	}

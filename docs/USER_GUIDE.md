@@ -53,6 +53,7 @@ Select a heading to move to that section. In Source and Edit modes, this also mo
 The column stays hidden in focus mode and when the document has no headings.
 
 Source mode keeps a separate undo history for each recently used draft. A change of draft cannot undo content from another draft.
+Source mode and Edit mode keep separate undo histories. A source-mode edit cannot be undone after you switch to Edit mode, and an Edit mode edit cannot be undone after you switch to source mode.
 The current browser session keeps editor positions for up to 32 recently used drafts. Reloading clears undo history, but keeps these positions.
 
 <a id="install-the-pwa"></a>
@@ -469,6 +470,9 @@ In a table cell, press Enter or Shift+Enter to add a line break. Press Shift+Tab
 to move to the previous cell. Press Ctrl+Enter, or Cmd+Enter on macOS, to leave
 the table. Markdown exports use `<br>` for line breaks inside cells.
 In a plain text block, use Shift+Tab to move focus out of the editor.
+Press Escape, then Tab, to move focus out of Edit mode to the next control.
+Press Alt+F10 to move focus to the selection formatting toolbar. Use the arrow keys to move between items, Enter to apply one, and Escape to return to the text.
+Table controls and block handles are buttons. Focus them with Tab when the table cell or block has focus, and press Enter to activate them.
 
 The Commands menu shows all active shortcuts. In Settings, you can customize commands, detect conflicts, and restore defaults. The app saves web and Desktop profiles separately. Application commands use chords that do not overlap the writing shortcuts.
 

@@ -259,3 +259,37 @@ milkdown-image-block {
 	color: var(--color-fg-muted);
 	opacity: 0.85;
 }
+
+/* Editor table and block controls keep a 24px minimum hit area. */
+.milkdown .milkdown-table-block .handle {
+	box-sizing: border-box;
+	min-width: 24px;
+	min-height: 24px;
+}
+.milkdown .milkdown-table-block .handle .add-button {
+	box-sizing: border-box;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 24px;
+	min-height: 24px;
+	padding: 4px;
+}
+.milkdown .milkdown-table-block .handle .button-group button {
+	box-sizing: border-box;
+	min-width: 24px;
+	min-height: 24px;
+}
+.milkdown .milkdown-block-handle .operation-item {
+	box-sizing: border-box;
+	min-width: 24px;
+	min-height: 24px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+}
+.milkdown .milkdown-table-block .handle:focus-within,
+.milkdown .milkdown-table-block .handle:has(:focus-visible) {
+	opacity: 1 !important;
+	pointer-events: auto;
+}
