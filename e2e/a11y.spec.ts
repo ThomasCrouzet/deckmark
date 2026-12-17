@@ -94,6 +94,32 @@ test.describe('Touch and small text targets', () => {
 		await resetAppState(page);
 	});
 
+	test('dialog close buttons and search option toggles are at least 24 px', async ({ page }) => {
+		await createFirstFile(page);
+		await page.keyboard.press('Control+,');
+		const settings = page.locator('[role="dialog"][aria-labelledby="settings-title"]');
+		await expect(settings).toBeVisible();
+		const closeBox = await settings.locator('header button').first().boundingBox();
+		expect(closeBox?.width ?? 0).toBeGreaterThanOrEqual(24);
+		expect(closeBox?.height ?? 0).toBeGreaterThanOrEqual(24);
+		await page.keyboard.press('Escape');
+		await expect(settings).toBeHidden();
+
+		await page.keyboard.press('Control+Shift+F');
+		const search = page
+			.locator('[role="dialog"]')
+			.filter({ has: page.locator('.search-input-row') });
+		await expect(search).toBeVisible();
+		const toggles = search.locator('.search-input-row button');
+		const count = await toggles.count();
+		expect(count).toBeGreaterThanOrEqual(4);
+		for (let index = 0; index < count; index += 1) {
+			const box = await toggles.nth(index).boundingBox();
+			expect(box?.width ?? 0, `toggle ${index} width`).toBeGreaterThanOrEqual(24);
+			expect(box?.height ?? 0, `toggle ${index} height`).toBeGreaterThanOrEqual(24);
+		}
+	});
+
 	test('the welcome shortcut legend wraps labels without clipping with a fine pointer', async ({
 		page
 	}) => {

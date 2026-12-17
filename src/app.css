@@ -421,6 +421,13 @@ body.typewriter-mode .mdsh-editor {
 	backdrop-filter: none !important;
 }
 
+/* Dialog close buttons and icon toggles use a 24 px square. */
+[role='dialog'] button.p-1 {
+	display: inline-grid;
+	padding: 5px;
+	place-items: center;
+}
+
 .mdsh-kicker {
 	font-family: var(--font-mono);
 	font-size: 10px;
