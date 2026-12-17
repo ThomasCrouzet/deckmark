@@ -26,14 +26,6 @@ export function nativeErrorCode(error: unknown): string | null {
 	return typeof code === 'string' && code.length > 0 ? code : null;
 }
 
-export function nativeErrorDetail(error: unknown): string | null {
-	if (typeof error !== 'object' || error === null) return null;
-	const detail = (error as { detail?: unknown; message?: unknown }).detail;
-	if (typeof detail === 'string') return detail;
-	const message = (error as { message?: unknown }).message;
-	return typeof message === 'string' ? message : null;
-}
-
 const MESSAGE_KEYS: Record<string, MessageKey> = {
 	capability_expired: 'nativeError.capabilityExpired',
 	capability_read_only: 'nativeError.capabilityReadOnly',

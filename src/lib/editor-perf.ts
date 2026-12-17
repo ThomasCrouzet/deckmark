@@ -31,12 +31,6 @@ export function recordEditorCounter(name: string): void {
 	emit({ kind: 'counter', name });
 }
 
-/** Record one completed duration in milliseconds. */
-export function recordEditorDuration(name: string, value: number): void {
-	const endedAt = performance.now();
-	emit({ kind: 'duration', name, value, start: endedAt - value, end: endedAt });
-}
-
 /** Record one accepted publication revision and its changed span. */
 export function recordEditorEdit(edit: SourceEdit): void {
 	emit({ kind: 'edit', edit });

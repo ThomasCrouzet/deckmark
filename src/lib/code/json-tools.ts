@@ -333,14 +333,3 @@ export function validateJsonValueAgainstSchema(value: unknown): string[] {
 	if (result.status === 'failed') throw new Error(result.message ?? 'Schema validation failed');
 	return result.issues;
 }
-
-export function validateJsonAgainstSchema(text: string): string[] {
-	if (!schemaValidator) return [];
-	let value: unknown;
-	try {
-		value = JSON.parse(text);
-	} catch {
-		return [];
-	}
-	return validateJsonValueAgainstSchema(value);
-}

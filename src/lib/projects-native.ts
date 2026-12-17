@@ -488,12 +488,6 @@ export async function pickAndImportNativeProject(): Promise<ProjectRow | null> {
 	}
 }
 
-export async function openNativeProjectConnection(projectId: string): Promise<boolean> {
-	if (!browser || !nativeProjectsAvailable()) return false;
-	await ensureSession(projectId);
-	return true;
-}
-
 export async function reopenNativeProjects(): Promise<NativeProjectFailure[]> {
 	if (!browser || !nativeProjectsAvailable()) return [];
 	const linked = await db.projects.filter((project) => !!project.nativeRootId).toArray();

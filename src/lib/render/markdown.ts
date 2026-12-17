@@ -328,4 +328,4 @@ export async function renderMarkdownDetailed(
 // on the `<a class="wiki-link">`).
 export { slugify, createRenderInstanceId };
 
-export { hasMath, hasMermaid } from './markdown-source';
+export { hasMath } from './markdown-source';

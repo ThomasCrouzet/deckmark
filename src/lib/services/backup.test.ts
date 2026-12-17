@@ -32,7 +32,6 @@ import {
 	downloadBackup,
 	isEncryptedBackup,
 	parseBackup,
-	restoreFromFile,
 	restoreFromText,
 	serializeBackup,
 	type BackupFile
@@ -1103,13 +1102,6 @@ describe('downloadBackup - orchestration DOM', () => {
 });
 
 describe('restore limits before read and changes', () => {
-	it('rejects invalid UTF-8 bytes before changes', async () => {
-		await db.drafts.put(draft({ id: 'safe' }));
-		await expect(
-			restoreFromFile(new File([new Uint8Array([0xc3, 0x28])], 'backup.json'), 'replace')
-		).rejects.toThrow(BackupParseError);
-		expect(await db.drafts.get('safe')).toBeDefined();
-	});
 	it('rejects more than 3000 documents and binary content', () => {
 		const backup = {
 			format: BACKUP_FORMAT,

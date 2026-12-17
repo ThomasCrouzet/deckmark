@@ -449,15 +449,3 @@ export function detachInclude(content: string, include: LinkedInclude): string |
 	if (!current) return null;
 	return content.slice(0, current.from) + current.body + content.slice(current.to);
 }
-
-/** Replaces a block body in its canonical file. */
-export function replaceBlockBody(content: string, blockId: string, body: string): string {
-	return content.replace(
-		new RegExp(
-			`(<!--\\s*mdsh-block id="${blockId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"\\s*-->)` +
-				`[\\s\\S]*?` +
-				`(<!--\\s*\\/mdsh-block\\s*-->)`
-		),
-		`$1\n${body}\n$2`
-	);
-}

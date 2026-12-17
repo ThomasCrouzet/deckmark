@@ -1,13 +1,5 @@
 import type { FileItem } from './types';
-import {
-	checkHandle,
-	getFsaLink,
-	getHandle,
-	getPathLink,
-	getPathLinkWithEpoch,
-	isFSASupported
-} from './fsa';
-import { isDesktop } from './desktop';
+import { checkHandle, getFsaLink, getHandle, getPathLink, getPathLinkWithEpoch } from './fsa';
 import { tauriCheckPath } from './disk-tauri';
 import { getDiskLinkEpoch } from './db';
 import type { PathLinkRecord } from './disk-link';
@@ -119,13 +111,4 @@ export async function computeBrokenLinks(
 	// not submit hundreds of checks at once after startup.
 	await Promise.all(Array.from({ length: Math.min(8, candidates.length) }, () => worker()));
 	return updates;
-}
-
-/**
- * Short guard that determines whether the environment supports checking disk
- * links (FSA and/or desktop path links). Lets callers (the store) avoid useless
- * calls on Firefox / Safari where `linkedToDisk` was never set anyway.
- */
-export function canCheckBrokenLinks(): boolean {
-	return isFSASupported() || isDesktop();
 }

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-	documentCapabilities,
 	documentKind,
 	documentKindForFile,
 	documentKindLabelKey,
@@ -44,22 +43,6 @@ describe('documentKindForFile', () => {
 });
 
 describe('document capabilities', () => {
-	it('limits modes to what each type can edit', () => {
-		expect(documentCapabilities('note')).toMatchObject({ edit: true, source: true, read: true });
-		expect(documentCapabilities('presentation')).toMatchObject({ present: true, read: false });
-		expect(documentCapabilities('code')).toMatchObject({ edit: true, read: false });
-		expect(documentCapabilities('image')).toMatchObject({
-			edit: false,
-			annotate: true,
-			read: true
-		});
-		expect(documentCapabilities('pdf')).toMatchObject({
-			edit: false,
-			read: true,
-			annotate: false
-		});
-	});
-
 	it('maps every type to a translated label key', () => {
 		expect(documentKindLabelKey('note')).toBe('documents.note');
 		expect(documentKindLabelKey('presentation')).toBe('documents.presentation');

@@ -37,24 +37,7 @@ export async function updateStatus(): Promise<UpdateStatus> {
 	return invoke<UpdateStatus>('update_status');
 }
 
-/** Verifies a manifest and its signature in the native layer. */
-export async function verifyUpdateManifest(
-	manifest: string,
-	signature: string
-): Promise<VerifiedUpdate> {
-	return invoke<VerifiedUpdate>('update_verify_manifest', { manifest, signature });
-}
-
 /** Fetches and verifies the manifest of the configured channel. */
 export async function checkForUpdates(): Promise<VerifiedUpdate> {
 	return invoke<VerifiedUpdate>('update_check');
-}
-
-/**
- * Automatic installation is intentionally unavailable. The caller shows the
- * release page so the user installs a signed package outside the app.
- */
-export async function installUpdate(): Promise<never> {
-	await invoke('update_install');
-	throw new Error('manual-install-required');
 }
