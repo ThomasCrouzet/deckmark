@@ -356,7 +356,6 @@ test('a document heading replaces the shell heading in rendered views', async ({
 		await expect(heading).toHaveCount(1);
 	}
 });
-
 test('a rejected install prompt removes the entry without an unhandled rejection', async ({
 	page
 }) => {

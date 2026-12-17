@@ -1,6 +1,10 @@
 import { test, expect, type Page } from '@playwright/test';
 import { openPalette, resetAppState } from './helpers';
 
+async function waitForSaved(page: Page): Promise<void> {
+	await expect(page.getByTestId('save-state')).toContainText(/enregistr|saved/);
+}
+
 /** Seed one project document so a touch test can inspect the project explorer. */
 async function seedProjectDocument(page: Page): Promise<void> {
 	await page.evaluate(async () => {
@@ -625,7 +629,7 @@ test.describe('Mobile touch text and controls', () => {
 		await page.getByTestId('create-note').click();
 		await page.locator('button[data-mode="source"]').click();
 		await page.locator('.cm-content').fill('# Installation\n\nUn paragraphe.\n');
-		await page.waitForTimeout(600);
+		await waitForSaved(page);
 		await page.evaluate(() => {
 			const event = new Event('beforeinstallprompt', { cancelable: true });
 			Object.assign(event, {
@@ -745,7 +749,7 @@ test.describe('Mobile touch text and controls', () => {
 		await page.getByTestId('create-note').click();
 		await page.locator('button[data-mode="source"]').click();
 		await page.locator('.cm-content').fill('# Palette\n\nUn paragraphe.\n');
-		await page.waitForTimeout(600);
+		await waitForSaved(page);
 		await openPalette(page);
 		const palette = page.getByRole('dialog', { name: 'Palette de commandes' });
 		await palette.locator('input[type="text"]').fill('enregistrer');
@@ -776,7 +780,7 @@ test.describe('Mobile touch text and controls', () => {
 		await page
 			.locator('.cm-content')
 			.fill('# Statut\n\nUn paragraphe avec assez de mots pour produire des statistiques.\n');
-		await page.waitForTimeout(900);
+		await waitForSaved(page);
 		const sizes = await page.evaluate(() => {
 			const size = (element: Element | null) =>
 				element ? Number.parseFloat(getComputedStyle(element).fontSize) : 0;
@@ -800,7 +804,7 @@ test.describe('Mobile touch text and controls', () => {
 		await page.getByTestId('create-note').click();
 		await page.locator('button[data-mode="source"]').click();
 		await page.locator('.cm-content').fill('# Lecture\n\nUn paragraphe rendu.\n');
-		await page.waitForTimeout(600);
+		await waitForSaved(page);
 		await page.locator('[data-mode="read"]').click();
 		await page.locator('.annotation-bar').waitFor();
 		const toggle = page.getByTestId('annotation-toggle');
@@ -819,7 +823,7 @@ test.describe('Mobile touch text and controls', () => {
 		await page.getByTestId('create-note').click();
 		await page.locator('button[data-mode="source"]').click();
 		await page.locator('.cm-content').fill('# Note\n\nUn paragraphe.\n');
-		await page.waitForTimeout(600);
+		await waitForSaved(page);
 		await page.getByTestId('home-logo').click();
 		await expect(page.getByTestId('welcome-new')).toBeVisible();
 		const shortcuts = page.locator('.welcome-shortcuts');
@@ -839,7 +843,7 @@ test.describe('Mobile touch text and controls', () => {
 		await page.getByTestId('create-note').click();
 		await page.locator('button[data-mode="source"]').click();
 		await page.locator('.cm-content').fill('# Extraits\n\nUn paragraphe.\n');
-		await page.waitForTimeout(600);
+		await waitForSaved(page);
 		await openPalette(page);
 		const palette = page.getByRole('dialog', { name: 'Palette de commandes' });
 		await palette.locator('input[type="text"]').fill('Extraits');
@@ -865,7 +869,7 @@ test.describe('Mobile touch text and controls', () => {
 		await page.getByTestId('create-note').click();
 		await page.locator('button[data-mode="source"]').click();
 		await page.locator('.cm-content').fill('# Graphe\n\nUn [[lien]] vers une note.\n');
-		await page.waitForTimeout(600);
+		await waitForSaved(page);
 		await openPalette(page);
 		const palette = page.getByRole('dialog', { name: 'Palette de commandes' });
 		await palette.locator('input[type="text"]').fill('Graphe des liens');
@@ -897,7 +901,7 @@ test.describe('Mobile touch text and controls', () => {
 		await page
 			.locator('.cm-content')
 			.fill('---\ntitle: Alpha\nstatus: actif\n---\n\n# Alpha\n\nUn paragraphe.\n');
-		await page.waitForTimeout(600);
+		await waitForSaved(page);
 
 		async function runPalette(query: string): Promise<void> {
 			await openPalette(page);
@@ -1034,7 +1038,7 @@ test('the source editor caret stays above the software keyboard', async ({ page 
 		'\n'
 	);
 	await page.locator('.cm-content').fill(`# Note longue\n\n${lines}\n`);
-	await page.waitForTimeout(600);
+	await waitForSaved(page);
 	const keyboardHeight = 280;
 	await page.evaluate(
 		(height) =>

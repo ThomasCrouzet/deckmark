@@ -1,6 +1,10 @@
 import { test, expect } from '@playwright/test';
 import { resetAppState, createFirstFile, openPalette } from './helpers';
 
+async function waitForSaved(page: import('@playwright/test').Page): Promise<void> {
+	await expect(page.getByTestId('save-state')).toContainText(/enregistr|saved/);
+}
+
 // Mirror the shared focus trap: native summaries are tab stops.
 const FOCUSABLE =
 	'a[href], button:not([disabled]), summary, input:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -97,10 +101,11 @@ test.describe('Touch and small text targets', () => {
 	test('browser print shows the document without the app chrome', async ({ page }) => {
 		await createFirstFile(page);
 		await page.locator('button[data-mode="source"]').click();
+		await page.locator('.cm-content');
 		await page
 			.locator('.cm-content')
 			.fill('# Printable note\n\nVisible print paragraph with enough words.\n');
-		await page.waitForTimeout(600);
+		await waitForSaved(page);
 		await page.locator('[data-mode="read"]').click();
 		await expect(page.locator('.mdsh-preview')).toBeVisible();
 		await page.emulateMedia({ media: 'print' });
@@ -130,7 +135,7 @@ test.describe('Touch and small text targets', () => {
 		await page
 			.locator('.cm-content')
 			.fill('---\ntitle: Alpha\nstatus: actif\n---\n\n# Alpha\n\nUn paragraphe avec un mot.\n');
-		await page.waitForTimeout(600);
+		await waitForSaved(page);
 
 		async function openCommand(query: string): Promise<void> {
 			await openPalette(page);
@@ -232,7 +237,7 @@ test.describe('Touch and small text targets', () => {
 		await page.getByTestId('create-note').click();
 		await page.locator('button[data-mode="source"]').click();
 		await page.locator('.cm-content').fill('# Note\n\nUn paragraphe.\n');
-		await page.waitForTimeout(600);
+		await waitForSaved(page);
 		await page.getByTestId('home-logo').click();
 		await expect(page.getByTestId('welcome-new')).toBeVisible();
 		const legend = page.locator('.welcome-shortcuts');
