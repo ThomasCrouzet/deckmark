@@ -110,6 +110,38 @@ export function installDividerSelectionFix(editor: Editor): void {
 	);
 }
 
+function decorateBlockHandles(root: ParentNode): void {
+	for (const handle of root.querySelectorAll<HTMLElement>('.milkdown-block-handle')) {
+		const items = Array.from(handle.querySelectorAll<HTMLElement>('.operation-item'));
+		items.forEach((item, index) => {
+			item.setAttribute('role', 'button');
+			item.setAttribute('tabindex', '0');
+			const label = t(index === 0 ? 'editor.blockAdd' : 'editor.blockDrag');
+			item.setAttribute('aria-label', label);
+			item.title = label;
+		});
+	}
+}
+
+function installBlockHandleAccessibility(): () => void {
+	const document = window.document;
+	decorateBlockHandles(document);
+	let frame = 0;
+	const schedule = () => {
+		if (frame) return;
+		frame = requestAnimationFrame(() => {
+			frame = 0;
+			decorateBlockHandles(document);
+		});
+	};
+	const observer = new MutationObserver(schedule);
+	observer.observe(document.body, { childList: true, subtree: true });
+	return () => {
+		observer.disconnect();
+		if (frame) cancelAnimationFrame(frame);
+	};
+}
+
 const TOOLBAR_ITEM_SELECTOR = 'button:not([disabled])';
 
 function toolbarItems(toolbar: HTMLElement): HTMLElement[] {
@@ -216,9 +248,11 @@ export function installToolbarKeyboardFix(editor: Editor): void {
 							handler(event, view);
 						};
 						view.dom.ownerDocument.addEventListener('keydown', listener, true);
+						const stopBlockHandles = installBlockHandleAccessibility();
 						return {
 							destroy: () => {
 								view.dom.ownerDocument.removeEventListener('keydown', listener, true);
+								stopBlockHandles();
 							}
 						};
 					}
