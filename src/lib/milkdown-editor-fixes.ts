@@ -7,9 +7,11 @@ import {
 	type EditorState,
 	type Transaction
 } from '@milkdown/kit/prose/state';
+import type { EditorView } from '@milkdown/kit/prose/view';
 import { linkSchema } from '@milkdown/kit/preset/commonmark';
 import { imageBlockSchema } from '@milkdown/kit/component/image-block';
 import { $prose as prosePlugin } from '@milkdown/kit/utils';
+import { t } from '#lib/i18n/index.js';
 
 /**
  * Schema overrides that keep generated Markdown faithful to the source text.
@@ -102,6 +104,123 @@ export function installDividerSelectionFix(editor: Editor): void {
 					appendTransaction: (transactions, _oldState, newState) => {
 						if (!transactions.some((transaction) => transaction.docChanged)) return null;
 						return selectionAfterDivider(newState);
+					}
+				})
+		)
+	);
+}
+
+const TOOLBAR_ITEM_SELECTOR = 'button:not([disabled])';
+
+function toolbarItems(toolbar: HTMLElement): HTMLElement[] {
+	return Array.from(toolbar.querySelectorAll<HTMLElement>(TOOLBAR_ITEM_SELECTOR));
+}
+
+function prepareToolbar(toolbar: HTMLElement): HTMLElement[] {
+	toolbar.setAttribute('role', 'toolbar');
+	toolbar.setAttribute('aria-label', t('editor.formattingToolbar'));
+	toolbar.setAttribute('aria-orientation', 'horizontal');
+	const items = toolbarItems(toolbar);
+	items.forEach((item, index) => {
+		item.setAttribute('tabindex', index === 0 ? '0' : '-1');
+	});
+	return items;
+}
+
+function activateToolbarItem(item: HTMLElement): void {
+	// Crepe toolbar items run their command on pointerdown.
+	item.dispatchEvent(
+		new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerType: 'keyboard' })
+	);
+	item.click();
+}
+
+/**
+ * Keyboard access for the floating selection toolbar:
+ * Alt+F10 enters it, arrows move between items, Escape returns to the text.
+ */
+export function installToolbarKeyboardFix(editor: Editor): void {
+	const handler = (event: KeyboardEvent, view: EditorView) => {
+		const document = view.dom.ownerDocument;
+		const toolbar = document.querySelector<HTMLElement>('.milkdown-toolbar');
+		if (!toolbar) return false;
+		const target = event.target;
+		if (!(target instanceof HTMLElement)) return false;
+
+		if (event.altKey && event.key === 'F10') {
+			if (!view.dom.contains(target)) return false;
+			const items = prepareToolbar(toolbar);
+			if (items.length === 0) return false;
+			event.preventDefault();
+			items[0]?.focus();
+			return true;
+		}
+
+		const blockItem = target.closest<HTMLElement>('.milkdown-block-handle .operation-item');
+		if (blockItem && (event.key === 'Enter' || event.key === ' ')) {
+			if (Array.from(blockItem.parentElement?.children ?? []).indexOf(blockItem) === 0) {
+				event.preventDefault();
+				blockItem.dispatchEvent(
+					new PointerEvent('pointerdown', { bubbles: true, cancelable: true })
+				);
+				blockItem.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true }));
+				return true;
+			}
+		}
+
+		if (!toolbar.contains(target)) return false;
+		const items = toolbarItems(toolbar);
+		if (items.length === 0) return false;
+		const current = items.findIndex((item) => item === target || item.contains(target));
+		if (current < 0) return false;
+
+		if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+			event.preventDefault();
+			items[(current + 1) % items.length]?.focus();
+			return true;
+		}
+		if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+			event.preventDefault();
+			items[(current - 1 + items.length) % items.length]?.focus();
+			return true;
+		}
+		if (event.key === 'Home') {
+			event.preventDefault();
+			items[0]?.focus();
+			return true;
+		}
+		if (event.key === 'End') {
+			event.preventDefault();
+			items[items.length - 1]?.focus();
+			return true;
+		}
+		if (event.key === 'Escape') {
+			event.preventDefault();
+			view.focus();
+			return true;
+		}
+		if (event.key === 'Enter' || event.key === ' ') {
+			event.preventDefault();
+			activateToolbarItem(target.closest<HTMLElement>('button') ?? target);
+			return true;
+		}
+		return false;
+	};
+
+	editor.use(
+		prosePlugin(
+			() =>
+				new Plugin({
+					view: (view) => {
+						const listener = (event: KeyboardEvent) => {
+							handler(event, view);
+						};
+						view.dom.ownerDocument.addEventListener('keydown', listener, true);
+						return {
+							destroy: () => {
+								view.dom.ownerDocument.removeEventListener('keydown', listener, true);
+							}
+						};
 					}
 				})
 		)

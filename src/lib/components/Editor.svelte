@@ -337,6 +337,7 @@
 				configureTableTextSelection,
 				installEditorSchemaFixes,
 				installDividerSelectionFix,
+				installToolbarKeyboardFix,
 				replaceAll,
 				sinkListItem,
 				liftListItem
@@ -1183,6 +1184,7 @@
 		await configureTableTextSelection(instance.editor);
 		installEditorSchemaFixes(instance.editor);
 		installDividerSelectionFix(instance.editor);
+		installToolbarKeyboardFix(instance.editor);
 		instance.editor.use(imageTitlePlugin);
 		instance.editor.use(headingLevelPlugin);
 		instance.editor.use(tabIndentPlugin);

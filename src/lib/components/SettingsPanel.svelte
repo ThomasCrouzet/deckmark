@@ -367,6 +367,12 @@
 			shortcuts: ['Tab']
 		},
 		{
+			id: 'formatting-toolbar',
+			label: t('settings.shortcutFormattingToolbar'),
+			context: t('settings.shortcutEditMode'),
+			shortcuts: ['Alt+F10']
+		},
+		{
 			id: 'new-list-item',
 			label: t('settings.shortcutNewListItem'),
 			context: t('settings.shortcutEditListContext'),
