@@ -94,6 +94,80 @@ test.describe('Touch and small text targets', () => {
 		await resetAppState(page);
 	});
 
+	test('dialog labels, buttons and notes use at least 12 px text', async ({ page }) => {
+		await createFirstFile(page);
+		await page.locator('button[data-mode="source"]').click();
+		await page
+			.locator('.cm-content')
+			.fill('---\ntitle: Alpha\nstatus: actif\n---\n\n# Alpha\n\nUn paragraphe avec un mot.\n');
+		await page.waitForTimeout(600);
+
+		async function openCommand(query: string): Promise<void> {
+			await openPalette(page);
+			const palette = page.getByRole('dialog');
+			await palette.locator('input[type="text"]').fill(query);
+			await palette.getByRole('option').first().click();
+		}
+
+		async function smallText(selector: string): Promise<unknown[]> {
+			const scope = page.locator(selector);
+			await expect(scope).toBeVisible();
+			return scope.evaluate((root) => {
+				const small: Array<Record<string, unknown>> = [];
+				const seen = new Set<Element>();
+				const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+				while (walker.nextNode()) {
+					const text = walker.currentNode.textContent?.trim() ?? '';
+					const element = walker.currentNode.parentElement;
+					if (!text || !element || seen.has(element)) continue;
+					seen.add(element);
+					const style = getComputedStyle(element);
+					const box = element.getBoundingClientRect();
+					if (box.width <= 0 || box.height <= 0 || style.visibility === 'hidden') continue;
+					const size = Number.parseFloat(style.fontSize);
+					if (Number.isFinite(size) && size < 12 - 0.05) {
+						small.push({
+							tag: element.tagName,
+							text: text.slice(0, 40),
+							size
+						});
+					}
+				}
+				return small;
+			});
+		}
+
+		const cases: Array<{ query: string; selector: string; title: RegExp }> = [
+			{ query: 'profils', selector: '[data-testid="export-profiles"]', title: /profils/i },
+			{ query: 'vues tableau', selector: '[data-testid="collection-panel"]', title: /vues/i },
+			{ query: 'commentaires', selector: '[data-testid="comments-panel"]', title: /commentaires/i },
+			{
+				query: 'blocs de contenu',
+				selector: '[data-testid="linked-blocks-panel"]',
+				title: /blocs/i
+			},
+			{
+				query: 'historique',
+				selector: '[role="dialog"]:has-text("Historique des versions")',
+				title: /historique/i
+			},
+			{ query: 'Graphe des liens', selector: '[aria-labelledby="graph-title"]', title: /graphe/i },
+			{
+				query: 'liens disque',
+				selector: '[role="dialog"]:has-text("liens disque")',
+				title: /disque/i
+			}
+		];
+		for (const item of cases) {
+			await openCommand(item.query);
+			const dialog = page.locator(item.selector).first();
+			await expect(dialog).toBeVisible();
+			expect(await smallText(item.selector), item.query).toEqual([]);
+			await page.keyboard.press('Escape');
+			await expect(page.locator('[role="dialog"]')).toHaveCount(0);
+		}
+	});
+
 	test('dialog close buttons and search option toggles are at least 24 px', async ({ page }) => {
 		await createFirstFile(page);
 		await page.keyboard.press('Control+,');

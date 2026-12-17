@@ -593,7 +593,7 @@
 		gap: 6px;
 		padding: 8px 16px;
 		border-bottom: 1px solid var(--color-border);
-		font-size: 11px;
+		font-size: 12px;
 		color: var(--color-fg-muted);
 	}
 	.collection-controls input,
@@ -628,7 +628,7 @@
 		margin: 0;
 		padding: 6px 16px;
 		border-bottom: 1px solid var(--color-border);
-		font-size: 11px;
+		font-size: 12px;
 		color: var(--color-danger);
 	}
 	.collection-body {
@@ -657,7 +657,7 @@
 		padding: 6px 8px;
 		border: 1px solid var(--color-danger);
 		border-radius: var(--radius-xs);
-		font-size: 11px;
+		font-size: 12px;
 		color: var(--color-danger);
 	}
 	.table-scroll {
@@ -681,13 +681,13 @@
 	}
 	.collection-range {
 		margin: 6px 0 0;
-		font-size: 11px;
+		font-size: 12px;
 		color: var(--color-fg-muted);
 	}
 	.collection-more {
 		display: block;
 		margin: 8px auto 0;
-		font-size: 11px;
+		font-size: 12px;
 		color: var(--color-fg-muted);
 	}
 	th,
@@ -733,7 +733,7 @@
 		border-radius: var(--radius-xs);
 		background: var(--color-bg-2);
 		color: var(--color-fg);
-		font-size: 11px;
+		font-size: 12px;
 		text-align: left;
 	}
 	.board-card span {
@@ -743,7 +743,7 @@
 		margin: 0;
 		padding: 8px 16px;
 		border-top: 1px solid var(--color-border);
-		font-size: 11px;
+		font-size: 12px;
 		color: var(--color-fg-muted);
 	}
 

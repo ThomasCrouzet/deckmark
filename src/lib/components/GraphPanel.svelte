@@ -219,7 +219,7 @@
 			<header class="flex items-center gap-2 border-b border-border px-4 py-2.5">
 				<Workflow size={16} class="text-fg-dim" aria-hidden="true" />
 				<h2 id="graph-title" class="flex-1 text-sm font-medium text-fg">{t('graph.title')}</h2>
-				<span class="text-[11px] text-fg-dim">
+				<span class="text-xs text-fg-dim">
 					{t('graph.counts', { nodes: positions.length, edges: edges.length })}
 				</span>
 				<button
@@ -293,7 +293,7 @@
 									x={p.x}
 									y={p.y - radius(p.id) - 4}
 									text-anchor="middle"
-									font-size="11"
+									font-size="12"
 									fill="var(--color-fg-muted)"
 								>
 									{p.label.length > 24 ? p.label.slice(0, 23) + '…' : p.label}
@@ -320,7 +320,7 @@
 						{/each}
 					</ul>
 				</details>
-				<footer class="border-t border-border px-3 py-1.5 text-[11px] text-fg-dim">
+				<footer class="border-t border-border px-3 py-1.5 text-xs text-fg-dim">
 					{t('graph.help')}
 					<code>[[…]]</code>.
 				</footer>

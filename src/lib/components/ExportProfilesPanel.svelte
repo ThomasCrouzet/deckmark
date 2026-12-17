@@ -495,11 +495,11 @@
 	}
 	.profile-list em {
 		font-style: normal;
-		font-size: 10px;
+		font-size: 12px;
 		color: var(--color-fg-muted);
 	}
 	.profile-list strong {
-		font-size: 10px;
+		font-size: 12px;
 		color: var(--color-accent);
 	}
 	.profile-form {
@@ -513,7 +513,7 @@
 		min-width: 0;
 		flex-direction: column;
 		gap: 2px;
-		font-size: 11px;
+		font-size: 12px;
 		color: var(--color-fg-muted);
 	}
 	.profile-form label.check {
@@ -545,7 +545,7 @@
 		border-radius: var(--radius-xs);
 		background: var(--color-bg-2);
 		color: var(--color-fg);
-		font-size: 11px;
+		font-size: 12px;
 	}
 	.profile-actions .primary {
 		border-color: var(--color-accent);
@@ -554,7 +554,7 @@
 	.profile-note {
 		grid-column: 1 / -1;
 		margin: 0;
-		font-size: 11px;
+		font-size: 12px;
 		color: var(--color-fg-muted);
 	}
 	.error {
