@@ -142,3 +142,23 @@ test('collection formats updatedAt with the app language, not the browser locale
 	expect(expected).not.toBe(wrong);
 	await expect(cell).toHaveText(expected);
 });
+
+test('malformed front matter falls back to the file name and warns in properties', async ({
+	page
+}) => {
+	await resetAppState(page);
+	await page.locator('input[type="file"][accept*="text/markdown"]').setInputFiles({
+		name: 'bad-fm.md',
+		mimeType: 'text/markdown',
+		buffer: Buffer.from('---\ntitle: [unclosed\ntags: : :\n---\n# Body\n')
+	});
+	await expect(page.locator('section[aria-label="Bilan d’import"]')).toBeVisible();
+	await expect.poll(() => page.title()).toBe('bad-fm - DeckMark');
+	const row = page.locator('aside .mdsh-file-row button[data-file-id]').first();
+	await expect(row).toContainText('bad-fm');
+	await expect(row).not.toContainText('[unclosed');
+	await openProperties(page);
+	await expect(page.getByTestId('frontmatter-error')).toContainText(
+		'Le front matter YAML est invalide.'
+	);
+});
