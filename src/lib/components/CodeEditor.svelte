@@ -10,6 +10,12 @@
 	import { convertLineEndings, detectLineEnding } from '#lib/code/text-changes.js';
 	import { externalDocumentChange } from '#lib/code/external-changes.js';
 	import { SourceText } from '#lib/source-extensions.js';
+	import {
+		createNativeChanges,
+		createPublishPipeline,
+		editorMark,
+		selectionText
+	} from '#lib/code/publish.svelte.js';
 	import { loadCodeLanguage, resolveCodeLanguage } from '#lib/code/languages.js';
 	import {
 		LONG_LINE_RECHECK_MS,
@@ -24,7 +30,6 @@
 		type JsonSchemaStatus
 	} from '#lib/code/json-tools.js';
 	import { JsonWorkerClient } from '#lib/code/json-worker-client.js';
-	import { resolveRejectedNativeChange } from '#lib/code/native-adapter.js';
 	import type {
 		DocumentChange,
 		DocumentRevision,
@@ -67,25 +72,25 @@
 	);
 	let host = $state<HTMLDivElement>();
 	let view: EditorView | null = null;
-	let lastEmitted = '';
-	// Local compile-time instrumentation. A production build removes it.
-	const SOURCE_METRICS = import.meta.env.VITE_SOURCE_FIDELITY_METRICS === '1';
-	function sourceMark(name: string): void {
-		if (SOURCE_METRICS) performance.mark(name);
-	}
-	// Immutable raw bytes for the mounted document.
-	let buffer: SourceText | null = null;
-	let publishTimer: ReturnType<typeof setTimeout> | null = null;
-	let lastPublishAt = Number.NEGATIVE_INFINITY;
-	const PUBLISH_THROTTLE_MS = 150;
 	let applyingExternal = false;
-	// Store authority for the next native change. The buffer revision is a
-	// separate, editor-local counter and is never used as this base.
-	let acceptedBase: DocumentRevision | null = null;
-	let nativeBlocked = false;
-	function nativeCapable(): boolean {
-		return Boolean(getRevision && applyChange && resyncSnapshot);
-	}
+	const createCodeText = (source: string, doc: import('@codemirror/state').Text): SourceText =>
+		SourceText.create(source, doc);
+	const publish = createPublishPipeline({
+		kind: 'code',
+		getFileId: () => fileId,
+		createText: createCodeText,
+		isMounted: () => Boolean(view),
+		onChange: (text) => onChange(text),
+		getOnFlush: () => onFlush
+	});
+	const native = createNativeChanges({
+		kind: 'code',
+		getFileId: () => fileId,
+		canNative: () => Boolean(getRevision && applyChange && resyncSnapshot),
+		getRevision: (id) => getRevision?.(id) ?? null,
+		applyChange: (change) => applyChange?.(change) ?? null,
+		resyncSnapshot: (id) => resyncSnapshot?.(id) ?? null
+	});
 	let loadError = $state(false);
 	let showInvisibles = $state(false);
 	let wrap = $state(false);
@@ -132,122 +137,22 @@
 	} | null = null;
 
 	function indentUnitValue() {
-		return indentStyle === 'tab' ? '\t' : ' '.repeat(indentSize);
-	}
-
-	function applyBufferChange(
-		changes: import('@codemirror/state').ChangeSet,
-		doc: import('@codemirror/state').Text
-	): SourceText {
-		if (!buffer) return SourceText.create(doc.toString(), doc);
-		try {
-			return buffer.apply(changes, doc);
-		} catch (error) {
-			reportError('code buffer resync', error);
-			return SourceText.create(doc.toString(), doc);
-		}
-	}
-
-	/** Materializes the captured raw bytes. Call only at a publication boundary. */
-	function materialize(): string {
-		if (!buffer) return lastEmitted;
-		sourceMark('mdsh:code-snapshot');
-		return buffer.getText();
-	}
-
-	function publish(): void {
-		if (!buffer || !view) return;
-		const text = materialize();
-		if (text !== lastEmitted) {
-			lastEmitted = text;
-			sourceMark('mdsh:code-string-publish');
-			onChange(text);
-		}
-	}
-
-	/** Publishes the first change after a pause, then coalesces a typing burst. */
-	function schedulePublish(): void {
-		if (publishTimer !== null) return;
-		const wait = Math.max(0, PUBLISH_THROTTLE_MS - (performance.now() - lastPublishAt));
-		publishTimer = setTimeout(() => {
-			publishTimer = null;
-			lastPublishAt = performance.now();
-			publish();
-		}, wait);
-	}
-
-	function cancelPublish(): void {
-		if (publishTimer === null) return;
-		clearTimeout(publishTimer);
-		publishTimer = null;
-	}
-
-	/** Synchronous boundary: save, export, pagehide, detach or a public snapshot. */
-	function flushPublish(): void {
-		cancelPublish();
-		publish();
-	}
-
-	function nativeActive(): boolean {
-		return nativeCapable() && acceptedBase !== null;
+		return indentStyle === 'tab' ? '	' : ' '.repeat(indentSize);
 	}
 
 	/** Applies an accepted external snapshot as one bounded native change. */
 	function applyExternalDocument(incoming: string): void {
 		if (!view) return;
-		cancelPublish();
+		publish.cancelPublish();
 		applyingExternal = true;
-		lastEmitted = incoming;
+		publish.lastEmitted = incoming;
 		try {
 			const change = externalDocumentChange(view.state, incoming);
 			if (change) view.dispatch({ changes: change });
 		} finally {
 			applyingExternal = false;
 		}
-		buffer = SourceText.create(incoming, view.state.doc);
-	}
-
-	/**
-	 * A rejected native change must not be forced through a fresh base. Adopt an
-	 * authoritative snapshot only when its captured text equals the previous
-	 * accepted text. Otherwise keep the local work and stop publishing.
-	 */
-	function handleRejectedChange(
-		previous: SourceText | null,
-		accepted: SourceText,
-		changes: import('@codemirror/state').ChangeSet,
-		state: import('@codemirror/state').EditorState
-	): void {
-		if (!applyChange) {
-			nativeBlocked = true;
-			return;
-		}
-		const snapshot = resyncSnapshot?.(fileId) ?? null;
-		const decision = resolveRejectedNativeChange(
-			fileId,
-			previous ? previous.getText() : '',
-			snapshot
-		);
-		if (decision.kind === 'block') {
-			nativeBlocked = true;
-			sourceMark('mdsh:code-native-block');
-			notify.error(t('documents.nativeConflict'));
-			return;
-		}
-		acceptedBase = decision.revision;
-		const next = applyChange({
-			base: decision.revision,
-			edits: { kind: 'codemirror', changes, state },
-			readText: () => accepted.getText()
-		});
-		if (next) {
-			acceptedBase = next;
-			sourceMark('mdsh:code-native-resync');
-			return;
-		}
-		nativeBlocked = true;
-		sourceMark('mdsh:code-native-block');
-		notify.error(t('documents.nativeConflict'));
+		publish.buffer = publish.createText(incoming, view.state.doc);
 	}
 
 	function featureExtensions(): import('@codemirror/state').Extension {
@@ -369,7 +274,7 @@
 		return () => clearTimeout(jsonTimer);
 	});
 
-	async function validateJson(text = view ? lastEmitted : content) {
+	async function validateJson(text = view ? publish.lastEmitted : content) {
 		const client = jsonClient;
 		if (!client) return;
 		clearTimeout(jsonTimer);
@@ -420,7 +325,7 @@
 		jsonAction = true;
 		jsonPending = false;
 		jsonError = '';
-		const current = buffer ? buffer.getText() : lastEmitted;
+		const current = publish.buffer ? publish.buffer.getText() : publish.lastEmitted;
 		const reply = await client.request({
 			kind: action,
 			text: current,
@@ -456,21 +361,21 @@
 			setDegraded(textHasLongLine(incoming));
 			return;
 		}
-		if (nativeActive()) {
-			if (nativeBlocked) return;
+		if (native.nativeActive()) {
+			if (native.nativeBlocked) return;
 			const canonical = getRevision?.(fileId) ?? null;
 			if (
 				canonical &&
-				acceptedBase &&
-				canonical.fileId === acceptedBase.fileId &&
-				canonical.generation === acceptedBase.generation
+				native.acceptedBase &&
+				canonical.fileId === native.acceptedBase.fileId &&
+				canonical.generation === native.acceptedBase.generation
 			) {
-				lastEmitted = incoming;
+				publish.lastEmitted = incoming;
 				return;
 			}
-			if (incoming === lastEmitted) return;
-			acceptedBase = canonical;
-		} else if (incoming === lastEmitted) {
+			if (incoming === publish.lastEmitted) return;
+			native.acceptedBase = canonical;
+		} else if (incoming === publish.lastEmitted) {
 			return;
 		}
 		setDegraded(textHasLongLine(incoming));
@@ -574,15 +479,15 @@
 						}
 						onCursorLine?.(update.state.doc.lineAt(update.state.selection.main.head).number);
 						if (update.docChanged && !applyingExternal && view) {
-							const previous = buffer;
-							buffer = applyBufferChange(update.changes, update.state.doc);
-							sourceMark('mdsh:code-buffer-apply');
+							const previous = publish.buffer;
+							publish.buffer = publish.applyBufferChange(update.changes, update.state.doc);
+							editorMark('mdsh:code-buffer-apply');
 							invalidateJson();
-							if (nativeActive() && applyChange) {
-								if (!nativeBlocked) {
-									const accepted = buffer!;
+							if (native.nativeActive() && applyChange) {
+								if (!native.nativeBlocked) {
+									const accepted = publish.buffer!;
 									const next = applyChange({
-										base: acceptedBase!,
+										base: native.acceptedBase!,
 										edits: {
 											kind: 'codemirror',
 											changes: update.changes,
@@ -591,15 +496,15 @@
 										readText: () => accepted.getText()
 									});
 									if (next) {
-										acceptedBase = next;
-										sourceMark('mdsh:code-native-apply');
+										native.acceptedBase = next;
+										editorMark('mdsh:code-native-apply');
 									} else {
-										sourceMark('mdsh:code-native-reject');
-										handleRejectedChange(previous, accepted, update.changes, update.state);
+										editorMark('mdsh:code-native-reject');
+										native.handleRejectedChange(previous, accepted, update.changes, update.state);
 									}
 								}
 							} else {
-								schedulePublish();
+								publish.schedulePublish();
 							}
 						}
 					}),
@@ -644,10 +549,9 @@
 				historyTracker = restored.tracker;
 				view = new EditorView({ state, parent: mount });
 				loadedLanguageId = initialDegraded ? '' : language.id;
-				lastEmitted = content;
-				buffer = SourceText.create(content, view.state.doc);
-				acceptedBase = nativeCapable() ? (getRevision?.(fileId) ?? null) : null;
-				nativeBlocked = false;
+				publish.lastEmitted = content;
+				publish.buffer = publish.createText(content, view.state.doc);
+				native.reset();
 				const tabListener = (event: KeyboardEvent) => {
 					if (
 						event.key !== 'Tab' ||
@@ -674,15 +578,15 @@
 				};
 				mount.addEventListener('keydown', tabListener, true);
 				const flushListener = (event: Event) => {
-					if (nativeActive()) {
-						if (nativeBlocked) {
+					if (native.nativeActive()) {
+						if (native.nativeBlocked) {
 							event.preventDefault();
 							notify.error(t('documents.nativeConflict'));
 						}
 						return;
 					}
-					flushPublish();
-					onFlush?.(fileId, lastEmitted);
+					publish.flushPublish();
+					onFlush?.(fileId, publish.lastEmitted);
 				};
 				window.addEventListener('mdsh:flush-editor', flushListener);
 				// A detached scroll container can report scrollTop 0. Keep the last
@@ -733,11 +637,11 @@
 			if (view) {
 				// Route the final keystroke to its own file before the active tab
 				// changes. Writing through onChange would target the new active file.
-				if (!nativeActive()) {
-					flushPublish();
-					onFlush?.(fileId, lastEmitted);
+				if (!native.nativeActive()) {
+					publish.flushPublish();
+					onFlush?.(fileId, publish.lastEmitted);
 				}
-				const cachedText = buffer ? buffer.getText() : lastEmitted;
+				const cachedText = publish.buffer ? publish.buffer.getText() : publish.lastEmitted;
 				if (historyApi && historyTracker) {
 					historyApi.editorHistoryCache.set(
 						fileId,
@@ -751,19 +655,19 @@
 				});
 				view.destroy();
 				view = null;
-				buffer = null;
-				cancelPublish();
+				publish.buffer = null;
+				publish.cancelPublish();
 			}
 		};
 	});
 
 	function toggleLineEnding() {
-		if (!view || !buffer) return;
-		flushPublish();
+		if (!view || !publish.buffer) return;
+		publish.flushPublish();
 		const next = eol === '\r\n' ? '\n' : '\r\n';
-		const updated = convertLineEndings(buffer.getText(), next);
-		buffer = SourceText.create(updated, view.state.doc);
-		lastEmitted = updated;
+		const updated = convertLineEndings(publish.buffer.getText(), next);
+		publish.buffer = publish.createText(updated, view.state.doc);
+		publish.lastEmitted = updated;
 		onChange(updated);
 	}
 
@@ -777,9 +681,7 @@
 
 	/** Returns the selected text. The CodeMirror state keeps it after blur. */
 	export function getSelectionText(): string {
-		if (!view) return '';
-		const { from, to } = view.state.selection.main;
-		return from === to ? '' : view.state.sliceDoc(from, to);
+		return selectionText(view);
 	}
 </script>
 
