@@ -39,6 +39,29 @@ async function renderedObject(editor: Locator, object: Locator): Promise<Locator
 	return editor.getByTestId('slide-canvas').locator(`[data-element-id="${id}"]`);
 }
 
+/**
+ * Wait until the idle warm-up has stored every optional offline chunk. A
+ * reload during that warm-up aborts its fetches, and WebKit reports each
+ * aborted fetch as a page error of the unloaded document.
+ */
+async function waitForOfflineExtras(page: Page): Promise<void> {
+	await expect
+		.poll(
+			() =>
+				page.evaluate(async () => {
+					const manifest = (await (await fetch('/offline-extras.json')).json()) as {
+						cacheName: string;
+						urls: string[];
+					};
+					if (!(await caches.has(manifest.cacheName))) return manifest.urls.length;
+					const cached = await (await caches.open(manifest.cacheName)).keys();
+					return manifest.urls.length - cached.length;
+				}),
+			{ timeout: 15_000 }
+		)
+		.toBe(0);
+}
+
 async function expectSaved(editor: Locator): Promise<void> {
 	await expect(editor.locator('.save-state')).toHaveText('saved', { timeout: 10_000 });
 }
@@ -915,6 +938,7 @@ test('aligns and distributes a negative line without losing its geometry', async
 	expect(Math.min(geometry.y, geometry.y + geometry.height)).toBeGreaterThanOrEqual(0);
 	expect(Math.max(geometry.y, geometry.y + geometry.height)).toBeLessThanOrEqual(720);
 	await expectSaved(editor);
+	await waitForOfflineExtras(page);
 	await page.reload();
 	editor = await waitForPresentation(page);
 	line = editor.locator(
