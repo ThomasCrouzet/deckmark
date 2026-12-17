@@ -37,6 +37,7 @@
 	import { themeStore } from '#lib/ui/theme.svelte.js';
 	import { requestEditorFocus, requestModeEditorFocus } from '#lib/ui/editor-focus.js';
 	import { registerPwaUpdates } from '#lib/ui/pwa-update.js';
+	import { pwaInstall } from '#lib/pwa-install.svelte.js';
 	import { buildDropHandlers } from '#lib/ui/image-drop.svelte.js';
 	import { schedulePrefetch } from '#lib/ui/prefetch.svelte.js';
 	import { createFileIntents } from '#lib/ui/file-intents.svelte.js';
@@ -1020,6 +1021,23 @@
 			</main>
 
 			<div class="contents" inert={modals.presenting}>
+				{#if pwaInstall.iosHint}
+					<div
+						class="mdsh-install-hint flex flex-shrink-0 items-center gap-2 border-t border-border bg-bg-1 px-3 py-2 text-xs text-fg-muted"
+						role="status"
+						data-testid="ios-install-hint"
+					>
+						<span class="min-w-0 flex-1">{t('install.iosHint')}</span>
+						<button
+							type="button"
+							class="shrink-0 rounded px-2 underline"
+							data-testid="ios-install-dismiss"
+							onclick={() => pwaInstall.dismissHint()}
+						>
+							{t('install.dismiss')}
+						</button>
+					</div>
+				{/if}
 				<StatusBar {kind} onOpenSettings={modals.openSettings} />
 			</div>
 		</div>

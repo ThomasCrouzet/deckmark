@@ -570,6 +570,10 @@ body.typewriter-mode .mdsh-editor {
 	align-items: center;
 	min-height: 44px;
 }
+:root[data-touch-capable='true'] .mdsh-install-hint button {
+	min-width: 44px;
+	min-height: 44px;
+}
 /* These controls keep a fixed desktop height in their component styles. The
    attribute selector wins the specificity tie so a hybrid device gets the
    same 44 px target as a coarse-only device. */

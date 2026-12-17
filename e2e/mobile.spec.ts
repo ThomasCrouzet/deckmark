@@ -618,6 +618,91 @@ test.describe('Mobile touch text and controls', () => {
 		await resetAppState(page);
 	});
 
+	test('shows an install entry in settings when the browser offers an install prompt', async ({
+		page
+	}) => {
+		await page.getByTestId('welcome-new').click();
+		await page.getByTestId('create-note').click();
+		await page.locator('button[data-mode="source"]').click();
+		await page.locator('.cm-content').fill('# Installation\n\nUn paragraphe.\n');
+		await page.waitForTimeout(600);
+		await page.evaluate(() => {
+			const event = new Event('beforeinstallprompt', { cancelable: true });
+			Object.assign(event, {
+				prompt: () => {
+					(window as unknown as { __mdshInstallPrompted?: boolean }).__mdshInstallPrompted = true;
+					return Promise.resolve();
+				},
+				userChoice: Promise.resolve({ outcome: 'accepted' })
+			});
+			window.dispatchEvent(event);
+		});
+		await openPalette(page);
+		const palette = page.getByRole('dialog', { name: 'Palette de commandes' });
+		await palette.locator('input[type="text"]').fill('paramètres');
+		await palette.getByRole('option').first().click();
+		const settings = page.locator('[role="dialog"][aria-labelledby="settings-title"]');
+		await expect(settings).toBeVisible();
+		const install = settings.getByTestId('install-app');
+		await expect(install).toBeVisible();
+		await install.click();
+		await expect
+			.poll(() =>
+				page.evaluate(
+					() =>
+						(window as unknown as { __mdshInstallPrompted?: boolean }).__mdshInstallPrompted ===
+						true
+				)
+			)
+			.toBe(true);
+		await expect(install).toHaveCount(0);
+	});
+
+	test('shows a dismissible Add to Home Screen hint on iOS Safari', async ({ page }) => {
+		await page.addInitScript(() => {
+			Object.defineProperty(navigator, 'userAgent', {
+				configurable: true,
+				get: () =>
+					'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'
+			});
+			Object.defineProperty(navigator, 'standalone', {
+				configurable: true,
+				get: () => false
+			});
+		});
+		await page.reload();
+		await page.locator('.mdsh-shell[aria-busy="false"]:not([inert])').waitFor({ timeout: 15_000 });
+		const hint = page.getByTestId('ios-install-hint');
+		await expect(hint).toBeVisible();
+		await expect(hint).toContainText('écran d’accueil');
+		const dismiss = page.getByTestId('ios-install-dismiss');
+		const box = await dismiss.boundingBox();
+		expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+		expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+		await dismiss.click();
+		await expect(hint).toHaveCount(0);
+		await page.reload();
+		await page.locator('.mdsh-shell[aria-busy="false"]:not([inert])').waitFor({ timeout: 15_000 });
+		await expect(page.getByTestId('ios-install-hint')).toHaveCount(0);
+	});
+
+	test('keeps the iOS hint hidden when the app runs standalone', async ({ page }) => {
+		await page.addInitScript(() => {
+			Object.defineProperty(navigator, 'userAgent', {
+				configurable: true,
+				get: () =>
+					'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'
+			});
+			Object.defineProperty(navigator, 'standalone', {
+				configurable: true,
+				get: () => true
+			});
+		});
+		await page.reload();
+		await page.locator('.mdsh-shell[aria-busy="false"]:not([inert])').waitFor({ timeout: 15_000 });
+		await expect(page.getByTestId('ios-install-hint')).toHaveCount(0);
+	});
+
 	test('the installed app ships iOS launch images for common devices', async ({
 		page,
 		request

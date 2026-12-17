@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import '../app.css';
 	import { t } from '#lib/i18n/index.js';
+	import { pwaInstall } from '#lib/pwa-install.svelte.js';
 
 	let { children } = $props();
 
@@ -25,6 +26,7 @@
 			query.addEventListener('change', update);
 			cleanups.push(() => query.removeEventListener('change', update));
 		}
+		cleanups.push(pwaInstall.init());
 		// Publish the keyboard inset of the visual viewport so focus controls and
 		// editor carets stay above the software keyboard.
 		const viewport = window.visualViewport;

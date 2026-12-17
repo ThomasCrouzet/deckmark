@@ -15,6 +15,7 @@
 	import { t, i18n, LOCALES, LOCALE_LABELS, type MessageKey } from '#lib/i18n/index.js';
 	import { IS_DESKTOP_EDITION } from '#lib/edition.js';
 	import { focusTrap, visualViewportPanel } from '#lib/a11y/focusTrap.js';
+	import { pwaInstall } from '#lib/pwa-install.svelte.js';
 	import { coreCommands } from '#lib/ui/commands.js';
 	import { keyboardStore, type ShortcutError } from '#lib/ui/keyboard.svelte.js';
 	import { formatKbd, isMac } from '#lib/platform.js';
@@ -1168,6 +1169,16 @@
 						})}
 					</p>
 					<p class="mt-1" data-testid="about-author">{t('settings.authorCredit')}</p>
+					{#if pwaInstall.canInstall}
+						<button
+							type="button"
+							class="mt-2 rounded-md border border-border px-3 py-1.5 text-xs text-fg-muted hover:bg-bg-2"
+							data-testid="install-app"
+							onclick={() => void pwaInstall.promptInstall()}
+						>
+							{t('settings.installApp')}
+						</button>
+					{/if}
 					{#if isDesktop()}
 						<p class="mt-1" data-testid="installed-version">
 							{t('settings.installedVersion', { version })}
