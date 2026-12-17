@@ -211,7 +211,7 @@
 
 	.mdsh-slide-render-error {
 		position: absolute;
-		z-index: 1000;
+		z-index: var(--z-slide-error);
 		inset: 24px;
 		margin: 0;
 		padding: 16px;

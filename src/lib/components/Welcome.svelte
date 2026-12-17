@@ -796,7 +796,7 @@
 	   arrow head that points at the title. */
 	.welcome-visual-wire {
 		position: absolute;
-		z-index: 1;
+		z-index: var(--z-raised);
 		top: calc(var(--welcome-tab) + 0.75em + 0.81em);
 		right: calc(var(--welcome-slide-pad) + 1px);
 		left: var(--welcome-source-edge);

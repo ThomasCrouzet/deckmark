@@ -109,7 +109,7 @@
 
 {#if open}
 	<div
-		class="fixed inset-0 z-[90] flex items-start justify-center bg-black/60 px-4 pb-4 backdrop-blur-sm
+		class="fixed inset-0 z-[var(--z-prompt)] flex items-start justify-center bg-black/60 px-4 pb-4 backdrop-blur-sm
 			       pt-[max(env(safe-area-inset-top),18vh)]"
 		style:padding-left="max(env(safe-area-inset-left), 1rem)"
 		style:padding-right="max(env(safe-area-inset-right), 1rem)"

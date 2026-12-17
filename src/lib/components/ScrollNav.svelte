@@ -275,7 +275,7 @@
 		/* Clear the native scrollbar gutter so the thumb stays draggable. */
 		right: max(3rem, env(safe-area-inset-right));
 		bottom: max(0.5rem, env(safe-area-inset-bottom));
-		z-index: 15;
+		z-index: var(--z-sticky);
 		display: flex;
 		flex-direction: column;
 		gap: 0.25rem;

@@ -257,7 +257,7 @@
 </script>
 
 <div
-	class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3"
+	class="fixed inset-0 z-[var(--z-dialog)] flex items-center justify-center bg-black/50 p-3"
 	role="presentation"
 	use:visualViewportPanel={'[role="dialog"]'}
 >
@@ -505,7 +505,7 @@
 				onClose={() => (gitOpen = false)}
 			/>
 		{:catch _error}
-			<div role="alert" class="fixed inset-0 z-[60] bg-bg p-6 text-fg">
+			<div role="alert" class="fixed inset-0 z-[var(--z-dialog-raised)] bg-bg p-6 text-fg">
 				{t('projects.operationFailed')}
 				<button onclick={() => (gitOpen = false)}>{t('projects.close')}</button>
 			</div>
