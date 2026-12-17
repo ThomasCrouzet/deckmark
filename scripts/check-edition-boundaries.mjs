@@ -41,6 +41,15 @@ function files(directory) {
 	return result;
 }
 
+// Command names match as whole identifiers, so a native error code such as
+// git_commit_message_invalid does not count as the git_commit command. Needles
+// that end with a separator stay prefix matches.
+function matches(content, needle) {
+	if (!/[A-Za-z0-9]$/.test(needle)) return content.includes(needle);
+	const escaped = needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+	return new RegExp(`(?<![A-Za-z0-9_])${escaped}(?![A-Za-z0-9_])`).test(content);
+}
+
 function fail(message) {
 	console.error(`edition boundary: ${message}`);
 	process.exit(1);
@@ -60,7 +69,7 @@ if (edition === 'web') {
 		scanned++;
 		const content = readFileSync(path, 'utf8');
 		for (const needle of forbidden) {
-			if (content.includes(needle)) violations.push(`${path}: ${needle}`);
+			if (matches(content, needle)) violations.push(`${path}: ${needle}`);
 		}
 	}
 	if (violations.length > 0) {
