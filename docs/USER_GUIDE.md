@@ -460,6 +460,7 @@ Open **Settings**, then **Keyboard shortcuts**, to view writing shortcuts and cu
 The writing section identifies the modes that support each shortcut.
 In Edit mode, Bold stays `Ctrl+B`, or `Cmd+B` on macOS, and inline code stays `Ctrl+E`, or `Cmd+E` on macOS.
 The Panel command uses `Ctrl+Shift+X`, or `Cmd+Shift+X` on macOS, and Edit mode uses `Ctrl+Shift+Y`, or `Cmd+Shift+Y` on macOS.
+On Linux, Firefox can reserve `Ctrl+Shift+Y` for Downloads; you can change the Edit mode shortcut in **Settings**, then **Keyboard shortcuts**.
 In Edit mode, point to a heading or put the caret inside it to show its level, H1 through H6.
 The level indicator does not change the document or its exports.
 Press Tab to insert indentation at the caret. In a list, Tab indents the item. In a table, Tab moves to the next cell.
