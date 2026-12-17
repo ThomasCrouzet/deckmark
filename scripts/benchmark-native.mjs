@@ -57,18 +57,29 @@ function smokeEnvironment(home, dataStoreId, port, pdfPath) {
 	};
 }
 
+// Return the application startup time from the ready WebDriver to the shell
+// ready state. The app starts when the session is created, so WebDriver spawn
+// and readiness time is tooling time, not startup time.
+export function startupSampleMs(launched) {
+	if (!Number.isFinite(launched.spawnToDriverMs) || !Number.isFinite(launched.spawnToShellMs)) {
+		return undefined;
+	}
+	return round(launched.spawnToShellMs - launched.spawnToDriverMs);
+}
+
 // Keep the phase split that launch() already measured. Both original values
 // must exist. The session boundary and the poll count are added only when
 // launch() supplied complete valid values, so older or partial data keeps its
 // original shape. This is diagnostic metadata, not a sample, summary, or
-// budget value.
-function launchPhaseSplit(launched) {
-	if (!Number.isFinite(launched.spawnToDriverMs) || !Number.isFinite(launched.spawnToShellMs)) {
+// budget value. spawnToDriverMs remains visible for runner diagnosis.
+export function launchPhaseSplit(launched) {
+	const driverReadyToShellMs = startupSampleMs(launched);
+	if (driverReadyToShellMs === undefined) {
 		return {};
 	}
 	const split = {
 		spawnToDriverMs: launched.spawnToDriverMs,
-		driverReadyToShellMs: round(launched.spawnToShellMs - launched.spawnToDriverMs)
+		driverReadyToShellMs
 	};
 	if (
 		Number.isFinite(launched.driverReadyToSessionMs) &&
@@ -87,10 +98,12 @@ function launchPhaseSplit(launched) {
 // value, the configured limit, and the split of the launch that produced the
 // measured sample. It selects one metric in a fixed order. A split is added
 // only when one recorded sample matches the measured value. The release
-// format names the slow phase, its duration, and the readiness poll count.
-// The older format remains the fallback when the new metadata is absent or
-// invalid. The grammar is fixed names, finite numbers, integers, and `ms`; no
-// path, URL, capability, or report body can enter the string.
+// format names the slow application phase, its duration, and the readiness
+// poll count. It does not name the driver phase because the measured sample
+// starts at the ready WebDriver. The older format remains the fallback when
+// the new metadata is absent or invalid and keeps spawnToDriverMs visible.
+// The grammar is fixed names, finite numbers, integers, and `ms`; no path,
+// URL, capability, or report body can enter the string.
 export function startupErrorContext(result) {
 	const metrics = result.budget?.metrics ?? {};
 	const metricName = ['startupCold', 'startupWarm'].find(
@@ -111,7 +124,6 @@ export function startupErrorContext(result) {
 	const measuredValue = metric.measuredValue;
 	const limit = metric.limitWithTolerance;
 	const phaseValues = [
-		['driver', phases.spawnToDriverMs],
 		['session', phases.driverReadyToSessionMs],
 		['shell', phases.sessionReadyToShellMs]
 	];
@@ -792,7 +804,7 @@ export async function runNativeBenchmark({ options, fixtures, projectRoot }) {
 		},
 		method: {
 			startup:
-				'Wall clock from process spawn to the embedded WebDriver ready endpoint and to the shell ready state.',
+				'Wall clock from WebDriver session ready to the shell ready state. The startup clock starts at POST /session, so WebDriver spawn and readiness time are excluded.',
 			inputLatency:
 				'In-page time from a focused execCommand insertText call to the next animation frame. Excludes driver round trip.',
 			driverTyping: 'Wall clock for the WebDriver element value command. Includes driver IPC.',
@@ -838,7 +850,7 @@ export async function runNativeBenchmark({ options, fixtures, projectRoot }) {
 	try {
 		result.stage = 'cold-startup';
 		const cold = await launch();
-		result.samples.startupCold = [cold.spawnToShellMs];
+		result.samples.startupCold = [startupSampleMs(cold)];
 		// Keep the split that launch() already measured as diagnostic metadata.
 		result.diagnostics = { startupCold: launchPhaseSplit(cold) };
 		result.runtime = cold.capabilities;
@@ -933,7 +945,7 @@ export async function runNativeBenchmark({ options, fixtures, projectRoot }) {
 		const warmPhases = [];
 		for (let run = 0; run < 3; run += 1) {
 			const restarted = await launch();
-			warmSamples.push(restarted.spawnToShellMs);
+			warmSamples.push(startupSampleMs(restarted));
 			warmPhases.push(launchPhaseSplit(restarted));
 			if (run < 2) await closeApp();
 		}
