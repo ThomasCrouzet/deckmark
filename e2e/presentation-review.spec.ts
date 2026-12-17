@@ -258,9 +258,9 @@ test('slide text keeps Bold and Italic precedence and Sidebar works outside text
 	await expect(input).toHaveValue('***Selected words***');
 	await input.press('Escape');
 	await expect(page.locator('#files-panel')).not.toHaveAttribute('inert');
-	await editor.press('ControlOrMeta+b');
+	await editor.press('ControlOrMeta+Shift+X');
 	await expect(page.locator('#files-panel')).toHaveAttribute('inert');
-	await editor.press('ControlOrMeta+b');
+	await editor.press('ControlOrMeta+Shift+X');
 	await expect(page.locator('#files-panel')).not.toHaveAttribute('inert');
 	const actual = await source(editor);
 	expect(actual).toContain('***Selected words***');
