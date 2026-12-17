@@ -1768,7 +1768,9 @@ mod tests {
         fs::remove_dir_all(root).unwrap();
     }
 
-    #[cfg(unix)]
+    // APFS rejects file names that are not valid UTF-8 (EILSEQ), so macOS
+    // cannot hold the file this test needs.
+    #[cfg(all(unix, not(target_os = "macos")))]
     #[test]
     fn non_utf8_argv_path_is_skipped_without_panic() {
         use std::ffi::OsString;
