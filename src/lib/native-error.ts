@@ -44,6 +44,7 @@ const MESSAGE_KEYS: Record<string, MessageKey> = {
 	operation_failed: 'nativeError.operationFailed',
 	path_changed: 'nativeError.pathChanged',
 	registry_invalid: 'nativeError.registryInvalid',
+	root_revoked: 'nativeError.registryInvalid',
 	save_as_same_file: 'nativeError.saveAsSameFile',
 	selection_too_many: 'nativeError.tooManyFiles',
 	too_many_files: 'nativeError.tooManyFiles',

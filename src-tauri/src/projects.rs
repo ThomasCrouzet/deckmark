@@ -167,7 +167,7 @@ impl ProjectStore {
             .into_iter()
             .find(|grant| grant.root_id == root_id)
             .ok_or_else(|| {
-                NativeError::new("registry_invalid", "unknown or revoked native project root")
+                NativeError::new("root_revoked", "unknown or revoked native project root")
             })?;
         validate_root(&grant.path, &grant.identity)?;
         let session = ProjectSession {
@@ -227,7 +227,7 @@ impl ProjectStore {
         let mut grants = load_registry(&state)?;
         if !grants.iter().any(|grant| grant.root_id == root_id) {
             return Err(NativeError::new(
-                "registry_invalid",
+                "root_revoked",
                 "unknown or revoked native project root",
             ));
         }

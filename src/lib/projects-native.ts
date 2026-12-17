@@ -1415,7 +1415,7 @@ async function disconnectNativeProjectInternal(projectId: string): Promise<void>
 			needsOpen = false;
 		} catch (error) {
 			const code = nativeErrorCode(error);
-			if (code === 'registry_invalid') needsOpen = false;
+			if (code === 'root_revoked') needsOpen = false;
 			else if (code === 'capability_expired') needsOpen = true;
 			else throw error;
 		}
@@ -1425,7 +1425,7 @@ async function disconnectNativeProjectInternal(projectId: string): Promise<void>
 			const opened = await openNativeProject(project.nativeRootId);
 			await revokeNativeProject(opened.token);
 		} catch (error) {
-			if (nativeErrorCode(error) !== 'registry_invalid') throw error;
+			if (nativeErrorCode(error) !== 'root_revoked') throw error;
 		}
 	}
 	const { nativeRootId: _removed, ...localProject } = project;

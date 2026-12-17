@@ -47,7 +47,7 @@ describe('native project command errors', () => {
 	it('clears a saved root when revoking an unknown or revoked root', async () => {
 		vi.mocked(projectTauri.openNativeProject).mockResolvedValue(snapshot());
 		vi.mocked(projectTauri.revokeNativeProject).mockRejectedValue({
-			code: 'registry_invalid',
+			code: 'root_revoked',
 			detail: 'unknown or revoked native project root'
 		});
 		expect(await reopenNativeProjects()).toEqual([]);
@@ -81,6 +81,19 @@ describe('native project command errors', () => {
 		expect(await reopenNativeProjects()).toEqual([]);
 		await expect(disconnectNativeProject(project.id)).rejects.toMatchObject({
 			code: 'operation_failed'
+		});
+		expect((await db.projects.get(project.id))?.nativeRootId).toBe('root-1');
+	});
+
+	it('keeps the link when the registry cannot be read', async () => {
+		vi.mocked(projectTauri.openNativeProject).mockResolvedValue(snapshot());
+		vi.mocked(projectTauri.revokeNativeProject).mockRejectedValue({
+			code: 'registry_invalid',
+			detail: 'project registry is invalid'
+		});
+		expect(await reopenNativeProjects()).toEqual([]);
+		await expect(disconnectNativeProject(project.id)).rejects.toMatchObject({
+			code: 'registry_invalid'
 		});
 		expect((await db.projects.get(project.id))?.nativeRootId).toBe('root-1');
 	});

@@ -107,9 +107,10 @@ impl NativeError {
             || text.contains("not accepted")
         {
             "unsupported_path"
+        } else if text.contains("unknown or revoked native project root") {
+            "root_revoked"
         } else if text.contains("backup registry is invalid")
             || text.contains("project registry is invalid")
-            || text.contains("unknown or revoked native project root")
             || text.contains("registry is too large")
             || text.contains("project registry changed during read")
         {
@@ -184,7 +185,7 @@ mod tests {
                 "content_conflict",
             ),
             ("invalid native project relative path", "invalid_path"),
-            ("unknown or revoked native project root", "registry_invalid"),
+            ("unknown or revoked native project root", "root_revoked"),
             ("CONNECT refused", "operation_failed"),
         ];
         for (detail, code) in cases {
