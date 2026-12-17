@@ -2,6 +2,7 @@ import { browser } from '$app/env';
 import { exportMarkdown as exportMarkdownService } from './services/export';
 import { t } from '#lib/i18n/index.js';
 import { reportError } from './report';
+import { notify } from './notify.svelte';
 import type { ExportDeps, ExportResult } from './export-ops';
 
 /**
@@ -23,6 +24,7 @@ export async function runExportMarkdown(id: string, deps: ExportDeps): Promise<E
 		const native = isDesktop();
 		const ok = await exportMarkdownService(snapshot);
 		if (!ok) return { outcome: 'cancelled', durable: false };
+		notify.success(t('export.mdExported', { name: snapshot.name }));
 		const result: ExportResult = { outcome: native ? 'written' : 'initiated', durable: native };
 		const current = deps.getFiles().find((candidate) => candidate.id === id);
 		if (

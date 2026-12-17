@@ -9,7 +9,13 @@
 	import { documentKind } from '#lib/document-kind.js';
 	import { notify } from '#lib/notify.svelte.js';
 	import type { SourceText } from '#lib/code/source-text.js';
-	import { resolveRejectedNativeChange } from '#lib/code/native-adapter.js';
+	import {
+		createNativeChanges,
+		createPublishPipeline,
+		editorMark,
+		editorMeasure,
+		selectionText
+	} from '#lib/code/publish.svelte.js';
 	import type {
 		DocumentChange,
 		DocumentRevision,
@@ -54,9 +60,7 @@
 
 	/** Returns the selected text. The CodeMirror state keeps it after blur. */
 	export function getSelectionText(): string {
-		if (!view) return '';
-		const { from, to } = view.state.selection.main;
-		return from === to ? '' : view.state.sliceDoc(from, to);
+		return selectionText(view);
 	}
 
 	/**
@@ -64,38 +68,18 @@
 	 * to the buffer; it is not a store generation. Callers must use `fileId`.
 	 */
 	export function getSnapshot(): { fileId: string; revision: number; text: string } | null {
-		if (!view || !buffer) return null;
-		if (!nativeActive()) flushPublish();
-		return { fileId, revision: buffer.revision, text: buffer.getText() };
+		if (!view || !publish.buffer) return null;
+		if (!native.nativeActive()) publish.flushPublish();
+		return { fileId, revision: publish.buffer.revision, text: publish.buffer.getText() };
 	}
 
 	let host: HTMLDivElement;
 	let view: EditorView | null = null;
-	let lastEmitted = '';
-	// Local compile-time instrumentation. A production build removes it, so the
-	// boot budget does not include test counters.
-	const SOURCE_METRICS = import.meta.env.VITE_SOURCE_FIDELITY_METRICS === '1';
-	function sourceMark(name: string): void {
-		if (SOURCE_METRICS) performance.mark(name);
-	}
-	function sourceMeasure<T>(name: string, run: () => T): T {
-		if (!SOURCE_METRICS) return run();
-		const startedAt = performance.now();
-		try {
-			return run();
-		} finally {
-			performance.measure(name, { start: startedAt, end: performance.now() });
-		}
-	}
 
 	let applyingExternal = false;
 	// Immutable raw bytes for the mounted document. Ordinary changes update this
 	// buffer without scanning line endings or materializing the full string.
 	let SourceTextImpl: typeof SourceText | null = null;
-	let buffer: SourceText | null = null;
-	let publishTimer: ReturnType<typeof setTimeout> | null = null;
-	let lastPublishAt = Number.NEGATIVE_INFINITY;
-	const PUBLISH_THROTTLE_MS = 150;
 	// True when the last accepted source contains the presentation marker
 	// substring. A marker-free note can only become a presentation by creating
 	// that substring, which the fast path tests locally.
@@ -104,13 +88,6 @@
 	// transaction. The update listener reuses it when the ChangeSet identity
 	// matches, so one accepted risky change converts once.
 	let pendingGuard: { changes: ChangeSet; buffer: SourceText | null } | null = null;
-	// Store authority for the next native change. The buffer revision is a
-	// separate, editor-local counter and is never used as this base.
-	let acceptedBase: DocumentRevision | null = null;
-	let nativeBlocked = false;
-	function nativeCapable(): boolean {
-		return Boolean(getRevision && applyChange && resyncSnapshot);
-	}
 
 	const PRESENTATION_MARKER = '<!-- mdsh-presentation';
 	const MAX_GUARD_LINE = 4096;
@@ -125,90 +102,30 @@
 		return SourceTextImpl.create(source, doc);
 	}
 
-	function candidateBuffer(transaction: Transaction): SourceText {
-		if (!buffer) return createSourceText(transaction.newDoc.toString(), transaction.newDoc);
-		try {
-			return buffer.apply(transaction.changes, transaction.newDoc);
-		} catch {
-			return createSourceText(transaction.newDoc.toString(), transaction.newDoc);
-		}
-	}
-
-	function applyBufferChange(
-		changes: ChangeSet,
-		doc: import('@codemirror/state').Text
-	): SourceText {
-		if (!buffer) return createSourceText(doc.toString(), doc);
-		try {
-			return buffer.apply(changes, doc);
-		} catch (error) {
-			reportError('source buffer resync', error);
-			return createSourceText(doc.toString(), doc);
-		}
-	}
-
-	/** Materializes the captured raw bytes. Call only at a publication boundary. */
-	function materialize(): string {
-		if (!buffer) return lastEmitted;
-		return SOURCE_METRICS
-			? sourceMeasure('mdsh:source-change', () => buffer!.getText())
-			: buffer.getText();
-	}
-
-	/** Publishes the latest accepted bytes to the existing string adapter. */
-	function publish(): void {
-		if (!buffer || !view) return;
-		const text = materialize();
-		if (text !== lastEmitted) {
-			lastEmitted = text;
-			sourceMark('mdsh:source-string-publish');
-			onChange(text);
-		}
-	}
-
-	/**
-	 * Publishes the first change after a pause immediately, then coalesces a
-	 * typing burst to one raw materialization per interval. Accepted changes
-	 * still update the immutable buffer immediately.
-	 */
-	function schedulePublish(): void {
-		if (publishTimer !== null) return;
-		const wait = Math.max(0, PUBLISH_THROTTLE_MS - (performance.now() - lastPublishAt));
-		publishTimer = setTimeout(() => {
-			publishTimer = null;
-			lastPublishAt = performance.now();
-			publish();
-		}, wait);
-	}
-
-	function cancelPublish(): void {
-		if (publishTimer === null) return;
-		clearTimeout(publishTimer);
-		publishTimer = null;
-	}
-
-	/** Synchronous boundary: save, export, pagehide, detach or a public snapshot. */
-	function flushPublish(): void {
-		cancelPublish();
-		publish();
-	}
+	const publish = createPublishPipeline({
+		kind: 'source',
+		getFileId: () => fileId,
+		createText: createSourceText,
+		isMounted: () => Boolean(view),
+		onChange: (text) => onChange(text),
+		getOnFlush: () => onFlush
+	});
+	const native = createNativeChanges({
+		kind: 'source',
+		getFileId: () => fileId,
+		canNative: () => Boolean(getRevision && applyChange && resyncSnapshot),
+		getRevision: (id) => getRevision?.(id) ?? null,
+		applyChange: (change) => applyChange?.(change) ?? null,
+		resyncSnapshot: (id) => resyncSnapshot?.(id) ?? null
+	});
 
 	/** Captures the outgoing file before detach. */
 	function flushOutgoing(): void {
-		if (!view || !buffer) return;
+		if (!view || !publish.buffer) return;
 		// The native path already applied the latest accepted change to the store.
 		// Do not publish a string or overwrite a blocked conflict.
-		if (nativeActive()) return;
-		cancelPublish();
-		const text = materialize();
-		const changed = text !== lastEmitted;
-		lastEmitted = text;
-		if (onFlush) onFlush(fileId, text);
-		else if (changed) onChange(text);
-	}
-
-	function nativeActive(): boolean {
-		return nativeCapable() && acceptedBase !== null;
+		if (native.nativeActive()) return;
+		publish.flushOutgoing();
 	}
 
 	/**
@@ -221,8 +138,8 @@
 		current: EditorView,
 		undoable = false
 	): void {
-		cancelPublish();
-		lastEmitted = text;
+		publish.cancelPublish();
+		publish.lastEmitted = text;
 		sourceHasPresentationMarker = text.includes(PRESENTATION_MARKER);
 		pendingGuard = null;
 		applyingExternal = true;
@@ -237,50 +154,7 @@
 		} finally {
 			applyingExternal = false;
 		}
-		buffer = createSourceText(text, current.state.doc);
-	}
-
-	/**
-	 * A rejected native change must not be forced through a fresh base. Adopt an
-	 * authoritative snapshot only when its captured text equals the previous
-	 * accepted text. Otherwise keep the local work and stop publishing.
-	 */
-	function handleRejectedChange(
-		previous: SourceText | null,
-		accepted: SourceText,
-		changes: ChangeSet,
-		state: import('@codemirror/state').EditorState
-	): void {
-		if (!applyChange) {
-			nativeBlocked = true;
-			return;
-		}
-		const snapshot = resyncSnapshot?.(fileId) ?? null;
-		const decision = resolveRejectedNativeChange(
-			fileId,
-			previous ? previous.getText() : '',
-			snapshot
-		);
-		if (decision.kind === 'block') {
-			nativeBlocked = true;
-			sourceMark('mdsh:source-native-block');
-			notify.error(t('documents.nativeConflict'));
-			return;
-		}
-		acceptedBase = decision.revision;
-		const next = applyChange({
-			base: decision.revision,
-			edits: { kind: 'codemirror', changes, state },
-			readText: () => accepted.getText()
-		});
-		if (next) {
-			acceptedBase = next;
-			sourceMark('mdsh:source-native-resync');
-			return;
-		}
-		nativeBlocked = true;
-		sourceMark('mdsh:source-native-block');
-		notify.error(t('documents.nativeConflict'));
+		publish.buffer = createSourceText(text, current.state.doc);
 	}
 
 	/**
@@ -473,8 +347,8 @@
 		clearTimeout(positionTimer);
 		savePosition();
 		if (content.length === 0 && editorStateCache.getPosition(fileId, 'source')) return;
-		if (!nativeActive()) flushPublish();
-		const cachedText = buffer ? buffer.getText() : lastEmitted;
+		if (!native.nativeActive()) publish.flushPublish();
+		const cachedText = publish.buffer ? publish.buffer.getText() : publish.lastEmitted;
 		activeCM.historyCache.set(
 			fileId,
 			activeCM.captureHistoryState(view, activeCM.historyField, cachedText, historyTracker.bytes)
@@ -635,16 +509,14 @@
 			cm.EditorState.changeFilter.of((transaction) => {
 				if (plainText || !transaction.docChanged || applyingExternal) return true;
 				if (ordinarySourceChange(transaction)) {
-					sourceMark('mdsh:source-guard-fast');
+					editorMark('mdsh:source-guard-fast');
 					pendingGuard = null;
 					return true;
 				}
 				// Risky change: validate a candidate buffer without mutating the
 				// accepted one. Only this guarded path materializes raw text.
-				const candidate = candidateBuffer(transaction);
-				const source = SOURCE_METRICS
-					? sourceMeasure('mdsh:source-guard', () => candidate.getText())
-					: candidate.getText();
+				const candidate = publish.candidateBuffer(transaction);
+				const source = editorMeasure('mdsh:source-guard', () => candidate.getText());
 				if (documentKind(source) === 'note') {
 					sourceHasPresentationMarker = source.includes(PRESENTATION_MARKER);
 					pendingGuard = { changes: transaction.changes, buffer: candidate };
@@ -670,32 +542,32 @@
 				if (update.docChanged && !applyingExternal) {
 					const cached = pendingGuard;
 					pendingGuard = null;
-					const previous = buffer;
+					const previous = publish.buffer;
 					if (cached?.changes === update.changes && cached.buffer) {
-						buffer = cached.buffer;
-						sourceMark('mdsh:source-change-reuse');
+						publish.buffer = cached.buffer;
+						editorMark('mdsh:source-change-reuse');
 					} else {
-						buffer = applyBufferChange(update.changes, update.state.doc);
-						sourceMark('mdsh:source-buffer-apply');
+						publish.buffer = publish.applyBufferChange(update.changes, update.state.doc);
+						editorMark('mdsh:source-buffer-apply');
 					}
-					if (nativeActive() && applyChange) {
-						if (!nativeBlocked) {
-							const accepted = buffer!;
+					if (native.nativeActive() && applyChange) {
+						if (!native.nativeBlocked) {
+							const accepted = publish.buffer!;
 							const next = applyChange({
-								base: acceptedBase!,
+								base: native.acceptedBase!,
 								edits: { kind: 'codemirror', changes: update.changes, state: update.state },
 								readText: () => accepted.getText()
 							});
 							if (next) {
-								acceptedBase = next;
-								sourceMark('mdsh:source-native-apply');
+								native.acceptedBase = next;
+								editorMark('mdsh:source-native-apply');
 							} else {
-								sourceMark('mdsh:source-native-reject');
-								handleRejectedChange(previous, accepted, update.changes, update.state);
+								editorMark('mdsh:source-native-reject');
+								native.handleRejectedChange(previous, accepted, update.changes, update.state);
 							}
 						}
 					} else {
-						schedulePublish();
+						publish.schedulePublish();
 					}
 				}
 			}),
@@ -757,30 +629,36 @@
 		activeCM = cm;
 		onCursorLine?.(view.state.doc.lineAt(view.state.selection.main.head).number);
 		onViewportLine?.(view.state.doc.lineAt(view.viewport.from).number);
-		lastEmitted = content;
-		buffer = createSourceText(content, view.state.doc);
+		publish.lastEmitted = content;
+		publish.buffer = createSourceText(content, view.state.doc);
 		sourceHasPresentationMarker = content.includes(PRESENTATION_MARKER);
-		acceptedBase = nativeCapable() ? (getRevision?.(fileId) ?? null) : null;
-		nativeBlocked = false;
+		native.reset();
 		const flushListener = (event: Event) => {
-			if (nativeActive()) {
-				if (nativeBlocked) {
+			if (native.nativeActive()) {
+				if (native.nativeBlocked) {
 					event.preventDefault();
 					notify.error(t('documents.nativeConflict'));
 				}
 				return;
 			}
-			flushPublish();
+			publish.flushPublish();
 		};
 		window.addEventListener('mdsh:flush-editor', flushListener);
 		const propertiesListener = (event: Event) => {
 			const detail = (event as CustomEvent<{ fileId: string; before: string; after: string }>)
 				.detail;
-			if (!detail || detail.fileId !== fileId || !view || !activeCM || readonly || nativeBlocked)
+			if (
+				!detail ||
+				detail.fileId !== fileId ||
+				!view ||
+				!activeCM ||
+				readonly ||
+				native.nativeBlocked
+			)
 				return;
 			if (view.state.doc.toString() !== detail.before.replace(/\r\n?/g, '\n')) return;
 			applyExternalSource(detail.after, activeCM, view, true);
-			if (nativeCapable()) acceptedBase = getRevision?.(fileId) ?? null;
+			if (native.nativeCapable()) native.acceptedBase = getRevision?.(fileId) ?? null;
 		};
 		window.addEventListener('mdsh:properties-saved', propertiesListener);
 		removeFlushListener = () => {
@@ -857,25 +735,25 @@
 			monitor?.external(c);
 			return;
 		}
-		if (nativeActive()) {
+		if (native.nativeActive()) {
 			// A blocked conflict keeps the rejected local work. Do not replace it.
-			if (nativeBlocked) return;
+			if (native.nativeBlocked) return;
 			const canonical = getRevision?.(fileId) ?? null;
 			if (
 				canonical &&
-				acceptedBase &&
-				canonical.fileId === acceptedBase.fileId &&
-				canonical.generation === acceptedBase.generation
+				native.acceptedBase &&
+				canonical.fileId === native.acceptedBase.fileId &&
+				canonical.generation === native.acceptedBase.generation
 			) {
 				// Own echo: the store published our accepted revision. Adopt its
 				// already-materialized text without replacing the document.
-				lastEmitted = c;
+				publish.lastEmitted = c;
 				return;
 			}
-			if (c === lastEmitted) return;
+			if (c === publish.lastEmitted) return;
 			// True external change: apply a bounded patch from the canonical revision.
-			acceptedBase = canonical;
-		} else if (c === lastEmitted) {
+			native.acceptedBase = canonical;
+		} else if (c === publish.lastEmitted) {
 			return;
 		}
 		monitor?.external(c);
@@ -921,8 +799,8 @@
 		removeFlushListener = null;
 		view?.destroy();
 		view = null;
-		buffer = null;
-		cancelPublish();
+		publish.buffer = null;
+		publish.cancelPublish();
 		activeCM = null;
 		typewriterCompartmentRef = null;
 		localeCompartmentRef = null;

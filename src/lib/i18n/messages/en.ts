@@ -104,6 +104,8 @@ export const en = {
 		'The property "{key}" already exists in the source and may use a complex YAML style. Edit or remove it in Source mode.',
 	'properties.saveFailed':
 		'The properties were not saved. Your edits are kept. Check the source, then try again.',
+	'properties.unsupportedValue':
+		'The property "{key}" uses a YAML style that this panel cannot change. Edit it in Source mode.',
 	'properties.invalidNumber':
 		'Enter a complete number, or remove the property. The typed text is kept.',
 	'properties.note':
@@ -590,6 +592,7 @@ export const en = {
 	'export.creatingZip': 'Creating the ZIP…',
 	'export.htmlExported': 'HTML exported.',
 	'export.htmlFailed': 'The HTML export failed.',
+	'export.mdExported': 'Exported {name}.',
 	'export.mdFailed': 'The Markdown export failed.',
 	'export.pdfExported': 'PDF exported.',
 	'export.pdfFailed': 'The PDF export failed.',
@@ -1255,7 +1258,7 @@ export const en = {
 	// toast
 	'toast.closed': 'Closed',
 	'toast.overflowClosed': 'and {n} more closed',
-	'toast.undo': 'Cancel',
+	'toast.undo': 'Undo',
 	'toast.undoClose': 'Undo close',
 
 	// toasts

@@ -2,6 +2,24 @@
 // changes; comments, ordering, indentation and unrelated keys stay intact.
 
 export type FrontmatterValue = string | string[] | number | boolean | null;
+export type FrontmatterEditErrorCode = 'invalid-key' | 'unsupported-value';
+
+/** Typed failure so the panel can translate the reason and keep raw text in diagnostics. */
+export class FrontmatterEditError extends Error {
+	readonly code: FrontmatterEditErrorCode;
+	readonly key: string | undefined;
+
+	constructor(code: FrontmatterEditErrorCode, key?: string) {
+		super(
+			code === 'invalid-key'
+				? 'Invalid front matter key'
+				: `Unsupported YAML value for ${key ?? ''}`
+		);
+		this.name = 'FrontmatterEditError';
+		this.code = code;
+		this.key = key;
+	}
+}
 
 export interface FrontmatterProperty {
 	key: string;
@@ -419,7 +437,7 @@ export function setFrontmatterProperty(
 	key: string,
 	value: FrontmatterValue
 ): string {
-	if (!/^[A-Za-z0-9_.-]+$/.test(key)) throw new Error('Invalid front matter key');
+	if (!/^[A-Za-z0-9_.-]+$/.test(key)) throw new FrontmatterEditError('invalid-key', key);
 	const normalized = Array.isArray(value)
 		? value.map((item) => item.trim()).filter(Boolean)
 		: typeof value === 'string'
@@ -456,7 +474,7 @@ export function setFrontmatterProperty(
 		range?.style === 'block-scalar' ||
 		range?.style === 'unsupported'
 	)
-		throw new Error(`Unsupported YAML value for ${key}`);
+		throw new FrontmatterEditError('unsupported-value', key);
 	const renderedValue = renderValue(normalized, range, block.eol);
 	let rendered = renderedValue;
 	if (range && range.style !== 'block-sequence') {

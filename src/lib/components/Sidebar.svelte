@@ -809,6 +809,7 @@
 					{@const dirtyHint = file.dirty ? t('sidebar.unexportedChangesHint') : ''}
 					{@const label = filesStore.displayTitle(file.id)}
 					{@const isSelected = filesStore.selectedIds.has(file.id)}
+					{@const multiSelecting = selectionMode || filesStore.selectedIds.size > 0}
 					{@const kind = documentKindForFile(file)}
 					{@const typeLabel = t(documentKindLabelKey(kind))}
 					{@const TypeIcon =
@@ -856,8 +857,8 @@
 							data-file-id={file.id}
 							aria-label={`${label}${dirtyHint}${file.relativePath ? ` (${file.relativePath})` : ''}${isSelected ? t('sidebar.selectedSuffix') : ''}${file.brokenLink ? '. ' + t('sidebar.brokenDiskLink') : ''}`}
 							aria-describedby={`sidebar-type-${file.id}`}
-							aria-pressed={isSelected}
-							aria-current={isActive ? 'true' : undefined}
+							aria-pressed={multiSelecting ? isSelected : undefined}
+							aria-current={isActive && !multiSelecting ? 'true' : undefined}
 						>
 							<span class="flex-shrink-0" aria-hidden="true">
 								{#if file.dirty}

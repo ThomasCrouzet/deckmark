@@ -104,6 +104,8 @@ export const fr: Record<MessageKey, string> = {
 		'La propriété « {key} » existe déjà dans la source et peut utiliser un style YAML complexe. Modifiez-la ou supprimez-la en mode Source.',
 	'properties.saveFailed':
 		"Les propriétés n'ont pas été enregistrées. Vos modifications sont conservées. Vérifiez la source, puis réessayez.",
+	'properties.unsupportedValue':
+		'La propriété « {key} » utilise un style YAML que ce panneau ne peut pas modifier. Modifiez-la en mode Source.',
 	'properties.invalidNumber':
 		'Saisissez un nombre complet ou supprimez la propriété. Le texte saisi est conservé.',
 	'properties.note':
@@ -611,6 +613,7 @@ export const fr: Record<MessageKey, string> = {
 	'export.creatingZip': 'Création du ZIP…',
 	'export.htmlExported': 'HTML exporté.',
 	'export.htmlFailed': "L'export HTML a échoué.",
+	'export.mdExported': 'Exporté : {name}.',
 	'export.mdFailed': "L'export Markdown a échoué.",
 	'export.pdfExported': 'PDF exporté.',
 	'export.pdfFailed': "L'export PDF a échoué.",

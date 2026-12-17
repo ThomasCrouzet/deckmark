@@ -380,7 +380,7 @@ test.describe('Touch-only multi-file selection', () => {
 		await page.getByRole('button', { name: 'Menu' }).click();
 		await expect(toggle).toHaveAttribute('aria-pressed', 'false');
 		await expect(page.getByTestId('selection-count')).toHaveCount(0);
-		await expect(rows.nth(1)).toHaveAttribute('aria-pressed', 'false');
+		await expect(rows.nth(1)).not.toHaveAttribute('aria-pressed');
 	});
 
 	test('keeps focus in the drawer when the last file closes', async ({ page }) => {

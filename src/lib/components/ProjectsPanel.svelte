@@ -9,7 +9,7 @@
 	import { focusTrap } from '#lib/a11y/focusTrap.js';
 	import { promptStore } from '#lib/prompt.svelte.js';
 	import { diskConflictStore } from '#lib/disk-conflict.svelte.js';
-	import { reportError } from '#lib/report.js';
+	import { reportError, reportWarning } from '#lib/report.js';
 	import { notify } from '#lib/notify.svelte.js';
 	import { ImportReadError } from '#lib/import-limits.js';
 	import { readProjectFolder, readProjectZip } from '#lib/project-io.js';
@@ -74,6 +74,18 @@
 		en: docsSiteEn,
 		fr: docsSiteFr
 	};
+	function nativeFailureMessage(failure: NativeProjectFailure): string {
+		switch (failure.operation) {
+			case 'open':
+				return t('projects.nativeOpenFailed');
+			case 'refresh':
+				return t('projects.nativeRefreshFailed');
+			case 'save':
+				return t('projects.nativeSaveFailed');
+			case 'disconnect':
+				return t('projects.nativeDisconnectFailed');
+		}
+	}
 	function td(key: DocsSiteMessageKey, params?: Record<string, string | number>): string {
 		const dictionary = DOCS_SITE_MESSAGES[i18n.locale] ?? docsSiteEn;
 		return interpolate(dictionary[key] ?? docsSiteEn[key] ?? key, params);
@@ -103,6 +115,7 @@
 			if (failure instanceof NativeProjectOperationError) {
 				nativeFailures = failure.report.failed;
 				missing = failure.report.missing;
+				if (nativeFailures.length) reportWarning('project disk failures', nativeFailures);
 			}
 			reportError('project operation', failure);
 		} finally {
@@ -117,6 +130,7 @@
 		closeButton.focus();
 		void run(async () => {
 			nativeFailures = await reopenNativeProjects();
+			if (nativeFailures.length) reportWarning('project disk failures', nativeFailures);
 		});
 	});
 
@@ -340,7 +354,7 @@
 		{#if nativeFailures.length}
 			<ul data-native-project-failures role="alert" class="px-3 pb-3 text-sm text-danger">
 				{#each nativeFailures as failure (failure)}
-					<li class="break-words">{failure.path}: {failure.message}</li>
+					<li class="break-words">{failure.path}: {nativeFailureMessage(failure)}</li>
 				{/each}
 			</ul>
 		{/if}
