@@ -107,6 +107,17 @@ async function workflow(page: Page, info: TestInfo, locale: Locale, touch: boole
 	await reachable(editor.getByTestId('slide-properties'));
 	await page.keyboard.press('Home');
 	await expect(editor.getByTestId('slide-add-text')).toBeFocused();
+	await page.keyboard.press('ArrowRight');
+	await expect(editor.getByTestId('slide-add-image')).toBeFocused();
+	await expect(editor.getByTestId('slide-add-image')).toHaveAttribute('tabindex', '0');
+	await expect(editor.getByTestId('slide-add-text')).toHaveAttribute('tabindex', '-1');
+	await page.keyboard.press('ArrowLeft');
+	await expect(editor.getByTestId('slide-add-text')).toBeFocused();
+	await page.keyboard.press('Tab');
+	expect(await page.evaluate(() => !document.activeElement?.closest('.presentation-tools'))).toBe(
+		true
+	);
+	await editor.getByTestId('slide-add-text').focus();
 	await activate('slide-add-arrow');
 	await expect(editor.locator('[data-object-type="arrow"]')).toHaveCount(1);
 	await editor.locator('.selection-tools input[type="checkbox"]').focus();
