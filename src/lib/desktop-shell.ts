@@ -171,9 +171,9 @@ export async function initDesktopShell(handlers: DesktopShellHandlers): Promise<
 		try {
 			unsubs.push(await installCloseGuard(handlers.onBeforeClose));
 		} catch (err) {
-			reportError('install desktop close guard', err, {
-				notifyUser: t('desktop.closeFailed')
-			});
+			// The application is still open and no save failed. A startup warning
+			// must not claim that the latest changes could not be saved.
+			reportWarning('install desktop close guard', err);
 		}
 	}
 

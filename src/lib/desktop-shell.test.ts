@@ -449,10 +449,14 @@ describe('initDesktopShell', () => {
 			labels
 		});
 		expect(mocks.unlisten).toHaveBeenCalledOnce();
-		expect(mocks.reportError).toHaveBeenCalledWith(
+		expect(mocks.reportWarning).toHaveBeenCalledWith(
 			'install desktop close guard',
-			expect.any(Error),
-			expect.objectContaining({ notifyUser: expect.any(String) })
+			expect.any(Error)
+		);
+		expect(mocks.reportError).not.toHaveBeenCalledWith(
+			'install desktop close guard',
+			expect.anything(),
+			expect.anything()
 		);
 	});
 
