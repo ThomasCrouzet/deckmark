@@ -7,6 +7,7 @@
 
 	import { tick, untrack } from 'svelte';
 	import { focusTrap } from '#lib/a11y/focusTrap.js';
+	import { isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import { t } from '#lib/i18n/index.js';
 	import { filesStore } from '#lib/files.svelte.js';
 	import { documentKindForFile } from '#lib/document-kind.js';
@@ -204,7 +205,7 @@
 			if (e.target === e.currentTarget) onClose();
 		}}
 		onkeydown={(e) => {
-			if (e.key === 'Escape') onClose();
+			if (isClosingEscape(e)) onClose();
 		}}
 		role="dialog"
 		aria-modal="true"

@@ -30,6 +30,7 @@
 	import type { EditorWidth } from '#lib/ui/editor-width.svelte.js';
 	import { PRINT_PAGE, PRINT_TEXT_WIDTH_MM } from '#lib/render/print-geometry.js';
 	import { coreCommands } from '#lib/ui/commands.js';
+	import { isComposingKey, isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import { filterCommands } from '#lib/palette-rank.js';
 	import { keyboardStore } from '#lib/ui/keyboard.svelte.js';
 	import { aiStore } from '#lib/ai/store.svelte.js';
@@ -1051,8 +1052,8 @@
 	}
 
 	function handleKey(e: KeyboardEvent) {
-		if (e.isComposing || e.keyCode === 229 || e.defaultPrevented) return;
-		if (e.key === 'Escape') {
+		if (isComposingKey(e) || e.defaultPrevented) return;
+		if (isClosingEscape(e)) {
 			e.preventDefault();
 			onClose();
 		} else if (e.key === 'ArrowDown') {
@@ -1079,8 +1080,8 @@
 			if (e.target === e.currentTarget) onClose();
 		}}
 		onkeydown={(e) => {
-			if (e.isComposing || e.keyCode === 229 || e.defaultPrevented) return;
-			if (e.key === 'Escape') onClose();
+			if (isComposingKey(e) || e.defaultPrevented) return;
+			if (isClosingEscape(e)) onClose();
 		}}
 		role="dialog"
 		aria-modal="true"

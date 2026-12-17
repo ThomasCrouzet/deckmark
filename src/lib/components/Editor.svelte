@@ -33,6 +33,7 @@
 		type IncrementalMarkdownState
 	} from '#lib/markdown-incremental.js';
 	import { themeStore } from '#lib/ui/theme.svelte.js';
+	import { isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import { consumeEditorFocus } from '#lib/ui/editor-focus.js';
 	import { documentKind } from '#lib/document-kind.js';
 	import { editorDocumentPolicy, structureNeedsContainment } from '#lib/editor-document-policy.js';
@@ -900,7 +901,7 @@
 				new Plugin({
 					props: {
 						handleKeyDown(view: EditorView, event: KeyboardEvent) {
-							if (event.key === 'Escape' && !event.isComposing && view.editable) {
+							if (isClosingEscape(event) && view.editable) {
 								releaseTabWithEscape = true;
 								return false;
 							}

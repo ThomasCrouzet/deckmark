@@ -15,6 +15,7 @@
 	import { t, i18n, LOCALES, LOCALE_LABELS, type MessageKey } from '#lib/i18n/index.js';
 	import { IS_DESKTOP_EDITION } from '#lib/edition.js';
 	import { focusTrap, visualViewportPanel } from '#lib/a11y/focusTrap.js';
+	import { isComposingKey, isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import { pwaInstall } from '#lib/pwa-install.svelte.js';
 	import { coreCommands } from '#lib/ui/commands.js';
 	import { keyboardStore, type ShortcutError } from '#lib/ui/keyboard.svelte.js';
@@ -150,8 +151,7 @@
 		);
 	}
 	function captureShortcut(event: KeyboardEvent, id: string): void {
-		if (event.key === 'Tab' || event.key === 'Escape' || event.isComposing || event.keyCode === 229)
-			return;
+		if (event.key === 'Tab' || event.key === 'Escape' || isComposingKey(event)) return;
 		if (['Control', 'Meta', 'Shift', 'Alt'].includes(event.key)) return;
 		event.preventDefault();
 		event.stopPropagation();
@@ -696,8 +696,8 @@
 			if (e.target === e.currentTarget) onClose();
 		}}
 		onkeydown={(e) => {
-			if (e.isComposing || e.keyCode === 229 || e.defaultPrevented) return;
-			if (e.key === 'Escape') onClose();
+			if (isComposingKey(e) || e.defaultPrevented) return;
+			if (isClosingEscape(e)) onClose();
 		}}
 		role="dialog"
 		aria-modal="true"

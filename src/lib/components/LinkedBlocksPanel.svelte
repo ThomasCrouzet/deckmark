@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { X } from '@lucide/svelte';
 	import { focusTrap } from '#lib/a11y/focusTrap.js';
+	import { isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import { filesStore } from '#lib/files.svelte.js';
 	import { documentKindForFile } from '#lib/document-kind.js';
 	import {
@@ -135,7 +136,7 @@
 			tabindex="-1"
 			use:focusTrap
 			onkeydown={(event) => {
-				if (event.key === 'Escape') onClose();
+				if (isClosingEscape(event)) onClose();
 			}}
 			data-testid="linked-blocks-panel"
 		>

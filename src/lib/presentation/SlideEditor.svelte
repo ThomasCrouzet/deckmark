@@ -19,6 +19,7 @@
 	import Toasts from '#lib/components/Toasts.svelte';
 	import { documentKind } from '#lib/document-kind.js';
 	import { keyboardStore } from '#lib/ui/keyboard.svelte.js';
+	import { isComposingKey, isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import { isFilesDrag } from '#lib/ui/image-drop.svelte.js';
 	import { templatesStore } from '#lib/templates.svelte.js';
 	import { createPresentationGestures } from './gestures.svelte';
@@ -631,7 +632,7 @@
 		if (appShortcut && !presenting) return;
 		event.stopPropagation();
 		if (
-			event.isComposing ||
+			isComposingKey(event) ||
 			(event.target as HTMLElement).closest('input, textarea, select, [contenteditable="true"]')
 		)
 			return;
@@ -650,7 +651,7 @@
 				go(editor.index - 1);
 			} else if (event.key === 'Home') go(0);
 			else if (event.key === 'End') go(editor.deck.slides.length - 1);
-			else if (event.key === 'Escape') {
+			else if (isClosingEscape(event)) {
 				event.preventDefault();
 				exitPresent();
 			}
@@ -686,7 +687,7 @@
 				event.preventDefault();
 				editor.remove();
 			}
-		} else if (event.key === 'Escape') {
+		} else if (isClosingEscape(event)) {
 			if (editor.selected.length) editor.selected = [];
 			else if (sourceOpen) cancelSource();
 		} else if (event.key.startsWith('Arrow') && editor.selected.length) {
@@ -1084,7 +1085,7 @@
 		slideDragIndex = null;
 	}
 	function cancelThumbnailDragOnEscape(event: KeyboardEvent) {
-		if (event.key === 'Escape') slideDragIndex = null;
+		if (isClosingEscape(event)) slideDragIndex = null;
 	}
 </script>
 

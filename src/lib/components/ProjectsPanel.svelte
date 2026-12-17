@@ -7,6 +7,7 @@
 	import { docsSiteEn, type DocsSiteMessageKey } from '#lib/i18n/messages/docs-site-en.js';
 	import { docsSiteFr } from '#lib/i18n/messages/docs-site-fr.js';
 	import { focusTrap, visualViewportPanel } from '#lib/a11y/focusTrap.js';
+	import { isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import { promptStore } from '#lib/prompt.svelte.js';
 	import { diskConflictStore } from '#lib/disk-conflict.svelte.js';
 	import { reportError, reportWarning } from '#lib/report.js';
@@ -270,7 +271,7 @@
 		use:focusTrap={{ active: !gitOpen }}
 		inert={gitOpen || promptStore.open || !!diskConflictStore.pending}
 		onkeydown={(event) => {
-			if (event.key === 'Escape' && !promptStore.open && !diskConflictStore.pending && !busy) {
+			if (isClosingEscape(event) && !promptStore.open && !diskConflictStore.pending && !busy) {
 				event.stopPropagation();
 				onClose();
 			}

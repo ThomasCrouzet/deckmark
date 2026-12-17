@@ -1,6 +1,7 @@
 import { tick } from 'svelte';
 
 import { keyboardStore } from '#lib/ui/keyboard.svelte.js';
+import { isComposingKey, isClosingEscape } from '#lib/ui/keyboard-escape.js';
 import type { PresentationEditor } from './editor.svelte';
 import type { PresentationElement } from './model';
 
@@ -90,7 +91,7 @@ export function createPresentationTextEdit(
 	}
 
 	function handleKey(event: KeyboardEvent, onFinish: () => void): void {
-		if (event.defaultPrevented || event.isComposing) return;
+		if (event.defaultPrevented || isComposingKey(event)) return;
 		if (
 			!event.altKey &&
 			event.metaKey !== event.ctrlKey &&
@@ -103,7 +104,7 @@ export function createPresentationTextEdit(
 		}
 		if (keyboardStore.match(event)) return;
 		event.stopPropagation();
-		if (event.key === 'Escape') {
+		if (isClosingEscape(event)) {
 			event.preventDefault();
 			finish();
 			onFinish();

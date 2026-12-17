@@ -12,6 +12,7 @@ import { linkSchema } from '@milkdown/kit/preset/commonmark';
 import { imageBlockSchema } from '@milkdown/kit/component/image-block';
 import { $prose as prosePlugin } from '@milkdown/kit/utils';
 import { t } from '#lib/i18n/index.js';
+import { isClosingEscape } from '#lib/ui/keyboard-escape.js';
 
 /**
  * Schema overrides that keep generated Markdown faithful to the source text.
@@ -226,7 +227,7 @@ export function installToolbarKeyboardFix(editor: Editor): void {
 			items[items.length - 1]?.focus();
 			return true;
 		}
-		if (event.key === 'Escape') {
+		if (isClosingEscape(event)) {
 			event.preventDefault();
 			view.focus();
 			return true;

@@ -2,6 +2,7 @@
 	import { onDestroy, onMount, tick } from 'svelte';
 	import { Braces, Code, FileText, Presentation, Search } from '@lucide/svelte';
 	import { focusTrap, visualViewportPanel } from '#lib/a11y/focusTrap.js';
+	import { isComposingKey, isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import { t } from '#lib/i18n/index.js';
 	import type { DocumentKind } from '#lib/document-kind.js';
 	import { stripMdExtension } from '#lib/file-names.js';
@@ -176,8 +177,8 @@
 		tabindex="-1"
 		use:focusTrap
 		onkeydown={(event) => {
-			if (event.isComposing || event.keyCode === 229 || event.defaultPrevented) return;
-			if (event.key === 'Escape') {
+			if (isComposingKey(event) || event.defaultPrevented) return;
+			if (isClosingEscape(event)) {
 				event.preventDefault();
 				event.stopPropagation();
 				if (busy) return;
