@@ -139,7 +139,23 @@ class TableTextNodeView extends TableNodeView {
 		this.dom.removeEventListener('focusin', this.handleFocusIn);
 		this.dom.removeEventListener('keydown', this.handleKeyDown);
 		window.removeEventListener('mdsh:locale-change', this.refreshControls);
+		// Selecting a row or a column with a drag handle redraws the table, so this
+		// view and its focused handle leave the page. The browser then drops focus
+		// to the page body, and copy and paste shortcuts no longer reach the editor.
+		// Return focus to the editor. The cell selection stays in the editor state.
+		const active = document.activeElement;
+		const handleHadFocus =
+			active instanceof Element &&
+			this.dom.contains(active) &&
+			active.closest('[data-role="row-drag-handle"], [data-role="col-drag-handle"]') !== null;
 		super.destroy();
+		if (!handleHadFocus) return;
+		const view = this.view;
+		requestAnimationFrame(() => {
+			const current = document.activeElement;
+			if (view.isDestroyed || (current && current !== document.body)) return;
+			view.focus();
+		});
 	}
 
 	override stopEvent(event: Event): boolean {
