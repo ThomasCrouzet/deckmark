@@ -29,6 +29,9 @@ function boot(preferences = fixture, write = async () => ({ fileName: 'snapshot.
 	const modules = {
 		'$app/env': { browser: true },
 		'./edition': { IS_DESKTOP_EDITION: true },
+		'./native-error.js': {
+			nativeErrorMessage: (error) => (error instanceof Error ? error.message : String(error))
+		},
 		'./preferences': {
 			readPreference: () => stored,
 			writePreference: (_key, value) => {
