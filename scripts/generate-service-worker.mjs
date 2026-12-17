@@ -73,6 +73,28 @@ async function findMermaidExtras() {
 	].sort();
 }
 
+async function injectRoutePreloads() {
+	const indexPath = resolve(buildDirectory, 'index.html');
+	const manifestPath = resolve(projectRoot, '.svelte-kit/output/client/.vite/manifest.json');
+	const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+	const html = await readFile(indexPath, 'utf8');
+	const roots = Object.entries(manifest)
+		.filter(([key, entry]) => /\/nodes\/[12]\.js$/.test(key) && entry.isEntry)
+		.map(([key]) => key);
+	const files = [...chunkClosure(manifest, roots, false)]
+		.map((key) => manifest[key]?.file)
+		.filter(Boolean);
+	const links = files
+		.map((file) => `${basePath}/${file}`)
+		.filter((href) => !html.includes(`href="${href}"`))
+		.map((href) => `<link href="${href}" rel="modulepreload">`);
+	if (links.length > 0) {
+		const headEnd = html.indexOf('</head>');
+		if (headEnd === -1) throw new Error('build/index.html has no closing head tag.');
+		await writeFile(indexPath, html.slice(0, headEnd) + links.join('') + html.slice(headEnd));
+	}
+}
+
 const mermaidExtras = await findMermaidExtras();
 const mermaidExtraSet = new Set(mermaidExtras);
 const extraUrls = mermaidExtras.map((file) => `${basePath}/${file}`);
@@ -94,6 +116,7 @@ async function transformManifest(entries) {
 }
 
 await stat(resolve(buildDirectory, 'index.html'));
+await injectRoutePreloads();
 
 const result = await generateSW({
 	globDirectory: buildDirectory,
