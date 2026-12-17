@@ -404,5 +404,33 @@ test('a presentation view also has one document heading', async ({ page }) => {
 	await expect(heading).toHaveCount(1);
 	await editor.getByTestId('slide-present').click();
 	await expect(editor).toHaveAttribute('aria-modal', 'true');
+	const dialog = page.getByRole('dialog', { name: 'Éditeur de présentations' });
+	await expect(dialog).toBeVisible();
+	const dialogHeading = dialog.getByRole('heading', { level: 1 });
+	await expect(dialogHeading).toHaveCount(1);
+	await expect(dialogHeading).toHaveText('Éditeur de présentations');
+});
+
+test('a document heading replaces the shell heading in rendered views', async ({ page }) => {
+	await resetAppState(page);
+	await createFirstFile(page);
+	await writeSourceContent(page, '# Heading\n\nBody.\n');
+	const heading = page.getByRole('heading', { level: 1 });
+	for (const mode of ['wysiwyg', 'read']) {
+		await page.locator(`button[data-mode="${mode}"]`).click();
+		await expect(heading).toHaveCount(1);
+		await expect(heading).toHaveText('Heading');
+	}
+	await page.locator('button[data-mode="source"]').click();
+	await expect(page.getByTestId('split-view-toggle')).toBeVisible();
+	await page.getByTestId('split-view-toggle').click();
 	await expect(heading).toHaveCount(1);
+	await expect(heading).toHaveText('Heading');
+	await page.getByTestId('split-view-toggle').click();
+	await expect(heading).toHaveCount(1);
+	await writeSourceContent(page, 'Body only.\n');
+	for (const mode of ['wysiwyg', 'read', 'source']) {
+		await page.locator(`button[data-mode="${mode}"]`).click();
+		await expect(heading).toHaveCount(1);
+	}
 });
