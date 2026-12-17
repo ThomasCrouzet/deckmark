@@ -109,7 +109,7 @@
 	// 'auto' follows the usable editor width. A manual toggle keeps the user
 	// choice across later resizes.
 	let inspectorPreference = $state<'auto' | 'open' | 'closed'>('auto');
-	const INSPECTOR_SIDE_BREAKPOINT = 800;
+	const INSPECTOR_SIDE_BREAKPOINT = 1000;
 	let multiSelect = $state(false);
 	let presenting = $state(false);
 	const screenWakeLock = createScreenWakeLock();
@@ -706,6 +706,65 @@
 		const button = event.target.closest('button');
 		if (button && !button.disabled) button.focus({ preventScroll: true });
 	}
+	function rovingToolbar(node: HTMLElement) {
+		const selector = 'button, input, summary, [role="button"]';
+		const disabled = (control: HTMLElement) =>
+			(control as HTMLButtonElement).disabled ||
+			control.getAttribute('aria-disabled') === 'true' ||
+			control.hidden;
+		const items = () => Array.from(node.querySelectorAll<HTMLElement>(selector));
+		const controls = () => items().filter((control) => !disabled(control));
+		const sync = (active?: HTMLElement) => {
+			const all = items();
+			let stop =
+				active && all.includes(active) && !disabled(active)
+					? active
+					: all.find((item) => item.tabIndex === 0 && !disabled(item));
+			if (!stop) stop = all.find((item) => !disabled(item));
+			for (const item of all) item.tabIndex = item === stop ? 0 : -1;
+		};
+		const onFocus = (event: FocusEvent) => {
+			sync(event.target as HTMLElement);
+		};
+		const onKey = (event: KeyboardEvent) => {
+			const next = ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'Home', 'End'].includes(
+				event.key
+			);
+			if (!next) return;
+			const items = controls();
+			if (!items.length || !items.includes(document.activeElement as HTMLElement)) return;
+			event.preventDefault();
+			event.stopPropagation();
+			const current = items.indexOf(document.activeElement as HTMLElement);
+			const target =
+				event.key === 'Home'
+					? 0
+					: event.key === 'End'
+						? items.length - 1
+						: event.key === 'ArrowRight' || event.key === 'ArrowDown'
+							? (current + 1) % items.length
+							: (current - 1 + items.length) % items.length;
+			sync(items[target]);
+			items[target]!.focus();
+		};
+		const observer = new MutationObserver(() => sync());
+		observer.observe(node, {
+			subtree: true,
+			childList: true,
+			attributes: true,
+			attributeFilter: ['disabled', 'aria-disabled', 'hidden']
+		});
+		node.addEventListener('focusin', onFocus);
+		node.addEventListener('keydown', onKey);
+		sync();
+		return {
+			destroy() {
+				observer.disconnect();
+				node.removeEventListener('focusin', onFocus);
+				node.removeEventListener('keydown', onKey);
+			}
+		};
+	}
 	function copySelection() {
 		const payload = editor.copy();
 		if (typeof navigator.clipboard?.writeText === 'function')
@@ -1210,7 +1269,12 @@
 		</div>
 	{/if}
 	{#if !presenting && !sourceOpen && !editor.error}
-		<div class="presentation-tools" role="toolbar" aria-label={t('slides.insert')}>
+		<div
+			class="presentation-tools"
+			role="toolbar"
+			aria-label={t('slides.insert')}
+			use:rovingToolbar
+		>
 			<button
 				class="icon-button"
 				data-testid="slide-undo"
@@ -1479,9 +1543,9 @@
 				{#if !presenting}<div
 						class="selection-tools"
 						role="toolbar"
-						tabindex="0"
 						aria-label={t('slides.objects')}
 						aria-describedby={!editor.selected.length ? `${guidanceId}-selection` : undefined}
+						use:rovingToolbar
 					>
 						{@render action(
 							'copy',
@@ -1526,7 +1590,11 @@
 							Pencil
 						)}
 						<label class="snap-control">
-							<input type="checkbox" bind:checked={gestures.snap} />{t('slides.snap')}
+							<input
+								type="checkbox"
+								aria-label={t('slides.snap')}
+								bind:checked={gestures.snap}
+							/><span class="snap-label">{t('slides.snap')}</span>
 						</label>
 					</div>{/if}
 				{#if !presenting && !editor.selected.length}<p
@@ -2092,8 +2160,11 @@
 		flex: 1;
 	}
 	.selection-tools {
+		container: selection / inline-size;
 		display: flex;
 		align-items: center;
+		min-width: 0;
+		flex: none;
 		overflow: auto;
 		padding: 2px 8px;
 		gap: 2px;
@@ -2101,10 +2172,21 @@
 		scroll-padding-inline: 8px;
 		background: var(--color-bg-1);
 		border-bottom: 1px solid var(--color-border);
-		flex: none;
 	}
 	.selection-tools button {
-		font-size: 11px;
+		font-size: 12px;
+	}
+	@container selection (max-width: 720px) {
+		.selection-tools .compact-label,
+		.snap-control .snap-label {
+			display: none;
+		}
+		.snap-control {
+			justify-content: center;
+			gap: 0;
+			min-width: 44px;
+			padding: 0 4px;
+		}
 	}
 	.selection-tools:focus-visible {
 		outline: 2px solid var(--color-focus);
@@ -2124,7 +2206,7 @@
 		display: flex;
 		gap: 6px;
 		align-items: center;
-		font-size: 11px;
+		font-size: 12px;
 		white-space: nowrap;
 	}
 	.slide-viewport {
@@ -2295,7 +2377,7 @@
 	}
 	.notes span {
 		display: block;
-		font-size: 11px;
+		font-size: 12px;
 		color: var(--color-fg-muted);
 		margin-bottom: 4px;
 	}
@@ -2321,7 +2403,7 @@
 		flex: none;
 	}
 	.text-tools span {
-		font-size: 11px;
+		font-size: 12px;
 		color: var(--color-fg-muted);
 		margin-left: auto;
 	}
@@ -2332,7 +2414,7 @@
 		gap: 14px;
 		align-items: center;
 		padding: 3px 14px;
-		font-size: 11px;
+		font-size: 12px;
 		border-top: 1px solid var(--color-border);
 		background: var(--color-bg-1);
 		flex: none;
@@ -2437,7 +2519,7 @@
 			padding-block: 3px;
 		}
 	}
-	@container (max-width: 600px) {
+	@container (max-width: 910px) {
 		.compact-label {
 			display: none;
 		}
@@ -2456,7 +2538,8 @@
 			flex-wrap: nowrap;
 		}
 		.presentation-tools button,
-		.selection-tools button {
+		.selection-tools button,
+		.snap-control {
 			min-height: 44px;
 			min-width: 44px;
 			flex: none;
@@ -2464,7 +2547,8 @@
 	}
 	@media (pointer: coarse) {
 		.presentation-tools button,
-		.selection-tools button {
+		.selection-tools button,
+		.snap-control {
 			min-height: 44px;
 			min-width: 44px;
 		}
@@ -2595,7 +2679,7 @@
 		.presentation-footer {
 			padding: 3px 7px;
 			gap: 8px;
-			font-size: 10px;
+			font-size: 12px;
 		}
 		.text-tools {
 			flex-wrap: wrap;
@@ -2606,6 +2690,74 @@
 		button.resize-handle {
 			width: calc(20px / var(--slide-scale));
 			height: calc(20px / var(--slide-scale));
+		}
+	}
+	@container (max-width: 600px) {
+		.presentation-header {
+			min-height: 44px;
+			padding-block: 0;
+		}
+		.slide-filmstrip {
+			height: 54px;
+		}
+		.filmstrip-actions {
+			width: 52px;
+			padding: 2px 4px;
+		}
+		.filmstrip-actions button {
+			height: 50px;
+			min-width: 44px;
+			padding: 3px;
+		}
+		.thumbnails {
+			padding: 2px 6px;
+		}
+		.slide-thumbnail {
+			width: 92px;
+			padding: 3px 2px;
+		}
+		.filmstrip-bottom {
+			display: flex;
+			width: auto;
+			padding: 2px 3px;
+			gap: 0;
+		}
+		.filmstrip-bottom button {
+			width: 44px;
+			padding: 4px;
+		}
+		.notes {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			padding: 2px 8px;
+		}
+		.notes span {
+			display: block;
+			flex: none;
+			margin: 0;
+			white-space: nowrap;
+		}
+		.notes textarea {
+			flex: 1;
+			min-width: 0;
+			width: auto;
+			min-height: 26px;
+			height: 26px;
+			padding: 2px 4px;
+		}
+		.presentation-tools,
+		.selection-tools {
+			padding-block: 1px;
+		}
+		.presentation-footer {
+			flex-wrap: nowrap;
+			gap: 4px;
+			padding: 3px 6px;
+		}
+		.zoom-controls button {
+			min-width: 34px;
+			padding: 3px 4px;
 		}
 	}
 </style>

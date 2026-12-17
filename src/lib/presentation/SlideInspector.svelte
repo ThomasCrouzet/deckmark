@@ -365,7 +365,7 @@
 		background: var(--color-bg-1);
 		z-index: 1;
 	}
-	@container (max-width: 800px) {
+	@container (max-width: 1000px) {
 		.slide-inspector {
 			position: absolute;
 			bottom: 44px;
