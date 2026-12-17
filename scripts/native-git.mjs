@@ -530,11 +530,13 @@ export async function nativeGit({
 		`const done = arguments[arguments.length - 1];
 		window.__TAURI__.core.invoke('git_diff', { rootId: arguments[0], path: arguments[1], staged: false }).then(
 			(value) => done({ ok: true, valueBytes: typeof value === 'string' ? value.length : null }),
-			(error) => done({ ok: false, rejection: String(error) })
+			(error) => done({ ok: false, code: error && error.code, rejection: error && typeof error === 'object' ? error.detail : String(error) })
 		);`,
 		[project.nativeRootId, hugePath]
 	);
 	assert.equal(rawLimit.ok, false);
+	// Native commands reject with a typed { code, detail } error since #868.
+	assert.equal(rawLimit.code, 'git_output_too_large');
 	assert.match(rawLimit.rejection, /1 MiB|exceeds/i);
 	record('native output cap backend rejection', rawLimit);
 
@@ -595,6 +597,7 @@ export async function nativeGit({
 						path: hugePath,
 						staged: false,
 						ok: rawLimit.ok,
+						code: rawLimit.code,
 						rejection: rawLimit.rejection
 					}
 				},
