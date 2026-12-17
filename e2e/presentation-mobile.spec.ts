@@ -393,3 +393,116 @@ test('present mode fills a landscape phone screen', async ({ page }, testInfo) =
 	expect(canvas.top).toBeLessThan(60);
 	await expect(page.locator('.presentation-footer > span')).toBeHidden();
 });
+
+test('phone slide editor fits object actions and uses readable chrome', async ({ page }, info) => {
+	await page.setViewportSize({ width: 320, height: 568 });
+	await page.evaluate(() => localStorage.setItem('mdsh:locale', 'fr'));
+	await page.reload();
+	await page.locator('.mdsh-shell[aria-busy="false"]:not([inert])').waitFor();
+	await page.getByTestId('welcome-new').tap();
+	await page.getByTestId('create-presentation').tap();
+	const editor = page.getByTestId('presentation-editor');
+	await expect(editor).toBeVisible({ timeout: 15_000 });
+	const canvas = await page.getByTestId('slide-canvas').evaluate((element) => {
+		const rect = element.getBoundingClientRect();
+		return { width: rect.width, height: rect.height };
+	});
+	expect(canvas.width).toBeGreaterThanOrEqual(320 * 0.8);
+	expect((canvas.width * canvas.height) / (320 * 568)).toBeGreaterThan(0.15);
+	await info.attach('phone-editor-after.png', {
+		body: await page.screenshot(),
+		contentType: 'image/png'
+	});
+	await editor.getByTestId('slide-add-arrow').tap();
+	await expect(editor.locator('[data-object-type="arrow"]')).toHaveCount(1);
+	const selection = await editor.locator('.selection-tools').evaluate((row) => {
+		const box = (element: Element) => element.getBoundingClientRect();
+		const buttons = [...row.querySelectorAll('button')].map((button) => ({
+			right: box(button).right,
+			font: getComputedStyle(button).fontSize
+		}));
+		const snap = row.querySelector('.snap-control')!;
+		const footer = row.ownerDocument.querySelector('.presentation-footer')!;
+		return {
+			clientWidth: row.clientWidth,
+			scrollWidth: row.scrollWidth,
+			buttons,
+			snapRight: box(snap).right,
+			snapWidth: box(snap).width,
+			snapHeight: box(snap).height,
+			snapFont: getComputedStyle(snap).fontSize,
+			footerFont: getComputedStyle(footer).fontSize
+		};
+	});
+	expect(selection.scrollWidth).toBeLessThanOrEqual(selection.clientWidth);
+	expect(selection.snapRight).toBeLessThanOrEqual(320);
+	expect(selection.snapWidth).toBeGreaterThanOrEqual(44);
+	expect(selection.snapHeight).toBeGreaterThanOrEqual(44);
+	expect(
+		Math.min(
+			selection.snapFont ? parseFloat(selection.snapFont) : 0,
+			parseFloat(selection.footerFont)
+		)
+	).toBeGreaterThanOrEqual(12);
+	for (const button of selection.buttons) {
+		expect(button.right).toBeLessThanOrEqual(320);
+		expect(parseFloat(button.font)).toBeGreaterThanOrEqual(12);
+	}
+	await info.attach('phone-selection-after.png', {
+		body: await page.screenshot(),
+		contentType: 'image/png'
+	});
+	await editor.getByTestId('slide-present').tap();
+	await expect(editor).toHaveClass(/presenting/);
+	const presentFont = await editor
+		.locator('.presentation-footer')
+		.evaluate((footer) => getComputedStyle(footer).fontSize);
+	expect(parseFloat(presentFont)).toBeGreaterThanOrEqual(12);
+	await info.attach('phone-present-after.png', {
+		body: await page.screenshot(),
+		contentType: 'image/png'
+	});
+});
+
+test('tablet slide editor keeps the canvas usable without a docked inspector', async ({
+	page
+}, info) => {
+	await page.setViewportSize({ width: 1194, height: 834 });
+	await page.getByTestId('welcome-new').tap();
+	await page.getByTestId('create-presentation').tap();
+	const editor = page.getByTestId('presentation-editor');
+	await expect(editor).toBeVisible({ timeout: 15_000 });
+	const inspector = editor.getByTestId('slide-inspector');
+	const layout = async () =>
+		page.evaluate(() => {
+			const sidebar = document.querySelector('.mdsh-sidebar')!.getBoundingClientRect();
+			const panel = document.querySelector('[data-testid="slide-inspector"]');
+			const rect = panel?.getBoundingClientRect();
+			return {
+				sidebarDocked: sidebar.right > 0,
+				inspectorVisible: !!rect && rect.width > 0 && rect.right > 0,
+				inspectorAbsolute: !!panel && getComputedStyle(panel).position === 'absolute'
+			};
+		});
+	const initial = await layout();
+	expect(initial.sidebarDocked && initial.inspectorVisible && !initial.inspectorAbsolute).toBe(
+		false
+	);
+	const canvas = await page.getByTestId('slide-canvas').evaluate((element) => {
+		const rect = element.getBoundingClientRect();
+		return { width: rect.width, height: rect.height };
+	});
+	expect(canvas.width).toBeGreaterThanOrEqual(1194 * 0.55);
+	expect((canvas.width * canvas.height) / (1194 * 834)).toBeGreaterThan(0.22);
+	await info.attach('tablet-editor-after.png', {
+		body: await page.screenshot(),
+		contentType: 'image/png'
+	});
+	if (!initial.inspectorVisible) {
+		await editor.getByTestId('slide-properties').tap();
+		await expect(inspector).toBeVisible();
+		await expect.poll(async () => (await layout()).inspectorAbsolute).toBe(true);
+		await inspector.getByRole('button', { name: 'Close', exact: true }).tap();
+		await expect(inspector).toHaveCount(0);
+	}
+});
