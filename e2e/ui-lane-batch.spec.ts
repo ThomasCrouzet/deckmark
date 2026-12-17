@@ -162,3 +162,23 @@ test('malformed front matter falls back to the file name and warns in properties
 		'Le front matter YAML est invalide.'
 	);
 });
+
+test('the trash toast action is labelled Undo in English', async ({ page }) => {
+	await resetAppState(page);
+	await createFirstFile(page);
+	await page.evaluate(() => localStorage.setItem('mdsh:locale', 'en'));
+	await page.reload();
+	await waitReady(page);
+	const summary = page.locator('aside summary').filter({ hasText: 'Document actions' });
+	await summary.click();
+	await page
+		.locator('aside')
+		.getByRole('button', { name: 'Move document to trash', exact: true })
+		.click();
+	const confirm = page.getByRole('dialog', { name: 'Move this document to trash?' });
+	await confirm.getByRole('button', { name: 'Confirm', exact: true }).click();
+	const toast = page.getByRole('status').filter({ hasText: 'Moved to trash' });
+	await expect(toast).toBeVisible();
+	await expect(toast.getByRole('button', { name: 'Undo', exact: true })).toBeVisible();
+	await expect(toast.getByRole('button', { name: 'Cancel', exact: true })).toHaveCount(0);
+});

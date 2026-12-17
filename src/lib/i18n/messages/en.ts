@@ -1230,7 +1230,7 @@ export const en = {
 	// toast
 	'toast.closed': 'Closed',
 	'toast.overflowClosed': 'and {n} more closed',
-	'toast.undo': 'Cancel',
+	'toast.undo': 'Undo',
 	'toast.undoClose': 'Undo close',
 
 	// toasts
