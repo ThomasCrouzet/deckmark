@@ -5,7 +5,7 @@ export const ssr = false;
 export const prerender = true;
 export const trailingSlash = 'always';
 
-/** Loads the active locale chunk before the page mounts. */
-export async function load() {
-	if (browser) await i18n.load();
+/** Starts loading the active locale without blocking the first render. */
+export function load(): void {
+	if (browser) void i18n.load();
 }
