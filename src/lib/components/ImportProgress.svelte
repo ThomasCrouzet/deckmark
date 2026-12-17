@@ -2,8 +2,14 @@
 	import { filesStore } from '#lib/files.svelte.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import { formatStorageBytes } from '#lib/storage.js';
+	import { tick } from 'svelte';
 	let { blocked = false }: { blocked?: boolean } = $props();
 	let dismissed = $state(false);
+	let heading = $state<HTMLHeadingElement | null>(null);
+	let previousReport = $state<unknown>(null);
+	const report = $derived(
+		filesStore.importProgress ?? (!dismissed ? filesStore.lastImportReport : null)
+	);
 	$effect(() => {
 		const completed = filesStore.lastImportReport;
 		if (!completed) return;
@@ -13,9 +19,14 @@
 			return () => clearTimeout(timer);
 		}
 	});
-	const report = $derived(
-		filesStore.importProgress ?? (!dismissed ? filesStore.lastImportReport : null)
-	);
+	$effect(() => {
+		if (!report) {
+			previousReport = null;
+			return;
+		}
+		if (previousReport === null) void tick().then(() => heading?.focus({ preventScroll: true }));
+		previousReport = report;
+	});
 	const reasons: Record<string, MessageKey> = {
 		'file-size': 'import.fileSize',
 		'batch-size': 'import.batchSize',
@@ -37,7 +48,7 @@
 		aria-hidden={blocked ? 'true' : undefined}
 	>
 		<div role="status" aria-live="polite">
-			<p class="font-medium">
+			<h2 id="import-report-heading" bind:this={heading} tabindex="-1" class="font-medium">
 				{t(
 					filesStore.importProgress
 						? 'import.running'
@@ -45,7 +56,7 @@
 							? 'import.cancelled'
 							: 'import.complete'
 				)}
-			</p>
+			</h2>
 			<p class="mt-1">
 				{t('import.summary', {
 					processed: report.processed,

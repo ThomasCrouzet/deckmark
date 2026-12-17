@@ -66,3 +66,17 @@ test('announces a Markdown export in a polite status message', async ({ page }) 
 	await expect(status).toBeVisible({ timeout: 5_000 });
 	await expect(status).toContainText(filename);
 });
+
+test('moves focus to the import report heading and announces its summary', async ({ page }) => {
+	await resetAppState(page);
+	await page.locator('input[type="file"][accept*="text/markdown"]').setInputFiles({
+		name: 'report.md',
+		mimeType: 'text/markdown',
+		buffer: Buffer.from('# Report\n\nBody\n')
+	});
+	const report = page.locator('section[aria-label="Bilan d’import"]');
+	await expect(report).toBeVisible();
+	const heading = report.getByRole('heading', { name: 'Import terminé', level: 2 });
+	await expect(heading).toBeFocused();
+	await expect(report.getByRole('status')).toContainText('Import terminé');
+});
