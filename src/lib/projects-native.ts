@@ -14,7 +14,7 @@ import { normalizeRename } from './file-utils';
 import { rewriteWikiLinkTargets } from './wiki-links';
 import { notify } from './notify.svelte';
 import { t } from './i18n';
-import { nativeErrorCode, nativeErrorMessage } from './native-error';
+import { nativeErrorCode, nativeErrorDetail, nativeErrorMessage } from './native-error';
 import { reportError } from './report';
 import {
 	removeProjectRenameJournal,
@@ -52,6 +52,8 @@ export interface NativeProjectFailure {
 	path: string;
 	operation: 'open' | 'refresh' | 'save' | 'disconnect';
 	message: string;
+	/** Typed code or internal reason, for diagnostics. */
+	detail?: string;
 }
 
 export interface NativeProjectMissingEntry {
@@ -500,7 +502,8 @@ export async function reopenNativeProjects(): Promise<NativeProjectFailure[]> {
 			failed.push({
 				path: project.name,
 				operation: 'open',
-				message: nativeErrorMessage(error)
+				message: nativeErrorMessage(error),
+				detail: nativeErrorDetail(error)
 			});
 		}
 	}
@@ -1120,7 +1123,12 @@ async function refreshNativeProjectFromDiskInternal(
 			remember(entry, entry.revision);
 			report.succeeded.push(path);
 		} catch (error) {
-			report.failed.push({ path, operation: 'refresh', message: nativeErrorMessage(error) });
+			report.failed.push({
+				path,
+				operation: 'refresh',
+				message: nativeErrorMessage(error),
+				detail: nativeErrorDetail(error)
+			});
 		}
 		await baseline.flush();
 	}
@@ -1320,7 +1328,12 @@ async function saveNativeProjectInternal(projectId: string): Promise<NativeProje
 				after.dirty = false;
 			report.succeeded.push(path);
 		} catch (error) {
-			report.failed.push({ path, operation: 'save', message: nativeErrorMessage(error) });
+			report.failed.push({
+				path,
+				operation: 'save',
+				message: nativeErrorMessage(error),
+				detail: nativeErrorDetail(error)
+			});
 		}
 		await baseline.flush();
 	}
@@ -1368,7 +1381,12 @@ async function saveNativeProjectInternal(projectId: string): Promise<NativeProje
 			remember(written);
 			report.succeeded.push(path);
 		} catch (error) {
-			report.failed.push({ path, operation: 'save', message: nativeErrorMessage(error) });
+			report.failed.push({
+				path,
+				operation: 'save',
+				message: nativeErrorMessage(error),
+				detail: nativeErrorDetail(error)
+			});
 		}
 		await baseline.flush();
 	}

@@ -56,3 +56,10 @@ export function nativeErrorMessage(error: unknown): string {
 	const code = nativeErrorCode(error);
 	return t((code && MESSAGE_KEYS[code]) || 'nativeError.operationFailed');
 }
+
+/** Diagnostic reason for logs and tests: the typed code, or the internal error text. Not shown as UI text. */
+export function nativeErrorDetail(error: unknown): string {
+	const code = nativeErrorCode(error);
+	if (code) return code;
+	return error instanceof Error ? error.message : String(error);
+}

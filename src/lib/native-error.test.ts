@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NativeCommandError, nativeErrorMessage } from './native-error';
+import { NativeCommandError, nativeErrorDetail, nativeErrorMessage } from './native-error';
 import { i18n } from './i18n/index.js';
 import { en } from './i18n/messages/en';
 import { fr } from './i18n/messages/fr';
@@ -24,5 +24,15 @@ describe('nativeErrorMessage', () => {
 			en['nativeError.operationFailed']
 		);
 		expect(Object.keys(fr).sort()).toEqual(Object.keys(en).sort());
+	});
+});
+
+describe('nativeErrorDetail', () => {
+	it('keeps the typed code or the internal reason for diagnostics', () => {
+		expect(nativeErrorDetail({ code: 'content_conflict', detail: 'raw' })).toBe('content_conflict');
+		expect(nativeErrorDetail(new Error('Local asset changed during conflict review'))).toBe(
+			'Local asset changed during conflict review'
+		);
+		expect(nativeErrorDetail('plain')).toBe('plain');
 	});
 });
