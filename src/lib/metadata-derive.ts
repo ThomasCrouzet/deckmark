@@ -35,6 +35,12 @@ function opensYamlQuote(value: string, index: number): boolean {
 	return cursor < 0 || '[,{:-'.includes(value[cursor]!);
 }
 
+function isEscaped(value: string, index: number): boolean {
+	let backslashes = 0;
+	for (let cursor = index - 1; cursor >= 0 && value[cursor] === '\\'; cursor--) backslashes++;
+	return backslashes % 2 === 1;
+}
+
 /** Removes a YAML comment that is outside quoted text. */
 function stripYamlComment(value: string): string {
 	let single = false;
@@ -48,7 +54,7 @@ function stripYamlComment(value: string): string {
 			} else if (opensYamlQuote(value, index)) single = true;
 		} else if (character === '"' && !single) {
 			if (double) {
-				if (value[index - 1] !== '\\') double = false;
+				if (!isEscaped(value, index)) double = false;
 			} else if (opensYamlQuote(value, index)) double = true;
 		} else if (character === '#' && !single && !double) {
 			if (index === 0 || /\s/.test(value[index - 1]!)) return value.slice(0, index);
@@ -76,7 +82,7 @@ function splitYamlList(value: string): string[] {
 			current += character;
 		} else if (character === '"' && !single) {
 			if (double) {
-				if (value[index - 1] !== '\\') double = false;
+				if (!isEscaped(value, index)) double = false;
 			} else if (opensYamlQuote(value, index)) double = true;
 			current += character;
 		} else if (character === ',' && !single && !double) {

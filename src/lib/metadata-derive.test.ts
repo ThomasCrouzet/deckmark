@@ -28,6 +28,13 @@ describe('YAML quote syntax in front matter', () => {
 		expect(derive(frontmatter).tags).toEqual(["L'été", '5" screen', "L'hiver", '5" écran']);
 	});
 
+	it('closes a double-quoted value after an escaped backslash', () => {
+		const frontmatter = 'title: "5\\\\"\ntags: ["6\\\\"]';
+		expect(hasMalformedFrontmatter(`---\n${frontmatter}\n---\n`)).toBe(false);
+		expect(derive(frontmatter).title).toBe('5\\');
+		expect(derive(frontmatter).tags).toEqual(['6\\']);
+	});
+
 	it('keeps malformed front matter invalid', () => {
 		expect(hasMalformedFrontmatter('---\ntitle: [unclosed\ntags: : :\n---\n')).toBe(true);
 		expect(derive('title: [unclosed\ntags: : :').title).toBe('note');
