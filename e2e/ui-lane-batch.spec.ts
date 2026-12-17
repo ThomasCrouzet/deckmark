@@ -54,3 +54,15 @@ test('settings changed in one tab reach another open tab', async ({ page, contex
 	await expect(other.locator('body')).toHaveClass(/typewriter-mode/);
 	await other.close();
 });
+
+test('announces a Markdown export in a polite status message', async ({ page }) => {
+	await resetAppState(page);
+	await seedFiles(page, [{ name: 'demo', content: '# Demo\n\nContent.\n' }]);
+	const downloadPromise = page.waitForEvent('download');
+	await page.keyboard.press('Control+Shift+E');
+	const download = await downloadPromise;
+	const filename = download.suggestedFilename();
+	const status = page.getByRole('status').filter({ hasText: filename });
+	await expect(status).toBeVisible({ timeout: 5_000 });
+	await expect(status).toContainText(filename);
+});
