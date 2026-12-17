@@ -101,7 +101,6 @@ test.describe('Touch and small text targets', () => {
 	test('browser print shows the document without the app chrome', async ({ page }) => {
 		await createFirstFile(page);
 		await page.locator('button[data-mode="source"]').click();
-		await page.locator('.cm-content');
 		await page
 			.locator('.cm-content')
 			.fill('# Printable note\n\nVisible print paragraph with enough words.\n');
