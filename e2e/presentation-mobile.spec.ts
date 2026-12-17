@@ -384,10 +384,17 @@ test('present mode fills a landscape phone screen', async ({ page }, testInfo) =
 	await editor.getByTestId('slide-text-done').tap();
 	await editor.getByTestId('slide-present').tap();
 	await expect(page.getByTestId('slide-present-exit')).toBeVisible();
-	const canvas = await page.getByTestId('slide-canvas').evaluate((element) => {
-		const rect = element.getBoundingClientRect();
-		return { width: rect.width, height: rect.height, top: rect.top };
-	});
+	const slideCanvas = page.getByTestId('slide-canvas');
+	const measure = () =>
+		slideCanvas.evaluate((element) => {
+			const rect = element.getBoundingClientRect();
+			return { width: rect.width, height: rect.height, top: rect.top };
+		});
+	// The exit button renders before the viewport ResizeObserver applies the
+	// present scale in the next frame. Wait for the scaled canvas, then check
+	// the full geometry of that single layout.
+	await expect.poll(async () => (await measure()).height).toBeGreaterThan(280);
+	const canvas = await measure();
 	expect(canvas.height).toBeGreaterThan(280);
 	expect(canvas.width).toBeGreaterThan(500);
 	expect(canvas.top).toBeLessThan(60);
