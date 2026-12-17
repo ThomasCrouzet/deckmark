@@ -1,15 +1,15 @@
-# CLI and MCP package (planned)
+# CLI and MCP package
 
 This document defines the installed-user package for the existing DeckMark CLI
-and local MCP server. It does not change a CLI command or an MCP tool
+and local MCP server. The package does not change a CLI command or an MCP tool
 permission, the Desktop application, or the release workflow. It adds one usage
 error path to the installed MCP entry point.
 
 ## Status
 
-The package is not available today. No release carries the archive, and no
-registry serves it. The CLI and the MCP server are contributor tools that need a
-source checkout:
+The standalone package is available from GitHub releases. Each stable release
+carries three archives, one per target, and the release `SHA256SUMS` lists them
+with the desktop installers. A source checkout remains the contributor path:
 
 ```sh
 git clone https://github.com/ThomasCrouzet/deckmark.git
@@ -22,9 +22,62 @@ node bin/deckmark-mcp.mjs --root /path/to/notes
 `npm link` also installs the `deckmark` command from the checkout. The commands,
 limits, and exit codes are in [CLI](CLI.md) and [Local MCP server](MCP.md).
 
-A packaged install is planned, with no date. The rest of this document is the
-design record of that package. Do not read a command below as a download that
-exists.
+## Install from a release
+
+1. Open the [latest release](https://github.com/ThomasCrouzet/deckmark/releases/latest).
+2. Download the archive for your platform and `SHA256SUMS`.
+3. Verify the archive against `SHA256SUMS`. The steps are below.
+4. Extract the archive to a directory that you own.
+5. Add the package `bin` directory to `PATH`, or call the launcher by its full
+   path.
+6. Run `deckmark --version` and the MCP server as shown below.
+
+| Target | Archive name |
+| --- | --- |
+| Linux x64 | `deckmark-cli-<version>-linux-x64.tar.gz` |
+| Windows x64 | `deckmark-cli-<version>-windows-x64.zip` |
+| macOS ARM64 | `deckmark-cli-<version>-darwin-arm64.tar.gz` |
+
+The archives are not npm packages. Use the extraction steps below. Do not run
+`npm install` on an archive.
+
+The release `SHA256SUMS` covers the installers, the three archives, and nothing
+else. Verify one file on Linux:
+
+```sh
+sha256sum --check --ignore-missing SHA256SUMS
+```
+
+On macOS:
+
+```sh
+grep "deckmark-cli-<version>-darwin-arm64.tar.gz" SHA256SUMS | shasum -a 256 -c -
+```
+
+On Windows PowerShell:
+
+```powershell
+$archive = "deckmark-cli-<version>-windows-x64.zip"
+$expected = (Select-String -Path SHA256SUMS -Pattern $archive).Line.Split()[0]
+(Get-FileHash $archive -Algorithm SHA256).Hash.ToLower() -eq $expected
+```
+
+The expression prints `True` or `False`. Continue only on `True`. The release
+`SHA256SUMS` has a Sigstore signature and build provenance attestations. Verify
+the signature with the workflow identity that signed it:
+
+```sh
+cosign verify-blob --bundle SHA256SUMS.sigstore.json \
+  --certificate-identity https://github.com/ThomasCrouzet/deckmark/.github/workflows/desktop.yml@refs/heads/main \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  SHA256SUMS
+```
+
+Verify the provenance of one archive:
+
+```sh
+gh attestation verify deckmark-cli-<version>-linux-x64.tar.gz --repo ThomasCrouzet/deckmark
+```
 
 ## Decision
 
@@ -62,11 +115,11 @@ archives. The artifact name contains the exact source SHA and the target. The
 workflow adds no release trigger, no registry login, no npm publication, and no
 credential.
 
-The release run verifies its three CLI build deliverables and keeps them as run
-artifacts. It does not attach them to a release. The stable release carries the
-source and the desktop installers. Publication of a CLI archive as a release
-asset needs a separate approval and a separate release-asset policy, so this
-document promises no CLI release archive.
+The release run verifies its three CLI build deliverables. The `cli-verify` job
+checks the exact-source archives, and `publish-desktop` then attaches them to the
+stable release and adds them to `SHA256SUMS`. The same Sigstore signature and
+build provenance attestations cover the archives and the installers. The archive
+payload is not code-signed or notarized, and it has no update mechanism.
 
 The validation run and the release build are separate. A green validation run
 is not a published download. The source checkout build command remains the
@@ -172,15 +225,17 @@ architecture that differs from the expected value. It walks `bin/`, `lib/`, and
 an unlisted top-level entry. On a POSIX target it also requires an executable,
 non-writable mode for `bin/deckmark`, `bin/deckmark-mcp`, and `runtime/node`.
 
-The manifest and `SHA256SUMS` are self-referential and unsigned. They detect
-corruption and an accidental file change. They do not prove that a deliberate
-attacker did not replace the payload and the hashes together. Compare the
-archive hash with the value that the build record gives.
+The manifest and `SHA256SUMS` inside the archive are self-referential and
+unsigned. They detect corruption and an accidental file change. They do not
+prove that a deliberate attacker did not replace the payload and the hashes
+together. Compare the archive hash with the release `SHA256SUMS` and verify the
+release signature and attestation as shown in "Install from a release".
 
-## Install and uninstall (planned package)
+## Install and uninstall
 
 Extract the archive in a directory that the user owns. The examples use
-`~/.local/opt`, which is a convention, not a system requirement.
+`~/.local/opt`, which is a convention, not a system requirement. Verify the
+archive first.
 
 Linux and macOS:
 
@@ -488,8 +543,9 @@ the procedures below.
 The `CLI package` workflow creates temporary archives for its installed checks.
 A pull request, a push, and a manual run do not upload, publish, or sign those
 archives. The Desktop release run calls the workflow with `workflow_call` and
-uploads the archives as build deliverables. No release asset is created, and
-signing remains deferred.
+uploads the archives as build deliverables. The release publication attaches
+them to the stable release and covers them with the release checksums,
+signature and attestations. The archive payload itself remains unsigned.
 
 ## Release build deliverables
 
@@ -503,6 +559,9 @@ plan job approved. No later stage rebuilds an archive.
 | Windows x64 | `deckmark-cli-<source-sha>-win32-x64` | `deckmark-cli-<version>-windows-x64.zip` |
 | macOS ARM64 | `deckmark-cli-<source-sha>-darwin-arm64` | `deckmark-cli-<version>-darwin-arm64.tar.gz` |
 
+`publish-desktop` attaches these three archives to the stable release and adds
+their SHA-256 values to the same `SHA256SUMS` as the desktop installers.
+
 The `cli-verify` job then checks those artifacts with
 `scripts/ci-release-coordinator.mjs verify-cli`. The command compares the
 downloaded set with an explicit allowlist. It refuses a missing artifact, an
@@ -512,10 +571,9 @@ version, a dirty source tree, or a wrong target. It reads the
 requires that manifest in the Windows archive. The installed-package suite of
 the called workflow reads the Windows manifest before it uploads.
 
-The three archives stay downloadable from the workflow run for seven days. Copy
-an archive to local storage to keep it longer. The files are build deliverables,
-not release assets. Attaching them to a release needs a separate decision that
-this workflow does not hold.
+The three archives are attached to the stable release by `publish-desktop`, after
+this job succeeds. The workflow run artifacts still expire after seven days. The
+release asset is the durable copy.
 
 Do not add a release trigger or a `workflow_run` consumer to the CLI workflow.
 Do not add npm publication, registry login, or authentication. The matrix uses

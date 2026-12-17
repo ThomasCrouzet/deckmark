@@ -17,6 +17,7 @@ import {
 	summarize,
 	summarizePasses
 } from './benchmark-shared.mjs';
+import { launchPhaseSplit, startupErrorContext, startupSampleMs } from './benchmark-native.mjs';
 import {
 	MIXED_FIXTURE_SPECS,
 	MIXED_MARKERS,
@@ -559,6 +560,54 @@ describe('retained artifact evidence contract', () => {
 		const result = runGate(nativeReport(summary), ['--platform', 'native-linux-webkitgtk']);
 		assert.equal(result.status, 1, result.stdout + result.stderr);
 		assert.match(result.stdout, /startupWarm:incomplete-samples/);
+	});
+
+	it('excludes the WebDriver startup phase from the native startup sample', () => {
+		const launched = {
+			spawnToDriverMs: 36066.778,
+			driverReadyToSessionMs: 189.923,
+			sessionReadyToShellMs: 2148.322,
+			spawnToShellMs: 38405.022,
+			readyPolls: 5
+		};
+		assert.equal(startupSampleMs(launched), 2338.244);
+		assert.deepEqual(launchPhaseSplit(launched), {
+			spawnToDriverMs: 36066.778,
+			driverReadyToShellMs: 2338.244,
+			driverReadyToSessionMs: 189.923,
+			sessionReadyToShellMs: 2148.322,
+			readyPolls: 5
+		});
+	});
+
+	it('names an application phase, not the driver phase, in a startup failure', () => {
+		const result = {
+			samples: { startupCold: [2338.244] },
+			diagnostics: {
+				startupCold: [
+					{
+						spawnToDriverMs: 36066.778,
+						driverReadyToShellMs: 2338.244,
+						driverReadyToSessionMs: 189.923,
+						sessionReadyToShellMs: 2148.322,
+						readyPolls: 5
+					}
+				]
+			},
+			budget: {
+				metrics: {
+					startupCold: {
+						status: 'over-budget',
+						measuredValue: 2338.244,
+						limitWithTolerance: 11000
+					}
+				}
+			}
+		};
+		assert.equal(
+			startupErrorContext(result),
+			' [slowPhase=shell observed=2338.244ms limit=11000ms slowPhaseMs=2148.322ms readyPolls=5]'
+		);
 	});
 
 	it.after(() => rmSync(directory, { recursive: true, force: true }));

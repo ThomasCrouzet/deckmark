@@ -804,9 +804,10 @@ that job does not run for a pull request.
 
 The callable CLI workflow emits three exact-source build archives only when the
 release caller requests them. `cli-verify` checks the run, source, version and
-target set. They remain run artifacts, not release assets: attaching them to the
-release needs a separate release-asset decision. The release carries four
-installers, `SHA256SUMS` and `SHA256SUMS.sigstore.json`. See
+target set. `publish-desktop` then attaches the archives to the release and adds
+them to the same `SHA256SUMS`, Sigstore signature and attestations as the
+installers. The release carries four installers, three CLI and MCP archives,
+`SHA256SUMS` and `SHA256SUMS.sigstore.json`. See
 [CLI-MCP-INSTALLATION.md](CLI-MCP-INSTALLATION.md#distribution-contract).
 
 If an older release asset has no REST digest, publication refuses to replace it.

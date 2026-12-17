@@ -11,13 +11,17 @@
 // `plan` decides whether this run builds, publishes or only validates, and it
 // fails closed when a required result is missing or unsuccessful. `gate` is the
 // required Desktop validation aggregate. `verify-cli` checks the exact-source
-// CLI build deliverables of this run against an explicit allowlist.
+// CLI build deliverables of this run against an explicit allowlist, and
+// `attach-cli` adds the verified archives to the release directory and its
+// checksum file.
 //
 // All commands are pure functions over their inputs, so the tests execute the
 // real command line and the workflow keeps only the wiring.
 
 import {
 	appendFileSync,
+	constants,
+	copyFileSync,
 	existsSync,
 	readdirSync,
 	readFileSync,
@@ -491,6 +495,41 @@ export function verifyCliDeliverables({ directory, sha, version }) {
 	return { sha, version, archives };
 }
 
+/**
+ * Add the verified CLI archives to a release directory that already holds the
+ * desktop installers and their checksum file. The existing checksum entries
+ * stay unchanged. Each archive is copied once and then listed in SHA256SUMS.
+ * @param {{ directory: string, releaseDirectory: string, sha: string, version: string }} input
+ */
+export function attachCliDeliverables({ directory, releaseDirectory, sha, version }) {
+	const report = verifyCliDeliverables({ directory, sha, version });
+	const sumsPath = join(releaseDirectory, 'SHA256SUMS');
+	const lines = readFileSync(sumsPath, 'utf8')
+		.split('\n')
+		.filter((line) => line !== '');
+	const listed = new Set();
+	for (const line of lines) {
+		const match = /^([a-f0-9]{64}) {2}(\S+)$/.exec(line);
+		if (!match) throw new Error(`Invalid checksum line: ${line}`);
+		const name = match[2];
+		if (name === 'SHA256SUMS') throw new Error('The checksum file must not list itself');
+		if (listed.has(name)) throw new Error(`Duplicate checksum entry: ${name}`);
+		listed.add(name);
+	}
+	for (const archive of report.archives) {
+		if (listed.has(archive.name)) {
+			throw new Error(`The checksum file already lists ${archive.name}`);
+		}
+	}
+	for (const archive of report.archives) {
+		const target = join(releaseDirectory, archive.name);
+		copyFileSync(join(directory, archive.artifact, archive.name), target, constants.COPYFILE_EXCL);
+		lines.push(`${archive.sha256}  ${archive.name}`);
+	}
+	writeFileSync(sumsPath, `${lines.join('\n')}\n`);
+	return report;
+}
+
 /** @param {string[]} argv */
 function parseArguments(argv) {
 	/** @type {Record<string, string>} */
@@ -632,6 +671,20 @@ function runVerifyCli(values) {
 	);
 }
 
+/** @param {Record<string, string>} values */
+function runAttachCli(values) {
+	assertKnown(values, ['dir', 'release-dir', 'sha', 'version']);
+	const report = attachCliDeliverables({
+		directory: resolve(readFlag(values, 'dir')),
+		releaseDirectory: resolve(readFlag(values, 'release-dir')),
+		sha: readFlag(values, 'sha'),
+		version: readFlag(values, 'version')
+	});
+	process.stdout.write(
+		`Attached CLI archives for ${report.sha}: ${report.archives.map((archive) => archive.name).join(', ')}.\n`
+	);
+}
+
 function main(argv) {
 	const [command, ...rest] = argv;
 	const values = parseArguments(rest);
@@ -642,6 +695,7 @@ function main(argv) {
 		return runGate();
 	}
 	if (command === 'verify-cli') return runVerifyCli(values);
+	if (command === 'attach-cli') return runAttachCli(values);
 	throw new Error(`unknown command: ${command ?? '(none)'}`);
 }
 

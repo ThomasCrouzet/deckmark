@@ -1045,17 +1045,17 @@
 			"source": "Calibrated from GitHub Actions run 41936398405 (2026-11-04, ubuntu-24.04, 5 runs). Debug native-smoke build, diagnostic only.",
 			"metrics": {
 				"startupCold": {
-					"p95": 32000,
+					"p95": 4000,
 					"unit": "ms",
-					"note": "One lifecycle sample on a shared runner measured 31311.9 ms. This is diagnostic only; keep the reviewed limit above that outlier.",
+					"note": "App-only startup runs from the ready WebDriver to the shell ready state. Recent native-benchmark logs measured 1543.8 to 2673.2 ms before driver removal; this limit keeps about 50 percent headroom above that total. It replaces the 32000 ms limit for the 31311.9 ms sample, which included driver startup.",
 					"minimumRuns": 1
 				},
 				"startupWarm": {
-					"p95": 12000,
+					"p95": 2500,
 					"unit": "ms",
 					"minimumRuns": 3,
 					"statistic": "p50",
-					"note": "Three warm starts. The gate uses the median and the report keeps the p95 and the maximum."
+					"note": "Three warm starts, measured from the ready WebDriver to the shell ready state. Recent logs measured p50 782.3 to 1237.6 ms and p95 up to 1418.3 ms with driver included. The gate uses the median and the report keeps p95 and maximum."
 				},
 				"libraryReload": {
 					"p95": 8000,
@@ -1163,17 +1163,17 @@
 			"source": "Calibrated from GitHub Actions run 41933449566 (2026-11-04, windows-2022, 5 runs). Debug native-smoke build, diagnostic only.",
 			"metrics": {
 				"startupCold": {
-					"p95": 15000,
+					"p95": 11000,
 					"unit": "ms",
 					"minimumRuns": 1,
-					"note": "One lifecycle sample per run is the reviewed minimum; the report discloses runs=1."
+					"note": "One lifecycle sample per run is the reviewed minimum; the report discloses runs=1. App-only time runs from the ready WebDriver to the shell ready state. The #935 failure measured 2338.2 ms app-only with 36066.8 ms driver spawn. Recent passing logs measured 6922.5 to 10231.5 ms with driver included; this limit keeps headroom above that upper bound."
 				},
 				"startupWarm": {
-					"p95": 12000,
+					"p95": 3000,
 					"unit": "ms",
 					"minimumRuns": 3,
 					"statistic": "p50",
-					"note": "Three warm starts. The gate uses the median and the report keeps the p95 and the maximum."
+					"note": "Three warm starts, measured from the ready WebDriver to the shell ready state. The #935 artifact measured p50 468.4 ms app-only against 913.7 ms total. Recent passing logs measured p50 774.7 to 1760.2 ms with driver included. The gate uses the median and the report keeps p95 and maximum."
 				},
 				"libraryReload": {
 					"p95": 8000,
@@ -1278,17 +1278,17 @@
 			"source": "Calibrated from GitHub Actions run 41936398405 (2026-11-04, macos-15 arm64, 5 runs). Debug native-smoke build, diagnostic only.",
 			"metrics": {
 				"startupCold": {
-					"p95": 12000,
+					"p95": 9000,
 					"unit": "ms",
 					"minimumRuns": 1,
-					"note": "One lifecycle sample per run is the reviewed minimum; the report discloses runs=1."
+					"note": "One lifecycle sample per run is the reviewed minimum; the report discloses runs=1. App-only time runs from the ready WebDriver to the shell ready state. Recent native-benchmark logs measured 2309.8 to 7776.7 ms with driver included; this limit keeps headroom above that upper bound."
 				},
 				"startupWarm": {
-					"p95": 9000,
+					"p95": 7000,
 					"unit": "ms",
 					"minimumRuns": 3,
 					"statistic": "p50",
-					"note": "Three warm starts. The gate uses the median and the report keeps the p95 and the maximum."
+					"note": "Three warm starts, measured from the ready WebDriver to the shell ready state. Recent native-benchmark logs measured p50 2104.3 to 4731.5 ms and p95 up to 5567.1 ms with driver included. The gate uses the median and the report keeps p95 and maximum."
 				},
 				"libraryReload": {
 					"p95": 8000,

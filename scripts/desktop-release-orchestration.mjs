@@ -12,7 +12,11 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { basename, resolve } from 'node:path';
-import { DESKTOP_RELEASE_FORMATS, formatForFile } from './desktop-release-policy.mjs';
+import {
+	DESKTOP_RELEASE_FORMATS,
+	RELEASE_FORMATS,
+	formatForFile
+} from './desktop-release-policy.mjs';
 
 /** The published checksum file. It never lists its own digest. */
 export const CHECKSUM_ASSET = 'SHA256SUMS';
@@ -127,18 +131,21 @@ export function signatureFileAsset(path) {
 export function describeReleaseAssets(checksums) {
 	return checksums.map(({ name }) => {
 		const format = formatForFile(name);
-		if (!format) throw new Error(`Unsupported installer format: ${name}`);
+		if (!format) throw new Error(`Unsupported release format: ${name}`);
 		return { name, platform: format.platform, format: format.bundle, label: format.label };
 	});
 }
 
 /** @param {{ format: string, platform: string }[]} assets */
 export function assertCompleteReleaseAssets(assets) {
-	for (const format of DESKTOP_RELEASE_FORMATS) {
+	for (const format of RELEASE_FORMATS) {
 		if (
 			!assets.some((asset) => asset.format === format.bundle && asset.platform === format.platform)
 		) {
-			throw new Error(`Missing installer format: ${format.id}`);
+			const kind = DESKTOP_RELEASE_FORMATS.includes(format)
+				? 'Missing installer format'
+				: 'Missing CLI archive format';
+			throw new Error(`${kind}: ${format.id}`);
 		}
 	}
 }
@@ -211,23 +218,25 @@ export function renderReleaseNotes({ tag, version, sha, repository, identity, as
 	if (!/^[\w.-]+\/[\w.-]+$/.test(repository)) throw new Error('Invalid repository');
 	if (!IDENTITY_PATTERN.test(identity)) throw new Error(`Invalid signing identity: ${identity}`);
 	assertCompleteReleaseAssets(assets);
-	const order = DESKTOP_RELEASE_FORMATS.map((format) => format.id);
-	const rows = [...assets]
-		.sort((a, b) => {
-			const left = order.indexOf(
-				DESKTOP_RELEASE_FORMATS.find((f) => f.bundle === a.format && f.platform === a.platform)
-					?.id ?? ''
-			);
-			const right = order.indexOf(
-				DESKTOP_RELEASE_FORMATS.find((f) => f.bundle === b.format && f.platform === b.platform)
-					?.id ?? ''
-			);
-			return left - right;
-		})
+	const order = RELEASE_FORMATS.map((format) => format.id);
+	const formatOf = (asset) =>
+		RELEASE_FORMATS.find((f) => f.bundle === asset.format && f.platform === asset.platform);
+	const sorted = [...assets].sort((a, b) => {
+		const left = order.indexOf(formatOf(a)?.id ?? '');
+		const right = order.indexOf(formatOf(b)?.id ?? '');
+		return left - right;
+	});
+	const desktopFormats = new Set(DESKTOP_RELEASE_FORMATS.map((format) => format.id));
+	const desktopRows = sorted
+		.filter((asset) => desktopFormats.has(formatOf(asset)?.id ?? ''))
 		.map((asset) => {
-			const format = DESKTOP_RELEASE_FORMATS.find(
-				(candidate) => candidate.bundle === asset.format && candidate.platform === asset.platform
-			);
+			const format = formatOf(asset);
+			return `| \`${asset.name}\` | ${format?.label ?? asset.label ?? asset.format} |`;
+		});
+	const cliRows = sorted
+		.filter((asset) => !desktopFormats.has(formatOf(asset)?.id ?? ''))
+		.map((asset) => {
+			const format = formatOf(asset);
 			return `| \`${asset.name}\` | ${format?.label ?? asset.label ?? asset.format} |`;
 		});
 	return [
@@ -238,7 +247,18 @@ export function renderReleaseNotes({ tag, version, sha, repository, identity, as
 		'',
 		'| File | Build |',
 		'| --- | --- |',
-		...rows,
+		...desktopRows,
+		'',
+		`## DeckMark ${version} CLI and MCP archives`,
+		'',
+		'Standalone archives with a bundled Node runtime. They need no Node install and no source checkout.',
+		'',
+		'| File | Platform |',
+		'| --- | --- |',
+		...cliRows,
+		'',
+		'Install steps for the CLI and MCP archives are in',
+		`[CLI and MCP installation](https://github.com/${repository}/blob/${sha}/docs/CLI-MCP-INSTALLATION.md).`,
 		'',
 		'Verify each file against `SHA256SUMS` before you install:',
 		'',

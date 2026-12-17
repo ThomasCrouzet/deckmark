@@ -23,8 +23,9 @@ authenticated update.
 Desktop update delivery is on standby.
 
 - The Settings panel does not mount the update section.
-- The native commands stay in the binary and keep their tests, so the boundary
-  does not regress and a future release can reactivate it.
+- The native commands and their tests compile only with the non-default
+  `updater` Cargo feature. Default and release builds expose no update command,
+  and the boundary does not regress or lose its tests for a future release.
 - The application performs no update request, no manifest fetch, and no
   installation.
 - Users update DeckMark Desktop by downloading a new release and installing it.
@@ -55,8 +56,8 @@ Reactivation needs all of these:
 5. A fresh review of the tests, the manual installation policy, and the rollback
    steps.
 
-Then mount `UpdatePanel.svelte` in the desktop branch of Settings and add a
-native smoke check for the configured state.
+Then enable the `updater` Cargo feature, add the update section to the desktop
+branch of Settings, and add a native smoke check for the configured state.
 
 ## Revisit triggers
 

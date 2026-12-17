@@ -25,6 +25,18 @@ const INSTALLERS = [
 	'deckmark_2.5.3_x64-setup.exe'
 ];
 
+const CLI_ARCHIVES = [
+	'deckmark-cli-2.5.3-linux-x64.tar.gz',
+	'deckmark-cli-2.5.3-windows-x64.zip',
+	'deckmark-cli-2.5.3-darwin-arm64.tar.gz'
+];
+
+const CLI_ASSETS = [
+	{ name: 'deckmark-cli-2.5.3-linux-x64.tar.gz', platform: 'linux-x64', format: 'cli' },
+	{ name: 'deckmark-cli-2.5.3-windows-x64.zip', platform: 'windows-x64', format: 'cli' },
+	{ name: 'deckmark-cli-2.5.3-darwin-arm64.tar.gz', platform: 'darwin-arm64', format: 'cli' }
+];
+
 const IDENTITY =
 	'https://github.com/ThomasCrouzet/deckmark/.github/workflows/desktop.yml@refs/heads/main';
 
@@ -157,7 +169,8 @@ test('the notes list every accepted download and the exact source', () => {
 			{ name: 'deckmark_2.5.3_aarch64.dmg', platform: 'macos-15', format: 'dmg' },
 			{ name: 'deckmark_2.5.3_amd64.AppImage', platform: 'ubuntu-24.04', format: 'appimage' },
 			{ name: 'deckmark_2.5.3_amd64.deb', platform: 'ubuntu-24.04', format: 'deb' },
-			{ name: 'deckmark_2.5.3_x64-setup.exe', platform: 'windows-2022', format: 'nsis' }
+			{ name: 'deckmark_2.5.3_x64-setup.exe', platform: 'windows-2022', format: 'nsis' },
+			...CLI_ASSETS
 		]
 	});
 	assert.match(
@@ -168,10 +181,18 @@ test('the notes list every accepted download and the exact source', () => {
 		'deckmark_2.5.3_aarch64.dmg',
 		'deckmark_2.5.3_amd64.AppImage',
 		'deckmark_2.5.3_amd64.deb',
-		'deckmark_2.5.3_x64-setup.exe'
+		'deckmark_2.5.3_x64-setup.exe',
+		...CLI_ARCHIVES
 	]) {
 		assert.ok(notes.includes(name), name);
 	}
+	assert.match(notes, /^## DeckMark 2\.5\.3 CLI and MCP archives$/m);
+	assert.match(
+		notes,
+		/\| `deckmark-cli-2\.5\.3-linux-x64\.tar\.gz` \| Linux x64 CLI and MCP archive \|/
+	);
+	assert.match(notes, /Standalone archives with a bundled Node runtime/);
+	assert.match(notes, /docs\/CLI-MCP-INSTALLATION\.md/);
 	assert.match(notes, /signed with a Developer ID certificate and notarized/);
 	assert.match(notes, /unsigned Windows installer/);
 	assert.match(notes, /^## DeckMark 2\.5\.3 desktop installers$/m);
@@ -195,7 +216,8 @@ test('the notes refuse a desktop tag and an identity outside the workflow', () =
 		{ name: 'deckmark_2.5.3_aarch64.dmg', platform: 'macos-15', format: 'dmg' },
 		{ name: 'deckmark_2.5.3_amd64.deb', platform: 'ubuntu-24.04', format: 'deb' },
 		{ name: 'deckmark_2.5.3_amd64.AppImage', platform: 'ubuntu-24.04', format: 'appimage' },
-		{ name: 'deckmark_2.5.3_x64-setup.exe', platform: 'windows-2022', format: 'nsis' }
+		{ name: 'deckmark_2.5.3_x64-setup.exe', platform: 'windows-2022', format: 'nsis' },
+		...CLI_ASSETS
 	];
 	const base = { version: '2.5.3', sha, repository: 'ThomasCrouzet/deckmark', identity: IDENTITY };
 	assert.throws(
@@ -221,7 +243,8 @@ test('the notes command refuses a removed format and an incomplete table', () =>
 			`${'a'.repeat(64)}  deckmark_2.5.3_macOS_Apple-Silicon.dmg`,
 			`${'b'.repeat(64)}  deckmark_2.5.3_amd64.deb`,
 			`${'c'.repeat(64)}  deckmark_2.5.3_amd64.AppImage`,
-			`${'d'.repeat(64)}  deckmark_2.5.3_x64-setup.exe`
+			`${'d'.repeat(64)}  deckmark_2.5.3_x64-setup.exe`,
+			...CLI_ARCHIVES.map((name, index) => `${'ef0'[index].repeat(64)}  ${name}`)
 		].join('\n') + '\n'
 	);
 	const ok = spawnSync(
@@ -246,7 +269,7 @@ test('the notes command refuses a removed format and an incomplete table', () =>
 	);
 	assert.equal(ok.status, 0, ok.stderr);
 	const notes = readFileSync(output, 'utf8');
-	assert.equal((notes.match(/\| `deckmark_/g) ?? []).length, 4);
+	assert.equal((notes.match(/^\| `deckmark/gm) ?? []).length, 7);
 	assert.match(notes, /deckmark_2\.5\.3_macOS_Apple-Silicon\.dmg/);
 
 	writeFileSync(sums, `${'a'.repeat(64)}  deckmark_2.5.3_aarch64.dmg\n`);

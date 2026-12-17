@@ -7,7 +7,15 @@
 // gate regression fails here before it reaches a release.
 
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import {
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	renameSync,
+	rmSync,
+	writeFileSync,
+	existsSync
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -597,7 +605,70 @@ test('the CLI verifier refuses an archive without its build manifest', () => {
 	);
 	const result = verifyCli(root);
 	assert.notEqual(result.status, 0);
-	assert.match(result.stderr, /no deckmark-build.json/);
+	assert.match(result.stderr, /no deckmark-build\.json/);
+});
+
+test('attach-cli adds the verified archives to release checksums', () => {
+	const root = cliFixture();
+	const release = mkdtempSync(join(tmpdir(), 'release-assets-'));
+	mkdirSync(release, { recursive: true });
+	const existing = `${'1'.repeat(64)}  deckmark_2.6.0_amd64.deb`;
+	writeFileSync(join(release, 'SHA256SUMS'), `${existing}\n`);
+	const result = run([
+		'attach-cli',
+		'--dir',
+		root,
+		'--sha',
+		SHA,
+		'--version',
+		VERSION,
+		'--release-dir',
+		release
+	]);
+	assert.equal(result.status, 0, result.stderr);
+	const lines = readFileSync(join(release, 'SHA256SUMS'), 'utf8').trim().split('\n');
+	assert.equal(lines.length, 4);
+	assert.equal(lines[0], existing);
+	for (const target of TARGETS) {
+		assert.ok(
+			lines.some((line) => line.endsWith(`  ${target.archive}`)),
+			target.archive
+		);
+		assert.ok(existsSync(join(release, target.archive)), target.archive);
+	}
+});
+
+test('attach-cli refuses a bad checksum file, a listed archive or a second run', () => {
+	const root = cliFixture();
+	const release = mkdtempSync(join(tmpdir(), 'release-assets-'));
+	mkdirSync(release, { recursive: true });
+	const args = [
+		'attach-cli',
+		'--dir',
+		root,
+		'--sha',
+		SHA,
+		'--version',
+		VERSION,
+		'--release-dir',
+		release
+	];
+	writeFileSync(join(release, 'SHA256SUMS'), 'not a checksum\n');
+	const invalid = run(args);
+	assert.notEqual(invalid.status, 0);
+	assert.match(invalid.stderr, /Invalid checksum line/);
+
+	writeFileSync(join(release, 'SHA256SUMS'), `${'1'.repeat(64)}  ${TARGETS[0].archive}\n`);
+	const listed = run(args);
+	assert.notEqual(listed.status, 0);
+	assert.match(listed.stderr, /already lists/);
+
+	writeFileSync(join(release, 'SHA256SUMS'), `${'1'.repeat(64)}  desktop.deb\n`);
+	const first = run(args);
+	assert.equal(first.status, 0, first.stderr);
+	const second = run(args);
+	assert.notEqual(second.status, 0);
+	assert.match(second.stderr, /already lists/);
 });
 
 test('the coordinator refuses an unknown command and a missing directory', () => {
@@ -686,10 +757,14 @@ function releaseState({ plan = {}, results = {} } = {}) {
 		if (value === undefined) delete outputs['plan-release'][key];
 	}
 	const jobResults = Object.fromEntries(
-		['plan-release', 'build-desktop', 'sign-macos', 'publish-desktop', 'cli-package'].map((job) => [
-			job,
-			'success'
-		])
+		[
+			'plan-release',
+			'build-desktop',
+			'sign-macos',
+			'publish-desktop',
+			'cli-package',
+			'cli-verify'
+		].map((job) => [job, 'success'])
 	);
 	for (const [job, value] of Object.entries(results)) {
 		if (value === undefined) delete jobResults[job];
@@ -744,6 +819,14 @@ test('a failed or missing CLI package stops CLI verification', () => {
 	for (const value of ['failure', undefined]) {
 		const state = releaseState({ results: { 'cli-package': value } });
 		assert.equal(releaseJobRuns('cli-verify', state), false, `cli-package ${value}`);
+		assert.equal(releaseJobRuns('publish-desktop', state), false, `cli-package ${value}`);
+	}
+});
+
+test('a failed or missing CLI verification stops publication', () => {
+	for (const value of ['failure', 'skipped', 'cancelled', undefined]) {
+		const state = releaseState({ results: { 'cli-verify': value } });
+		assert.equal(releaseJobRuns('publish-desktop', state), false, `cli-verify ${value}`);
 	}
 });
 
@@ -875,8 +958,15 @@ test('the Desktop workflow owns validation, release creation and publication', (
 
 	const publish = jobBlock(DESKTOP_WORKFLOW, 'publish-desktop');
 	assert.match(publish, /^ {4}name: publish-desktop$/m);
-	assert.match(publish, /needs: \[plan-release, build-desktop, sign-macos\]/);
+	assert.match(
+		publish,
+		/needs: \[plan-release, build-desktop, sign-macos, cli-package, cli-verify\]/
+	);
 	assert.match(publish, /needs\.plan-release\.outputs\.publish == 'true'/);
+	assert.match(publish, /needs\.cli-verify\.result == 'success'/);
+	assert.match(publish, /node scripts\/ci-release-coordinator\.mjs attach-cli/);
+	assert.match(publish, /pattern: deckmark-cli-\$\{\{ needs\.plan-release\.outputs\.sha \}\}-\*/);
+	assert.match(publish, /--release-dir release-assets/);
 	assert.match(publish, /SOURCE_TAG: \$\{\{ needs\.plan-release\.outputs\.tag \}\}/);
 	assert.match(publish, /SOURCE_SHA: \$\{\{ needs\.plan-release\.outputs\.sha \}\}/);
 	// Immutable old assets stay refused.

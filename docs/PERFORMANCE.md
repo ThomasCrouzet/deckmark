@@ -1120,7 +1120,7 @@ bound; transport failure is still an error, not readiness.
 
 Only the readiness probe uses the new channel. The other requests, readiness
 predicate, 90 s readiness budget, 100 ms retry delay, poll counter, clock marks,
-sample counts, statistics and 15000 ms startupCold limit do not change. The
+sample counts, statistics and the 15000 ms startupCold limit then in force do not change. The
 predicate must produce a strict boolean. Only `true` establishes readiness. An
 HTTP error, malformed result or absent boolean cannot establish readiness.
 
@@ -1155,8 +1155,9 @@ frontend parity or macOS behavior. An unretained-callback control ended at
 477 ms with an early reclamation error and failed an expectation of a full
 deadline wait. Keep that failure: that fault model is not a deterministic
 deadline fixture. A separate budget-consumer fixture still rejects a 16000 ms
-startupCold sample at the unchanged 15000 ms limit. It is not a full native
-benchmark result. Fresh hosted checks on the candidate, including macOS and
+startupCold sample at the 15000 ms limit then in force. It is not a full native
+benchmark result. The startup definition later changed; see Native startup
+definition below. Fresh hosted checks on the candidate, including macOS and
 Windows, remain required before acceptance.
 
 The library reload budget is 8000 ms on all three native platforms because the
@@ -1164,6 +1165,42 @@ The library reload budget is 8000 ms on all three native platforms because the
 measured p95 was 4834.9 to 7532.5 ms on Linux, 5408.5 ms on Windows and
 7207.6 ms on macOS on 2026-11-06. The old 5000 ms macOS and 6000 ms Linux and
 Windows values covered one cold reload and are not comparable.
+
+### Native startup definition
+
+Issue #935 showed that the native startup metrics included WebDriver startup.
+The app starts at `POST /session`, so WebDriver spawn and session setup are
+tooling time. `launch()` now exposes `driverReadyToShellMs` as the application
+startup sample. `startupCold` stores one `driverReadyToShellMs` value.
+`startupWarm` stores three `driverReadyToShellMs` values and gates on their
+median. `spawnToDriverMs` stays in the report diagnostics and in the fallback
+failure fields. A failure suffix names the slow session or shell phase, not the
+driver phase.
+
+No retry, sleep or longer readiness wait was added. The 25 percent tolerance
+rule is unchanged. The new budgets are lower than or equal to the old budgets
+because the measured interval removed driver time:
+
+| Platform | Old startupCold p95 | New startupCold p95 | Old startupWarm p95 | New startupWarm p95 |
+| --- | --- | --- | --- | --- |
+| Linux `native-linux-webkitgtk` | 32000 ms | 4000 ms | 12000 ms | 2500 ms |
+| Windows `native-windows-webview2` | 15000 ms | 11000 ms | 12000 ms | 3000 ms |
+| macOS `native-macos-wkwebview` | 12000 ms | 9000 ms | 9000 ms | 7000 ms |
+
+The Windows `#935` failure measured `startupCold` 38405.022 ms with
+`spawnToDriverMs` 36066.778 ms. Its application startup was 2338.244 ms.
+The same artifact measured warm `driverReadyToShellMs` values of 468.404,
+422.538 and 580.95 ms against total warm values of 1007.026, 854.406 and
+1021.436 ms. Recent passing `main` and pull-request jobs measured old
+definition values up to 2673.2 ms on Linux, 10231.5 ms on Windows and
+7776.7 ms on macOS. Warm medians reached 1237.6 ms on Linux, 1760.2 ms on
+Windows and 4731.5 ms on macOS, with p95 up to 1418.3 ms, 2147.8 ms and
+5567.1 ms. The old definition included non-negative driver time, so those
+totals are upper bounds for the new application-only sample. The Linux
+startupCold budget replaced the 32000 ms limit for the 31311.9 ms sample,
+which also included driver startup. Evidence runs include 46294898309,
+46443737461, 46942202268, 47844296409, 49384039726, 50012844779 and
+50100577636.
 
 Native CI still builds the instrumented debug binary. Its measurements are
 diagnostic only. The debug results are not release-build performance and the
@@ -1197,12 +1234,15 @@ measurements:
 | Windows native `libraryReload` (20 warm samples) | 5408.5 ms | 8000 ms |
 | macOS native `libraryReload` (20 warm samples) | 7207.6 ms | 8000 ms |
 | macOS native `projectTreeRender` | 4075 ms | 4200 ms |
-| Linux native `startupCold` | 31312 ms | 32000 ms |
+| Linux native `startupCold` (spawn to shell, old definition) | 31312 ms | 32000 ms, replaced by 4000 ms |
 | WebKit `presentationLoad` | 1130 ms | 1200 ms |
 
 Firefox stayed inside its earlier budget. These changes move a provisional
 development baseline to the actual runner. They do not remove the gate. A later
 run that exceeds the reviewed limit by more than 25 percent still fails.
+Issue #935 later changed the native startup definition and recalibrated the
+native startup budgets. The startupCold row above records the earlier spawn to
+shell measurement.
 
 ## Document switch: project backlink scan
 

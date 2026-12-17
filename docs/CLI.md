@@ -10,23 +10,85 @@ private, and client-side.
 
 ## Requirements
 
-- Node 22 or later.
-- A repository checkout with its dependencies installed.
+- No Node install for the release archive. The archive bundles its Node runtime.
+- Node 22 or later for the contributor checkout.
 
-The CLI and the MCP server are contributor tools, and a source checkout is the
-supported install path. The project publishes no npm package for either tool.
+## Install from a release
+
+Download the archive for your platform and `SHA256SUMS` from the
+[latest release](https://github.com/ThomasCrouzet/deckmark/releases/latest):
+
+| Platform | Archive |
+| --- | --- |
+| Linux x64 | `deckmark-cli-<version>-linux-x64.tar.gz` |
+| Windows x64 | `deckmark-cli-<version>-windows-x64.zip` |
+| macOS ARM64 | `deckmark-cli-<version>-darwin-arm64.tar.gz` |
+
+The archive bundles its Node runtime. It needs no Node install and no source
+checkout. The macOS package is unsigned and not notarized. See
+[CLI and MCP installation](CLI-MCP-INSTALLATION.md) for the quarantine note.
+
+Verify the archive against the release `SHA256SUMS` before you extract it. Keep
+both files in one directory. This Linux command checks the files you downloaded:
+
+```sh
+sha256sum --check --ignore-missing SHA256SUMS
+```
+
+On macOS, check one archive:
+
+```sh
+grep "deckmark-cli-<version>-darwin-arm64.tar.gz" SHA256SUMS | shasum -a 256 -c -
+```
+
+On Windows PowerShell, compare the hash:
+
+```powershell
+$archive = "deckmark-cli-<version>-windows-x64.zip"
+$expected = (Select-String -Path SHA256SUMS -Pattern $archive).Line.Split()[0]
+(Get-FileHash $archive -Algorithm SHA256).Hash.ToLower() -eq $expected
+```
+
+The expression prints `True` or `False`. Continue only on `True`. The release
+`SHA256SUMS` also lists the desktop installers, and it has a Sigstore signature
+and build provenance attestations. The command names are in
+[CLI and MCP installation](CLI-MCP-INSTALLATION.md).
+
+Extract the archive and add its `bin` directory to `PATH` for the session.
+
+Linux and macOS:
+
+```sh
+mkdir -p ~/.local/opt
+tar -xzf deckmark-cli-<version>-<os>-<arch>.tar.gz -C ~/.local/opt
+export PATH="$HOME/.local/opt/deckmark-cli-<version>-<os>-<arch>/bin:$PATH"
+deckmark --version
+```
+
+The `os` and `arch` values are `linux-x64`, `darwin-arm64`, or `windows-x64` in
+the file name. The first two use the `.tar.gz` archive. Windows uses the `.zip`
+archive:
+
+```powershell
+Expand-Archive .\deckmark-cli-<version>-windows-x64.zip -DestinationPath $env:LOCALAPPDATA\DeckMark
+$env:Path = "$env:LOCALAPPDATA\DeckMark\deckmark-cli-<version>-windows-x64\bin;$env:Path"
+deckmark.cmd --version
+```
+
+The package layout, uninstall steps, and MCP client configuration are in
+[CLI and MCP installation](CLI-MCP-INSTALLATION.md).
+
+## Contributor install
+
+The CLI and the MCP server are private repository tools. The project publishes
+no npm package for either tool. The contributor path needs Node 22 or later and
+a source checkout with its dependencies installed.
 
 ```sh
 git clone https://github.com/ThomasCrouzet/deckmark.git
 cd deckmark
 npm ci
 ```
-
-A packaged install is planned, with no date. The CLI package CI validates the
-packaged form on Linux x64, Windows x64, and macOS ARM64. Distribution of that
-package as a release asset is a documented follow-up, with no planned date. Run
-the tools from the checkout, or build the package as described in
-[CLI and MCP installation](CLI-MCP-INSTALLATION.md).
 
 The first command builds a cached CLI bundle in `.cli/`. The build uses the
 existing Vite dependency. A later source change rebuilds the bundle. The Web

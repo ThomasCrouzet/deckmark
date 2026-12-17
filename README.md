@@ -142,9 +142,12 @@ and validation. Import images and annotate them, or view imported PDFs.
 
 **Scriptable.** A Node [CLI](docs/CLI.md) validates links, anchors, and front matter
 and exports projects from scripts and CI. A local [MCP server](docs/MCP.md) exposes
-read, search, check, and patch-proposal tools. Both are contributor tools: they need a
-source checkout and `npm ci`, and no npm package serves them. A packaged install is
-planned, with no date.
+read, search, check, and patch-proposal tools. Both ship as standalone archives on
+each [GitHub release](https://github.com/ThomasCrouzet/deckmark/releases/latest) with
+a bundled Node runtime: `.tar.gz` for Linux x64 and macOS ARM64, `.zip` for Windows
+x64. Download an archive, check it against `SHA256SUMS`, extract it, and add its
+`bin` directory to `PATH`. A source checkout and `npm ci` remain the contributor
+path. Steps: [CLI and MCP installation](docs/CLI-MCP-INSTALLATION.md).
 
 <!-- readme:section privacy -->
 <a id="privacy-and-limits"></a>

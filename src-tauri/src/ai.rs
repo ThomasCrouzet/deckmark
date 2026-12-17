@@ -5,6 +5,7 @@
 //! contain the key or the request body.
 
 use crate::vault::{SecretStore, VaultState};
+#[cfg(any(feature = "updater", test))]
 use reqwest::blocking::Client;
 use reqwest::redirect::Policy;
 use serde::{Deserialize, Serialize};
@@ -318,6 +319,7 @@ fn ensure_crypto_provider() {
 }
 
 /// Builds the blocking client. Redirects stay disabled.
+#[cfg(any(feature = "updater", test))]
 pub fn build_client() -> Result<Client, String> {
     ensure_crypto_provider();
     Client::builder()
