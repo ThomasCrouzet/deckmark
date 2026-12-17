@@ -543,7 +543,7 @@
 		}}
 		role="dialog"
 		aria-modal="true"
-		aria-label={t('search.dialogLabel')}
+		aria-labelledby="search-dialog-title"
 		inert={promptStore.open}
 		aria-hidden={promptStore.open ? 'true' : undefined}
 		tabindex="-1"
@@ -554,6 +554,7 @@
 			class="mdsh-dialog-panel flex w-full max-w-2xl flex-col overflow-hidden rounded-lg border border-border
 			       bg-bg-1 shadow-2xl animate-fade-in"
 		>
+			<h2 id="search-dialog-title" class="sr-only">{t('search.dialogLabel')}</h2>
 			<!-- §B1.5 - ARIA combobox + listbox pattern identical to CommandPalette. -->
 			<div
 				class="search-input-row flex flex-wrap items-center gap-2 border-b border-border px-3 py-2"

@@ -142,7 +142,7 @@
 			style:padding-right="max(env(safe-area-inset-right), 1rem)"
 			role="dialog"
 			aria-modal="true"
-			aria-label={t(modals.paletteView === 'actions' ? 'actions.title' : 'palette.dialogLabel')}
+			aria-labelledby="palette-pending-title"
 			tabindex="-1"
 			data-palette-pending
 		>
@@ -150,6 +150,9 @@
 				class="mdsh-dialog-panel flex w-full max-w-xl items-center rounded-lg border border-border
 				       bg-bg-1 px-4 py-3 shadow-2xl"
 			>
+				<h2 id="palette-pending-title" class="sr-only">
+					{t(modals.paletteView === 'actions' ? 'actions.title' : 'palette.dialogLabel')}
+				</h2>
 				{#if modals.paletteView === 'actions'}
 					<p class="text-sm text-fg-muted" role="status" tabindex="-1" use:focusOnMount>
 						{t('palette.loading')}

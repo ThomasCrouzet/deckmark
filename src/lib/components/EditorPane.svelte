@@ -20,6 +20,7 @@
 	import type { createEditorWidth } from '#lib/ui/editor-width.svelte.js';
 	import type { createModals } from '#lib/ui/modals.svelte.js';
 	import { t } from '#lib/i18n/index.js';
+	import { filesStore } from '#lib/files.svelte.js';
 	import { readPreference, writePreference } from '#lib/preferences.js';
 	import type { DocumentKind } from '#lib/document-kind.js';
 	import type {
@@ -157,6 +158,7 @@
 	{/if}
 	<div bind:this={contentRoot} class="relative min-h-0 flex-1">
 		{#if activeFile}
+			<h1 class="sr-only">{filesStore.displayTitle(activeFile.id)}</h1>
 			{#if kind === 'presentation'}
 				{#key activeFile.id}
 					{#await import('#lib/presentation/entry.js')}

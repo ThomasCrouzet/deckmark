@@ -1084,7 +1084,7 @@
 		}}
 		role="dialog"
 		aria-modal="true"
-		aria-label={t(view === 'actions' ? 'actions.title' : 'palette.dialogLabel')}
+		aria-labelledby="cmd-palette-title"
 		tabindex="-1"
 		use:focusTrap
 		use:visualViewportPanel
@@ -1098,7 +1098,7 @@
 			{/if}
 			{#if view === 'actions'}
 				<header class="flex items-center justify-between border-b border-border px-4 py-2">
-					<h2 class="text-sm font-medium">{t('actions.title')}</h2>
+					<h2 id="cmd-palette-title" class="text-sm font-medium">{t('actions.title')}</h2>
 					<button
 						bind:this={closeButton}
 						class="p-2"
@@ -1136,6 +1136,7 @@
 					</button>
 				</div>
 			{:else}
+				<h2 id="cmd-palette-title" class="sr-only">{t('palette.dialogLabel')}</h2>
 				<!-- §B1.5 - ARIA combobox + listbox pattern: the input drives the listbox
 			     via aria-activedescendant. Before: no role nor announcement of
 			     the highlighted item, the SR saw just a text field without context. -->

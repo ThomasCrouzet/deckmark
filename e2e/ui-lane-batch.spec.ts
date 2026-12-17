@@ -196,3 +196,55 @@ test('the palette shows the Save As chord only on the Save As row', async ({ pag
 	await expect(saveAs.locator('kbd')).toHaveCount(1);
 	await expect(saveDisk.locator('kbd')).toHaveCount(0);
 });
+
+test('every editor view has one document heading and dialog titles are headings', async ({
+	page
+}) => {
+	await resetAppState(page);
+	await createFirstFile(page);
+	await writeSourceContent(page, '---\ntitle: Headed document\n---\n\nBody only.\n');
+	const heading = page.getByRole('heading', { level: 1 });
+	await expect(heading).toHaveCount(1);
+	await expect(heading).toHaveText('Headed document');
+
+	for (const mode of ['wysiwyg', 'read', 'source']) {
+		await page.locator(`button[data-mode="${mode}"]`).click();
+		await expect(heading).toHaveCount(1);
+		await expect(heading).toHaveText('Headed document');
+	}
+	await page.getByTestId('split-view-toggle').click();
+	await expect(heading).toHaveCount(1);
+	await expect(heading).toHaveText('Headed document');
+	await page.getByTestId('split-view-toggle').click();
+
+	await openSettings(page);
+	const settings = page.getByRole('dialog', { name: 'Réglages' });
+	await expect(settings.getByRole('heading', { name: 'Réglages' })).toBeVisible();
+	await page.keyboard.press('Escape');
+
+	await page.keyboard.press('Control+Shift+F');
+	const search = page.getByRole('dialog', { name: 'Recherche dans tous les fichiers' });
+	await expect(search).toBeVisible();
+	await expect(
+		search.getByRole('heading', { name: 'Recherche dans tous les fichiers', level: 2 })
+	).toBeVisible();
+	await page.keyboard.press('Escape');
+
+	await openPalette(page);
+	const palette = page.getByRole('dialog', { name: 'Palette de commandes' });
+	await expect(
+		palette.getByRole('heading', { name: 'Palette de commandes', level: 2 })
+	).toBeVisible();
+	await page.keyboard.press('Escape');
+});
+
+test('a presentation view also has one document heading', async ({ page }) => {
+	await resetAppState(page);
+	const editor = await createPresentation(page);
+	await expect(editor).toBeVisible();
+	const heading = page.getByRole('heading', { level: 1 });
+	await expect(heading).toHaveCount(1);
+	await editor.getByTestId('slide-present').click();
+	await expect(editor).toHaveAttribute('aria-modal', 'true');
+	await expect(heading).toHaveCount(1);
+});
