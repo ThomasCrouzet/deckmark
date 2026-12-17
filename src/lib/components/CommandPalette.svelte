@@ -454,7 +454,6 @@
 						id: 'save-disk',
 						label: t('palette.saveToDisk'),
 						keywords: t('palette.saveToDiskKeywords'),
-						kbd: keyboardStore.label('save-as') ?? formatKbd('⌘⇧S'),
 						icon: HardDriveDownload,
 						enabled: () => filesStore.active !== null,
 						run: onSaveToDisk

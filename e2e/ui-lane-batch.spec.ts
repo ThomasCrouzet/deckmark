@@ -182,3 +182,17 @@ test('the trash toast action is labelled Undo in English', async ({ page }) => {
 	await expect(toast.getByRole('button', { name: 'Undo', exact: true })).toBeVisible();
 	await expect(toast.getByRole('button', { name: 'Cancel', exact: true })).toHaveCount(0);
 });
+
+test('the palette shows the Save As chord only on the Save As row', async ({ page }) => {
+	await resetAppState(page);
+	await createFirstFile(page);
+	await openPalette(page);
+	const palette = page.getByRole('dialog', { name: 'Palette de commandes' });
+	await palette.getByRole('combobox').fill('enregistrer');
+	const saveAs = palette.getByRole('option', { name: /Enregistrer sous/ });
+	const saveDisk = palette.getByRole('option', { name: /Enregistrer sur le disque/ });
+	await expect(saveAs).toBeVisible();
+	await expect(saveDisk).toBeVisible();
+	await expect(saveAs.locator('kbd')).toHaveCount(1);
+	await expect(saveDisk.locator('kbd')).toHaveCount(0);
+});
