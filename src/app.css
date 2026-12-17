@@ -600,6 +600,13 @@ body.typewriter-mode .mdsh-editor {
 	min-width: 44px;
 	min-height: 44px;
 }
+/* The iOS hint adds a row above the status bar. At tablet landscape and wider
+   the slide editor needs that height for the canvas. */
+@media (min-width: 1024px) {
+	.mdsh-install-hint {
+		display: none;
+	}
+}
 /* These controls keep a fixed desktop height in their component styles. The
    attribute selector wins the specificity tie so a hybrid device gets the
    same 44 px target as a coarse-only device. */
