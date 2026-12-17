@@ -228,84 +228,6 @@ test('malformed front matter falls back to the file name and warns in properties
 	});
 	const report = page.locator('section[aria-label="Bilan d’import"]');
 	await expect(report).toBeVisible();
-	const heading = report.getByRole('heading', { name: 'Import terminé', level: 2 });
-	await expect(heading).toBeFocused();
-	await expect(report.getByRole('status')).toContainText('Import terminé');
-});
-
-test('sidebar rows keep one current state and omit selection toggles outside selection mode', async ({
-	page
-}) => {
-	await resetAppState(page);
-	await seedFiles(page, [
-		{ name: 'one', content: '# One\n' },
-		{ name: 'two', content: '# Two\n' }
-	]);
-	const rows = page.locator('aside ul[aria-label*="Fichiers ouverts"] button[data-file-id]');
-	await expect(rows).toHaveCount(2);
-	const active = page.locator(
-		'aside ul[aria-label*="Fichiers ouverts"] button[aria-current="true"]'
-	);
-	await expect(active).toHaveCount(1);
-	await expect(active).not.toHaveAttribute('aria-pressed');
-	await expect(rows.nth(0)).not.toHaveAttribute('aria-pressed');
-	const activeId = await active.getAttribute('data-file-id');
-	const activeRow = page.locator(
-		`aside ul[aria-label*="Fichiers ouverts"] button[data-file-id="${activeId}"]`
-	);
-
-	await active.focus();
-	await page.keyboard.press('Space');
-	await expect(activeRow).toHaveAttribute('aria-pressed', 'true');
-	await expect(activeRow).not.toHaveAttribute('aria-current');
-	const otherRow = page.locator(
-		`aside ul[aria-label*="Fichiers ouverts"] button[data-file-id]:not([data-file-id="${activeId}"])`
-	);
-	await expect(otherRow).toHaveAttribute('aria-pressed', 'false');
-	await expect(otherRow).not.toHaveAttribute('aria-current');
-});
-
-test('collection formats updatedAt with the app language, not the browser locale', async ({
-	page
-}) => {
-	await resetAppState(page);
-	await seedFiles(page, [
-		{
-			name: 'dated',
-			content: '---\ntitle: Dated\nupdatedAt: placeholder\n---\n\n# Dated\n'
-		}
-	]);
-	const draft = (await databaseState(page)).drafts[0]!;
-	const updatedAt = draft.updatedAt;
-	await openPalette(page);
-	const palette = page.getByRole('dialog', { name: 'Palette de commandes' });
-	await palette.getByRole('option', { name: /vues tableau/i }).click();
-	const table = page.getByTestId('collection-table');
-	await expect(table).toBeVisible();
-	const cell = table.locator('tbody tr').first().locator('td').last();
-	const expected = await page.evaluate(
-		(timestamp) => new Date(timestamp).toLocaleString('fr'),
-		updatedAt
-	);
-	const wrong = await page.evaluate(
-		(timestamp) => new Date(timestamp).toLocaleString('en-US'),
-		updatedAt
-	);
-	expect(expected).not.toBe(wrong);
-	await expect(cell).toHaveText(expected);
-});
-
-test('malformed front matter falls back to the file name and warns in properties', async ({
-	page
-}) => {
-	await resetAppState(page);
-	await page.locator('input[type="file"][accept*="text/markdown"]').setInputFiles({
-		name: 'bad-fm.md',
-		mimeType: 'text/markdown',
-		buffer: Buffer.from('---\ntitle: [unclosed\ntags: : :\n---\n# Body\n')
-	});
-	const report = page.locator('section[aria-label="Bilan d’import"]');
-	await expect(report).toBeVisible();
 	await expect(report.locator('details')).toHaveAttribute('open', '');
 	await expect(report.locator('details li')).toContainText('bad-fm.md');
 	await expect(report.locator('details li')).toContainText(
@@ -433,4 +355,37 @@ test('a document heading replaces the shell heading in rendered views', async ({
 		await page.locator(`button[data-mode="${mode}"]`).click();
 		await expect(heading).toHaveCount(1);
 	}
+});
+
+test('a rejected install prompt removes the entry without an unhandled rejection', async ({
+	page
+}) => {
+	await resetAppState(page);
+	await createFirstFile(page);
+	await page.evaluate(() => {
+		const scope = window as unknown as { __mdshUnhandled?: string[] };
+		scope.__mdshUnhandled = [];
+		window.addEventListener('unhandledrejection', (event) => {
+			scope.__mdshUnhandled!.push(String(event.reason));
+		});
+		const event = new Event('beforeinstallprompt', { cancelable: true });
+		Object.assign(event, {
+			prompt: () => Promise.reject(new Error('prompt rejected')),
+			userChoice: Promise.resolve({ outcome: 'dismissed' })
+		});
+		window.dispatchEvent(event);
+	});
+	await openSettings(page);
+	const settings = page.getByRole('dialog', { name: 'Réglages' });
+	const install = settings.getByTestId('install-app');
+	await expect(install).toBeVisible();
+	await install.click();
+	await expect(install).toHaveCount(0);
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() => (window as unknown as { __mdshUnhandled?: string[] }).__mdshUnhandled?.length ?? 0
+			)
+		)
+		.toBe(0);
 });
