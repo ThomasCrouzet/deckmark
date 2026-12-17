@@ -529,7 +529,7 @@
 {#if open}
 	<button
 		type="button"
-		class="fixed inset-0 z-30 bg-black/60 backdrop-blur-sm md:hidden"
+		class="fixed inset-0 z-[var(--z-overlay)] bg-black/60 backdrop-blur-sm md:hidden"
 		onclick={onClose}
 		aria-label={t('sidebar.closePanel')}
 	></button>
@@ -537,7 +537,7 @@
 
 <aside
 	id="files-panel"
-	class="mdsh-sidebar fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-border bg-bg-1
+	class="mdsh-sidebar fixed inset-y-0 left-0 z-[var(--z-drawer)] flex w-64 flex-col border-r border-border bg-bg-1
 	       transform transition-transform duration-200 ease-out
 	       md:static md:w-60 md:translate-x-0"
 	class:-translate-x-full={!open}

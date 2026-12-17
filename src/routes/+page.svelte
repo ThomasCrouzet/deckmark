@@ -902,7 +902,7 @@
 			<module.default />
 		{/if}
 	{:catch _error}
-		<div role="alert" class="fixed inset-0 z-[80] bg-bg p-6 text-fg">
+		<div role="alert" class="fixed inset-0 z-[var(--z-alert)] bg-bg p-6 text-fg">
 			{t('capture.loadFailed')}
 		</div>
 	{/await}
@@ -912,7 +912,7 @@
 	 screen, suggesting data loss. -->
 	{#if filesStore.loadError}
 		<div
-			class="mdsh-safe-fixed-top fixed inset-x-0 z-[70] flex items-center justify-center border-b border-danger bg-bg-1 px-4 py-2 text-center text-sm text-danger"
+			class="mdsh-safe-fixed-top fixed inset-x-0 z-[var(--z-dialog-top)] flex items-center justify-center border-b border-danger bg-bg-1 px-4 py-2 text-center text-sm text-danger"
 			style:padding-left="max(1rem, var(--mdsh-safe-left, 0px))"
 			style:padding-right="max(1rem, var(--mdsh-safe-right, 0px))"
 			role="alert"
@@ -1044,7 +1044,7 @@
 		<button
 			inert={modals.anyOpen || promptStore.open || projectsOpen || !!diskConflictStore.pending}
 			type="button"
-			class="mdsh-safe-fixed-top mdsh-safe-fixed-right fixed z-[75] min-h-10 rounded border border-accent bg-bg-1 px-3 text-xs font-medium text-accent shadow-lg"
+			class="mdsh-safe-fixed-top mdsh-safe-fixed-right fixed z-[var(--z-focus)] min-h-10 rounded border border-accent bg-bg-1 px-3 text-xs font-medium text-accent shadow-lg"
 			style:--mdsh-safe-gap-top="0.5rem"
 			style:--mdsh-safe-gap-right="0.5rem"
 			onclick={prefs.toggleFocusMode}
@@ -1061,7 +1061,7 @@
 		{#await import('#lib/components/DiskConflictPanel.svelte') then module}
 			<module.default />
 		{:catch _error}
-			<div role="alert" class="fixed inset-0 z-[80] bg-bg p-6 text-fg">
+			<div role="alert" class="fixed inset-0 z-[var(--z-alert)] bg-bg p-6 text-fg">
 				{t('projects.operationFailed')}<button onclick={() => diskConflictStore.choose('cancel')}>
 					{t('diskConflict.cancel')}
 				</button>
@@ -1082,7 +1082,7 @@
 				onOpenDocsSite={(projectId) => modals.openDocsSite(projectId)}
 			/>
 		{:catch _error}
-			<div role="alert" class="fixed inset-0 z-50 bg-bg p-6 text-fg">
+			<div role="alert" class="fixed inset-0 z-[var(--z-dialog)] bg-bg p-6 text-fg">
 				{t('projects.operationFailed')}
 				<button onclick={() => (projectsOpen = false)}>{t('projects.close')}</button>
 			</div>

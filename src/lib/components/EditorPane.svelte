@@ -292,7 +292,7 @@
 
 		{#if dragOver}
 			<div
-				class="pointer-events-none absolute inset-3 z-20 flex items-center justify-center
+				class="pointer-events-none absolute inset-3 z-[var(--z-menu)] flex items-center justify-center
 			       rounded-lg border-2 border-dashed border-accent bg-bg/80 backdrop-blur-sm"
 			>
 				<div class="flex flex-col items-center gap-2 text-accent">
@@ -374,7 +374,7 @@
 		);
 		cursor: col-resize;
 		touch-action: none;
-		z-index: 10;
+		z-index: var(--z-control);
 		background: transparent;
 		transition: background 0.15s ease;
 	}

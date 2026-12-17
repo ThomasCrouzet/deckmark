@@ -583,6 +583,8 @@ export const DOCS_SITE_STYLESHEET = `:root {
 	--site-shadow: 0 1px 2px rgb(15 23 42 / 8%);
 	--site-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, ui-sans-serif, system-ui, sans-serif;
 	--site-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+	--z-control: 10;
+	--z-menu: 20;
 }
 
 :root[data-theme="dark"] {
@@ -635,7 +637,7 @@ button, input { font: inherit; }
 	position: absolute;
 	left: 0.5rem;
 	top: -4rem;
-	z-index: 20;
+	z-index: var(--z-menu);
 	padding: 0.5rem 0.75rem;
 	background: var(--site-bg-raised);
 	border: 1px solid var(--site-border);
@@ -646,7 +648,7 @@ button, input { font: inherit; }
 .site-header {
 	position: sticky;
 	top: 0;
-	z-index: 10;
+	z-index: var(--z-control);
 	display: flex;
 	align-items: center;
 	justify-content: space-between;

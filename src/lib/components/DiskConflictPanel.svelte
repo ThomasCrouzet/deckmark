@@ -21,7 +21,7 @@
 
 {#if request}
 	<div
-		class="fixed inset-0 z-[70] flex items-start justify-center bg-black/70 px-4 pb-4 backdrop-blur-sm pt-[max(env(safe-area-inset-top),5vh)]"
+		class="fixed inset-0 z-[var(--z-dialog-top)] flex items-start justify-center bg-black/70 px-4 pb-4 backdrop-blur-sm pt-[max(env(safe-area-inset-top),5vh)]"
 		style:padding-left="max(env(safe-area-inset-left), 1rem)"
 		style:padding-right="max(env(safe-area-inset-right), 1rem)"
 		onkeydown={(event) => {

@@ -360,7 +360,7 @@
 	.backdrop {
 		position: fixed;
 		inset: 0;
-		z-index: 60;
+		z-index: var(--z-dialog-raised);
 		display: grid;
 		place-items: center;
 		padding: 16px;

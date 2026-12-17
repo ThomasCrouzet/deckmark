@@ -368,7 +368,7 @@
 
 {#if open}
 	<div
-		class="fixed inset-0 z-50 flex items-stretch justify-center bg-black/60 p-2 sm:items-start sm:p-4 sm:pt-[max(env(safe-area-inset-top),6vh)]"
+		class="fixed inset-0 z-[var(--z-dialog)] flex items-stretch justify-center bg-black/60 p-2 sm:items-start sm:p-4 sm:pt-[max(env(safe-area-inset-top),6vh)]"
 		style:padding-left="max(env(safe-area-inset-left), 0.5rem)"
 		style:padding-right="max(env(safe-area-inset-right), 0.5rem)"
 		role="dialog"

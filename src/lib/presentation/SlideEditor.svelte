@@ -1926,7 +1926,7 @@
 		overflow: hidden;
 		position: fixed;
 		inset: 0;
-		z-index: 55;
+		z-index: var(--z-presenting);
 		height: 100dvh;
 	}
 	details {
@@ -1964,7 +1964,7 @@
 		position: absolute;
 		top: 100%;
 		left: 0;
-		z-index: 20;
+		z-index: var(--z-menu);
 		display: flex;
 		flex-direction: column;
 		padding: 6px;
@@ -2270,7 +2270,7 @@
 		position: absolute;
 		pointer-events: none;
 		outline: calc(1px / var(--slide-scale)) solid #2563eb;
-		z-index: 5;
+		z-index: var(--z-float);
 	}
 	button.resize-handle {
 		position: absolute;
@@ -2325,7 +2325,7 @@
 	}
 	.slide-text-editor {
 		position: absolute;
-		z-index: 10;
+		z-index: var(--z-control);
 		resize: none;
 		border: 2px solid #2563eb;
 		padding: 12px;
@@ -2346,7 +2346,7 @@
 	}
 	.guide {
 		position: absolute;
-		z-index: 7;
+		z-index: var(--z-float);
 		pointer-events: none;
 		background: #e11d48;
 	}
@@ -2365,7 +2365,7 @@
 		border: 1px solid #2563eb;
 		background: #2563eb20;
 		pointer-events: none;
-		z-index: 9;
+		z-index: var(--z-float);
 	}
 	.notes {
 		/* A label is inline by default: its block textarea would overflow the box and
@@ -2596,7 +2596,7 @@
 			position: absolute;
 			left: 0;
 			right: 0;
-			z-index: 3;
+			z-index: var(--z-raised);
 			background: color-mix(in srgb, var(--color-bg-1) 82%, transparent);
 		}
 		.presenting .presentation-header {

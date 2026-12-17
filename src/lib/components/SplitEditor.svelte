@@ -525,7 +525,7 @@
 	}
 	.mdsh-split-separator {
 		position: relative;
-		z-index: 2;
+		z-index: var(--z-raised);
 		cursor: col-resize;
 		touch-action: none;
 		background: var(--color-bg-1);

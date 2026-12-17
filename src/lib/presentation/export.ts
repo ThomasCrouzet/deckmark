@@ -76,6 +76,7 @@ export function presentationCss(deck: PresentationDeck): string {
 	--mdsh-presentation-bg: #111827;
 	--mdsh-presentation-control: rgba(15, 23, 42, 0.86);
 	--mdsh-presentation-control-text: #f8fafc;
+	--z-toast: 100;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; width: 100%; min-height: 100%; }
@@ -178,7 +179,7 @@ body {
 	position: fixed;
 	right: 16px;
 	bottom: 16px;
-	z-index: 100;
+	z-index: var(--z-toast);
 	display: flex;
 	align-items: center;
 	gap: 6px;

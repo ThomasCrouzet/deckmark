@@ -208,7 +208,7 @@
 </script>
 
 <div
-	class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3"
+	class="fixed inset-0 z-[var(--z-dialog)] flex items-center justify-center bg-black/50 p-3"
 	role="presentation"
 	use:visualViewportPanel={'[role="dialog"]'}
 >

@@ -102,7 +102,7 @@
 	}}
 />
 <div
-	class="fixed inset-0 z-50 flex items-start justify-center bg-black/60 p-4 pt-[max(env(safe-area-inset-top),8vh)]"
+	class="fixed inset-0 z-[var(--z-dialog)] flex items-start justify-center bg-black/60 p-4 pt-[max(env(safe-area-inset-top),8vh)]"
 	role="dialog"
 	aria-modal="true"
 	aria-label={t('library.title')}
@@ -243,7 +243,7 @@
 					data-document-id={file.id}
 				>
 					<label
-						class="relative z-10 flex min-h-11 min-w-11 cursor-pointer items-center justify-center"
+						class="relative z-[var(--z-control)] flex min-h-11 min-w-11 cursor-pointer items-center justify-center"
 					>
 						<input
 							type="checkbox"
@@ -262,7 +262,7 @@
 						 visible and not interactive, so the accessible name holds only
 						 the document label and the whole card stays one click target. -->
 					<button
-						class="absolute inset-0 z-0 cursor-pointer focus-visible:z-20 disabled:cursor-default"
+						class="absolute inset-0 z-[var(--z-base)] cursor-pointer focus-visible:z-[var(--z-menu)] disabled:cursor-default"
 						onclick={() => open(file.id)}
 						disabled={filesStore.trashBusy}
 						aria-label={t('library.openDocument', { name: file.relativePath ?? file.name })}
@@ -294,7 +294,7 @@
 						</span>
 					</div>
 					<button
-						class="relative z-10 rounded p-3 text-fg-muted hover:text-danger"
+						class="relative z-[var(--z-control)] rounded p-3 text-fg-muted hover:text-danger"
 						onclick={() => void remove(file.id)}
 						disabled={filesStore.trashBusy}
 						aria-label={`${t('palette.deleteFile')}: ${file.name}`}

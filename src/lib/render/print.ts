@@ -347,7 +347,7 @@ export async function printInIframe(
 	iframe.title = t('print.iframeTitle');
 	// Visually hidden but rendered - required for print() to work.
 	iframe.style.cssText =
-		'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;z-index:-1';
+		'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;z-index:var(--z-behind)';
 	document.body.appendChild(iframe);
 
 	const cleanup = () => {

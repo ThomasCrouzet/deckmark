@@ -753,7 +753,7 @@
 	.ai-backdrop {
 		position: fixed;
 		inset: 0;
-		z-index: 70;
+		z-index: var(--z-dialog-top);
 		background: rgb(0 0 0 / 0.45);
 	}
 	.ai-panel {
