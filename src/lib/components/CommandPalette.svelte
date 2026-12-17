@@ -104,6 +104,8 @@
 		initialView?: 'commands' | 'actions';
 		/** Text typed in the pending dialog while this module loaded. */
 		initialQuery?: string;
+		/** Runs the selected command on open (Enter pressed while loading). */
+		initialSubmit?: boolean;
 		onOpenLibrary?: () => void;
 		open: boolean;
 		onClose: () => void;
@@ -158,6 +160,7 @@
 		onOpenOutline,
 		initialView = 'commands',
 		initialQuery = '',
+		initialSubmit = false,
 		onOpenLibrary,
 		open,
 		onClose,
@@ -1014,7 +1017,13 @@
 			// Load workspaces + templates on first open so that
 			// the direct commands appear in the list.
 			void untrack(loadSavedCommands);
-			tick().then(() => (view === 'actions' ? closeButton?.focus() : inputEl?.focus()));
+			const submit = untrack(() => initialSubmit) && untrack(() => view) !== 'actions';
+			tick().then(() => {
+				const command = submit ? filtered[selected] : undefined;
+				if (command && isAvailable(command)) runCommand(command);
+				else if (view === 'actions') closeButton?.focus();
+				else inputEl?.focus();
+			});
 		}
 	});
 

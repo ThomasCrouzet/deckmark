@@ -102,3 +102,32 @@ test('keys typed while the palette module loads reach the palette, not the edito
 	await page.keyboard.type(' d’export');
 	await expect(page.getByRole('option').first()).toContainText(/profils d’export/i);
 });
+
+test('Enter pressed while the palette module loads runs the command once it arrives', async ({
+	page
+}) => {
+	// Recorded in CI (#927): a second window typed a query and pressed Enter
+	// in the pending field. The palette kept the text but dropped the Enter.
+	let holdAssets = false;
+	let heldRequests = 0;
+	await page.route('**/_app/immutable/**', async (route) => {
+		if (holdAssets) {
+			heldRequests += 1;
+			await new Promise((resolve) => setTimeout(resolve, heldAssetDelayMs));
+		}
+		await route.continue();
+	});
+
+	await resetAppState(page);
+	holdAssets = true;
+	await page.keyboard.press('ControlOrMeta+Shift+p');
+	const pendingShell = page.locator('[data-palette-pending]');
+	await expect(pendingShell).toBeVisible({ timeout: openBudgetMs });
+	await page.keyboard.type('extraits');
+	await page.keyboard.press('Enter');
+	await expect.poll(() => heldRequests, { timeout: 30_000 }).toBeGreaterThan(0);
+	await expect(page.getByRole('combobox')).toHaveCount(0);
+
+	await expect(page.getByTestId('snippets-dialog')).toBeVisible({ timeout: 30_000 });
+	await expect(page.getByRole('dialog', { name: 'Palette de commandes' })).toHaveCount(0);
+});

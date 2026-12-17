@@ -96,10 +96,16 @@
 
 	// §A1.1 - Keys typed while the palette module loads go into the pending
 	// field, not into the editor that held the focus. The loaded palette
-	// starts from this text.
+	// starts from this text. An Enter pressed during the load runs the
+	// selected command once the palette arrives, so a fast type-and-Enter in a
+	// fresh window is not lost.
 	let pendingQuery = $state('');
+	let pendingSubmit = $state(false);
 	$effect(() => {
-		if (modals.paletteOpen) pendingQuery = '';
+		if (modals.paletteOpen) {
+			pendingQuery = '';
+			pendingSubmit = false;
+		}
 	});
 
 	/** Moves the focus into the pending dialog as soon as it mounts. */
@@ -111,7 +117,10 @@
 		if (event.key === 'Escape') {
 			event.preventDefault();
 			modals.paletteOpen = false;
-		} else if (event.key === 'Enter') event.preventDefault();
+		} else if (event.key === 'Enter') {
+			event.preventDefault();
+			if (!event.isComposing && event.keyCode !== 229) pendingSubmit = true;
+		}
 	}
 </script>
 
@@ -172,6 +181,7 @@
 			{onOpenOutline}
 			initialView={modals.paletteView}
 			initialQuery={pendingQuery}
+			initialSubmit={pendingSubmit}
 			onOpenLibrary={modals.openLibrary}
 			open={modals.paletteOpen}
 			onClose={() => (modals.paletteOpen = false)}
