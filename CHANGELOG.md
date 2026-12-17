@@ -11,17 +11,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Bug Fixes
 
 * **a11y:** add a 3:1 pressed indicator to Settings segmented controls ([b3ddc6c](https://github.com/ThomasCrouzet/deckmark/commit/b3ddc6c6d13b38fe955128a6496a538a04467fe2))
-* **a11y:** clear the slash menu selection when the menu is closed ([b3ddc6c](https://github.com/ThomasCrouzet/deckmark/commit/b3ddc6c6d13b38fe955128a6496a538a04467fe2))
 * **a11y:** expose the slash menu with the combobox and listbox pattern ([b3ddc6c](https://github.com/ThomasCrouzet/deckmark/commit/b3ddc6c6d13b38fe955128a6496a538a04467fe2))
 * **a11y:** keep toasts above modal panels ([b3ddc6c](https://github.com/ThomasCrouzet/deckmark/commit/b3ddc6c6d13b38fe955128a6496a538a04467fe2))
 * **a11y:** make the document tab close button at least 24 pixels wide ([b3ddc6c](https://github.com/ThomasCrouzet/deckmark/commit/b3ddc6c6d13b38fe955128a6496a538a04467fe2))
 * **a11y:** raise the selected mode switch contrast and add a non-color cue ([b3ddc6c](https://github.com/ThomasCrouzet/deckmark/commit/b3ddc6c6d13b38fe955128a6496a538a04467fe2))
-* **a11y:** restore the editor textbox role when the slash menu closes ([b3ddc6c](https://github.com/ThomasCrouzet/deckmark/commit/b3ddc6c6d13b38fe955128a6496a538a04467fe2))
 * **db:** flush and close the stale tab on schema upgrades ([#882](https://github.com/ThomasCrouzet/deckmark/issues/882)) ([b3ddc6c](https://github.com/ThomasCrouzet/deckmark/commit/b3ddc6c6d13b38fe955128a6496a538a04467fe2))
 * **desktop:** add a no-replace rename fallback for FAT volumes ([#862](https://github.com/ThomasCrouzet/deckmark/issues/862)) ([b3ddc6c](https://github.com/ThomasCrouzet/deckmark/commit/b3ddc6c6d13b38fe955128a6496a538a04467fe2))
 * **desktop:** allow case-only disk renames ([#861](https://github.com/ThomasCrouzet/deckmark/issues/861)) ([b3ddc6c](https://github.com/ThomasCrouzet/deckmark/commit/b3ddc6c6d13b38fe955128a6496a538a04467fe2))
 * **desktop:** force quit when the close guard does not answer ([b3ddc6c](https://github.com/ThomasCrouzet/deckmark/commit/b3ddc6c6d13b38fe955128a6496a538a04467fe2))
-* **desktop:** let an acknowledged close finish a slow save ([b3ddc6c](https://github.com/ThomasCrouzet/deckmark/commit/b3ddc6c6d13b38fe955128a6496a538a04467fe2))
 * **desktop:** route native Quit through the close guard ([#860](https://github.com/ThomasCrouzet/deckmark/issues/860)) ([b3ddc6c](https://github.com/ThomasCrouzet/deckmark/commit/b3ddc6c6d13b38fe955128a6496a538a04467fe2))
 * **desktop:** skip non-UTF-8 argv paths at launch ([#859](https://github.com/ThomasCrouzet/deckmark/issues/859)) ([b3ddc6c](https://github.com/ThomasCrouzet/deckmark/commit/b3ddc6c6d13b38fe955128a6496a538a04467fe2))
 * **editor:** let Ctrl+/ reach the Source mode command in CodeMirror ([b3ddc6c](https://github.com/ThomasCrouzet/deckmark/commit/b3ddc6c6d13b38fe955128a6496a538a04467fe2))
