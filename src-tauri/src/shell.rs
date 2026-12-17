@@ -1,43 +1,174 @@
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
 use tauri::{Emitter, Manager, Url};
 use tauri_plugin_opener::OpenerExt;
 
+/// Maximum time the frontend close guard may stay silent before the app exits.
+pub const CLOSE_DEADLINE: Duration = Duration::from_secs(5);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum CloseAction {
+    Allow,
+    Request { request_id: u64, start_timer: bool },
+    Wait,
+    ForceExit,
+}
+
+#[derive(Default)]
+struct CloseFlow {
+    armed: bool,
+    approved: bool,
+    next_request: u64,
+    pending_request: u64,
+    deadline: Option<Instant>,
+    quit_pending: bool,
+}
+
+impl CloseFlow {
+    fn should_wait(&self) -> bool {
+        self.armed && !self.approved
+    }
+
+    fn arm(&mut self) -> Option<u64> {
+        self.armed = true;
+        (self.pending_request != 0).then_some(self.pending_request)
+    }
+
+    fn next_request_id(&mut self) -> u64 {
+        self.next_request += 1;
+        self.pending_request = self.next_request;
+        self.next_request
+    }
+
+    fn ensure_deadline(&mut self, now: Instant) -> bool {
+        if self.deadline.is_none() {
+            self.deadline = Some(now + CLOSE_DEADLINE);
+            true
+        } else {
+            false
+        }
+    }
+
+    fn deadline_expired(&mut self, now: Instant) -> bool {
+        match self.deadline {
+            Some(deadline) if now >= deadline => {
+                self.force_exit();
+                true
+            }
+            _ => false,
+        }
+    }
+
+    fn force_exit(&mut self) {
+        // The exit request goes through ExitRequested. Mark the close as
+        // approved so the guard does not prevent its own forced exit.
+        self.approved = true;
+        self.pending_request = 0;
+        self.deadline = None;
+        self.quit_pending = false;
+    }
+
+    fn request_close(&mut self, now: Instant) -> CloseAction {
+        if !self.should_wait() {
+            return CloseAction::Allow;
+        }
+        if self.deadline_expired(now) {
+            return CloseAction::ForceExit;
+        }
+        let request_id = self.next_request_id();
+        let start_timer = self.ensure_deadline(now);
+        CloseAction::Request {
+            request_id,
+            start_timer,
+        }
+    }
+
+    fn request_quit(&mut self, now: Instant) -> CloseAction {
+        if !self.should_wait() {
+            return CloseAction::Allow;
+        }
+        if self.deadline_expired(now) {
+            return CloseAction::ForceExit;
+        }
+        if self.quit_pending {
+            return CloseAction::Wait;
+        }
+        self.quit_pending = true;
+        let request_id = self.next_request_id();
+        let start_timer = self.ensure_deadline(now);
+        CloseAction::Request {
+            request_id,
+            start_timer,
+        }
+    }
+
+    fn acknowledge(&mut self, request_id: u64) {
+        // A late acknowledgement must not clear a newer request.
+        if self.pending_request == request_id {
+            self.pending_request = 0;
+        }
+    }
+
+    fn complete(&mut self) {
+        self.approved = true;
+        self.pending_request = 0;
+        self.deadline = None;
+        self.quit_pending = false;
+    }
+
+    fn refuse(&mut self) {
+        // An explicit refusal keeps the guard armed for the next close.
+        self.pending_request = 0;
+        self.deadline = None;
+        self.quit_pending = false;
+    }
+
+    fn expire(&mut self, now: Instant) -> bool {
+        if self.approved {
+            self.deadline = None;
+            self.quit_pending = false;
+            return false;
+        }
+        self.deadline_expired(now)
+    }
+}
+
 #[derive(Default)]
 pub struct CloseState {
-    armed: AtomicBool,
-    approved: AtomicBool,
-    next_request: AtomicU64,
-    pending_request: AtomicU64,
+    flow: Mutex<CloseFlow>,
 }
 
 impl CloseState {
-    pub fn should_wait(&self) -> bool {
-        self.armed.load(Ordering::SeqCst) && !self.approved.load(Ordering::SeqCst)
+    fn flow(&self) -> std::sync::MutexGuard<'_, CloseFlow> {
+        self.flow.lock().expect("close state lock")
     }
 
     fn arm(&self) -> Option<u64> {
-        self.armed.store(true, Ordering::SeqCst);
-        let pending = self.pending_request.load(Ordering::SeqCst);
-        (pending != 0).then_some(pending)
+        self.flow().arm()
     }
 
-    fn request(&self) -> Option<u64> {
-        if !self.should_wait() {
-            return None;
-        }
-        let request_id = self.next_request.fetch_add(1, Ordering::SeqCst) + 1;
-        self.pending_request.store(request_id, Ordering::SeqCst);
-        Some(request_id)
+    fn request_close(&self, now: Instant) -> CloseAction {
+        self.flow().request_close(now)
+    }
+
+    fn request_quit(&self, now: Instant) -> CloseAction {
+        self.flow().request_quit(now)
     }
 
     fn acknowledge(&self, request_id: u64) {
-        // A late acknowledgement must not clear a newer request.
-        let _ = self.pending_request.compare_exchange(
-            request_id,
-            0,
-            Ordering::SeqCst,
-            Ordering::SeqCst,
-        );
+        self.flow().acknowledge(request_id)
+    }
+
+    fn complete(&self) {
+        self.flow().complete()
+    }
+
+    fn refuse(&self) {
+        self.flow().refuse()
+    }
+
+    fn expire(&self, now: Instant) -> bool {
+        self.flow().expire(now)
     }
 }
 
@@ -88,8 +219,14 @@ pub fn desktop_ack_close_request(state: tauri::State<'_, CloseState>, request_id
 
 #[tauri::command]
 pub fn desktop_complete_close(app: tauri::AppHandle, state: tauri::State<'_, CloseState>) {
-    state.approved.store(true, Ordering::SeqCst);
+    state.complete();
     app.exit(0);
+}
+
+#[tauri::command]
+pub fn desktop_refuse_close(state: tauri::State<'_, CloseState>) {
+    // The save failed. Cancel the deadline so the window stays open.
+    state.refuse();
 }
 
 #[tauri::command]
@@ -108,20 +245,67 @@ pub fn desktop_smoke_request_close(app: tauri::AppHandle) -> Result<(), String> 
     }
 }
 
+fn start_close_deadline(app: &tauri::AppHandle) {
+    let app = app.clone();
+    let spawned = std::thread::Builder::new()
+        .name("deckmark-close-deadline".to_string())
+        .spawn(move || {
+            std::thread::sleep(CLOSE_DEADLINE);
+            if app.state::<CloseState>().expire(Instant::now()) {
+                app.exit(0);
+            }
+        });
+    if let Err(error) = spawned {
+        eprintln!("[mdsh-window] could not start the close deadline: {error}");
+    }
+}
+
+fn handle_close_action(
+    app: &tauri::AppHandle,
+    action: CloseAction,
+    exit_when_allowed: bool,
+) -> bool {
+    match action {
+        CloseAction::Allow => {
+            if exit_when_allowed {
+                app.exit(0);
+            }
+            false
+        }
+        CloseAction::Request {
+            request_id,
+            start_timer,
+        } => {
+            // Start the timer before the event so a blocked webview cannot
+            // delay the deadline.
+            if start_timer {
+                start_close_deadline(app);
+            }
+            let _ = app.emit("mdsh://close-request", request_id);
+            true
+        }
+        CloseAction::Wait => true,
+        CloseAction::ForceExit => {
+            app.exit(0);
+            true
+        }
+    }
+}
+
 pub fn request_close(app: &tauri::AppHandle) -> bool {
-    let Some(request_id) = app.state::<CloseState>().request() else {
-        return false;
-    };
-    let _ = app.emit("mdsh://close-request", request_id);
-    true
+    let action = app.state::<CloseState>().request_close(Instant::now());
+    handle_close_action(app, action, false)
+}
+
+pub fn request_quit(app: &tauri::AppHandle) {
+    let action = app.state::<CloseState>().request_quit(Instant::now());
+    let _ = handle_close_action(app, action, true);
 }
 
 #[tauri::command]
 pub fn desktop_request_quit(app: tauri::AppHandle) {
     // Native Quit must use the same save-and-ack guard as the window close.
-    if !request_close(&app) {
-        app.exit(0);
-    }
+    request_quit(&app);
 }
 
 #[tauri::command]
@@ -241,6 +425,17 @@ pub async fn desktop_smoke_cancel_dialog(window: tauri::WebviewWindow) -> Result
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::{Duration, Instant};
+
+    fn request_parts(action: CloseAction) -> (u64, bool) {
+        match action {
+            CloseAction::Request {
+                request_id,
+                start_timer,
+            } => (request_id, start_timer),
+            other => panic!("expected a close request, got {other:?}"),
+        }
+    }
 
     #[test]
     fn navigation_stays_inside_the_app_origin() {
@@ -282,21 +477,23 @@ mod tests {
 
     #[test]
     fn close_guard_waits_only_after_the_frontend_is_ready() {
-        let state = CloseState::default();
+        let mut state = CloseFlow::default();
+        let now = Instant::now();
         assert!(!state.should_wait());
-        assert_eq!(state.request(), None);
+        assert_eq!(state.request_close(now), CloseAction::Allow);
         assert_eq!(state.arm(), None);
         assert!(state.should_wait());
-        state.approved.store(true, Ordering::SeqCst);
+        state.complete();
         assert!(!state.should_wait());
-        assert_eq!(state.request(), None);
+        assert_eq!(state.request_close(now), CloseAction::Allow);
     }
 
     #[test]
     fn close_lost_during_reload_is_replayed_until_received() {
-        let state = CloseState::default();
+        let mut state = CloseFlow::default();
+        let now = Instant::now();
         state.arm();
-        let request_id = state.request().unwrap();
+        let (request_id, _) = request_parts(state.request_close(now));
         assert_eq!(state.arm(), Some(request_id));
         state.acknowledge(request_id);
         assert_eq!(state.arm(), None);
@@ -304,25 +501,120 @@ mod tests {
 
     #[test]
     fn received_close_does_not_reappear_after_a_failed_save() {
-        let state = CloseState::default();
+        let mut state = CloseFlow::default();
+        let now = Instant::now();
         state.arm();
-        let request_id = state.request().unwrap();
+        let (request_id, _) = request_parts(state.request_close(now));
         state.acknowledge(request_id);
         assert!(state.should_wait());
         assert_eq!(state.arm(), None);
-        assert!(state.request().unwrap() > request_id);
+        let (next, _) = request_parts(state.request_close(now));
+        assert!(next > request_id);
     }
 
     #[test]
     fn stale_and_duplicate_receipts_preserve_newer_close_requests() {
-        let state = CloseState::default();
+        let mut state = CloseFlow::default();
+        let now = Instant::now();
         state.arm();
-        let first = state.request().unwrap();
-        let second = state.request().unwrap();
+        let (first, _) = request_parts(state.request_close(now));
+        let (second, _) = request_parts(state.request_close(now));
         state.acknowledge(first);
         assert_eq!(state.arm(), Some(second));
         state.acknowledge(second);
         state.acknowledge(second);
         assert_eq!(state.arm(), None);
+    }
+
+    #[test]
+    fn quit_forces_the_exit_when_the_guard_stays_silent() {
+        let mut state = CloseFlow::default();
+        let now = Instant::now();
+        state.arm();
+        let (request_id, start_timer) = request_parts(state.request_quit(now));
+        assert_eq!(request_id, 1);
+        assert!(start_timer);
+        assert!(!state.expire(now + Duration::from_secs(4)));
+        assert!(state.expire(now + CLOSE_DEADLINE));
+        assert!(!state.should_wait());
+        assert!(!state.expire(now + CLOSE_DEADLINE + Duration::from_secs(1)));
+    }
+
+    #[test]
+    fn completed_close_cancels_the_deadline() {
+        let mut state = CloseFlow::default();
+        let now = Instant::now();
+        state.arm();
+        let (request_id, _) = request_parts(state.request_quit(now));
+        state.acknowledge(request_id);
+        state.complete();
+        assert!(!state.should_wait());
+        assert!(!state.expire(now + CLOSE_DEADLINE));
+    }
+
+    #[test]
+    fn refused_close_cancels_the_deadline_and_keeps_the_guard_armed() {
+        let mut state = CloseFlow::default();
+        let now = Instant::now();
+        state.arm();
+        let (request_id, _) = request_parts(state.request_quit(now));
+        state.acknowledge(request_id);
+        state.refuse();
+        assert!(state.should_wait());
+        assert_eq!(state.arm(), None);
+        assert!(!state.expire(now + CLOSE_DEADLINE));
+        let (next_id, start_timer) = request_parts(state.request_quit(now + CLOSE_DEADLINE));
+        assert_eq!(next_id, request_id + 1);
+        assert!(start_timer);
+    }
+
+    #[test]
+    fn repeated_quit_does_not_extend_the_deadline_or_request_twice() {
+        let mut state = CloseFlow::default();
+        let now = Instant::now();
+        state.arm();
+        let (request_id, _) = request_parts(state.request_quit(now));
+        assert_eq!(state.request_quit(now), CloseAction::Wait);
+        assert_eq!(
+            state.request_quit(now + Duration::from_secs(4)),
+            CloseAction::Wait
+        );
+        assert_eq!(state.pending_request, request_id);
+        assert!(state.expire(now + CLOSE_DEADLINE));
+    }
+
+    #[test]
+    fn window_close_uses_the_same_deadline() {
+        let mut state = CloseFlow::default();
+        let now = Instant::now();
+        state.arm();
+        let (request_id, start_timer) = request_parts(state.request_close(now));
+        assert_eq!(request_id, 1);
+        assert!(start_timer);
+        let (quit_id, start_quit_timer) =
+            request_parts(state.request_quit(now + Duration::from_secs(4)));
+        assert_eq!(quit_id, 2);
+        assert!(!start_quit_timer);
+        assert!(state.expire(now + CLOSE_DEADLINE));
+    }
+
+    #[test]
+    fn quit_after_the_deadline_forces_the_exit() {
+        let mut state = CloseFlow::default();
+        let now = Instant::now();
+        state.arm();
+        let _ = request_parts(state.request_quit(now));
+        assert_eq!(
+            state.request_quit(now + CLOSE_DEADLINE),
+            CloseAction::ForceExit
+        );
+    }
+
+    #[test]
+    fn unarmed_close_allows_exit_without_a_deadline() {
+        let mut state = CloseFlow::default();
+        let now = Instant::now();
+        assert_eq!(state.request_quit(now), CloseAction::Allow);
+        assert!(!state.expire(now + CLOSE_DEADLINE));
     }
 }

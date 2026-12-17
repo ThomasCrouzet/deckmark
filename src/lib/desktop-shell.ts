@@ -346,8 +346,17 @@ async function installCloseGuard(onBeforeClose: () => void | Promise<void>): Pro
 		}
 		closing = Promise.resolve()
 			.then(acknowledge)
-			.then(onBeforeClose)
-			.then(() => invoke<void>('desktop_complete_close'))
+			.then(async () => {
+				try {
+					await onBeforeClose();
+				} catch (err) {
+					reportCloseError(err);
+					// An explicit refusal cancels the native close deadline.
+					await invoke<void>('desktop_refuse_close');
+					return;
+				}
+				await invoke<void>('desktop_complete_close');
+			})
 			.catch(reportCloseError)
 			.finally(() => {
 				closing = null;

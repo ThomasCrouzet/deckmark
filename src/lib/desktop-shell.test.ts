@@ -219,6 +219,20 @@ describe('initDesktopShell', () => {
 		expect(mocks.invoke).not.toHaveBeenCalledWith('desktop_complete_close');
 	});
 
+	it('cancels the native close deadline after a persistence failure', async () => {
+		mocks.isDesktop.mockReturnValue(true);
+		const onBeforeClose = vi.fn(async () => {
+			throw new Error('quota');
+		});
+		await initDesktopShell({ onMenuAction: vi.fn(), onOpenPaths: vi.fn(), onBeforeClose, labels });
+		const closeListener = mocks.listen.mock.calls.find(
+			([name]) => name === 'mdsh://close-request'
+		)?.[1] as (event: { payload: number }) => void;
+		closeListener({ payload: 3 });
+		await vi.waitFor(() => expect(mocks.invoke).toHaveBeenCalledWith('desktop_refuse_close'));
+		expect(mocks.invoke).not.toHaveBeenCalledWith('desktop_complete_close');
+	});
+
 	it('replays a close request lost during reload after listener setup', async () => {
 		mocks.isDesktop.mockReturnValue(true);
 		let listener: ((event: { payload: number }) => void) | undefined;
