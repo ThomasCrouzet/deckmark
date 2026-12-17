@@ -47,7 +47,7 @@ test.describe('Editor batch fixes', () => {
 		await page.keyboard.press('ControlOrMeta+a');
 		await page.keyboard.press('Delete');
 		await page.keyboard.insertText('https://bare.example.invalid');
-		await page.waitForTimeout(600);
+		await expect.poll(() => savedMarkdown(page)).toEqual(['https://bare.example.invalid']);
 		await page.locator('button[data-mode="wysiwyg"]').click();
 		const editor = page.locator('.ProseMirror');
 		await expect(editor).toBeVisible({ timeout: 20_000 });
