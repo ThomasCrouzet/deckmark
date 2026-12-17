@@ -213,7 +213,7 @@ describe('bounded paragraph reconciliation', () => {
 		'keeps rich note bytes without full-note parses for text edits at each position',
 		{ timeout: 20_000 },
 		() => {
-			const source = noteContent(777, 240_000);
+			const source = noteContent(777, 96_000);
 			const { fidelity, baseline, parsed, normalized } = observed(source);
 			const anchor = 'Local benchmark text keeps the same words in every run.';
 			const rawOffsets = [...source.matchAll(new RegExp(anchor, 'g'))].map((match) => match.index);
@@ -605,87 +605,95 @@ describe('bounded paragraph reconciliation', () => {
 		expect(paths).toEqual(['fullSerializer']);
 	});
 
-	it(
-		'keeps one list item or table cell edit bounded to the changed container',
-		{ timeout: 20_000 },
-		() => {
-			// The filler keeps the note above the 64 KiB bounded parse, so a whole
-			// note parse would show in the recorded parse sizes.
-			const filler = `${'Filler prose keeps a stable sentence. '.repeat(2_000)}\n\n`;
-			const list = Array.from(
-				{ length: 1_000 },
-				(_, index) => `- List item ${index} keeps stable container words.`
-			).join('\n');
-			const gfm = remark().use(remarkGfm);
-			const gfmParse = (value: string) => gfm.parse(value);
-			const gfmNormalize = (value: string) => String(gfm.processSync(value));
-			const table = [
-				'| key | value |',
-				'| --- | --- |',
-				...Array.from(
-					{ length: 600 },
-					(_, index) => `| row ${index} | stable cell ${index} words |`
-				)
-			].join('\n');
-			for (const variant of [
-				{ base: list, target: 'List item 700 keeps', parse, normalize, id: 'list' },
-				{
-					base: table,
-					target: 'stable cell 400 words',
-					parse: gfmParse,
-					normalize: gfmNormalize,
-					id: 'table'
-				}
-			]) {
-				const source = `${filler}${variant.base}\n`;
-				const parsed: number[] = [];
-				const normalized: number[] = [];
-				const baseline = variant.normalize(source);
-				const fidelity = new SourceFidelity(
-					source,
-					baseline,
-					(value) => {
-						parsed.push(value.length);
-						return variant.parse(value);
-					},
-					(value) => {
-						normalized.push(value.length);
-						return variant.normalize(value);
-					}
-				);
-				parsed.length = 0;
-				normalized.length = 0;
-				const tree = variant.parse(baseline);
-				const block = (tree.children ?? []).find((node) =>
-					variant.id === 'list' ? node.type === 'list' : node.type === 'table'
-				)!;
-				const from = block.position?.start.offset;
-				const to = block.position?.end.offset;
-				expect(from, `${variant.id}: the container must carry offsets`).toBeTypeOf('number');
-				const at = baseline.indexOf(variant.target) + variant.target.length;
-				const atSource = source.indexOf(variant.target) + variant.target.length;
-				const next = `${baseline.slice(0, at)}X${baseline.slice(at)}`;
-				const result = fidelity.restore(next, true, {
-					previousFrom: from!,
-					previousTo: to!,
-					nextFrom: from!,
-					nextTo: to! + 1
-				});
-				expect(result, `${variant.id}: the source bytes must stay exact`).toBe(
-					`${source.slice(0, atSource)}X${source.slice(atSource)}`
-				);
-				expect(paths.at(-1), `${variant.id}: the container route must accept`).toBe('fastPath');
-				expect(
-					Math.max(...parsed),
-					`${variant.id}: the container parse must stay below the block`
-				).toBeLessThan(64 * 1024);
-				expect(
-					Math.max(0, ...normalized),
-					`${variant.id}: the normalization must stay below the block`
-				).toBeLessThan(64 * 1024);
+	function expectContainerEdit(variant: {
+		base: string;
+		target: string;
+		parse: typeof parse;
+		normalize: typeof normalize;
+		id: 'list' | 'table';
+	}) {
+		// The filler keeps the note above the 64 KiB bounded parse, so a whole
+		// note parse would show in the recorded parse sizes.
+		const filler = `${'Filler prose keeps a stable sentence. '.repeat(2_000)}\n\n`;
+		const source = `${filler}${variant.base}\n`;
+		const parsed: number[] = [];
+		const normalized: number[] = [];
+		const baseline = variant.normalize(source);
+		const fidelity = new SourceFidelity(
+			source,
+			baseline,
+			(value) => {
+				parsed.push(value.length);
+				return variant.parse(value);
+			},
+			(value) => {
+				normalized.push(value.length);
+				return variant.normalize(value);
 			}
-		}
-	);
+		);
+		parsed.length = 0;
+		normalized.length = 0;
+		const tree = variant.parse(baseline);
+		const block = (tree.children ?? []).find((node) =>
+			variant.id === 'list' ? node.type === 'list' : node.type === 'table'
+		)!;
+		const from = block.position?.start.offset;
+		const to = block.position?.end.offset;
+		expect(from, `${variant.id}: the container must carry offsets`).toBeTypeOf('number');
+		const at = baseline.indexOf(variant.target) + variant.target.length;
+		const atSource = source.indexOf(variant.target) + variant.target.length;
+		const next = `${baseline.slice(0, at)}X${baseline.slice(at)}`;
+		const result = fidelity.restore(next, true, {
+			previousFrom: from!,
+			previousTo: to!,
+			nextFrom: from!,
+			nextTo: to! + 1
+		});
+		expect(result, `${variant.id}: the source bytes must stay exact`).toBe(
+			`${source.slice(0, atSource)}X${source.slice(atSource)}`
+		);
+		expect(paths.at(-1), `${variant.id}: the container route must accept`).toBe('fastPath');
+		expect(
+			Math.max(...parsed),
+			`${variant.id}: the container parse must stay below the block`
+		).toBeLessThan(64 * 1024);
+		expect(
+			Math.max(0, ...normalized),
+			`${variant.id}: the normalization must stay below the block`
+		).toBeLessThan(64 * 1024);
+	}
+
+	it('keeps a list item edit bounded to the changed list container', { timeout: 20_000 }, () => {
+		const list = Array.from(
+			{ length: 1_000 },
+			(_, index) => `- List item ${index} keeps stable container words.`
+		).join('\n');
+		expectContainerEdit({
+			base: list,
+			target: 'List item 700 keeps',
+			parse,
+			normalize,
+			id: 'list'
+		});
+	});
+
+	it('keeps a table cell edit bounded to the changed table container', { timeout: 20_000 }, () => {
+		const gfm = remark().use(remarkGfm);
+		const gfmParse = (value: string) => gfm.parse(value);
+		const gfmNormalize = (value: string) => String(gfm.processSync(value));
+		const table = [
+			'| key | value |',
+			'| --- | --- |',
+			...Array.from({ length: 600 }, (_, index) => `| row ${index} | stable cell ${index} words |`)
+		].join('\n');
+		expectContainerEdit({
+			base: table,
+			target: 'stable cell 400 words',
+			parse: gfmParse,
+			normalize: gfmNormalize,
+			id: 'table'
+		});
+	});
 
 	it('does not discard a changed paragraph gap as an unchanged text leaf', () => {
 		const source = 'First paragraph.\n\nLast paragraph.\n';

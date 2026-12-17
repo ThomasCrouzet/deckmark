@@ -98,7 +98,7 @@ hidden setting, a paid upgrade, or a disabled control.
 | Layout | The interface is tested from 320 CSS pixels wide to a desktop viewport. |
 
 The web app needs no account, API key, extension, or configuration file.
-The browser support table in the [README](../README.md#browser-and-desktop-support)
+The browser support table in the [README](../README.md#editions-and-support)
 describes the test scope. The configured suites do not prove that every workflow
 passes on every device.
 
@@ -151,6 +151,9 @@ a future signed release. See [Desktop updates](UPDATES.md) and the
 
 - The service worker caches the application shell, editors, rendering modules,
   fonts, and export modules for the active base path.
+- Optional Mermaid diagram chunks are cached after first idle on a normal
+  connection. With Save-Data or a cellular connection they are cached on first
+  Mermaid use, so open a diagram online before relying on diagrams offline.
 - The service worker scope is `/` on a custom domain and `/deckmark/` on the
   GitHub Pages project URL.
 - The manifest ID is `/` on `https://www.deckmark.dev/` and `/deckmark/` on

@@ -3,7 +3,7 @@
 	import { page } from '$app/state';
 	import { readPreference, writePreference } from '#lib/preferences.js';
 	import { browser } from '$app/env';
-	import { t, i18n } from '#lib/i18n/index.js';
+	import { t } from '#lib/i18n/index.js';
 	import { IS_DESKTOP_EDITION } from '#lib/edition.js';
 	import { captureSettings } from '#lib/capture-settings.svelte.js';
 	import { loadQuickCapture } from '#lib/capture-surface.js';
@@ -316,9 +316,6 @@
 			// on light/system preferences.
 			themeStore.load();
 			aiStore.load();
-			// Locale applied on mount (after hydration: the prerendered render and
-			// the first client render are in English by default, no mismatch).
-			i18n.load();
 			const saved = readPreference('mdsh:sidebar');
 			sidebarOpen = window.innerWidth >= 768 && saved !== 'closed';
 			const savedMode = readPreference('mdsh:mode') as EditMode | null;

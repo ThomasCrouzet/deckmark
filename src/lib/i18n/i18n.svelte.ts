@@ -4,13 +4,14 @@
 // prerender render (no hydration mismatch). The actual locale (persisted /
 // detected) is applied on mount via `load()`, like `themeStore.load()`.
 //
-// English is the only static dictionary. French lives in a separate app chunk
-// that the service worker precaches, so a French locale still works offline
-// with no third-party request. `t()` stays synchronous and falls back to
-// English until that chunk arrives.
+// Each locale lives in a separate app chunk that the service worker precaches,
+// so the boot graph does not carry either dictionary and a locale still works
+// offline with no third-party request. `load()` fetches only the active locale
+// before the layout mounts; `t()` stays synchronous and falls back to the key
+// until that chunk arrives.
 
 import { browser } from '$app/env';
-import { en, type MessageKey } from './messages/en';
+import type { MessageKey } from './messages/en';
 import {
 	DEFAULT_LOCALE,
 	LOCALE_STORAGE_KEY,
@@ -21,19 +22,23 @@ import {
 
 type Dictionary = Record<MessageKey, string>;
 
-const DICTS: Partial<Record<Locale, Dictionary>> = { en };
-let frenchLoading: Promise<void> | null = null;
+const DICTS: Partial<Record<Locale, Dictionary>> = {};
+const loaders: Record<Locale, () => Promise<Dictionary>> = {
+	en: () => import('./messages/en').then(({ en }) => en),
+	fr: () => import('./messages/fr').then(({ fr }) => fr)
+};
+const pending: Partial<Record<Locale, Promise<void>>> = {};
 
-function loadFrench(): Promise<void> {
-	if (DICTS.fr) return Promise.resolve();
-	frenchLoading ??= import('./messages/fr')
-		.then(({ fr }) => {
-			registerDictionary('fr', fr);
+function loadLocale(locale: Locale): Promise<void> {
+	if (DICTS[locale]) return Promise.resolve();
+	pending[locale] ??= loaders[locale]()
+		.then((dict) => {
+			registerDictionary(locale, dict);
 		})
 		.finally(() => {
-			frenchLoading = null;
+			delete pending[locale];
 		});
-	return frenchLoading;
+	return pending[locale];
 }
 
 class I18nStore {
@@ -45,19 +50,22 @@ class I18nStore {
 	revision = $state(0);
 
 	/**
-	 * Applies the persisted / detected locale on mount (browser only). Called in
-	 * `onMount` like `themeStore.load()`: calling after hydration avoids any
-	 * discrepancy between the prerendered HTML (English) and the first render.
+	 * Loads only the persisted / detected locale (browser only). The layout
+	 * awaits it before mounting the page, so the first paint is in the active
+	 * language without putting either dictionary in the boot chunk.
 	 */
-	load(): void {
-		if (!browser) return;
+	load(): Promise<void> {
+		if (!browser) return Promise.resolve();
 		let saved: string | null = null;
 		try {
 			saved = localStorage.getItem(LOCALE_STORAGE_KEY);
 		} catch {
 			// Storage access denied (private mode): fall back to detection.
 		}
-		this.apply(detectLocale(navigator.language, saved));
+		const locale = detectLocale(navigator.language, saved);
+		this.locale = locale;
+		document.documentElement.lang = locale;
+		return loadLocale(locale);
 	}
 
 	/** Changes the current locale and persists the explicit choice. */
@@ -81,9 +89,9 @@ class I18nStore {
 	private apply(locale: Locale): void {
 		this.locale = locale;
 		if (browser) document.documentElement.lang = locale;
-		if (locale !== 'fr' || DICTS.fr) return;
-		void loadFrench().catch(() => {
-			// Leave the English fallback in place.
+		if (DICTS[locale]) return;
+		void loadLocale(locale).catch(() => {
+			// Leave the raw keys visible until a later successful load.
 		});
 	}
 
@@ -95,8 +103,8 @@ class I18nStore {
 	 */
 	t = (key: MessageKey, params?: Record<string, string | number>): string => {
 		void this.revision;
-		const dict = DICTS[this.locale] ?? en;
-		return interpolate(dict[key] ?? en[key] ?? key, params);
+		const dict = DICTS[this.locale];
+		return interpolate(dict?.[key] ?? key, params);
 	};
 }
 

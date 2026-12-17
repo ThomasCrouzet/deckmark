@@ -1,8 +1,8 @@
 import { parseMarkdownSource, type MarkdownParserInput } from './markdown-parser';
 
-self.onmessage = (event: MessageEvent<MarkdownParserInput>) => {
+self.onmessage = async (event: MessageEvent<MarkdownParserInput>) => {
 	try {
-		const output = parseMarkdownSource(event.data);
+		const output = await parseMarkdownSource(event.data);
 		for (const stage of output.stages) stage.thread = 'worker';
 		self.postMessage({ output });
 	} catch (error) {

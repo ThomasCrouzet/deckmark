@@ -1,3 +1,5 @@
+import { shouldWarmOfflineExtras, warmOfflineExtras } from './offline-extras';
+
 // The service worker prepares offline features without evaluating their modules.
 // Limit speculative prefetch to the selected mode and an active document.
 
@@ -28,6 +30,7 @@ export function schedulePrefetch(opts: PrefetchOptions): () => void {
 	let idle: number | undefined;
 	const timer = window.setTimeout(() => {
 		const load = () => {
+			if (shouldWarmOfflineExtras(nav.connection as never)) void warmOfflineExtras();
 			const target = prefetchTarget(opts.getMode(), opts.getFiles().length > 0, nav.connection);
 			if (target === 'read') void import('#lib/render/markdown.js').catch(() => {});
 			if (target === 'source') {

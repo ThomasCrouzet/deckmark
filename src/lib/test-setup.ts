@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
 import '@testing-library/jest-dom/vitest';
 import { i18n, registerDictionary } from './i18n/i18n.svelte';
+import { en } from './i18n/messages/en';
 import { fr } from './i18n/messages/fr';
 
 // Default test locale = French. The app default is English (i18n layer), but
@@ -11,6 +12,7 @@ import { fr } from './i18n/messages/fr';
 //
 // The app loads French in a lazy chunk, so register the dictionary here: the
 // tests assert French strings synchronously.
+registerDictionary('en', en);
 registerDictionary('fr', fr);
 i18n.locale = 'fr';
 

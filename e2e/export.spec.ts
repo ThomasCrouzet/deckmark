@@ -182,4 +182,88 @@ test.describe('Exports MD / HTML / PDF', () => {
 		expect(bytes.subarray(0, 5).toString()).toBe('%PDF-');
 		expect(bytes.length).toBeGreaterThan(10_000);
 	});
+
+	test('keeps offline print and HTML export working from the service worker precache', async ({
+		page,
+		context
+	}, testInfo) => {
+		test.setTimeout(90_000);
+		await resetAppState(page);
+		await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+		await expect(async () => {
+			await page.reload();
+			expect(await page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+		}).toPass({ timeout: 30_000 });
+		await seedFiles(page, [
+			{ name: 'offline-print-export', content: '# Offline math\n\n$e^{i\\pi}+1=0$\n' }
+		]);
+
+		const responses: Array<{ path: string; status: number; serviceWorker: boolean }> = [];
+		page.on('response', (response) => {
+			const path = new URL(response.url()).pathname;
+			if (/\/(?:katex|print)\//.test(path)) {
+				responses.push({
+					path,
+					status: response.status(),
+					serviceWorker: response.fromServiceWorker()
+				});
+			}
+		});
+
+		let printHtml = '';
+		await page.exposeFunction('captureOfflinePrint', (html: string) => {
+			printHtml = html;
+		});
+		await page.evaluate(() => {
+			const capture = (
+				globalThis as typeof globalThis & {
+					captureOfflinePrint: (html: string) => Promise<void>;
+				}
+			).captureOfflinePrint;
+			new MutationObserver((records) => {
+				for (const record of records)
+					for (const node of record.addedNodes) {
+						if (node instanceof HTMLIFrameElement && node.contentWindow)
+							node.contentWindow.print = () => {
+								void capture(node.contentDocument?.documentElement.outerHTML ?? '');
+							};
+					}
+			}).observe(document.body, { childList: true, subtree: true });
+		});
+
+		const katexResponses = () => responses.filter((entry) => entry.path.includes('/katex/'));
+		await context.setOffline(true);
+		try {
+			await runAction(page, 'export-pdf');
+			await expect.poll(() => printHtml.length).toBeGreaterThan(100);
+			expect(printHtml).toContain('class="katex"');
+			await expect
+				.poll(() => katexResponses().some((entry) => entry.path.includes('/katex/katex.min.css')))
+				.toBe(true);
+			await expect
+				.poll(() => katexResponses().some((entry) => entry.path.includes('/katex/fonts/')))
+				.toBe(true);
+
+			const beforeExport = responses.length;
+			await openPalette(page);
+			await chooseHtmlExport(page);
+			const downloading = page.waitForEvent('download');
+			await page.keyboard.press('Enter');
+			const download = await downloading;
+			const output = testInfo.outputPath('offline-service-worker.html');
+			await download.saveAs(output);
+			const html = await readFile(output, 'utf8');
+			expect(html).toContain('data:font/woff2;base64,');
+			expect(html).not.toMatch(/url\([^)]*(?:https?:|\/katex\/fonts)/i);
+			await expect
+				.poll(() => responses.slice(beforeExport).some((entry) => entry.path.includes('/katex/')))
+				.toBe(true);
+
+			const offlineKatex = katexResponses();
+			expect(offlineKatex.length).toBeGreaterThan(0);
+			expect(offlineKatex.every((entry) => entry.status === 200 && entry.serviceWorker)).toBe(true);
+		} finally {
+			await context.setOffline(false);
+		}
+	});
 });

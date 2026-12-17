@@ -282,6 +282,32 @@ export async function buildStandaloneHtmlDocument(
 }
 
 /**
+ * Fetches same-origin stylesheets in the page context and inlines them in the
+ * print document. An about:blank iframe is not controlled by the service
+ * worker, so its link requests would fail offline. The page fetch uses the
+ * precached /print/ and /katex/ assets; KaTeX fonts become data URLs.
+ */
+async function inlinePrintStylesheets(html: string, signal?: AbortSignal): Promise<string> {
+	const parsed = new DOMParser().parseFromString(html, 'text/html');
+	const links = Array.from(parsed.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]'));
+	for (const link of links) {
+		const href = link.getAttribute('href');
+		if (!href) continue;
+		const url = new URL(href, window.location.href);
+		if (url.origin !== window.location.origin) continue;
+		const response = await fetch(url.href, { signal: signal ?? null });
+		if (!response.ok) throw new Error(`Print stylesheet ${url.pathname}: HTTP ${response.status}`);
+		let css = await response.text();
+		if (url.pathname.endsWith('/katex.min.css')) css = await inlineKatexFonts(css, signal);
+		const style = parsed.createElement('style');
+		style.textContent = css;
+		link.replaceWith(style);
+	}
+	const doctype = parsed.doctype ? `<!DOCTYPE ${parsed.doctype.name}>\n` : '';
+	return doctype + parsed.documentElement.outerHTML;
+}
+
+/**
  * Opens a hidden iframe, writes the HTML into it, waits for assets to load
  * (KaTeX fonts, CSS, images), then triggers the native print dialog.
  *
@@ -308,6 +334,8 @@ export async function printInIframe(
 	// multi-megabyte document.
 	if (document.querySelector('iframe[data-mdsh-print]'))
 		throw new Error('A print session is already active');
+	const printableHtml = await inlinePrintStylesheets(html, opts.signal);
+	if (opts.signal?.aborted) throw abortError();
 	const iframe = document.createElement('iframe');
 	iframe.setAttribute('data-mdsh-print', '');
 	iframe.setAttribute('aria-hidden', 'true');
@@ -331,7 +359,7 @@ export async function printInIframe(
 		if (!doc) throw new Error('iframe contentDocument indisponible');
 
 		doc.open();
-		doc.write(html);
+		doc.write(printableHtml);
 		doc.close();
 
 		// A written iframe can report complete before its stylesheets are ready.
