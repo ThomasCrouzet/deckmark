@@ -241,7 +241,48 @@ export function installToolbarKeyboardFix(editor: Editor): void {
 			return true;
 		}
 
-		if (event.key === 'Tab' && !event.altKey && !event.ctrlKey && !event.metaKey) {
+		if (tableControl && event.key === 'Tab' && !event.altKey && !event.ctrlKey && !event.metaKey) {
+			const candidates = Array.from(
+				document.querySelectorAll<HTMLElement>(
+					'a[href], button, input, select, textarea, [tabindex]'
+				)
+			).filter(
+				(element) =>
+					element !== tableControl &&
+					!element.closest('.milkdown-table-block') &&
+					element.tabIndex >= 0 &&
+					element.getClientRects().length > 0 &&
+					getComputedStyle(element).visibility !== 'hidden' &&
+					!element.closest('[inert]') &&
+					!('disabled' in element && (element as HTMLButtonElement).disabled)
+			);
+			const previous = candidates.filter(
+				(element) =>
+					(element.compareDocumentPosition(tableControl) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+			);
+			const next = event.shiftKey
+				? previous.at(-1)
+				: candidates.find(
+						(element) =>
+							(tableControl.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING) !==
+							0
+					);
+			event.preventDefault();
+			event.stopPropagation();
+			if (next) next.focus();
+			else tableControl.blur();
+			return true;
+		}
+
+		const editableTarget = target === view.dom || target.isContentEditable;
+		if (
+			!tableControl &&
+			editableTarget &&
+			event.key === 'Tab' &&
+			!event.altKey &&
+			!event.ctrlKey &&
+			!event.metaKey
+		) {
 			const selection = document.getSelection();
 			const anchor = selection?.anchorNode;
 			const anchorElement = anchor instanceof Element ? anchor : anchor?.parentElement;

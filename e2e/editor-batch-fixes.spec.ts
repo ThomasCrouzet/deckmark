@@ -270,6 +270,39 @@ test.describe('Editor batch fixes', () => {
 		expect(await editor.innerText()).not.toContain('	');
 	});
 
+	test('#900 Tab from a focused table control leaves that control', async ({ page }) => {
+		await openVisualEditor(page);
+		const editor = page.locator('.ProseMirror');
+		await editor.click();
+		await page.keyboard.type('Intro');
+		await page.keyboard.press('Enter');
+		await page.keyboard.type('/tableau');
+		await expect(page.locator('.milkdown-slash-menu')).toBeVisible();
+		await page.keyboard.press('Enter');
+		const table = page.locator('.milkdown-table-block');
+		const lastCell = table.locator('th, td').last();
+		const addRow = table.locator('[data-role="x-line-drag-handle"] .add-button');
+		await expect(lastCell).toBeVisible();
+		await lastCell.click();
+		const box = await lastCell.boundingBox();
+		await page.mouse.move(
+			(box?.x ?? 0) + (box?.width ?? 0) / 2,
+			(box?.y ?? 0) + (box?.height ?? 0) - 2
+		);
+		await page.keyboard.press('Tab');
+		await expect
+			.poll(() => page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? ''))
+			.toBe('Ajouter une ligne');
+		await expect(addRow).toBeFocused();
+		await page.keyboard.press('Tab');
+		await expect
+			.poll(() => page.evaluate(() => document.activeElement === document.body))
+			.toBe(false);
+		await expect
+			.poll(() => page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? ''))
+			.not.toBe('Ajouter une ligne');
+	});
+
 	test('#922 WYSIWYG Mermaid preview debounces typing and shares the diagram cache', async ({
 		page
 	}) => {
