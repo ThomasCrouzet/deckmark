@@ -63,10 +63,7 @@ export function createUiPrefs(opts: UiPrefsOptions) {
 	// different mode.
 	$effect(() => {
 		if (!browser || !opts.getHydrated()) return;
-		if (focusMode && opts.getMode() !== 'read') {
-			focusMode = false;
-			writePreference('mdsh:focus', '0');
-		}
+		if (focusMode && opts.getMode() !== 'read') focusMode = false;
 	});
 
 	$effect(() => {
@@ -81,7 +78,6 @@ export function createUiPrefs(opts: UiPrefsOptions) {
 		void opts.getActiveId();
 		const active = focusMode && readMode && (opts.getNoteActive?.() ?? true);
 		document.body.classList.toggle('focus-mode', active);
-		writePreference('mdsh:focus', focusMode ? '1' : '0');
 		const periph = document.querySelectorAll<HTMLElement>(
 			'#app-toolbar, #app-statusbar, .mdsh-toc-col'
 		);
@@ -136,6 +132,7 @@ export function createUiPrefs(opts: UiPrefsOptions) {
 
 	function toggleFocusMode() {
 		focusMode = !focusMode;
+		if (browser) writePreference('mdsh:focus', focusMode ? '1' : '0');
 	}
 
 	function toggleTypewriterMode() {

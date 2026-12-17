@@ -55,6 +55,80 @@ test('settings changed in one tab reach another open tab', async ({ page, contex
 	await other.close();
 });
 
+test('focus and table of contents persist while another tab switches mode', async ({
+	page,
+	context
+}) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await resetAppState(page);
+	await seedFiles(page, [{ name: 'prefs', content: '# Heading\n\nBody\n' }]);
+	await page.locator('button[data-mode="read"]').click();
+
+	const toc = page.locator('.mdsh-toc-col');
+	await expect(toc).toBeVisible();
+
+	const other = await context.newPage();
+	await other.goto('/');
+	await waitReady(other);
+	await other.evaluate(() => {
+		const scope = window as unknown as { __mdshPreferenceEvents?: Record<string, number> };
+		scope.__mdshPreferenceEvents = {};
+		window.addEventListener('storage', (event) => {
+			if (!event.key) return;
+			scope.__mdshPreferenceEvents![event.key] =
+				(scope.__mdshPreferenceEvents![event.key] ?? 0) + 1;
+		});
+	});
+	await other.locator('button[data-mode="wysiwyg"]').click();
+	await expect(other.locator('button[data-mode="wysiwyg"]')).toHaveAttribute(
+		'aria-checked',
+		'true'
+	);
+
+	const waitForPreferenceEvent = (key: string) =>
+		expect
+			.poll(() =>
+				other.evaluate(
+					(storageKey) =>
+						(
+							window as unknown as {
+								__mdshPreferenceEvents?: Record<string, number>;
+							}
+						).__mdshPreferenceEvents?.[storageKey] ?? 0,
+					key
+				)
+			)
+			.toBeGreaterThan(0);
+
+	await openSettings(page);
+	const settings = page.getByRole('dialog', { name: 'Réglages' });
+	const tocToggle = settings.getByRole('button', { name: 'Table des matières' });
+	await expect(tocToggle).toHaveAttribute('aria-pressed', 'true');
+	await tocToggle.click();
+	await expect(tocToggle).toHaveAttribute('aria-pressed', 'false');
+	await waitForPreferenceEvent('mdsh:toc');
+	await expect(toc).toHaveCount(0);
+	await expect(other.locator('.mdsh-toc-col')).toHaveCount(0);
+	await expect.poll(() => page.evaluate(() => localStorage.getItem('mdsh:toc'))).toBe('0');
+
+	await page.keyboard.press('Escape');
+	await expect(settings).toBeHidden();
+	const focusToggle = page.getByTestId('focus-toggle');
+	await expect(focusToggle).toBeVisible();
+	await focusToggle.click();
+	await expect(focusToggle).toHaveAttribute('aria-pressed', 'true');
+	await expect(page.locator('body')).toHaveClass(/focus-mode/);
+	await waitForPreferenceEvent('mdsh:focus');
+	await other.locator('button[data-mode="read"]').click();
+	await expect(other.locator('button[data-mode="read"]')).toHaveAttribute('aria-checked', 'true');
+	await expect(other.locator('body')).not.toHaveClass(/focus-mode/);
+	await expect(page.locator('body')).toHaveClass(/focus-mode/);
+	await expect(focusToggle).toHaveAttribute('aria-pressed', 'true');
+	await expect.poll(() => page.evaluate(() => localStorage.getItem('mdsh:focus'))).toBe('1');
+
+	await other.close();
+});
+
 test('announces a Markdown export in a polite status message', async ({ page }) => {
 	await resetAppState(page);
 	await seedFiles(page, [{ name: 'demo', content: '# Demo\n\nContent.\n' }]);
