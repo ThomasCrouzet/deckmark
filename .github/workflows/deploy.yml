@@ -755,7 +755,15 @@ jobs:
     # Do not deploy pull requests. Publish code only after merge.
     # Publish merged main code. A manual dispatch lets the drift check repair Pages
     # after a merge made with the workflow token.
+    # A main push that reuses the pull request proof skips typecheck, lint,
+    # unit and the e2e shards. The implicit success() then skips this job
+    # because a transitive need was skipped, so test the gate results here.
     if: >-
+      !cancelled() &&
+      needs.check.result == 'success' &&
+      needs.build.result == 'success' &&
+      needs.e2e.result == 'success' &&
+      needs.lighthouse.result == 'success' &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
       github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
@@ -781,7 +789,15 @@ jobs:
     # build, browser and Lighthouse gates. The final verification waits for
     # both origins, so one stale origin still fails the run.
     needs: [check, build, e2e, lighthouse]
+    # A main push that reuses the pull request proof skips typecheck, lint,
+    # unit and the e2e shards. The implicit success() then skips this job
+    # because a transitive need was skipped, so test the gate results here.
     if: >-
+      !cancelled() &&
+      needs.check.result == 'success' &&
+      needs.build.result == 'success' &&
+      needs.e2e.result == 'success' &&
+      needs.lighthouse.result == 'success' &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
       github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
@@ -820,6 +836,12 @@ jobs:
     # Both origins must serve the expected source. A missing origin result or a
     # stale origin fails the run.
     needs: [deploy, deploy-cloudflare]
+    # Run on every main publication, even when a deploy job did not succeed.
+    # A stale origin then fails this check instead of a silent skip.
+    if: >-
+      !cancelled() &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      github.ref == 'refs/heads/main'
     uses: ./.github/workflows/verify-deployment.yml
     with:
       source_sha: ${{ github.sha }}
