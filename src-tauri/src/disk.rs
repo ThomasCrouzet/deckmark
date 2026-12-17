@@ -286,6 +286,7 @@ impl CapabilityStore {
                 .any(|ch| ch.is_control() || "/\\:<>\"|?*".contains(ch))
             || name == "."
             || name == ".."
+            || crate::projects::is_windows_reserved_name(name)
         {
             return Err("invalid disk filename".to_string());
         }
@@ -1315,7 +1316,15 @@ mod tests {
             "",
             "..",
             " note.md",
+            "note.md ",
             "note.md.",
+            "CON.md",
+            "con",
+            "PRN.txt",
+            "AUX.md",
+            "NUL.md",
+            "COM1.md",
+            "LPT9.txt",
         ] {
             assert!(
                 store

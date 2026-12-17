@@ -400,7 +400,7 @@ fn relative_components(relative_path: &str) -> Result<Vec<&str>, String> {
     Ok(components)
 }
 
-fn is_windows_reserved_name(component: &str) -> bool {
+pub(crate) fn is_windows_reserved_name(component: &str) -> bool {
     let stem = component.split('.').next().unwrap_or(component);
     let uppercase = stem.to_ascii_uppercase();
     matches!(uppercase.as_str(), "CON" | "PRN" | "AUX" | "NUL")
