@@ -17,11 +17,7 @@ vi.mock('./project-tauri', () => ({
 }));
 
 import * as projectTauri from './project-tauri';
-import {
-	disconnectNativeProject,
-	openNativeProjectConnection,
-	reopenNativeProjects
-} from './projects-native';
+import { disconnectNativeProject, reopenNativeProjects } from './projects-native';
 
 let projectSeq = 0;
 const project: ProjectRow = {
@@ -54,7 +50,7 @@ describe('native project command errors', () => {
 			code: 'registry_invalid',
 			detail: 'unknown or revoked native project root'
 		});
-		expect(await openNativeProjectConnection(project.id)).toBe(true);
+		expect(await reopenNativeProjects()).toEqual([]);
 		await expect(disconnectNativeProject(project.id)).resolves.toBeUndefined();
 		expect((await db.projects.get(project.id))?.nativeRootId).toBeUndefined();
 	});
@@ -69,7 +65,7 @@ describe('native project command errors', () => {
 				detail: 'invalid or expired native project token'
 			})
 			.mockResolvedValueOnce(undefined);
-		expect(await openNativeProjectConnection(project.id)).toBe(true);
+		expect(await reopenNativeProjects()).toEqual([]);
 		await expect(disconnectNativeProject(project.id)).resolves.toBeUndefined();
 		expect(projectTauri.openNativeProject).toHaveBeenCalledTimes(2);
 		expect(projectTauri.revokeNativeProject).toHaveBeenLastCalledWith('fresh');
@@ -82,7 +78,7 @@ describe('native project command errors', () => {
 			code: 'operation_failed',
 			detail: 'disk unavailable'
 		});
-		expect(await openNativeProjectConnection(project.id)).toBe(true);
+		expect(await reopenNativeProjects()).toEqual([]);
 		await expect(disconnectNativeProject(project.id)).rejects.toMatchObject({
 			code: 'operation_failed'
 		});
