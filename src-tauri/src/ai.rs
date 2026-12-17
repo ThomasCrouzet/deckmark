@@ -310,6 +310,8 @@ static INSTALL_PROVIDER: Once = Once::new();
 fn ensure_crypto_provider() {
     INSTALL_PROVIDER.call_once(|| {
         if rustls::crypto::CryptoProvider::get_default().is_none() {
+            // The crate uses the ring provider, which has no post-quantum support.
+            #[allow(deprecated)]
             let _ = rustls::crypto::ring::default_provider().install_default();
         }
     });

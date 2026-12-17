@@ -326,7 +326,6 @@
 				remarkPreserveEmptyLinePlugin,
 				syncHeadingIdPlugin,
 				incrementalHeadingIds,
-				listener,
 				linkTooltipConfig: linkTooltipConfigCtx,
 				imageBlockConfig: imageBlockConfigCtx,
 				inlineImageConfig: inlineImageConfigCtx,
@@ -912,7 +911,7 @@
 							if (releaseTabWithEscape) {
 								releaseTabWithEscape = false;
 								// Leave the editor in document order without letting ProseMirror
-								// insert a tab character.
+								// insert a tab character. Blur when no next control is rendered.
 								const next = Array.from(
 									view.dom.ownerDocument.querySelectorAll<HTMLElement>(
 										'a[href], button, input, select, textarea, [tabindex]'
@@ -930,12 +929,10 @@
 											Node.DOCUMENT_POSITION_FOLLOWING) !==
 											0
 								);
-								if (next) {
-									event.preventDefault();
-									next.focus();
-									return true;
-								}
-								return false;
+								event.preventDefault();
+								if (next) next.focus();
+								else view.dom.blur();
+								return true;
 							}
 							if (
 								event.altKey ||
@@ -1212,9 +1209,9 @@
 			}
 		});
 		await instance.editor.remove(remarkPreserveEmptyLinePlugin);
-		// The revision plugin owns publication. The unused listener serializes
-		// the complete document during initialization even with no subscribers.
-		await instance.editor.remove(listener);
+		// Milkdown 7.24.0 needs the listener context for Crepe creation tracking.
+		// The revision plugin owns publication; the listener serializes only
+		// when a subscriber exists.
 		await instance.editor.remove(syncHeadingIdPlugin);
 		instance.editor.use(incrementalHeadingIds);
 		instance.editor.use(wikiLinkPlugins);
