@@ -191,7 +191,7 @@ impl CapabilityStore {
         state.grants.insert(token.clone(), capability);
         Ok(DiskGrant {
             token,
-            path: normalized.to_string_lossy().into_owned(),
+            path: display_path(&normalized),
             stat,
         })
     }
@@ -240,7 +240,7 @@ impl CapabilityStore {
                 .unwrap_or_else(|| Uuid::new_v4().to_string());
             restored.push(DiskGrant {
                 token: token.clone(),
-                path: entry.path.to_string_lossy().into_owned(),
+                path: display_path(&entry.path),
                 stat,
             });
             state.grants.insert(token, entry);
@@ -333,7 +333,7 @@ impl CapabilityStore {
         }
         Ok(DiskGrant {
             token: token.to_string(),
-            path: target.to_string_lossy().into_owned(),
+            path: display_path(&target),
             stat: Some(stat),
         })
     }
@@ -459,6 +459,22 @@ fn rename_without_replace_fallback(source: &Path, target: &Path) -> Result<(), S
 #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
 fn rename_without_replace_fallback(_source: &Path, _target: &Path) -> Result<(), String> {
     Err("rename without replace is unavailable".to_string())
+}
+
+fn display_path(path: &Path) -> String {
+    strip_windows_verbatim_prefix(&path.to_string_lossy())
+}
+
+/// Windows canonical paths carry the verbatim `\\?\` prefix. The webview
+/// shows a path that the user can recognize and pass back to native dialogs.
+fn strip_windows_verbatim_prefix(text: &str) -> String {
+    if let Some(rest) = text.strip_prefix(r"\\?\UNC\") {
+        format!(r"\\{rest}")
+    } else if let Some(rest) = text.strip_prefix(r"\\?\") {
+        rest.to_owned()
+    } else {
+        text.to_owned()
+    }
 }
 
 fn path_key(path: &Path) -> Result<PathBuf, String> {
@@ -1132,7 +1148,7 @@ fn collect_os_explicit_paths(
             let canonical = path.canonicalize().ok()?;
             // The IPC boundary carries UTF-8 strings. A path that cannot be
             // represented there is skipped instead of lossily renamed.
-            canonical.to_str().map(str::to_owned)
+            canonical.to_str().map(strip_windows_verbatim_prefix)
         })
         .collect()
 }
@@ -1403,6 +1419,19 @@ mod tests {
         let raw = format!("{}/a/../evil.md", std::env::temp_dir().to_string_lossy());
         assert!(path_key(Path::new(&raw)).is_err());
         assert!(ensure_write_allowed(&temp_path("zip")).is_ok());
+    }
+
+    #[test]
+    fn display_path_strips_windows_verbatim_prefixes() {
+        assert_eq!(
+            strip_windows_verbatim_prefix(r"\\?\C:\notes\a.md"),
+            r"C:\notes\a.md"
+        );
+        assert_eq!(
+            strip_windows_verbatim_prefix(r"\\?\UNC\server\share\a.md"),
+            r"\\server\share\a.md"
+        );
+        assert_eq!(strip_windows_verbatim_prefix("/tmp/a.md"), "/tmp/a.md");
     }
 
     #[test]
