@@ -6,6 +6,10 @@ use tauri_plugin_opener::OpenerExt;
 /// Maximum time the frontend close guard may stay silent before the app exits.
 pub const CLOSE_DEADLINE: Duration = Duration::from_secs(5);
 
+/// Maximum time an acknowledged close may save before a new close or quit
+/// request forces the exit.
+pub const CLOSE_SAVE_DEADLINE: Duration = Duration::from_secs(60);
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum CloseAction {
     Allow,
@@ -21,6 +25,7 @@ struct CloseFlow {
     next_request: u64,
     pending_request: u64,
     deadline: Option<Instant>,
+    close_started: Option<Instant>,
     quit_pending: bool,
 }
 
@@ -43,6 +48,7 @@ impl CloseFlow {
     fn ensure_deadline(&mut self, now: Instant) -> bool {
         if self.deadline.is_none() {
             self.deadline = Some(now + CLOSE_DEADLINE);
+            self.close_started = Some(now);
             true
         } else {
             false
@@ -65,6 +71,7 @@ impl CloseFlow {
         self.approved = true;
         self.pending_request = 0;
         self.deadline = None;
+        self.close_started = None;
         self.quit_pending = false;
     }
 
@@ -106,6 +113,11 @@ impl CloseFlow {
         // A late acknowledgement must not clear a newer request.
         if self.pending_request == request_id {
             self.pending_request = 0;
+            // The frontend answered and saves now. A slow save must not be
+            // cut off by the silent guard deadline.
+            if let Some(started) = self.close_started {
+                self.deadline = Some(started + CLOSE_SAVE_DEADLINE);
+            }
         }
     }
 
@@ -113,6 +125,7 @@ impl CloseFlow {
         self.approved = true;
         self.pending_request = 0;
         self.deadline = None;
+        self.close_started = None;
         self.quit_pending = false;
     }
 
@@ -120,12 +133,14 @@ impl CloseFlow {
         // An explicit refusal keeps the guard armed for the next close.
         self.pending_request = 0;
         self.deadline = None;
+        self.close_started = None;
         self.quit_pending = false;
     }
 
     fn expire(&mut self, now: Instant) -> bool {
         if self.approved {
             self.deadline = None;
+            self.close_started = None;
             self.quit_pending = false;
             return false;
         }
@@ -606,6 +621,38 @@ mod tests {
         let _ = request_parts(state.request_quit(now));
         assert_eq!(
             state.request_quit(now + CLOSE_DEADLINE),
+            CloseAction::ForceExit
+        );
+    }
+
+    #[test]
+    fn acknowledged_close_keeps_saving_past_the_silent_deadline() {
+        let mut state = CloseFlow::default();
+        let now = Instant::now();
+        state.arm();
+        let (request_id, start_timer) = request_parts(state.request_quit(now));
+        assert!(start_timer);
+        state.acknowledge(request_id);
+        assert!(!state.expire(now + CLOSE_DEADLINE));
+        assert!(state.should_wait());
+        state.complete();
+        assert!(!state.should_wait());
+    }
+
+    #[test]
+    fn acknowledged_close_that_never_finishes_can_be_forced() {
+        let mut state = CloseFlow::default();
+        let now = Instant::now();
+        state.arm();
+        let (request_id, _) = request_parts(state.request_close(now));
+        state.acknowledge(request_id);
+        let (again, start_timer) =
+            request_parts(state.request_close(now + Duration::from_secs(30)));
+        assert!(!start_timer);
+        // A repeated acknowledgement must not extend the save deadline.
+        state.acknowledge(again);
+        assert_eq!(
+            state.request_quit(now + CLOSE_SAVE_DEADLINE),
             CloseAction::ForceExit
         );
     }
