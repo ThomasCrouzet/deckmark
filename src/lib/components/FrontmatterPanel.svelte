@@ -5,6 +5,7 @@
 	import { filesStore } from '#lib/files.svelte.js';
 	import { parseFrontmatter } from '#lib/frontmatter.js';
 	import {
+		FrontmatterEditError,
 		parseNumericInput,
 		readFrontmatterKeys,
 		readFrontmatterProperties,
@@ -12,6 +13,7 @@
 		type FrontmatterProperty,
 		type FrontmatterValue
 	} from '#lib/frontmatter-edit.js';
+	import { reportWarning } from '#lib/report.js';
 	import { t } from '#lib/i18n/index.js';
 
 	let { open, onClose }: { open: boolean; onClose: () => void } = $props();
@@ -159,10 +161,13 @@
 			}
 			onClose();
 		} catch (reason) {
-			saveError =
-				reason instanceof Error && reason.message
-					? `${t('properties.saveFailed')} ${reason.message}`
-					: t('properties.saveFailed');
+			reportWarning('frontmatter save', reason);
+			if (reason instanceof FrontmatterEditError)
+				saveError =
+					reason.code === 'invalid-key'
+						? t('properties.invalidKey')
+						: t('properties.unsupportedValue', { key: reason.key ?? '' });
+			else saveError = t('properties.saveFailed');
 		} finally {
 			busy = false;
 		}

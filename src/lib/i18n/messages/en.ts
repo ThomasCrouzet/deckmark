@@ -104,6 +104,8 @@ export const en = {
 		'The property "{key}" already exists in the source and may use a complex YAML style. Edit or remove it in Source mode.',
 	'properties.saveFailed':
 		'The properties were not saved. Your edits are kept. Check the source, then try again.',
+	'properties.unsupportedValue':
+		'The property "{key}" uses a YAML style that this panel cannot change. Edit it in Source mode.',
 	'properties.invalidNumber':
 		'Enter a complete number, or remove the property. The typed text is kept.',
 	'properties.note':

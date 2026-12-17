@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { t } from '#lib/i18n/index.js';
 import {
 	ACTIVE_PROFILE_KEY,
 	applyExportProfile,
@@ -88,9 +89,15 @@ describe('export profiles', () => {
 		expect(applyExportProfile('<body></body>', profile, 'Doc')).toContain('Doc');
 	});
 
-	it('creates editable profiles', () => {
+	it('creates a named profile', () => {
 		const created = createProfile('New', 100);
 		expect(created).toMatchObject({ name: 'New', format: 'pdf', pageSize: 'A4' });
+	});
+
+	it('uses the catalog fallback name instead of a hard-coded English label', () => {
+		const created = createProfile('', 100);
+		expect(created.name).toBe(t('exportProfiles.newName'));
+		expect(created.name).not.toBe('Export profile');
 	});
 });
 

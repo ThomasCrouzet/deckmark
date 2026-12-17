@@ -1,6 +1,8 @@
 // Local export profiles. Web Light supports HTML and PDF presets only. The
 // profile is applied to generated HTML so print and download stay repeatable.
 
+import { t } from './i18n/index.js';
+
 export type ExportProfileFormat = 'html' | 'pdf';
 export type PageSize = 'A4' | 'Letter' | 'Legal';
 export type ProfileFont = 'serif' | 'sans' | 'mono';
@@ -238,7 +240,7 @@ export function setActiveProfile(id: string): void {
 export function createProfile(name: string, now = Date.now()): ExportProfile {
 	return {
 		id: crypto.randomUUID(),
-		name: name.trim() || 'Export profile',
+		name: name.trim() || t('exportProfiles.newName'),
 		format: 'pdf',
 		pageSize: 'A4',
 		marginMm: 18,
