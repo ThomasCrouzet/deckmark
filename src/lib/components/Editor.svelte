@@ -1521,7 +1521,8 @@
 			let activeId = '';
 			for (const option of listbox.querySelectorAll<HTMLElement>('[data-index]')) {
 				const id = `mdsh-slash-opt-${option.dataset.index}`;
-				const selected = option.classList.contains('hover');
+				// Crepe keeps `.hover` on a closed menu. A closed menu has no selection.
+				const selected = open && option.classList.contains('hover');
 				option.id = id;
 				option.setAttribute('role', 'option');
 				option.setAttribute('aria-selected', selected ? 'true' : 'false');
