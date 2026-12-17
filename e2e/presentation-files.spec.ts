@@ -220,11 +220,20 @@ test('preserves a malformed-source correction when another tab repairs the file'
 });
 
 test('creates, edits, presents, and exports with the keyboard only', async ({ page }, info) => {
+	// A toolbar holds one tab stop, so arrow keys move inside it.
 	async function tabTo(testId: string, backwards = false) {
 		for (let count = 0; count < 90; count++) {
-			if (await page.getByTestId(testId).evaluate((element) => element === document.activeElement))
-				return;
-			await page.keyboard.press(backwards ? 'Shift+Tab' : 'Tab');
+			const position = await page.getByTestId(testId).evaluate((element) => {
+				if (element === document.activeElement) return 'focused';
+				const toolbar = element.closest('[role="toolbar"]');
+				const active = document.activeElement;
+				return toolbar && active && active !== toolbar && toolbar.contains(active)
+					? 'toolbar'
+					: 'outside';
+			});
+			if (position === 'focused') return;
+			if (position === 'toolbar') await page.keyboard.press(backwards ? 'ArrowLeft' : 'ArrowRight');
+			else await page.keyboard.press(backwards ? 'Shift+Tab' : 'Tab');
 		}
 		await expect(page.getByTestId(testId)).toBeFocused();
 	}
