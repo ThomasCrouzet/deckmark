@@ -263,6 +263,7 @@
 		typewriterCentering: typeof import('../source-extensions').typewriterCentering;
 		longLineStatus: typeof import('../source-extensions').longLineStatus;
 		sourceTheme: typeof import('../source-extensions').sourceTheme;
+		keyboardScrollMargin: typeof import('../source-extensions').keyboardScrollMargin;
 		sourceLocaleExtensions: typeof import('../source-extensions').sourceLocaleExtensions;
 		historyCache: import('../editor-history-cache').EditorHistoryCache;
 		support: typeof import('../source-extensions');
@@ -376,6 +377,7 @@
 					typewriterCentering: lang.typewriterCentering,
 					longLineStatus: lang.longLineStatus,
 					sourceTheme: lang.sourceTheme,
+					keyboardScrollMargin: lang.keyboardScrollMargin,
 					sourceLocaleExtensions: lang.sourceLocaleExtensions,
 					Transaction: state.Transaction,
 					Compartment: state.Compartment,
@@ -572,6 +574,7 @@
 				}
 			}),
 			typewriterCompartment.of(pendingTypewriter ? [cm.typewriterCentering()] : []),
+			cm.keyboardScrollMargin(),
 			theme
 		];
 		const cached = cm.historyCache.get(fileId);

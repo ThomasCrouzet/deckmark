@@ -320,6 +320,9 @@ export const fr: Record<MessageKey, string> = {
 	'import.cancelled': 'Import annulé. Les documents déjà importés sont conservés.',
 	'import.running': 'Import en cours',
 	'import.title': 'Bilan d’import',
+	'install.dismiss': 'Masquer',
+	'install.iosHint':
+		'Ajouter DeckMark à l’écran d’accueil : touchez Partager, puis « Sur l’écran d’accueil ».',
 	'page.renderDocument': 'Afficher le document',
 	'page.largeDocumentMessage':
 		'Ce document s’ouvre en mode Source pour conserver la réactivité de l’application. L’édition visuelle ou la lecture peut prendre plus de temps. Continuer ?',
@@ -1129,6 +1132,7 @@ export const fr: Record<MessageKey, string> = {
 	'settings.exportEncrypted': 'Exporter (chiffré)…',
 	'settings.focusMode': 'Mode focus',
 	'settings.importBackup': 'Importer une sauvegarde…',
+	'settings.installApp': 'Installer l’application',
 	'settings.language': 'Langue',
 	'settings.merge': 'Fusionner',
 	'settings.passphrase': 'Phrase secrète',

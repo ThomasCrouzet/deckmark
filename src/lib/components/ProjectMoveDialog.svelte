@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { tick } from 'svelte';
-	import { focusTrap } from '#lib/a11y/focusTrap.js';
+	import { focusTrap, visualViewportPanel } from '#lib/a11y/focusTrap.js';
 	import { t } from '#lib/i18n/index.js';
 	import { notify } from '#lib/notify.svelte.js';
 	import { promptStore } from '#lib/prompt.svelte.js';
@@ -74,6 +74,7 @@
 	<div
 		class="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-3"
 		role="presentation"
+		use:visualViewportPanel={'[role="dialog"]'}
 		onclick={(event) => {
 			if (event.target === event.currentTarget && !busy) onClose();
 		}}

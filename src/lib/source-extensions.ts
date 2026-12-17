@@ -331,7 +331,7 @@ export function sourceTheme(): Extension {
 	return EditorView.theme({
 		'&': {
 			height: '100%',
-			fontSize: '14.5px',
+			fontSize: 'var(--mdsh-source-font-size, 14.5px)',
 			fontFamily: 'var(--font-mono)',
 			backgroundColor: 'transparent',
 			color: 'var(--color-fg)'
@@ -402,6 +402,18 @@ export function sourceTheme(): Extension {
 		'.cm-search button:hover': { color: 'var(--color-fg)' },
 		'.cm-search label': { color: 'var(--color-fg-dim)', fontSize: '12px' },
 		'.cm-search br': { display: 'none' }
+	});
+}
+
+/** Keep the caret above the software keyboard by reserving its inset at the
+ * bottom of CodeMirror scroll calculations. */
+export function keyboardScrollMargin(): Extension {
+	return EditorView.scrollMargins.of(() => {
+		if (typeof document === 'undefined') return null;
+		const value = Number.parseFloat(
+			getComputedStyle(document.documentElement).getPropertyValue('--mdsh-keyboard-inset')
+		);
+		return Number.isFinite(value) && value > 0 ? { bottom: value } : null;
 	});
 }
 

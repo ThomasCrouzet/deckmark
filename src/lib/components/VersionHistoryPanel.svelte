@@ -244,7 +244,7 @@
 									aria-current={v.id === selectedId}
 								>
 									<span>{formatSaveAge(v.createdAt)}</span>
-									<span class="text-[10px] text-fg-dim">
+									<span class="text-xs text-fg-dim">
 										{i === 0
 											? t('versionHistory.mostRecent')
 											: t('versionHistory.versionLabel', { n: versions.length - i })}
@@ -288,7 +288,7 @@
 				</div>
 
 				<footer class="flex items-center justify-between gap-2 border-t border-border px-3 py-2">
-					<span class="text-[11px] text-fg-dim">
+					<span class="text-xs text-fg-dim">
 						{t('versionHistory.kept', { n: versions.length })}
 					</span>
 					<button

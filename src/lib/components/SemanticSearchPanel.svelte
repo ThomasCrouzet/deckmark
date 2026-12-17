@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { X } from '@lucide/svelte';
-	import { focusTrap } from '#lib/a11y/focusTrap.js';
+	import { focusTrap, visualViewportPanel } from '#lib/a11y/focusTrap.js';
 	import { filesStore } from '#lib/files.svelte.js';
 	import { db } from '#lib/db.js';
 	import {
@@ -356,7 +356,7 @@
 </script>
 
 {#if open}
-	<div class="semantic-backdrop">
+	<div class="semantic-backdrop" use:visualViewportPanel={'.semantic-panel'}>
 		<div
 			class="semantic-panel"
 			role="dialog"

@@ -19,7 +19,7 @@
 	} from '#lib/snippets.js';
 	import { copyTextWithFallback } from '#lib/services/clipboard.js';
 	import { triggerDownload } from '#lib/services/export.js';
-	import { focusTrap } from '#lib/a11y/focusTrap.js';
+	import { focusTrap, visualViewportPanel } from '#lib/a11y/focusTrap.js';
 	import { notify } from '#lib/notify.svelte.js';
 	import { promptStore } from '#lib/prompt.svelte.js';
 	import { reportError } from '#lib/report.js';
@@ -378,6 +378,7 @@
 		aria-hidden={promptStore.open ? 'true' : undefined}
 		data-testid="snippets-dialog"
 		use:focusTrap
+		use:visualViewportPanel
 		onclick={(event) => {
 			if (event.target === event.currentTarget && !promptStore.open) onClose();
 		}}
@@ -397,8 +398,8 @@
 			aria-busy={loading}
 		>
 			<div class="flex min-h-0 min-w-0 flex-col md:w-[46%] md:border-r md:border-border">
-				<header class="flex items-center gap-2 border-b border-border px-3 py-2">
-					<h2 id="snippets-title" class="min-w-0 flex-1 truncate text-sm font-medium">
+				<header class="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
+					<h2 id="snippets-title" class="min-w-0 w-full text-sm font-medium sm:w-auto sm:flex-1">
 						{t('snippets.title')}
 						<span class="text-fg-muted">({snippetsStore.rows.length})</span>
 					</h2>

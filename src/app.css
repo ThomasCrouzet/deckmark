@@ -258,6 +258,20 @@ body.typewriter-mode .mdsh-editor {
 	--mdsh-safe-right: env(safe-area-inset-right, 0px);
 	--mdsh-safe-bottom: env(safe-area-inset-bottom, 0px);
 	--mdsh-safe-left: env(safe-area-inset-left, 0px);
+	/* Keep desktop source text at 14.5 px. Touch screens use 16 px so iOS
+	   Safari does not zoom the page when the editor receives focus. */
+	--mdsh-source-font-size: 14.5px;
+	--mdsh-keyboard-inset: 0px;
+}
+
+:root[data-touch-capable='true'] {
+	--mdsh-source-font-size: max(16px, 14.5px);
+}
+
+/* Reserve the software keyboard inset inside the source editor scroller and
+   the other editor scroll surfaces. */
+.mdsh-source-cm .cm-scroller {
+	padding-bottom: var(--mdsh-keyboard-inset, 0px);
 }
 
 /* ==========================================================================
@@ -407,6 +421,13 @@ body.typewriter-mode .mdsh-editor {
 	backdrop-filter: none !important;
 }
 
+/* Dialog close buttons and icon toggles use a 24 px square. */
+[role='dialog'] button.p-1 {
+	display: inline-grid;
+	padding: 5px;
+	place-items: center;
+}
+
 .mdsh-kicker {
 	font-family: var(--font-mono);
 	font-size: 10px;
@@ -518,6 +539,40 @@ body.typewriter-mode .mdsh-editor {
 :root[data-touch-capable='true'] select,
 :root[data-touch-capable='true'] textarea {
 	font-size: max(1rem, 16px);
+}
+/* Touch targets in secondary panels use the same 44 px height as the toolbar.
+   Text inputs, selects and textareas keep a usable field height; checkbox and
+   radio rows use the wrapping label as the target and inline links keep a
+   full-height hit area. */
+:root[data-touch-capable='true']
+	input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='hidden']),
+:root[data-touch-capable='true'] select,
+:root[data-touch-capable='true'] textarea,
+:root[data-touch-capable='true']
+	[role='dialog']
+	input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='hidden']),
+:root[data-touch-capable='true'] [role='dialog'] select,
+:root[data-touch-capable='true'] [role='dialog'] textarea {
+	min-height: 44px;
+}
+:root[data-touch-capable='true'] [role='dialog'] label:has(input[type='checkbox']),
+:root[data-touch-capable='true'] [role='dialog'] label:has(input[type='radio']) {
+	min-height: 44px;
+	min-width: 44px;
+}
+:root[data-touch-capable='true'] [role='dialog'] input[type='checkbox'],
+:root[data-touch-capable='true'] [role='dialog'] input[type='radio'] {
+	min-width: 20px;
+	min-height: 20px;
+}
+:root[data-touch-capable='true'] [role='dialog'] a[href] {
+	display: inline-flex;
+	align-items: center;
+	min-height: 44px;
+}
+:root[data-touch-capable='true'] .mdsh-install-hint button {
+	min-width: 44px;
+	min-height: 44px;
 }
 /* These controls keep a fixed desktop height in their component styles. The
    attribute selector wins the specificity tie so a hybrid device gets the
@@ -711,4 +766,50 @@ html[data-touch-capable='true'] .mdsh-scroll-nav button {
 
 #seo-shell .seo-footer a:hover {
 	color: var(--color-accent);
+}
+
+/* ==========================================================================
+   Browser print
+   A browser menu print must show the document without the app chrome. The
+   document path inside the app already uses its own clean print frame.
+   ========================================================================== */
+@media print {
+	html,
+	body {
+		height: auto !important;
+		overflow: visible !important;
+	}
+	.mdsh-shell,
+	.mdsh-workspace,
+	#main,
+	.mdsh-read-wrapper,
+	.mdsh-read {
+		display: block !important;
+		height: auto !important;
+		max-width: none !important;
+		overflow: visible !important;
+		padding: 0 !important;
+		position: static !important;
+		width: auto !important;
+	}
+	#app-toolbar,
+	#files-panel,
+	#app-statusbar,
+	.mdsh-toc-col,
+	.mdsh-scroll-nav,
+	.annotation-bar,
+	.annotation-canvas,
+	.mdsh-read-loading,
+	.mdsh-remote-images-notice,
+	.mdsh-safe-fixed-top,
+	.mdsh-safe-fixed-bottom,
+	.mdsh-toasts,
+	.skip-link {
+		display: none !important;
+	}
+	.mdsh-preview {
+		margin: 0 !important;
+		max-width: none !important;
+		padding: 0 !important;
+	}
 }

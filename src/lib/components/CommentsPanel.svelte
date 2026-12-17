@@ -398,7 +398,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: 2px;
-		font-size: 11px;
+		font-size: 12px;
 		color: var(--color-fg-muted);
 	}
 	.comment-form textarea,
@@ -426,7 +426,7 @@
 		border-radius: var(--radius-xs);
 		background: var(--color-bg-2);
 		color: var(--color-fg);
-		font-size: 11px;
+		font-size: 12px;
 	}
 	.comment-form .primary {
 		border-color: var(--color-accent);
@@ -452,7 +452,7 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 8px;
-		font-size: 11px;
+		font-size: 12px;
 	}
 	.comment-head .state,
 	.comment-head .status {
@@ -480,7 +480,7 @@
 		justify-content: space-between;
 		gap: 8px;
 		padding-top: 12px;
-		font-size: 11px;
+		font-size: 12px;
 		color: var(--color-fg-muted);
 	}
 	.error {

@@ -249,7 +249,7 @@
 										{entry.displayName}
 									</div>
 									{#if entry.orphan}
-										<div class="text-[10px] text-fg-dim">{t('diskLinks.orphan')}</div>
+										<div class="text-xs text-fg-dim">{t('diskLinks.orphan')}</div>
 									{/if}
 								</div>
 								<button
@@ -273,7 +273,7 @@
 				{/if}
 			</div>
 
-			<footer class="border-t border-border px-3 py-2 text-[11px] text-fg-dim">
+			<footer class="border-t border-border px-3 py-2 text-xs text-fg-dim">
 				{t('diskLinks.count', { n: entries.length })} ·
 				<span class="inline-flex items-center gap-1">
 					<CheckCircle2 size={10} class="text-accent" aria-hidden="true" />{t('diskLinks.legendOk')}

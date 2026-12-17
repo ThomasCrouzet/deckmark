@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import { X } from '@lucide/svelte';
-	import { focusTrap } from '#lib/a11y/focusTrap.js';
+	import { focusTrap, visualViewportPanel } from '#lib/a11y/focusTrap.js';
 	import { filesStore } from '#lib/files.svelte.js';
 	import { parseFrontmatter } from '#lib/frontmatter.js';
 	import {
@@ -179,7 +179,7 @@
 </script>
 
 {#if open}
-	<div class="fm-backdrop">
+	<div class="fm-backdrop" use:visualViewportPanel={'.fm-panel'}>
 		<div
 			class="fm-panel"
 			role="dialog"

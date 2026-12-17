@@ -317,6 +317,8 @@ export const en = {
 	'import.cancelled': 'Import cancelled. Imported documents are kept.',
 	'import.running': 'Import in progress',
 	'import.title': 'Import report',
+	'install.dismiss': 'Dismiss',
+	'install.iosHint': 'Add DeckMark to your Home Screen: tap Share, then Add to Home Screen.',
 	'page.renderDocument': 'Render document',
 	'page.largeDocumentMessage':
 		'This document opens in Source mode to keep the app responsive. Visual editing or reading may take longer. Continue?',
@@ -1095,6 +1097,7 @@ export const en = {
 	'settings.exportEncrypted': 'Export (encrypted)...',
 	'settings.focusMode': 'Focus mode',
 	'settings.importBackup': 'Import a backup...',
+	'settings.installApp': 'Install app',
 	'settings.language': 'Language',
 	'settings.merge': 'Merge',
 	'settings.passphrase': 'Passphrase',
