@@ -35,6 +35,14 @@ describe('YAML quote syntax in front matter', () => {
 		expect(derive(frontmatter).tags).toEqual(['6\\']);
 	});
 
+	it.each([['"a: b": value'], ["'k': v"], ['"title": "Titre: un"']])(
+		'accepts a quoted mapping key %s',
+		(frontmatter) => {
+			expect(hasMalformedFrontmatter(`---\n${frontmatter}\n---\n`)).toBe(false);
+			expect(hasMalformedFrontmatter(`---\ntitle: [unclosed\n${frontmatter}\n---\n`)).toBe(true);
+		}
+	);
+
 	it('keeps malformed front matter invalid', () => {
 		expect(hasMalformedFrontmatter('---\ntitle: [unclosed\ntags: : :\n---\n')).toBe(true);
 		expect(derive('title: [unclosed\ntags: : :').title).toBe('note');

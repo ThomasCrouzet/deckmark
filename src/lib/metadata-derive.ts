@@ -270,7 +270,7 @@ function validFrontmatterSyntax(raw: string): boolean {
 				continue;
 			}
 			if (character === "'" || character === '"') {
-				if (scalarStart >= 0 && !line.slice(scalarStart, index).trim()) {
+				if (index === leading || (scalarStart >= 0 && !line.slice(scalarStart, index).trim())) {
 					quote = character;
 					scalarStart = -1;
 					continue;
