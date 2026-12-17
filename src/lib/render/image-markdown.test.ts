@@ -38,6 +38,17 @@ describe('ImageMarkdownRoundTrip', () => {
 		expect(roundTrip.restore(roundTrip.editorMarkdown)).toBe(source);
 	});
 
+	it('keeps an image without alt at the default ratio as an empty alt', () => {
+		const source = '![](photo.png)';
+		const roundTrip = new ImageMarkdownRoundTrip(source);
+		expect(roundTrip.editorMarkdown).toBe(source);
+		expect(roundTrip.restore(roundTrip.editorMarkdown)).toBe(source);
+		const resized = roundTrip.restore('![0.75](photo.png)');
+		expect(resized).toContain('![](photo.png)');
+		expect(resized).toContain('<!-- mdsh:image ratio=0.75 -->');
+		expect(new ImageMarkdownRoundTrip(resized).editorMarkdown).toContain('![0.75](photo.png)');
+	});
+
 	it('keeps different alternative text for two uses of one source', () => {
 		const source = '![Avant](same.png)\n\n![Après](same.png)';
 		const roundTrip = new ImageMarkdownRoundTrip(source);

@@ -127,8 +127,19 @@ describe('presentation format round trip', () => {
 		);
 		expect(math.slides).toHaveLength(1);
 
+		const spacedMath = parsePresentation(
+			['# Math', '', '  $$', 'a', '---', 'b', '  $$', '', '# Next'].join('\n')
+		);
+		expect(spacedMath.slides).toHaveLength(1);
+
 		const list = parsePresentation(['- first', '  ---', '- second'].join('\n'));
 		expect(list.slides).toHaveLength(1);
+
+		const spacedList = parsePresentation(['- first', '', '  ---', '- second'].join('\n'));
+		expect(spacedList.slides).toHaveLength(1);
+
+		const indentedSeparator = parsePresentation(['# A', '', '  ---', '', '# B'].join('\n'));
+		expect(indentedSeparator.slides).toHaveLength(1);
 
 		const otherRules = parsePresentation(
 			['# A', '', '***', '', '___', '', '- - -', '', '# B'].join('\n')

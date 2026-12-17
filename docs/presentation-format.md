@@ -57,7 +57,7 @@ A presentation remains one Markdown file. It has three ordered sections:
 The parser preserves the complete front matter block. This includes its delimiters and final newline.
 The serializer writes that block without parsing or normalizing YAML.
 
-An isolated line of three or more hyphens (`---`) separates slides. The separator line needs the start of the body or a blank line before it. Other horizontal rule forms (`***`, `___`, `- - -`) do not separate slides.
+An isolated line of three or more hyphens (`---`) separates slides. The separator line needs column 0, the start of the body, or a blank line before it. Other horizontal rule forms (`***`, `___`, `- - -`) do not separate slides. A setext heading (`Title` followed by a `---` underline) does not create a slide boundary. This compatibility rule also applies to ordinary Markdown notes opened as presentations through `importOrdinaryMarkdown`.
 
 ```markdown
 # First slide

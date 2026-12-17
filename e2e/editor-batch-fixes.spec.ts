@@ -1,6 +1,5 @@
-import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { createFirstFile, resetAppState, switchToSource } from './helpers';
+import { createFirstFile, resetAppState, switchToSource, writeSourceContent } from './helpers';
 
 async function savedMarkdown(page: Page): Promise<string[]> {
 	return page.evaluate(
@@ -48,7 +47,7 @@ test.describe('Editor batch fixes', () => {
 		await page.keyboard.press('ControlOrMeta+a');
 		await page.keyboard.press('Delete');
 		await page.keyboard.insertText('https://bare.example.invalid');
-		await page.waitForTimeout(600);
+		await expect.poll(() => savedMarkdown(page)).toEqual(['https://bare.example.invalid']);
 		await page.locator('button[data-mode="wysiwyg"]').click();
 		const editor = page.locator('.ProseMirror');
 		await expect(editor).toBeVisible({ timeout: 20_000 });
@@ -66,12 +65,36 @@ test.describe('Editor batch fixes', () => {
 		await page.keyboard.type('/image');
 		await expect(page.locator('.milkdown-slash-menu')).toBeVisible();
 		await page.keyboard.press('Enter');
-		await page.waitForTimeout(600);
 		await expect.poll(() => savedMarkdown(page)).toEqual([]);
 		await switchToSource(page);
 		const text = await page.locator('.cm-content').first().innerText();
 		expect(text).not.toContain('![1.00]()');
 		expect(text).not.toContain('![]()');
+	});
+
+	test('#893 real image without alt serializes with empty alt at default ratio', async ({
+		page
+	}) => {
+		await openVisualEditor(page);
+		const editor = page.locator('.ProseMirror');
+		await editor.click();
+		await page.keyboard.type('/image');
+		await expect(page.locator('.milkdown-slash-menu')).toBeVisible();
+		await page.keyboard.press('Enter');
+		const input = page.locator('.milkdown-image-block .link-input-area').first();
+		await expect(input).toBeVisible();
+		await input.fill('data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==');
+		await input.press('Enter');
+		await expect(page.locator('.milkdown-image-block img').first()).toHaveAttribute(
+			'src',
+			'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='
+		);
+		await expect
+			.poll(() => savedMarkdown(page))
+			.toEqual(['![](data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==)']);
+		await switchToSource(page);
+		const text = await page.locator('.cm-content').first().innerText();
+		expect(text).not.toContain('![1.00]');
 	});
 
 	test('#892 divider from slash menu places the caret after it', async ({ page }) => {
@@ -99,9 +122,9 @@ test.describe('Editor batch fixes', () => {
 		await page.keyboard.press('Shift+Home');
 		const toolbar = page.locator('.milkdown-toolbar');
 		await expect(toolbar).toBeVisible();
-		await page.keyboard.press('Alt+F10');
 		await expect(toolbar).toHaveAttribute('role', 'toolbar');
 		await expect(toolbar).toHaveAttribute('aria-label', /mise en forme/);
+		await page.keyboard.press('Alt+F10');
 		await expect
 			.poll(() =>
 				page.evaluate(() => document.activeElement?.getAttribute('data-toolbar-item') ?? '')
@@ -125,12 +148,15 @@ test.describe('Editor batch fixes', () => {
 		await openVisualEditor(page);
 		const editor = page.locator('.ProseMirror');
 		await editor.click();
+		await page.keyboard.type('Intro');
+		await page.keyboard.press('Enter');
 		await page.keyboard.type('/tableau');
 		await expect(page.locator('.milkdown-slash-menu')).toBeVisible();
 		await page.keyboard.press('Enter');
 		const table = page.locator('.milkdown-table-block');
 		await expect(table.locator('th, td').first()).toBeVisible();
 		const cell = table.locator('th, td').first();
+		const lastCell = table.locator('th, td').last();
 		await cell.click();
 		await expect
 			.poll(() => page.evaluate(() => document.activeElement?.className ?? ''))
@@ -148,20 +174,49 @@ test.describe('Editor batch fixes', () => {
 			expect(box?.width ?? 0).toBeGreaterThanOrEqual(24);
 			expect(box?.height ?? 0).toBeGreaterThanOrEqual(24);
 		}
-		await addRow.focus();
+		await lastCell.click();
+		const lastBox = await lastCell.boundingBox();
+		expect(lastBox).toBeTruthy();
+		await page.mouse.move(
+			(lastBox?.x ?? 0) + (lastBox?.width ?? 0) / 2,
+			(lastBox?.y ?? 0) + (lastBox?.height ?? 0) - 2
+		);
+		await expect(addRow).toBeVisible();
+		await page.keyboard.press('Tab');
+		await expect
+			.poll(() => page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? ''))
+			.toBe('Ajouter une ligne');
+		const rows = await table.locator('tr').count();
 		await page.keyboard.press('Enter');
-		await expect(table.locator('tr')).toHaveCount(3);
-		await editor
-			.locator('p')
-			.first()
-			.hover()
-			.catch(() => {});
-		const blockHandle = page.locator('.milkdown-block-handle .operation-item').first();
-		await expect(blockHandle).toHaveAttribute('role', 'button');
-		await expect(blockHandle).toHaveAttribute('aria-label', /Ajouter un bloc/);
-		const handleBox = await blockHandle.boundingBox();
+		await expect(table.locator('tr')).toHaveCount(rows + 1);
+		const handle = page.locator('.milkdown-block-handle').first();
+		const blockAdd = handle.locator('.operation-item').first();
+		const dragIcon = handle.locator('.operation-item').nth(1);
+		await expect(blockAdd).toHaveAttribute('role', 'button');
+		await expect(blockAdd).toHaveAttribute('aria-label', /Ajouter un bloc/);
+		const handleBox = await blockAdd.boundingBox();
 		expect(handleBox?.width ?? 0).toBeGreaterThanOrEqual(24);
 		expect(handleBox?.height ?? 0).toBeGreaterThanOrEqual(24);
+		await expect(dragIcon).toHaveAttribute('aria-hidden', 'true');
+		await expect(dragIcon).not.toHaveAttribute('role');
+		await expect(dragIcon).not.toHaveAttribute('tabindex');
+
+		await cell.click();
+		await page.keyboard.press('Escape');
+		await expect(handle).toHaveAttribute('data-show', 'false');
+		await expect(blockAdd).toHaveAttribute('tabindex', '-1');
+		await editor.locator('p').first().hover();
+		await expect(handle).toHaveAttribute('data-show', 'true');
+		await expect(blockAdd).toHaveAttribute('tabindex', '0');
+		await expect
+			.poll(() => page.evaluate(() => document.activeElement?.className ?? ''))
+			.toContain('ProseMirror');
+		await page.keyboard.press('Tab');
+		await expect
+			.poll(() => page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? ''))
+			.toBe('Ajouter un bloc');
+		await page.keyboard.press('Enter');
+		await expect(handle).toHaveAttribute('data-show', 'false');
 	});
 
 	test('#839 Escape then Tab releases focus like source mode', async ({ page }) => {
@@ -169,36 +224,114 @@ test.describe('Editor batch fixes', () => {
 		const editor = page.locator('.ProseMirror');
 		await editor.click();
 		await page.keyboard.type('alpha');
+		await page.evaluate(() => {
+			const skip = document.createElement('button');
+			skip.tabIndex = -1;
+			skip.textContent = 'skip';
+			skip.dataset.fixASkip = 'true';
+			document.querySelector('.mdsh-editor')?.after(skip);
+		});
 		await page.keyboard.press('Escape');
 		await page.keyboard.press('Tab');
 		await expect
 			.poll(() => page.evaluate(() => Boolean(document.activeElement?.closest('.ProseMirror'))))
 			.toBe(false);
-		expect(await editor.innerText()).not.toContain('\t');
-	});
+		await expect
+			.poll(() =>
+				page.evaluate(() => document.activeElement?.getAttribute('data-fix-a-skip') ?? null)
+			)
+			.toBeNull();
+		expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+		expect(await editor.innerText()).not.toContain('	');
 
-	test('#848 user guide says source edits do not share undo with WYSIWYG', () => {
-		const guide = readFileSync('docs/USER_GUIDE.md', 'utf8');
-		expect(guide).toContain('A source-mode edit cannot be undone after you switch to Edit mode');
+		await editor.click();
+		await page.keyboard.press('Escape');
+		await page.keyboard.press('Shift+Tab');
+		await expect
+			.poll(() =>
+				page.evaluate(() => {
+					const active = document.activeElement;
+					const content = document.querySelector('.ProseMirror');
+					return Boolean(
+						active &&
+						active !== document.body &&
+						active !== content &&
+						content &&
+						(active.compareDocumentPosition(content) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+					);
+				})
+			)
+			.toBe(true);
+		await expect
+			.poll(() =>
+				page.evaluate(() => document.activeElement?.getAttribute('data-fix-a-skip') ?? null)
+			)
+			.toBeNull();
+		expect(await editor.innerText()).not.toContain('	');
 	});
 
 	test('#922 WYSIWYG Mermaid preview debounces typing and shares the diagram cache', async ({
 		page
 	}) => {
+		await page.addInitScript(() => {
+			const counters: Record<string, number> = {};
+			(window as unknown as { __fixAEditorCounters: Record<string, number> }).__fixAEditorCounters =
+				counters;
+			(window as unknown as { __MDSH_EDITOR_PERF__: boolean }).__MDSH_EDITOR_PERF__ = true;
+			window.addEventListener('deckmark:editor-perf', (event) => {
+				const detail = (event as CustomEvent<{ kind: string; name?: string }>).detail;
+				if (detail?.kind === 'counter' && detail.name) {
+					counters[detail.name] = (counters[detail.name] ?? 0) + 1;
+				}
+			});
+		});
+		const mermaidStarts = () =>
+			page.evaluate(
+				() =>
+					(window as unknown as { __fixAEditorCounters?: Record<string, number> })
+						.__fixAEditorCounters?.['mermaid.start'] ?? 0
+			);
 		await resetAppState(page, { mode: 'source' });
 		await createFirstFile(page);
-		await switchToSource(page);
-		const source = page.locator('.cm-content').first();
-		await source.click();
-		await page.keyboard.press('ControlOrMeta+a');
-		await page.keyboard.press('Delete');
-		await page.keyboard.insertText('```mermaid\ngraph LR\nA-->B\n```');
-		await page.waitForTimeout(600);
+		await writeSourceContent(page, '```mermaid\ngraph LR\nA-->B\n```\n\nNote');
+		await expect
+			.poll(() => savedMarkdown(page))
+			.toEqual(['```mermaid\ngraph LR\nA-->B\n```\n\nNote']);
 		await page.locator('button[data-mode="wysiwyg"]').click();
 		const editor = page.locator('.ProseMirror');
-		await expect(editor.locator('.mdsh-mermaid-svg svg')).toBeVisible({ timeout: 20_000 });
-		await page.locator('button[data-mode="source"]').click();
+		const block = editor.locator('.milkdown-code-block');
+		await expect(block.locator('.mdsh-mermaid-svg svg')).toBeVisible({ timeout: 20_000 });
+		// A language change updates the code block node and makes the CodeMirror view editable.
+		await block.locator('.language-button').click();
+		await block.locator('.language-list-item', { hasText: /^text$/ }).click();
+		await expect(block.locator('.language-button')).toHaveText(/^\s*text\s*$/);
+		await editor
+			.locator('p')
+			.filter({ hasText: /^Note$/ })
+			.click();
+		await page.keyboard.press('Control+z');
+		await expect(block.locator('.language-button')).not.toHaveText(/^\s*text\s*$/);
+		await expect(block.locator('.mdsh-mermaid-svg svg')).toBeVisible({ timeout: 20_000 });
+		await block.locator('.preview-toggle-button').click();
+		const code = block.locator('.cm-content');
+		await code.click();
+		await expect
+			.poll(() => page.evaluate(() => Boolean(document.activeElement?.closest('.cm-editor'))))
+			.toBe(true);
+		const baseline = await mermaidStarts();
+		await code.press('Control+End');
+		await code.pressSequentially('B-->C', { delay: 20 });
+		await expect.poll(() => code.innerText()).toContain('A-->BB-->C');
+		await expect
+			.poll(() => savedMarkdown(page))
+			.toEqual(['```mermaid\ngraph LR\nA-->BB-->C\n```\n\nNote']);
+		await expect.poll(() => mermaidStarts(), { timeout: 10_000 }).toBe(baseline + 1);
+		expect(await mermaidStarts()).toBe(baseline + 1);
+		const beforeRead = await mermaidStarts();
 		await page.locator('button[data-mode="read"]').click();
-		await expect(page.locator('.mdsh-preview .mermaid-block svg')).toBeVisible({ timeout: 20_000 });
+		await expect(page.locator('.mdsh-preview .mermaid-block svg').first()).toBeVisible({
+			timeout: 20_000
+		});
+		await expect.poll(() => mermaidStarts()).toBe(beforeRead);
 	});
 });

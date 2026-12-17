@@ -911,27 +911,42 @@
 							if (releaseTabWithEscape) {
 								releaseTabWithEscape = false;
 								// Leave the editor in document order without letting ProseMirror
-								// insert a tab character. Blur when no next control is rendered.
-								const next = Array.from(
+								// insert a tab character.
+								const candidates = Array.from(
 									view.dom.ownerDocument.querySelectorAll<HTMLElement>(
 										'a[href], button, input, select, textarea, [tabindex]'
 									)
-								).find(
+								).filter(
 									(element) =>
 										!view.dom.contains(element) &&
 										!element.closest('[inert]') &&
+										element.tabIndex >= 0 &&
 										element.getClientRects().length > 0 &&
 										getComputedStyle(element).visibility !== 'hidden' &&
 										!('disabled' in element && (element as HTMLButtonElement).disabled) &&
-										element.getAttribute('aria-hidden') !== 'true' &&
-										(element.tabIndex >= 0 || element.hasAttribute('tabindex')) &&
-										(view.dom.compareDocumentPosition(element) &
-											Node.DOCUMENT_POSITION_FOLLOWING) !==
-											0
+										element.getAttribute('aria-hidden') !== 'true'
 								);
+								const next = event.shiftKey
+									? candidates
+											.filter(
+												(element) =>
+													(view.dom.compareDocumentPosition(element) &
+														Node.DOCUMENT_POSITION_PRECEDING) !==
+													0
+											)
+											.at(-1)
+									: candidates.find(
+											(element) =>
+												(view.dom.compareDocumentPosition(element) &
+													Node.DOCUMENT_POSITION_FOLLOWING) !==
+												0
+										);
 								event.preventDefault();
-								if (next) next.focus();
-								else view.dom.blur();
+								if (next) {
+									next.focus();
+									return true;
+								}
+								view.dom.blur();
 								return true;
 							}
 							if (
