@@ -781,6 +781,10 @@
 		color: var(--color-fg);
 		font-size: 11px;
 	}
+	:global(:root[data-touch-capable='true']) .annotation-bar button {
+		min-width: 44px;
+		min-height: 44px;
+	}
 	.annotation-bar button[aria-pressed='true'] {
 		border-color: var(--color-accent);
 		color: var(--color-accent);

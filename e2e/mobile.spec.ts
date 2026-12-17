@@ -618,6 +618,21 @@ test.describe('Mobile touch text and controls', () => {
 		await resetAppState(page);
 	});
 
+	test('the Read mode annotate button is 44 px high on touch', async ({ page }) => {
+		await page.getByTestId('welcome-new').click();
+		await page.getByTestId('create-note').click();
+		await page.locator('button[data-mode="source"]').click();
+		await page.locator('.cm-content').fill('# Lecture\n\nUn paragraphe rendu.\n');
+		await page.waitForTimeout(600);
+		await page.locator('[data-mode="read"]').click();
+		await page.locator('.annotation-bar').waitFor();
+		const toggle = page.getByTestId('annotation-toggle');
+		await expect(toggle).toBeVisible();
+		const box = await toggle.boundingBox();
+		expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+		expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+	});
+
 	test('the welcome shortcut legend does not show labels without keys on touch tablets', async ({
 		page
 	}) => {
