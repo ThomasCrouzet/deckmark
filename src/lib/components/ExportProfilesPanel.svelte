@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import { X } from '@lucide/svelte';
-	import { focusTrap } from '#lib/a11y/focusTrap.js';
+	import { focusTrap, visualViewportPanel } from '#lib/a11y/focusTrap.js';
 	import { i18n, t } from '#lib/i18n/index.js';
 	import {
 		activeProfile,
@@ -232,7 +232,7 @@
 </script>
 
 {#if open}
-	<div class="profile-backdrop">
+	<div class="profile-backdrop" use:visualViewportPanel={'.profile-panel'}>
 		<div
 			class="profile-panel"
 			role="dialog"

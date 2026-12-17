@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
-	import { focusTrap } from '#lib/a11y/focusTrap.js';
+	import { focusTrap, visualViewportPanel } from '#lib/a11y/focusTrap.js';
 	import { i18n } from '#lib/i18n/index.js';
 	import { interpolate, type Locale } from '#lib/i18n/locale.js';
 	import { gitEn, type GitMessageKey } from '#lib/i18n/messages/git-en.js';
@@ -359,6 +359,7 @@
 <div
 	class="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-3"
 	role="presentation"
+	use:visualViewportPanel={'[role="dialog"]'}
 >
 	<div
 		class="flex max-h-[92dvh] w-full max-w-6xl flex-col overflow-hidden rounded-lg border border-border bg-bg-1 text-fg shadow-xl"

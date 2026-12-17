@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { X } from '@lucide/svelte';
-	import { focusTrap } from '#lib/a11y/focusTrap.js';
+	import { focusTrap, visualViewportPanel } from '#lib/a11y/focusTrap.js';
 	import { filesStore } from '#lib/files.svelte.js';
 	import {
 		buildCollection,
@@ -304,7 +304,7 @@
 </script>
 
 {#if open}
-	<div class="collection-backdrop">
+	<div class="collection-backdrop" use:visualViewportPanel={'.collection-panel'}>
 		<div
 			class="collection-panel"
 			role="dialog"

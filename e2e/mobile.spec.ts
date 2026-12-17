@@ -652,3 +652,77 @@ test('the docked sidebar returns when the viewport widens again after split view
 	expect(box?.width ?? 0).toBeGreaterThanOrEqual(200);
 	expect(box?.x ?? -1).toBeGreaterThanOrEqual(0);
 });
+
+test('the source editor caret stays above the software keyboard', async ({ page }, testInfo) => {
+	test.skip(!testInfo.project.name.startsWith('mobile-'), 'mobile-only');
+	await page.addInitScript(() => {
+		const target = new EventTarget();
+		const state = { height: window.innerHeight, offsetTop: 0 };
+		Object.defineProperty(target, 'height', { get: () => state.height });
+		Object.defineProperty(target, 'offsetTop', { get: () => state.offsetTop });
+		Object.defineProperties(target, {
+			width: { get: () => window.innerWidth },
+			offsetLeft: { get: () => 0 },
+			pageTop: { get: () => state.offsetTop },
+			pageLeft: { get: () => 0 },
+			scale: { get: () => 1 }
+		});
+		Object.defineProperty(window, 'visualViewport', {
+			configurable: true,
+			value: target
+		});
+		(
+			window as unknown as {
+				__mdshTestViewport: { set: (height: number, offsetTop: number) => void };
+			}
+		).__mdshTestViewport = {
+			set(height: number, offsetTop: number) {
+				state.height = height;
+				state.offsetTop = offsetTop;
+				target.dispatchEvent(new Event('resize'));
+				target.dispatchEvent(new Event('scroll'));
+			}
+		};
+	});
+	await page.setViewportSize({ width: 390, height: 600 });
+	await resetAppState(page);
+	await page.getByTestId('welcome-new').click();
+	await page.getByTestId('create-note').click();
+	await page.locator('button[data-mode="source"]').click();
+	const lines = Array.from({ length: 60 }, (_, index) => `Ligne ${index + 1} du document`).join(
+		'\n'
+	);
+	await page.locator('.cm-content').fill(`# Note longue\n\n${lines}\n`);
+	await page.waitForTimeout(600);
+	const keyboardHeight = 280;
+	await page.evaluate(
+		(height) =>
+			(
+				window as unknown as { __mdshTestViewport: { set: (h: number, top: number) => void } }
+			).__mdshTestViewport.set(height, 0),
+		keyboardHeight
+	);
+	await page.locator('.cm-content').click({ position: { x: 12, y: 12 } });
+	await page.keyboard.press('Control+End');
+	await page.keyboard.press('Meta+ArrowDown');
+	const viewportHeight = await page.evaluate(() => window.innerHeight);
+	const expectedInset = viewportHeight - keyboardHeight;
+	await expect
+		.poll(
+			() =>
+				page.evaluate((keyboard) => {
+					const line = document.querySelector('.cm-activeLine');
+					const active = document.documentElement.style.getPropertyValue('--mdsh-keyboard-inset');
+					const bottom = line?.getBoundingClientRect().bottom ?? 9999;
+					const inset = Number.parseFloat(active);
+					return inset >= keyboard - 1 && bottom <= keyboard + 1 && bottom > 0;
+				}, keyboardHeight),
+			{ timeout: 4_000 }
+		)
+		.toBe(true);
+	expect(
+		await page.evaluate(() =>
+			document.documentElement.style.getPropertyValue('--mdsh-keyboard-inset')
+		)
+	).toBe(`${expectedInset}px`);
+});

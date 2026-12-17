@@ -19,7 +19,7 @@
 	} from '#lib/snippets.js';
 	import { copyTextWithFallback } from '#lib/services/clipboard.js';
 	import { triggerDownload } from '#lib/services/export.js';
-	import { focusTrap } from '#lib/a11y/focusTrap.js';
+	import { focusTrap, visualViewportPanel } from '#lib/a11y/focusTrap.js';
 	import { notify } from '#lib/notify.svelte.js';
 	import { promptStore } from '#lib/prompt.svelte.js';
 	import { reportError } from '#lib/report.js';
@@ -378,6 +378,7 @@
 		aria-hidden={promptStore.open ? 'true' : undefined}
 		data-testid="snippets-dialog"
 		use:focusTrap
+		use:visualViewportPanel
 		onclick={(event) => {
 			if (event.target === event.currentTarget && !promptStore.open) onClose();
 		}}

@@ -6,7 +6,7 @@
 	import { interpolate, type Locale } from '#lib/i18n/locale.js';
 	import { docsSiteEn, type DocsSiteMessageKey } from '#lib/i18n/messages/docs-site-en.js';
 	import { docsSiteFr } from '#lib/i18n/messages/docs-site-fr.js';
-	import { focusTrap } from '#lib/a11y/focusTrap.js';
+	import { focusTrap, visualViewportPanel } from '#lib/a11y/focusTrap.js';
 	import { promptStore } from '#lib/prompt.svelte.js';
 	import { diskConflictStore } from '#lib/disk-conflict.svelte.js';
 	import { reportError } from '#lib/report.js';
@@ -245,6 +245,7 @@
 <div
 	class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3"
 	role="presentation"
+	use:visualViewportPanel={'[role="dialog"]'}
 >
 	<div
 		class="flex max-h-[90dvh] w-full max-w-4xl flex-col overflow-hidden rounded-lg border border-border bg-bg-1 text-fg shadow-xl"

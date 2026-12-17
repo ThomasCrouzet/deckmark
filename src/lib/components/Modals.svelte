@@ -11,6 +11,7 @@
 	import type { EditMode } from '#lib/types.js';
 	import type { DocumentKind } from '#lib/document-kind.js';
 	import { t } from '#lib/i18n/index.js';
+	import { visualViewportPanel } from '#lib/a11y/focusTrap.js';
 	import type { createModals } from '#lib/ui/modals.svelte.js';
 	import type { createEditorWidth } from '#lib/ui/editor-width.svelte.js';
 	import type { createUiPrefs } from '#lib/ui/prefs.svelte.js';
@@ -145,6 +146,7 @@
 			aria-label={t(modals.paletteView === 'actions' ? 'actions.title' : 'palette.dialogLabel')}
 			tabindex="-1"
 			data-palette-pending
+			use:visualViewportPanel
 		>
 			<div
 				class="mdsh-dialog-panel flex w-full max-w-xl items-center rounded-lg border border-border

@@ -405,6 +405,18 @@ export function sourceTheme(): Extension {
 	});
 }
 
+/** Keep the caret above the software keyboard by reserving its inset at the
+ * bottom of CodeMirror scroll calculations. */
+export function keyboardScrollMargin(): Extension {
+	return EditorView.scrollMargins.of(() => {
+		if (typeof document === 'undefined') return null;
+		const value = Number.parseFloat(
+			getComputedStyle(document.documentElement).getPropertyValue('--mdsh-keyboard-inset')
+		);
+		return Number.isFinite(value) && value > 0 ? { bottom: value } : null;
+	});
+}
+
 /** Localizes the source editor and keeps the accessible name current. */
 export function sourceLocaleExtensions(ariaLabel: string): Extension {
 	return [

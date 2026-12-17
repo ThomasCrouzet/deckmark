@@ -14,15 +14,42 @@
 		// mounts, so the page never shows two headings or two link lists. The
 		// shell remains when JavaScript is off.
 		document.getElementById('seo-shell')?.remove();
-		if (typeof window.matchMedia !== 'function') return;
-		const query = window.matchMedia('(any-pointer: coarse)');
-		const update = () => {
-			if (query.matches) document.documentElement.dataset.touchCapable = 'true';
-			else delete document.documentElement.dataset.touchCapable;
+		const cleanups: Array<() => void> = [];
+		if (typeof window.matchMedia === 'function') {
+			const query = window.matchMedia('(any-pointer: coarse)');
+			const update = () => {
+				if (query.matches) document.documentElement.dataset.touchCapable = 'true';
+				else delete document.documentElement.dataset.touchCapable;
+			};
+			update();
+			query.addEventListener('change', update);
+			cleanups.push(() => query.removeEventListener('change', update));
+		}
+		// Publish the keyboard inset of the visual viewport so focus controls and
+		// editor carets stay above the software keyboard.
+		const viewport = window.visualViewport;
+		if (viewport) {
+			const updateInset = () => {
+				const inset = Math.max(
+					0,
+					Math.round(window.innerHeight - viewport.height - viewport.offsetTop)
+				);
+				document.documentElement.style.setProperty('--mdsh-keyboard-inset', `${inset}px`);
+			};
+			updateInset();
+			viewport.addEventListener('resize', updateInset);
+			viewport.addEventListener('scroll', updateInset);
+			window.addEventListener('resize', updateInset);
+			cleanups.push(() => {
+				viewport.removeEventListener('resize', updateInset);
+				viewport.removeEventListener('scroll', updateInset);
+				window.removeEventListener('resize', updateInset);
+				document.documentElement.style.removeProperty('--mdsh-keyboard-inset');
+			});
+		}
+		return () => {
+			for (const cleanup of cleanups) cleanup();
 		};
-		update();
-		query.addEventListener('change', update);
-		return () => query.removeEventListener('change', update);
 	});
 </script>
 

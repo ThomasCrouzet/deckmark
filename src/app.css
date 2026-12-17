@@ -268,6 +268,12 @@ body.typewriter-mode .mdsh-editor {
 	--mdsh-source-font-size: max(16px, 14.5px);
 }
 
+/* Reserve the software keyboard inset inside the source editor scroller and
+   the other editor scroll surfaces. */
+.mdsh-source-cm .cm-scroller {
+	padding-bottom: var(--mdsh-keyboard-inset, 0px);
+}
+
 /* ==========================================================================
    Fixed surface policy
    A fixed surface renders against the viewport, not the padded shell. Apply
