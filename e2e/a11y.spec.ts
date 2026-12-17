@@ -94,6 +94,36 @@ test.describe('Touch and small text targets', () => {
 		await resetAppState(page);
 	});
 
+	test('browser print shows the document without the app chrome', async ({ page }) => {
+		await createFirstFile(page);
+		await page.locator('button[data-mode="source"]').click();
+		await page
+			.locator('.cm-content')
+			.fill('# Printable note\n\nVisible print paragraph with enough words.\n');
+		await page.waitForTimeout(600);
+		await page.locator('[data-mode="read"]').click();
+		await expect(page.locator('.mdsh-preview')).toBeVisible();
+		await page.emulateMedia({ media: 'print' });
+		await expect(page.locator('#app-toolbar')).toBeHidden();
+		await expect(page.locator('#files-panel')).toBeHidden();
+		await expect(page.locator('#app-statusbar')).toBeHidden();
+		await expect(page.locator('.mdsh-preview')).toBeVisible();
+		await expect(page.locator('.mdsh-preview')).toContainText('Visible print paragraph');
+		const readStyle = await page.locator('.mdsh-read').evaluate((element) => {
+			const style = getComputedStyle(element);
+			return {
+				overflowY: style.overflowY,
+				height: Number.parseFloat(style.height),
+				clientHeight: element.clientHeight,
+				scrollHeight: element.scrollHeight
+			};
+		});
+		const viewportHeight = await page.evaluate(() => window.innerHeight);
+		expect(readStyle.overflowY).toBe('visible');
+		expect(readStyle.height).toBeLessThan(viewportHeight);
+		expect(readStyle.scrollHeight).toBeLessThanOrEqual(readStyle.clientHeight + 1);
+	});
+
 	test('dialog labels, buttons and notes use at least 12 px text', async ({ page }) => {
 		await createFirstFile(page);
 		await page.locator('button[data-mode="source"]').click();

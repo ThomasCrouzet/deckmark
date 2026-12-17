@@ -763,3 +763,49 @@ html[data-touch-capable='true'] .mdsh-scroll-nav button {
 #seo-shell .seo-footer a:hover {
 	color: var(--color-accent);
 }
+
+/* ==========================================================================
+   Browser print
+   A browser menu print must show the document without the app chrome. The
+   document path inside the app already uses its own clean print frame.
+   ========================================================================== */
+@media print {
+	html,
+	body {
+		height: auto !important;
+		overflow: visible !important;
+	}
+	.mdsh-shell,
+	.mdsh-workspace,
+	#main,
+	.mdsh-read-wrapper,
+	.mdsh-read {
+		display: block !important;
+		height: auto !important;
+		max-width: none !important;
+		overflow: visible !important;
+		padding: 0 !important;
+		position: static !important;
+		width: auto !important;
+	}
+	#app-toolbar,
+	#files-panel,
+	#app-statusbar,
+	.mdsh-toc-col,
+	.mdsh-scroll-nav,
+	.annotation-bar,
+	.annotation-canvas,
+	.mdsh-read-loading,
+	.mdsh-remote-images-notice,
+	.mdsh-safe-fixed-top,
+	.mdsh-safe-fixed-bottom,
+	.mdsh-toasts,
+	.skip-link {
+		display: none !important;
+	}
+	.mdsh-preview {
+		margin: 0 !important;
+		max-width: none !important;
+		padding: 0 !important;
+	}
+}
