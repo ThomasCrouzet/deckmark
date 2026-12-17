@@ -890,13 +890,49 @@
 		// Tab must indent the text at the caret. The browser default moves focus to
 		// the next control instead, which can scroll the page to the end. Lists keep
 		// their structural indent and tables keep their cell navigation.
+		let releaseTabWithEscape = false;
 		const tabIndentPlugin = prosePlugin(
 			() =>
 				new Plugin({
 					props: {
 						handleKeyDown(view: EditorView, event: KeyboardEvent) {
+							if (event.key === 'Escape' && !event.isComposing && view.editable) {
+								releaseTabWithEscape = true;
+								return false;
+							}
+							if (event.key !== 'Tab') {
+								releaseTabWithEscape = false;
+								return false;
+							}
+							if (releaseTabWithEscape) {
+								releaseTabWithEscape = false;
+								// Leave the editor in document order without letting ProseMirror
+								// insert a tab character.
+								const next = Array.from(
+									view.dom.ownerDocument.querySelectorAll<HTMLElement>(
+										'a[href], button, input, select, textarea, [tabindex]'
+									)
+								).find(
+									(element) =>
+										!view.dom.contains(element) &&
+										!element.closest('[inert]') &&
+										element.getClientRects().length > 0 &&
+										getComputedStyle(element).visibility !== 'hidden' &&
+										!('disabled' in element && (element as HTMLButtonElement).disabled) &&
+										element.getAttribute('aria-hidden') !== 'true' &&
+										(element.tabIndex >= 0 || element.hasAttribute('tabindex')) &&
+										(view.dom.compareDocumentPosition(element) &
+											Node.DOCUMENT_POSITION_FOLLOWING) !==
+											0
+								);
+								if (next) {
+									event.preventDefault();
+									next.focus();
+									return true;
+								}
+								return false;
+							}
 							if (
-								event.key !== 'Tab' ||
 								event.altKey ||
 								event.ctrlKey ||
 								event.metaKey ||

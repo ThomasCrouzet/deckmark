@@ -381,6 +381,7 @@ export const fr: Record<MessageKey, string> = {
 	'settings.shortcutCodeBlock': 'Bloc de code',
 	'settings.shortcutHardBreak': 'Saut de ligne forcé',
 	'settings.shortcutInsertIndentation': 'Insérer une indentation',
+	'settings.shortcutReleaseFocus': 'Quitter le focus de l’éditeur',
 	'settings.shortcutFormattingToolbar': 'Barre de mise en forme',
 	'settings.shortcutNewListItem': 'Nouvel élément de liste',
 	'settings.shortcutIndentListItem': 'Indenter l’élément de liste',

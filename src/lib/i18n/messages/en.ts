@@ -377,6 +377,7 @@ export const en = {
 	'settings.shortcutCodeBlock': 'Code block',
 	'settings.shortcutHardBreak': 'Hard line break',
 	'settings.shortcutInsertIndentation': 'Insert indentation',
+	'settings.shortcutReleaseFocus': 'Release focus from the editor',
 	'settings.shortcutFormattingToolbar': 'Formatting toolbar',
 	'settings.shortcutNewListItem': 'New list item',
 	'settings.shortcutIndentListItem': 'Indent list item',
