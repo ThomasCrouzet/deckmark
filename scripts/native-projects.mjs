@@ -664,7 +664,7 @@ export async function nativeProjects({
 	await until(
 		() =>
 			execute(
-				`return document.querySelector('[data-native-project-failures]')?.textContent.includes('Local asset changed during conflict review');`
+				`return [...document.querySelectorAll('[data-native-project-failures] li')].some((item) => item.dataset.nativeFailureDetail?.includes('Local asset changed during conflict review'));`
 			),
 		'changed asset conflict failure',
 		45_000

@@ -356,7 +356,9 @@
 		{#if nativeFailures.length}
 			<ul data-native-project-failures role="alert" class="px-3 pb-3 text-sm text-danger">
 				{#each nativeFailures as failure (failure)}
-					<li class="break-words">{failure.path}: {nativeFailureMessage(failure)}</li>
+					<li class="break-words" data-native-failure-detail={failure.message}>
+						{failure.path}: {nativeFailureMessage(failure)}
+					</li>
 				{/each}
 			</ul>
 		{/if}
