@@ -332,7 +332,12 @@ export class ImageMarkdownRoundTrip {
 			const ratio = meta ? (numericRatio(meta[1] ?? '') ?? 1) : 1;
 			const alt = image.alt;
 			this.store(this.state, image.source, image.title, occurrence, alt, ratio);
-			push(formatImageLine({ ...image, alt: ratio.toFixed(2) }));
+			push(
+				formatImageLine({
+					...image,
+					alt: ratio === 1 && !alt ? '' : ratio.toFixed(2)
+				})
+			);
 			if (meta) {
 				push(lines[index + 1] ?? '');
 				index++;

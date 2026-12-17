@@ -71,6 +71,13 @@ export function installEditorSchemaFixes(editor: Editor): void {
 					runner: (state: Parameters<typeof run>[0], node: Parameters<typeof run>[1]) => {
 						const src = node.attrs.src;
 						if (typeof src !== 'string' || src.trim() === '') return;
+						const ratio = Number.parseFloat(String(node.attrs.ratio));
+						const written = Number.isFinite(ratio) ? ratio.toFixed(2) : '';
+						const validRatio = /^\d+\.\d{2}$/.test(written) && Number(written) > 0;
+						if (node.attrs.alt === null && (!validRatio || written === '1.00')) {
+							run(state, node.type.create({ ...node.attrs, alt: '' }, undefined, undefined));
+							return;
+						}
 						run(state, node);
 					}
 				}

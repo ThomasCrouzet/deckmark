@@ -66,12 +66,36 @@ test.describe('Editor batch fixes', () => {
 		await page.keyboard.type('/image');
 		await expect(page.locator('.milkdown-slash-menu')).toBeVisible();
 		await page.keyboard.press('Enter');
-		await page.waitForTimeout(600);
 		await expect.poll(() => savedMarkdown(page)).toEqual([]);
 		await switchToSource(page);
 		const text = await page.locator('.cm-content').first().innerText();
 		expect(text).not.toContain('![1.00]()');
 		expect(text).not.toContain('![]()');
+	});
+
+	test('#893 real image without alt serializes with empty alt at default ratio', async ({
+		page
+	}) => {
+		await openVisualEditor(page);
+		const editor = page.locator('.ProseMirror');
+		await editor.click();
+		await page.keyboard.type('/image');
+		await expect(page.locator('.milkdown-slash-menu')).toBeVisible();
+		await page.keyboard.press('Enter');
+		const input = page.locator('.milkdown-image-block .link-input-area').first();
+		await expect(input).toBeVisible();
+		await input.fill('data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==');
+		await input.press('Enter');
+		await expect(page.locator('.milkdown-image-block img').first()).toHaveAttribute(
+			'src',
+			'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='
+		);
+		await expect
+			.poll(() => savedMarkdown(page))
+			.toEqual(['![](data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==)']);
+		await switchToSource(page);
+		const text = await page.locator('.cm-content').first().innerText();
+		expect(text).not.toContain('![1.00]');
 	});
 
 	test('#892 divider from slash menu places the caret after it', async ({ page }) => {
