@@ -160,13 +160,15 @@ impl ProjectStore {
         Ok((token, session))
     }
 
-    fn open(&self, root_id: &str) -> Result<(String, ProjectSession), String> {
+    fn open(&self, root_id: &str) -> Result<(String, ProjectSession), NativeError> {
         let mut state = self.0.lock().map_err(|_| "project store unavailable")?;
         let grants = load_registry(&state)?;
         let grant = grants
             .into_iter()
             .find(|grant| grant.root_id == root_id)
-            .ok_or("unknown or revoked native project root")?;
+            .ok_or_else(|| {
+                NativeError::new("registry_invalid", "unknown or revoked native project root")
+            })?;
         validate_root(&grant.path, &grant.identity)?;
         let session = ProjectSession {
             root_id: grant.root_id,
@@ -206,17 +208,28 @@ impl ProjectStore {
         })
     }
 
-    fn revoke(&self, token: &str) -> Result<(), String> {
-        let mut state = self.0.lock().map_err(|_| "project store unavailable")?;
+    fn revoke(&self, token: &str) -> Result<(), NativeError> {
+        let mut state = self
+            .0
+            .lock()
+            .map_err(|_| NativeError::new("operation_failed", "project store unavailable"))?;
         let root_id = state
             .sessions
             .get(token)
-            .ok_or("invalid or expired native project token")?
+            .ok_or_else(|| {
+                NativeError::new(
+                    "capability_expired",
+                    "invalid or expired native project token",
+                )
+            })?
             .root_id
             .clone();
         let mut grants = load_registry(&state)?;
         if !grants.iter().any(|grant| grant.root_id == root_id) {
-            return Err("unknown or revoked native project root".to_string());
+            return Err(NativeError::new(
+                "registry_invalid",
+                "unknown or revoked native project root",
+            ));
         }
         grants.retain(|grant| grant.root_id != root_id);
         store_registry(&state, &grants)?;
@@ -1301,7 +1314,7 @@ pub async fn project_open_root(
     let (token, session) = projects.open(&root_id)?;
     tauri::async_runtime::spawn_blocking(move || snapshot(token, session))
         .await
-        .map_err(|error| error.to_string())?
+        .map_err(|error| NativeError::task_failed(error.to_string()))?
         .map_err(NativeError::from)
 }
 
@@ -1313,7 +1326,7 @@ pub async fn project_refresh(
     let session = projects.resolve(&token)?;
     tauri::async_runtime::spawn_blocking(move || snapshot(token, session))
         .await
-        .map_err(|error| error.to_string())?
+        .map_err(|error| NativeError::task_failed(error.to_string()))?
         .map_err(NativeError::from)
 }
 
@@ -1330,7 +1343,7 @@ pub async fn project_manifest(
         manifest(token, session, verified.unwrap_or(false))
     })
     .await
-    .map_err(|error| error.to_string())?
+    .map_err(|error| NativeError::task_failed(error.to_string()))?
     .map_err(NativeError::from)
 }
 
@@ -1345,7 +1358,7 @@ pub async fn project_read(
     let session = projects.resolve(&token)?;
     tauri::async_runtime::spawn_blocking(move || read_entry(&session, &relative_path))
         .await
-        .map_err(|error| error.to_string())?
+        .map_err(|error| NativeError::task_failed(error.to_string()))?
         .map_err(NativeError::from)
 }
 
@@ -1386,7 +1399,7 @@ pub async fn project_write_text(
         )
     })
     .await
-    .map_err(|error| error.to_string())?
+    .map_err(|error| NativeError::task_failed(error.to_string()))?
     .map_err(NativeError::from)
 }
 
@@ -1409,7 +1422,7 @@ pub async fn project_write_asset(
         )
     })
     .await
-    .map_err(|error| error.to_string())?
+    .map_err(|error| NativeError::task_failed(error.to_string()))?
     .map_err(NativeError::from)
 }
 
@@ -1426,7 +1439,7 @@ pub async fn project_rename(
         rename_entry(&session, &from_path, &to_path, &expected_revision)
     })
     .await
-    .map_err(|error| error.to_string())?
+    .map_err(|error| NativeError::task_failed(error.to_string()))?
     .map_err(NativeError::from)
 }
 
@@ -1435,7 +1448,7 @@ pub async fn project_revoke(
     projects: tauri::State<'_, ProjectStore>,
     token: String,
 ) -> Result<(), NativeError> {
-    projects.revoke(&token).map_err(NativeError::from)
+    projects.revoke(&token)
 }
 
 #[cfg(test)]
@@ -1465,6 +1478,13 @@ mod tests {
             path: project.path.clone(),
             identity: directory_identity(&project.path).expect("read root identity"),
         }
+    }
+
+    #[test]
+    fn revoke_rejects_an_expired_token_with_a_typed_code() {
+        let store = ProjectStore::default();
+        let error = store.revoke("missing-token").expect_err("revoke must fail");
+        assert_eq!(error.code, "capability_expired");
     }
 
     #[test]

@@ -20,6 +20,14 @@ impl NativeError {
         }
     }
 
+    /// Typed construction for a command branch. New error sources call this
+    /// with a stable code and a diagnostic detail.
+    pub fn task_failed(detail: impl Into<String>) -> Self {
+        Self::new("operation_failed", detail)
+    }
+
+    /// Legacy fallback for internal helpers that still return `String`.
+    /// Do not use this for new source branches.
     pub fn from_message(detail: String) -> Self {
         let text = detail.to_ascii_lowercase();
         let code = if text.contains("invalid or expired disk capability")
@@ -101,6 +109,7 @@ impl NativeError {
             "unsupported_path"
         } else if text.contains("backup registry is invalid")
             || text.contains("project registry is invalid")
+            || text.contains("unknown or revoked native project root")
             || text.contains("registry is too large")
             || text.contains("project registry changed during read")
         {
@@ -119,12 +128,14 @@ impl NativeError {
     }
 }
 
+/// Legacy fallback conversion for `String` error helpers.
 impl From<String> for NativeError {
     fn from(detail: String) -> Self {
         Self::from_message(detail)
     }
 }
 
+/// Legacy fallback conversion for string literals.
 impl From<&str> for NativeError {
     fn from(detail: &str) -> Self {
         Self::from_message(detail.to_owned())
@@ -142,6 +153,13 @@ impl std::error::Error for NativeError {}
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn task_failures_use_the_typed_operation_code() {
+        let error = NativeError::task_failed("Command join error");
+        assert_eq!(error.code, "operation_failed");
+        assert_eq!(error.detail, "Command join error");
+    }
 
     #[test]
     fn maps_known_messages_to_stable_codes() {
@@ -166,6 +184,7 @@ mod tests {
                 "content_conflict",
             ),
             ("invalid native project relative path", "invalid_path"),
+            ("unknown or revoked native project root", "registry_invalid"),
             ("CONNECT refused", "operation_failed"),
         ];
         for (detail, code) in cases {
