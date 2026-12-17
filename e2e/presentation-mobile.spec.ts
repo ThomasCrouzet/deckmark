@@ -464,6 +464,58 @@ test('phone slide editor fits object actions and uses readable chrome', async ({
 	});
 });
 
+test('tablet French object selection keeps all toolbar actions visible without overflow', async ({
+	page
+}, info) => {
+	await page.setViewportSize({ width: 834, height: 1194 });
+	await page.evaluate(() => localStorage.setItem('mdsh:locale', 'fr'));
+	await page.reload();
+	await page.locator('.mdsh-shell[aria-busy="false"]:not([inert])').waitFor();
+	await page.getByTestId('welcome-new').tap();
+	await page.getByTestId('create-presentation').tap();
+	const editor = page.getByTestId('presentation-editor');
+	await expect(editor).toBeVisible({ timeout: 15_000 });
+	await editor.getByTestId('slide-add-arrow').tap();
+	await expect(editor.locator('[data-object-type="arrow"]')).toHaveCount(1);
+	const selection = await editor.locator('.selection-tools').evaluate((row) => {
+		const box = (element: Element) => element.getBoundingClientRect();
+		const controls = [...row.querySelectorAll('button, .snap-control')].map((control) => {
+			const rect = box(control);
+			return {
+				label: control.getAttribute('aria-label') ?? control.textContent,
+				left: rect.left,
+				right: rect.right,
+				width: rect.width,
+				height: rect.height,
+				font: getComputedStyle(control).fontSize
+			};
+		});
+		const rect = box(row);
+		return {
+			viewportWidth: innerWidth,
+			clientWidth: row.clientWidth,
+			scrollWidth: row.scrollWidth,
+			left: rect.left,
+			right: rect.right,
+			controls
+		};
+	});
+	expect(selection.scrollWidth).toBeLessThanOrEqual(selection.clientWidth);
+	expect(selection.left).toBeGreaterThanOrEqual(0);
+	expect(selection.right).toBeLessThanOrEqual(selection.viewportWidth);
+	for (const control of selection.controls) {
+		expect(control.left, control.label ?? '').toBeGreaterThanOrEqual(0);
+		expect(control.right, control.label ?? '').toBeLessThanOrEqual(selection.viewportWidth);
+		expect(control.width, control.label ?? '').toBeGreaterThanOrEqual(44);
+		expect(control.height, control.label ?? '').toBeGreaterThanOrEqual(44);
+		expect(parseFloat(control.font), control.label ?? '').toBeGreaterThanOrEqual(12);
+	}
+	await info.attach('tablet-french-selection-after.png', {
+		body: await page.screenshot(),
+		contentType: 'image/png'
+	});
+});
+
 test('tablet slide editor keeps the canvas usable without a docked inspector', async ({
 	page
 }, info) => {
