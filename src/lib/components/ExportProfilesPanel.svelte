@@ -189,8 +189,14 @@
 
 	function activate() {
 		if (!selected) return;
+		try {
+			setActiveProfile(selected.id);
+		} catch (failure) {
+			error = importErrorMessage(failure);
+			return;
+		}
 		activeId = selected.id;
-		setActiveProfile(selected.id);
+		error = '';
 	}
 
 	async function exportProfiles() {

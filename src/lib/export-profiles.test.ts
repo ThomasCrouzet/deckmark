@@ -9,6 +9,7 @@ import {
 	MAX_PROFILES,
 	parseProfiles,
 	persistProfileSelection,
+	setActiveProfile,
 	readProfiles,
 	saveProfiles,
 	serializeProfiles,
@@ -200,7 +201,8 @@ describe('export profiles without storage access', () => {
 	it('reports write failures instead of throwing a storage access error', () => {
 		for (const run of [
 			() => saveProfiles([profile]),
-			() => persistProfileSelection([profile], profile.id)
+			() => persistProfileSelection([profile], profile.id),
+			() => setActiveProfile(profile.id)
 		]) {
 			let caught: unknown;
 			try {
