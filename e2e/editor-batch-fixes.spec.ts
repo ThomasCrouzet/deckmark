@@ -1,0 +1,204 @@
+import { readFileSync } from 'node:fs';
+import { expect, test, type Page } from '@playwright/test';
+import { createFirstFile, resetAppState, switchToSource } from './helpers';
+
+async function savedMarkdown(page: Page): Promise<string[]> {
+	return page.evaluate(
+		() =>
+			new Promise<string[]>((resolve, reject) => {
+				if (typeof indexedDB === 'undefined') {
+					reject(new Error('IndexedDB is not available'));
+					return;
+				}
+				const request = indexedDB.open('mdsh');
+				request.onerror = () => reject(request.error);
+				request.onsuccess = () => {
+					const database = request.result;
+					const transaction = database.transaction('drafts');
+					const rows = transaction.objectStore('drafts').getAll();
+					rows.onerror = () => reject(rows.error);
+					rows.onsuccess = () =>
+						resolve(
+							rows.result.map((row: { content: string }) => row.content.trim()).filter(Boolean)
+						);
+					transaction.oncomplete = () => database.close();
+					transaction.onabort = () => {
+						database.close();
+						reject(transaction.error);
+					};
+				};
+			})
+	);
+}
+
+async function openVisualEditor(page: Page) {
+	await resetAppState(page, { mode: 'wysiwyg' });
+	await createFirstFile(page);
+	await page.locator('button[data-mode="wysiwyg"]').click();
+	await expect(page.locator('.ProseMirror')).toBeVisible({ timeout: 20_000 });
+}
+
+test.describe('Editor batch fixes', () => {
+	test('#919 keeps text typed after a bare URL outside the link', async ({ page }) => {
+		await resetAppState(page);
+		await createFirstFile(page);
+		await switchToSource(page);
+		const source = page.locator('.cm-content').first();
+		await source.click();
+		await page.keyboard.press('ControlOrMeta+a');
+		await page.keyboard.press('Delete');
+		await page.keyboard.insertText('https://bare.example.invalid');
+		await page.waitForTimeout(600);
+		await page.locator('button[data-mode="wysiwyg"]').click();
+		const editor = page.locator('.ProseMirror');
+		await expect(editor).toBeVisible({ timeout: 20_000 });
+		await editor.locator('p').click();
+		await page.keyboard.press('End');
+		await page.keyboard.type('Q');
+		await expect(editor).toContainText('https://bare.example.invalidQ');
+		await expect.poll(() => savedMarkdown(page)).toEqual(['https://bare.example.invalidQ']);
+	});
+
+	test('#893 empty image block does not serialize ratio as alt text', async ({ page }) => {
+		await openVisualEditor(page);
+		const editor = page.locator('.ProseMirror');
+		await editor.click();
+		await page.keyboard.type('/image');
+		await expect(page.locator('.milkdown-slash-menu')).toBeVisible();
+		await page.keyboard.press('Enter');
+		await page.waitForTimeout(600);
+		await expect.poll(() => savedMarkdown(page)).toEqual([]);
+		await switchToSource(page);
+		const text = await page.locator('.cm-content').first().innerText();
+		expect(text).not.toContain('![1.00]()');
+		expect(text).not.toContain('![]()');
+	});
+
+	test('#892 divider from slash menu places the caret after it', async ({ page }) => {
+		await openVisualEditor(page);
+		const editor = page.locator('.ProseMirror');
+		await editor.click();
+		await page.keyboard.type('Intro paragraph.');
+		await page.keyboard.press('Enter');
+		await page.keyboard.type('/séparateur');
+		await expect(page.locator('.milkdown-slash-menu')).toBeVisible();
+		await page.keyboard.press('Enter');
+		await expect(editor.locator('hr')).toHaveCount(1);
+		await page.keyboard.type('after');
+		await expect(editor.locator('p').last()).toHaveText('after');
+		await expect.poll(() => savedMarkdown(page)).toEqual(['Intro paragraph.\n\n***\n\nafter']);
+	});
+
+	test('#901 Alt+F10 reaches the selection toolbar and Escape returns to the editor', async ({
+		page
+	}) => {
+		await openVisualEditor(page);
+		const editor = page.locator('.ProseMirror');
+		await editor.click();
+		await page.keyboard.type('hello world');
+		await page.keyboard.press('Shift+Home');
+		const toolbar = page.locator('.milkdown-toolbar');
+		await expect(toolbar).toBeVisible();
+		await page.keyboard.press('Alt+F10');
+		await expect(toolbar).toHaveAttribute('role', 'toolbar');
+		await expect(toolbar).toHaveAttribute('aria-label', /mise en forme/);
+		await expect
+			.poll(() =>
+				page.evaluate(() => document.activeElement?.getAttribute('data-toolbar-item') ?? '')
+			)
+			.toBe('bold');
+		await page.keyboard.press('ArrowRight');
+		await expect
+			.poll(() =>
+				page.evaluate(() => document.activeElement?.getAttribute('data-toolbar-item') ?? '')
+			)
+			.toBe('italic');
+		await page.keyboard.press('Escape');
+		await expect
+			.poll(() => page.evaluate(() => document.activeElement?.className ?? ''))
+			.toContain('ProseMirror');
+	});
+
+	test('#900 table and block handles are named, keyboard reachable and at least 24 px', async ({
+		page
+	}) => {
+		await openVisualEditor(page);
+		const editor = page.locator('.ProseMirror');
+		await editor.click();
+		await page.keyboard.type('/tableau');
+		await expect(page.locator('.milkdown-slash-menu')).toBeVisible();
+		await page.keyboard.press('Enter');
+		const table = page.locator('.milkdown-table-block');
+		await expect(table.locator('th, td').first()).toBeVisible();
+		const cell = table.locator('th, td').first();
+		await cell.click();
+		await expect
+			.poll(() => page.evaluate(() => document.activeElement?.className ?? ''))
+			.toContain('ProseMirror');
+		const addRow = table.locator('[data-role="x-line-drag-handle"] .add-button');
+		const addColumn = table.locator('[data-role="y-line-drag-handle"] .add-button');
+		await expect(addRow).toHaveAttribute('aria-label', 'Ajouter une ligne');
+		await expect(addColumn).toHaveAttribute('aria-label', 'Ajouter une colonne');
+		for (const control of [
+			addRow,
+			addColumn,
+			table.locator('[data-role="row-drag-handle"]').first()
+		]) {
+			const box = await control.boundingBox();
+			expect(box?.width ?? 0).toBeGreaterThanOrEqual(24);
+			expect(box?.height ?? 0).toBeGreaterThanOrEqual(24);
+		}
+		await addRow.focus();
+		await page.keyboard.press('Enter');
+		await expect(table.locator('tr')).toHaveCount(3);
+		await editor
+			.locator('p')
+			.first()
+			.hover()
+			.catch(() => {});
+		const blockHandle = page.locator('.milkdown-block-handle .operation-item').first();
+		await expect(blockHandle).toHaveAttribute('role', 'button');
+		await expect(blockHandle).toHaveAttribute('aria-label', /Ajouter un bloc/);
+		const handleBox = await blockHandle.boundingBox();
+		expect(handleBox?.width ?? 0).toBeGreaterThanOrEqual(24);
+		expect(handleBox?.height ?? 0).toBeGreaterThanOrEqual(24);
+	});
+
+	test('#839 Escape then Tab releases focus like source mode', async ({ page }) => {
+		await openVisualEditor(page);
+		const editor = page.locator('.ProseMirror');
+		await editor.click();
+		await page.keyboard.type('alpha');
+		await page.keyboard.press('Escape');
+		await page.keyboard.press('Tab');
+		await expect
+			.poll(() => page.evaluate(() => Boolean(document.activeElement?.closest('.ProseMirror'))))
+			.toBe(false);
+		expect(await editor.innerText()).not.toContain('\t');
+	});
+
+	test('#848 user guide says source edits do not share undo with WYSIWYG', () => {
+		const guide = readFileSync('docs/USER_GUIDE.md', 'utf8');
+		expect(guide).toContain('A source-mode edit cannot be undone after you switch to Edit mode');
+	});
+
+	test('#922 WYSIWYG Mermaid preview debounces typing and shares the diagram cache', async ({
+		page
+	}) => {
+		await resetAppState(page, { mode: 'source' });
+		await createFirstFile(page);
+		await switchToSource(page);
+		const source = page.locator('.cm-content').first();
+		await source.click();
+		await page.keyboard.press('ControlOrMeta+a');
+		await page.keyboard.press('Delete');
+		await page.keyboard.insertText('```mermaid\ngraph LR\nA-->B\n```');
+		await page.waitForTimeout(600);
+		await page.locator('button[data-mode="wysiwyg"]').click();
+		const editor = page.locator('.ProseMirror');
+		await expect(editor.locator('.mdsh-mermaid-svg svg')).toBeVisible({ timeout: 20_000 });
+		await page.locator('button[data-mode="source"]').click();
+		await page.locator('button[data-mode="read"]').click();
+		await expect(page.locator('.mdsh-preview .mermaid-block svg')).toBeVisible({ timeout: 20_000 });
+	});
+});

@@ -335,6 +335,7 @@
 				installTableParagraph,
 				installTableClipboard,
 				configureTableTextSelection,
+				installEditorSchemaFixes,
 				replaceAll,
 				sinkListItem,
 				liftListItem
@@ -1179,6 +1180,7 @@
 		installTableParagraph(instance.editor);
 		installTableClipboard(instance.editor);
 		await configureTableTextSelection(instance.editor);
+		installEditorSchemaFixes(instance.editor);
 		instance.editor.use(imageTitlePlugin);
 		instance.editor.use(headingLevelPlugin);
 		instance.editor.use(tabIndentPlugin);

@@ -33,3 +33,4 @@ export { installTableBreaks } from './milkdown-table-breaks';
 export { installTableParagraph } from './milkdown-table-paragraph';
 export { installTableClipboard } from './milkdown-table-clipboard';
 export { configureTableTextSelection } from './milkdown-table-selection';
+export { installEditorSchemaFixes } from './milkdown-editor-fixes';
