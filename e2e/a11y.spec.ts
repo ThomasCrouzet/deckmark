@@ -88,3 +88,36 @@ test.describe('Accessibility - skip link and focus trap', () => {
 		await expect(close).toBeFocused();
 	});
 });
+
+test.describe('Touch and small text targets', () => {
+	test.beforeEach(async ({ page }) => {
+		await resetAppState(page);
+	});
+
+	test('the welcome shortcut legend wraps labels without clipping with a fine pointer', async ({
+		page
+	}) => {
+		await page.setViewportSize({ width: 810, height: 1080 });
+		await page.getByTestId('welcome-new').click();
+		await page.getByTestId('create-note').click();
+		await page.locator('button[data-mode="source"]').click();
+		await page.locator('.cm-content').fill('# Note\n\nUn paragraphe.\n');
+		await page.waitForTimeout(600);
+		await page.getByTestId('home-logo').click();
+		await expect(page.getByTestId('welcome-new')).toBeVisible();
+		const legend = page.locator('.welcome-shortcuts');
+		await expect(legend).toBeVisible();
+		await expect(legend.locator('kbd').first()).toBeVisible();
+		const spans = await legend.locator('span').evaluateAll((elements) =>
+			elements.map((element) => ({
+				text: element.textContent?.trim(),
+				clientWidth: element.clientWidth,
+				scrollWidth: element.scrollWidth
+			}))
+		);
+		expect(spans.length).toBeGreaterThan(0);
+		for (const span of spans) {
+			expect(span.scrollWidth, `${span.text} clips`).toBeLessThanOrEqual(span.clientWidth + 1);
+		}
+	});
+});

@@ -618,6 +618,28 @@ test.describe('Mobile touch text and controls', () => {
 		await resetAppState(page);
 	});
 
+	test('the welcome shortcut legend does not show labels without keys on touch tablets', async ({
+		page
+	}) => {
+		await page.setViewportSize({ width: 810, height: 1080 });
+		await resetAppState(page);
+		await page.getByTestId('welcome-new').click();
+		await page.getByTestId('create-note').click();
+		await page.locator('button[data-mode="source"]').click();
+		await page.locator('.cm-content').fill('# Note\n\nUn paragraphe.\n');
+		await page.waitForTimeout(600);
+		await page.getByTestId('home-logo').click();
+		await expect(page.getByTestId('welcome-new')).toBeVisible();
+		const shortcuts = page.locator('.welcome-shortcuts');
+		await expect(shortcuts).toBeHidden();
+		expect(
+			await page
+				.locator('kbd')
+				.first()
+				.evaluate((element) => getComputedStyle(element).display)
+		).toBe('none');
+	});
+
 	test('the snippets panel title stays readable on an iPhone SE', async ({ page }) => {
 		await page.setViewportSize({ width: 320, height: 568 });
 		await resetAppState(page);
