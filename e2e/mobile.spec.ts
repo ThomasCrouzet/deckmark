@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { resetAppState } from './helpers';
+import { openPalette, resetAppState } from './helpers';
 
 /** Seed one project document so a touch test can inspect the project explorer. */
 async function seedProjectDocument(page: Page): Promise<void> {
@@ -502,4 +502,112 @@ test('mobile actions expose export and the document library with a neutral keybo
 	await expect(actions.getByRole('button', { name: 'Exporter en PDF' })).toBeVisible();
 	await actions.getByRole('button', { name: 'Bibliothèque de documents', exact: true }).click();
 	await expect(page.getByRole('dialog', { name: 'Bibliothèque de documents' })).toBeVisible();
+});
+
+test.describe('Read mode on phones', () => {
+	test.beforeEach(async ({ page }, testInfo) => {
+		test.skip(!testInfo.project.name.startsWith('mobile-'), 'mobile-only');
+		await resetAppState(page);
+	});
+
+	test('a wide table scrolls horizontally inside its own box', async ({ page }) => {
+		await page.getByTestId('welcome-new').click();
+		await page.getByTestId('create-note').click();
+		await page.locator('button[data-mode="source"]').click();
+		const table = [
+			'| A | B | C | D | E | F |',
+			'| --- | --- | --- | --- | --- | --- |',
+			'| alpha-one | bravo-two | charlie-three | delta-four | echo-five | foxtrot-six |'
+		].join('\n');
+		await page.locator('.cm-content').fill(`# Wide\n\n${table}\n`);
+		await page.waitForTimeout(600);
+		await page.locator('[data-mode="read"]').click();
+		const rendered = page.locator('.mdsh-preview table');
+		await expect(rendered).toBeVisible();
+		const metrics = await rendered.evaluate((element) => {
+			const style = getComputedStyle(element);
+			return {
+				overflowX: style.overflowX,
+				clientWidth: element.clientWidth,
+				scrollWidth: element.scrollWidth
+			};
+		});
+		expect(['auto', 'scroll']).toContain(metrics.overflowX);
+		expect(metrics.clientWidth).toBeLessThanOrEqual(await page.evaluate(() => window.innerWidth));
+		expect(metrics.scrollWidth).toBeGreaterThan(metrics.clientWidth);
+		const scrolled = await rendered.evaluate((element) => {
+			element.scrollLeft = 120;
+			return element.scrollLeft;
+		});
+		expect(scrolled).toBeGreaterThan(0);
+	});
+});
+
+test('the status bar keeps the save state readable on phones', async ({ page }, testInfo) => {
+	test.skip(!testInfo.project.name.startsWith('mobile-'), 'mobile-only');
+	await resetAppState(page);
+	await page.getByTestId('welcome-new').click();
+	await page.getByTestId('create-note').click();
+	await page.locator('button[data-mode="source"]').click();
+	await page
+		.locator('.cm-content')
+		.fill(
+			'# Note sur mobile\n\nUn texte long pour remplir la note et produire des statistiques.\n'
+		);
+	await page.waitForTimeout(900);
+	const saveState = page.getByTestId('save-state');
+	await expect(saveState).toBeVisible();
+	const metrics = await saveState.evaluate((element) => {
+		const rect = element.getBoundingClientRect();
+		const bar = element.closest('footer')?.getBoundingClientRect();
+		return {
+			width: rect.width,
+			scrollWidth: element.scrollWidth,
+			clientWidth: element.clientWidth,
+			barRight: bar?.right ?? 0
+		};
+	});
+	const viewportWidth = await page.evaluate(() => window.innerWidth);
+	expect(metrics.width).toBeGreaterThan(60);
+	expect(metrics.barRight).toBeLessThanOrEqual(viewportWidth + 1);
+	expect(metrics.clientWidth).toBeGreaterThanOrEqual(metrics.scrollWidth);
+});
+
+test('table and board views fit an iPhone SE width', async ({ page }, testInfo) => {
+	test.skip(!testInfo.project.name.startsWith('mobile-'), 'mobile-only');
+	await page.setViewportSize({ width: 320, height: 568 });
+	await resetAppState(page);
+	await page.getByTestId('welcome-new').click();
+	await page.getByTestId('create-note').click();
+	await page.locator('button[data-mode="source"]').click();
+	await page.locator('.cm-content').fill('---\ntitle: Alpha\nstatus: active\n---\n\n# Alpha\n');
+	await page.waitForTimeout(600);
+	await openPalette(page);
+	await page.getByRole('option', { name: /vues tableau/i }).click();
+	await expect(page.getByTestId('collection-panel')).toBeVisible();
+	const panelWidth = await page
+		.getByTestId('collection-panel')
+		.evaluate((element) => element.getBoundingClientRect().width);
+	expect(panelWidth).toBeGreaterThan(240);
+	const tableBody = await page.locator('.collection-body').evaluate((element) => ({
+		clientWidth: element.clientWidth,
+		scrollWidth: element.scrollWidth,
+		clientHeight: element.clientHeight,
+		bodyBottom: element.getBoundingClientRect().bottom
+	}));
+	expect(tableBody.clientWidth).toBeGreaterThan(200);
+	expect(tableBody.scrollWidth).toBeGreaterThanOrEqual(tableBody.clientWidth);
+	expect(tableBody.clientHeight).toBeGreaterThan(180);
+	const rowBottom = await page
+		.getByTestId('collection-table')
+		.locator('tbody tr')
+		.first()
+		.evaluate((element) => element.getBoundingClientRect().bottom);
+	expect(rowBottom).toBeLessThanOrEqual(tableBody.bodyBottom + 1);
+	await page.getByRole('button', { name: 'Tableau blanc' }).click();
+	await expect(page.getByTestId('collection-board')).toBeVisible();
+	const boardWidth = await page
+		.getByTestId('collection-board')
+		.evaluate((element) => element.getBoundingClientRect().width);
+	expect(boardWidth).toBeGreaterThan(200);
 });

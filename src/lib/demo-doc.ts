@@ -35,7 +35,7 @@ these three files in the sidebar and trash them whenever you are done.
 
 ## Try it
 
-- Switch modes: Edit (${key('⌘E')}), Source (${key('⌘/')}), Read (${key('⌘R')}).
+- Switch modes: Edit (${key('⌘⇧Y')}), Source (${key('⌘/')}), Read (${key('⌘R')}).
 - Open the command palette (${key('⌘⇧P')}) and run "Links graph" - these three
   files show up as connected nodes.
 - Follow a link below: ${followLink} it in Edit mode, or put the caret in it and
@@ -73,7 +73,7 @@ graph LR
   C --> D[Export md / PDF / HTML / ZIP]
 \`\`\`
 
-Switch to Edit mode (${key('⌘E')}) - the diagram above renders live as you edit
+Switch to Edit mode (${key('⌘⇧Y')}) - the diagram above renders live as you edit
 it, not only in Read mode.
 `
 		},
@@ -120,7 +120,7 @@ quand vous avez terminé.
 
 ## À essayer
 
-- Changez de mode : Éditer (${key('⌘E')}), Source (${key('⌘/')}), Lire (${key('⌘R')}).
+- Changez de mode : Éditer (${key('⌘⇧Y')}), Source (${key('⌘/')}), Lire (${key('⌘R')}).
 - Ouvrez la palette de commandes (${key('⌘⇧P')}) et lancez « Graphe des liens » :
   ces trois fichiers apparaissent comme des nœuds reliés.
 - Suivez un lien ci-dessous : ${followLink} dessus en mode édition, ou placez le
@@ -159,7 +159,7 @@ graph LR
   C --> D[Export md / PDF / HTML / ZIP]
 \`\`\`
 
-Passez en mode édition (${key('⌘E')}) : le diagramme ci-dessus s'affiche en direct
+Passez en mode édition (${key('⌘⇧Y')}) : le diagramme ci-dessus s'affiche en direct
 pendant que vous le modifiez, pas seulement en mode lecture.
 `
 		},

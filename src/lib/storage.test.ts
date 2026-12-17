@@ -28,6 +28,14 @@ describe('isQuotaError', () => {
 	it('recognizes the legacy Firefox name', () => {
 		expect(isQuotaError(new DOMException('plein', 'NS_ERROR_DOM_QUOTA_REACHED'))).toBe(true);
 	});
+
+	it('recognizes a Dexie quota error that wraps the DOMException', async () => {
+		const { default: Dexie } = await import('dexie');
+		const wrapped = new Dexie.QuotaExceededError(
+			new DOMException('plein', 'QuotaExceededError') as unknown as Error
+		);
+		expect(isQuotaError(wrapped)).toBe(true);
+	});
 });
 
 describe('reportPersistenceError', () => {

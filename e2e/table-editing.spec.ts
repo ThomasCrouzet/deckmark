@@ -208,6 +208,154 @@ test('imported safe break tags are editable without rendering other HTML', async
 	});
 });
 
+test('a header edit beside a pipe inside a code span keeps the table shape', async ({
+	page
+}, info) => {
+	await resetAppState(page);
+	await createFirstFile(page);
+	const input = '| a | b |\n|---|---|\n| x \\| y | `p|q` |\n';
+	await writeSourceContent(page, input);
+	await page.locator('button[data-mode="wysiwyg"]').click();
+	const editor = page.locator('.ProseMirror');
+	const header = editor.locator('th').filter({ hasText: 'a' });
+	await header.getByText('a', { exact: true }).click();
+	await page.keyboard.press('End');
+	await page.keyboard.insertText('Q');
+	const expected = input.replace('| a |', '| aQ |');
+	await expect.poll(() => savedContent(page)).toBe(expected);
+	await expect(editor.locator('th')).toHaveCount(2);
+	await expect(editor.locator('th').first()).toHaveText('aQ');
+	await expect(editor.locator('th').nth(1)).toHaveText('b');
+	await info.attach('table-code-span-edit.json', {
+		body: JSON.stringify({ input, expected, saved: await savedContent(page) }, null, 2),
+		contentType: 'application/json'
+	});
+});
+
+test('a body edit beside a pipe inside a code span keeps every character', async ({
+	page
+}, info) => {
+	await resetAppState(page);
+	await createFirstFile(page);
+	const input = '| a | b |\n|---|---|\n| x \\| y | `p|q` |\n';
+	await writeSourceContent(page, input);
+	await page.locator('button[data-mode="wysiwyg"]').click();
+	const editor = page.locator('.ProseMirror');
+	const cell = editor.locator('td').filter({ hasText: 'x | y' });
+	await cell.getByText('x | y', { exact: true }).click();
+	await page.keyboard.press('End');
+	await page.keyboard.insertText('Q');
+	const expected = input.replace('| x \\| y |', '| x \\| yQ |');
+	await expect.poll(() => savedContent(page)).toBe(expected);
+	await expect(editor.locator('th')).toHaveCount(2);
+	await expect(editor.locator('tr').nth(1).locator('td')).toHaveCount(2);
+	await info.attach('table-code-span-body-edit.json', {
+		body: JSON.stringify({ input, expected, saved: await savedContent(page) }, null, 2),
+		contentType: 'application/json'
+	});
+});
+
+test('a body edit beside plain excess cells keeps every character', async ({ page }, info) => {
+	await resetAppState(page);
+	await createFirstFile(page);
+	const input = '| a | b |\n|---|---|\n| 1 | 2 | 3 |\n';
+	await writeSourceContent(page, input);
+	await page.locator('button[data-mode="wysiwyg"]').click();
+	const editor = page.locator('.ProseMirror');
+	const cell = editor.locator('td').filter({ hasText: '1' });
+	await cell.getByText('1', { exact: true }).click();
+	await page.keyboard.press('End');
+	await page.keyboard.insertText('Q');
+	const expected = input.replace('| 1 |', '| 1Q |');
+	await expect.poll(() => savedContent(page)).toBe(expected);
+	await expect(editor.locator('th')).toHaveCount(2);
+	await expect(editor.locator('tr').nth(1).locator('td')).toHaveCount(2);
+	await info.attach('table-plain-excess-body-edit.json', {
+		body: JSON.stringify({ input, expected, saved: await savedContent(page) }, null, 2),
+		contentType: 'application/json'
+	});
+});
+
+const excessEditCases = [
+	{
+		label: 'a pipe inside a code span',
+		input: '| a | b |\n|---|---|\n| x \\| y | `p|q` |\n\ntail\n',
+		marker: 'q'
+	},
+	{
+		label: 'plain excess cells',
+		input: '| a | b |\n|---|---|\n| 1 | 2 | 3 |\n\ntail\n',
+		marker: '3'
+	}
+];
+
+async function openExcessTable(page: Page, input: string) {
+	await resetAppState(page);
+	await createFirstFile(page);
+	await writeSourceContent(page, input);
+	await page.locator('button[data-mode="wysiwyg"]').click();
+	const editor = page.locator('.ProseMirror');
+	await expect(editor.locator('table.children')).toBeVisible({ timeout: 20_000 });
+	await expect(editor.locator('th')).toHaveCount(2);
+	return editor;
+}
+
+for (const item of excessEditCases) {
+	test(`Enter in a body cell keeps every character with ${item.label}`, async ({ page }, info) => {
+		const editor = await openExcessTable(page, item.input);
+		await editor.locator('td').nth(0).locator('p').click();
+		await page.keyboard.press('End');
+		await page.keyboard.press('Enter');
+		await page.keyboard.insertText('N');
+		await expect(editor.locator('td').nth(0)).toContainText('N');
+		await expect.poll(() => savedContent(page)).toContain('N');
+		const saved = await savedContent(page);
+		expect(saved).toContain(item.marker);
+		expect(saved).toContain('tail');
+		await expect(editor.locator('th')).toHaveCount(2);
+		await expect(editor.locator('tr').nth(1).locator('td')).toHaveCount(2);
+		await info.attach('table-excess-enter.json', {
+			body: JSON.stringify({ input: item.input, marker: item.marker, saved }, null, 2),
+			contentType: 'application/json'
+		});
+	});
+
+	test(`whole-document bold keeps every character with ${item.label}`, async ({ page }, info) => {
+		const editor = await openExcessTable(page, item.input);
+		await editor.locator('p').filter({ hasText: 'tail' }).click();
+		await page.keyboard.press('ControlOrMeta+a');
+		await page.keyboard.press('ControlOrMeta+b');
+		await expect(editor.locator('strong').first()).toBeVisible();
+		await expect.poll(() => savedContent(page)).toContain('**');
+		const saved = await savedContent(page);
+		expect(saved).toContain(item.marker);
+		await expect(editor.locator('th')).toHaveCount(2);
+		await expect(editor.locator('tr').nth(1).locator('td')).toHaveCount(2);
+		await info.attach('table-excess-bold.json', {
+			body: JSON.stringify({ input: item.input, marker: item.marker, saved }, null, 2),
+			contentType: 'application/json'
+		});
+	});
+
+	test(`an edit in the last retained cell keeps every character with ${item.label}`, async ({
+		page
+	}, info) => {
+		const editor = await openExcessTable(page, item.input);
+		await editor.locator('tr').nth(1).locator('td').nth(1).locator('p').click();
+		await page.keyboard.press('End');
+		await page.keyboard.insertText('W');
+		await expect.poll(() => savedContent(page)).toContain('W');
+		const saved = await savedContent(page);
+		expect(saved).toContain(item.marker);
+		await expect(editor.locator('th')).toHaveCount(2);
+		await expect(editor.locator('tr').nth(1).locator('td')).toHaveCount(2);
+		await info.attach('table-excess-last-cell.json', {
+			body: JSON.stringify({ input: item.input, marker: item.marker, saved }, null, 2),
+			contentType: 'application/json'
+		});
+	});
+}
+
 test('HTML paste keeps line breaks and adjacent cells', async ({ page, context }, info) => {
 	test.skip(info.project.name !== 'chromium', 'Browser clipboard permissions require Chromium.');
 	await context.grantPermissions(['clipboard-read', 'clipboard-write']);

@@ -299,7 +299,11 @@ impl CapabilityStore {
         ensure_read_allowed(&target)?;
         #[cfg(feature = "native-smoke")]
         crate::disk_gate::wait(&source, "rename")?;
-        if path_key(&source)? != source || path_key(&target)? != target {
+        if path_key(&source)? != source {
+            return Err("disk path changed since it was approved".into());
+        }
+        reject_symlink(&target)?;
+        if !rename_target_matches(&target, &source, target.canonicalize().ok().as_deref()) {
             return Err("disk path changed since it was approved".into());
         }
         ensure_expected_revision(&source, expected, false)?;
@@ -334,20 +338,126 @@ impl CapabilityStore {
     }
 }
 
+fn rename_target_matches(target: &Path, source: &Path, canonical_target: Option<&Path>) -> bool {
+    // Accept a target path that does not exist, a target that resolves to
+    // itself, or a case-only alias that resolves to the source file. A target
+    // that resolves to another existing file returns false. An existing file
+    // at the exact target spelling resolves to itself, so this predicate
+    // accepts it. rename_without_replace rejects that collision with the
+    // no-replace operation.
+    canonical_target.is_none_or(|resolved| resolved == target || resolved == source)
+}
+
 fn rename_without_replace(source: &Path, target: &Path) -> Result<(), String> {
+    rename_without_replace_with(source, target, |source, target| {
+        fs::hard_link(source, target)
+    })
+}
+
+fn rename_without_replace_with(
+    source: &Path,
+    target: &Path,
+    link: impl FnOnce(&Path, &Path) -> std::io::Result<()>,
+) -> Result<(), String> {
     reject_symlink(target)?;
     if target.canonicalize().ok().as_deref() == Some(source) {
         return fs::rename(source, target).map_err(|error| error.to_string());
     }
     // A hard link creates the new entry only if the name is free. Both names
     // are in the same directory, so content and permissions stay unchanged.
-    fs::hard_link(source, target).map_err(|error| error.to_string())?;
-    if let Err(error) = fs::remove_file(source) {
-        fs::remove_file(target)
-            .map_err(|cleanup| format!("{error}; rename rollback: {cleanup}"))?;
-        return Err(error.to_string());
+    match link(source, target) {
+        Ok(()) => {
+            if let Err(error) = fs::remove_file(source) {
+                fs::remove_file(target)
+                    .map_err(|cleanup| format!("{error}; rename rollback: {cleanup}"))?;
+                return Err(error.to_string());
+            }
+            Ok(())
+        }
+        Err(error) if error.kind() != ErrorKind::AlreadyExists => {
+            // FAT and exFAT volumes refuse hard links. A no-replace rename is
+            // the fallback, and it must still never replace an existing file.
+            rename_without_replace_fallback(source, target)
+        }
+        Err(error) => Err(error.to_string()),
     }
-    Ok(())
+}
+
+#[cfg(target_os = "linux")]
+fn rename_without_replace_fallback(source: &Path, target: &Path) -> Result<(), String> {
+    use std::ffi::CString;
+    use std::os::raw::{c_char, c_int, c_uint};
+    use std::os::unix::ffi::OsStrExt;
+    const AT_FDCWD: c_int = -100;
+    const RENAME_NOREPLACE: c_uint = 1;
+    extern "C" {
+        fn renameat2(
+            olddirfd: c_int,
+            oldpath: *const c_char,
+            newdirfd: c_int,
+            newpath: *const c_char,
+            flags: c_uint,
+        ) -> c_int;
+    }
+    let source = CString::new(source.as_os_str().as_bytes())
+        .map_err(|_| "disk target filename is invalid".to_string())?;
+    let target = CString::new(target.as_os_str().as_bytes())
+        .map_err(|_| "disk target filename is invalid".to_string())?;
+    let result = unsafe {
+        renameat2(
+            AT_FDCWD,
+            source.as_ptr(),
+            AT_FDCWD,
+            target.as_ptr(),
+            RENAME_NOREPLACE,
+        )
+    };
+    if result == 0 {
+        Ok(())
+    } else {
+        Err(std::io::Error::last_os_error().to_string())
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn rename_without_replace_fallback(source: &Path, target: &Path) -> Result<(), String> {
+    use std::ffi::CString;
+    use std::os::raw::{c_char, c_int, c_uint};
+    use std::os::unix::ffi::OsStrExt;
+    const RENAME_EXCL: c_uint = 0x0000_0004;
+    extern "C" {
+        fn renamex_np(from: *const c_char, to: *const c_char, flags: c_uint) -> c_int;
+    }
+    let source = CString::new(source.as_os_str().as_bytes())
+        .map_err(|_| "disk target filename is invalid".to_string())?;
+    let target = CString::new(target.as_os_str().as_bytes())
+        .map_err(|_| "disk target filename is invalid".to_string())?;
+    let result = unsafe { renamex_np(source.as_ptr(), target.as_ptr(), RENAME_EXCL) };
+    if result == 0 {
+        Ok(())
+    } else {
+        Err(std::io::Error::last_os_error().to_string())
+    }
+}
+
+#[cfg(windows)]
+fn rename_without_replace_fallback(source: &Path, target: &Path) -> Result<(), String> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::Storage::FileSystem::MoveFileExW;
+    let source: Vec<u16> = source.as_os_str().encode_wide().chain(Some(0)).collect();
+    let target: Vec<u16> = target.as_os_str().encode_wide().chain(Some(0)).collect();
+    // A zero flags value refuses to replace an existing target file.
+    let result = unsafe { MoveFileExW(source.as_ptr(), target.as_ptr(), 0) };
+    if result == 0 {
+        Err(std::io::Error::last_os_error().to_string())
+    } else {
+        Ok(())
+    }
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
+fn rename_without_replace_fallback(_source: &Path, _target: &Path) -> Result<(), String> {
+    Err("rename without replace is unavailable".to_string())
 }
 
 fn path_key(path: &Path) -> Result<PathBuf, String> {
@@ -1009,23 +1119,26 @@ fn acknowledge_delivery(
     Ok(())
 }
 
-pub fn collect_explicit_paths(arguments: impl IntoIterator<Item = String>) -> Vec<String> {
+fn collect_os_explicit_paths(
+    arguments: impl IntoIterator<Item = std::ffi::OsString>,
+) -> Vec<String> {
     arguments
         .into_iter()
-        .filter(|argument| !argument.starts_with('-'))
+        .filter(|argument| argument.to_str().is_none_or(|text| !text.starts_with('-')))
         .filter_map(|argument| {
             let path = PathBuf::from(argument);
             ensure_read_allowed(&path).ok()?;
-            path.canonicalize()
-                .ok()
-                .map(|canonical| canonical.to_string_lossy().into_owned())
+            let canonical = path.canonicalize().ok()?;
+            // The IPC boundary carries UTF-8 strings. A path that cannot be
+            // represented there is skipped instead of lossily renamed.
+            canonical.to_str().map(str::to_owned)
         })
         .collect()
 }
 
 pub fn collect_argv_paths() -> Vec<String> {
-    collect_paths_from_directory(
-        std::env::args().skip(1),
+    collect_paths_from_os_args(
+        std::env::args_os().skip(1),
         std::env::current_dir().ok().as_deref(),
     )
 }
@@ -1034,20 +1147,22 @@ pub fn collect_paths_from_directory(
     arguments: impl IntoIterator<Item = String>,
     directory: Option<&Path>,
 ) -> Vec<String> {
-    collect_explicit_paths(
-        arguments
-            .into_iter()
-            .filter(|arg| !arg.starts_with('-'))
-            .map(|arg| {
-                let path = PathBuf::from(&arg);
-                if path.is_absolute() {
-                    return arg;
-                }
-                directory
-                    .map(|base| base.join(path).to_string_lossy().into_owned())
-                    .unwrap_or(arg)
-            }),
-    )
+    collect_paths_from_os_args(arguments.into_iter().map(Into::into), directory)
+}
+
+fn collect_paths_from_os_args(
+    arguments: impl IntoIterator<Item = std::ffi::OsString>,
+    directory: Option<&Path>,
+) -> Vec<String> {
+    collect_os_explicit_paths(arguments.into_iter().map(|argument| {
+        let path = PathBuf::from(&argument);
+        if path.is_absolute() {
+            return argument;
+        }
+        directory
+            .map(|base| base.join(path).into_os_string())
+            .unwrap_or(argument)
+    }))
 }
 
 #[cfg(test)]
@@ -1527,11 +1642,14 @@ mod tests {
     fn argv_paths_create_only_canonical_allowed_grants() {
         let path = temp_path("md");
         fs::write(&path, "argv").expect("fixture write");
-        let paths = collect_explicit_paths([
-            "--ignored".to_string(),
-            path.to_string_lossy().into_owned(),
-            temp_path("pdf").to_string_lossy().into_owned(),
-        ]);
+        let paths = collect_paths_from_directory(
+            [
+                "--ignored".to_string(),
+                path.to_string_lossy().into_owned(),
+                temp_path("pdf").to_string_lossy().into_owned(),
+            ],
+            None,
+        );
         assert_eq!(paths, vec![path.canonicalize().unwrap().to_string_lossy()]);
         let store = CapabilityStore::default();
         let grant = store
@@ -1648,6 +1766,146 @@ mod tests {
             .unwrap_err()
             .contains("depth"));
         fs::remove_dir_all(root).unwrap();
+    }
+
+    // APFS rejects file names that are not valid UTF-8 (EILSEQ), so macOS
+    // cannot hold the file this test needs.
+    #[cfg(all(unix, not(target_os = "macos")))]
+    #[test]
+    fn non_utf8_argv_path_is_skipped_without_panic() {
+        use std::ffi::OsString;
+        use std::os::unix::ffi::OsStringExt;
+        let directory = temp_path("dir");
+        fs::create_dir(&directory).unwrap();
+        let valid = directory.join("note.md");
+        fs::write(&valid, "content").unwrap();
+        let unsupported = directory.join(OsString::from_vec(b"note-\xff.md".to_vec()));
+        fs::write(&unsupported, "unsupported").unwrap();
+        assert!(unsupported.exists());
+        let paths = collect_paths_from_os_args(
+            [
+                OsString::from("--ignored"),
+                unsupported.clone().into_os_string(),
+                valid.clone().into_os_string(),
+            ],
+            None,
+        );
+        assert_eq!(
+            paths,
+            vec![valid.canonicalize().unwrap().to_string_lossy().into_owned()]
+        );
+        fs::remove_file(&valid).unwrap();
+        fs::remove_file(&unsupported).unwrap();
+        fs::remove_dir(&directory).unwrap();
+    }
+
+    #[test]
+    fn rename_target_accepts_a_case_only_alias_of_the_source() {
+        let source = Path::new("/tmp/note.md");
+        let target = Path::new("/tmp/Note.md");
+        // A case-insensitive volume resolves the requested name to the source.
+        assert!(rename_target_matches(target, source, Some(source)));
+        assert!(rename_target_matches(target, source, None));
+        assert!(rename_target_matches(target, source, Some(target)));
+        assert!(!rename_target_matches(
+            Path::new("/tmp/Other.md"),
+            source,
+            Some(Path::new("/tmp/other.md"))
+        ));
+    }
+
+    #[test]
+    fn case_only_rename_updates_the_disk_file_and_grant() {
+        let directory = std::env::temp_dir().canonicalize().unwrap();
+        let source_name = format!("mdsh-disk-{}-{}.md", std::process::id(), Uuid::new_v4());
+        let source = directory.join(&source_name);
+        let registry = directory.join(format!(
+            "mdsh-disk-{}-{}.json",
+            std::process::id(),
+            Uuid::new_v4()
+        ));
+        fs::write(&source, "content").unwrap();
+        let target_name = source_name.to_ascii_uppercase();
+        let target = source.with_file_name(&target_name);
+        let store = CapabilityStore::default();
+        store.set_registry(registry.clone()).unwrap();
+        let grant = store.grant_native_path(&source, true).unwrap();
+        let renamed = store
+            .rename(
+                &grant.token,
+                &target_name,
+                Some(&grant.stat.unwrap().revision),
+            )
+            .unwrap();
+        assert_eq!(
+            renamed.path,
+            target.canonicalize().unwrap().to_string_lossy()
+        );
+        assert_eq!(fs::read_to_string(&target).unwrap(), "content");
+        let names = fs::read_dir(&directory)
+            .unwrap()
+            .filter_map(|entry| entry.unwrap().file_name().into_string().ok())
+            .collect::<Vec<_>>();
+        assert!(names.contains(&target_name));
+        assert!(!names.contains(&source_name));
+        assert_eq!(
+            store.resolve(&grant.token, true).unwrap(),
+            target.canonicalize().unwrap()
+        );
+        for file in [target, registry] {
+            fs::remove_file(file).unwrap();
+        }
+    }
+
+    #[test]
+    fn hard_link_fallback_never_replaces_an_existing_file() {
+        let source = temp_path("md");
+        let target = temp_path("md");
+        fs::write(&source, "source").unwrap();
+        fs::write(&target, "keep target").unwrap();
+        assert!(rename_without_replace_fallback(&source, &target).is_err());
+        assert_eq!(fs::read_to_string(&source).unwrap(), "source");
+        assert_eq!(fs::read_to_string(&target).unwrap(), "keep target");
+        for file in [source, target] {
+            fs::remove_file(file).unwrap();
+        }
+    }
+
+    #[test]
+    fn hard_link_fallback_moves_to_a_free_name() {
+        let source = temp_path("md");
+        let target = temp_path("md");
+        fs::write(&source, "content").unwrap();
+        rename_without_replace_fallback(&source, &target).unwrap();
+        assert!(!source.exists());
+        assert_eq!(fs::read_to_string(&target).unwrap(), "content");
+        fs::remove_file(target).unwrap();
+    }
+
+    #[test]
+    fn rename_uses_no_replace_fallback_when_hard_link_is_unsupported() {
+        let source = temp_path("md");
+        let target = temp_path("md");
+        fs::write(&source, "content").unwrap();
+        rename_without_replace_with(&source, &target, |_, _| {
+            Err(std::io::Error::from(ErrorKind::Unsupported))
+        })
+        .unwrap();
+        assert!(!source.exists());
+        assert_eq!(fs::read_to_string(&target).unwrap(), "content");
+        let kept = temp_path("md");
+        fs::write(&kept, "keep").unwrap();
+        let source_again = temp_path("md");
+        fs::write(&source_again, "other").unwrap();
+        assert!(rename_without_replace_with(&source_again, &kept, |_, _| {
+            Err(std::io::Error::from(ErrorKind::Unsupported))
+        })
+        .is_err());
+        assert_eq!(fs::read_to_string(&source_again).unwrap(), "other");
+        assert_eq!(fs::read_to_string(&kept).unwrap(), "keep");
+        for file in [target, kept, source_again] {
+            fs::remove_file(file).unwrap();
+        }
     }
 
     #[test]

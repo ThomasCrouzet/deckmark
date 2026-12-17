@@ -522,7 +522,7 @@
 		{
 			id: 'mode-wysiwyg',
 			label: t('palette.modeWysiwyg'),
-			kbd: formatKbd('⌘E'),
+			kbd: keyboardStore.label('mode-wysiwyg') ?? formatKbd('⌘⇧Y'),
 			icon: Pencil,
 			run: () => onSetMode('wysiwyg')
 		},
@@ -543,7 +543,7 @@
 		{
 			id: 'sidebar',
 			label: t('palette.toggleSidebar'),
-			kbd: formatKbd('⌘B'),
+			kbd: keyboardStore.label('sidebar') ?? formatKbd('⌘⇧X'),
 			icon: PanelLeft,
 			run: onToggleSidebar
 		},

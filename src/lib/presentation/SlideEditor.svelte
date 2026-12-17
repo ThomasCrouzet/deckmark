@@ -22,6 +22,7 @@
 	import { isFilesDrag } from '#lib/ui/image-drop.svelte.js';
 	import { templatesStore } from '#lib/templates.svelte.js';
 	import { createPresentationGestures } from './gestures.svelte';
+	import { createScreenWakeLock } from './wake-lock';
 	import { createPresentationTextEdit } from './text-edit.svelte';
 	import { serializePresentation, type PresentationElementType } from './model';
 	import PresentationSourceEditor from './PresentationSourceEditor.svelte';
@@ -111,6 +112,7 @@
 	const INSPECTOR_SIDE_BREAKPOINT = 800;
 	let multiSelect = $state(false);
 	let presenting = $state(false);
+	const screenWakeLock = createScreenWakeLock();
 	let fullscreenActive = $state(false);
 	// Time of the last fullscreen exit that this editor requested.
 	let selfExitAt = -Infinity;
@@ -121,6 +123,23 @@
 	let slideDragIndex: number | null = null;
 	let thumbnailTouch: { pointerId: number; from: number; startY: number; startX: number } | null =
 		null;
+	// Present-mode slide navigation follows the exported deck: horizontal swipe
+	// and a tap in the left or right third.
+	let presentTouch: {
+		pointerId: number;
+		startX: number;
+		startY: number;
+		interactive: boolean;
+	} | null = null;
+	const PRESENT_SWIPE_PX = 48;
+	const PRESENT_TAP_SLOP_PX = 12;
+	const PRESENT_INTERACTIVE_SELECTOR =
+		'a, button, [role="button"], input, select, textarea, summary';
+	function insidePresentInteractive(target: EventTarget | null): boolean {
+		const element =
+			target instanceof Element ? target : target instanceof Node ? target.parentElement : null;
+		return element?.closest(PRESENT_INTERACTIVE_SELECTOR) != null;
+	}
 	let filmstrip: HTMLDivElement | null = $state(null);
 	let filmstripWidth = $state(160);
 	let filmstripHeight = $state(600);
@@ -482,6 +501,11 @@
 			if (presenting) exitPresent();
 		};
 		document.addEventListener('fullscreenchange', onFullscreenChange);
+		const onVisibilityChange = () => {
+			if (document.visibilityState === 'hidden') screenWakeLock.release();
+			else if (presenting) void screenWakeLock.acquire();
+		};
+		document.addEventListener('visibilitychange', onVisibilityChange);
 		const visualViewport = window.visualViewport;
 		const resizeObserver = new ResizeObserver(() => {
 			// ResizeObserver callbacks run after layout and before paint. Correct
@@ -510,6 +534,8 @@
 			window.removeEventListener('mdsh:presentation-action', nativeAction);
 			window.removeEventListener('mdsh:flush-editor', flush);
 			document.removeEventListener('fullscreenchange', onFullscreenChange);
+			document.removeEventListener('visibilitychange', onVisibilityChange);
+			screenWakeLock.release();
 			leaveFullscreen();
 			resizeObserver.disconnect();
 			window.removeEventListener('resize', keepFocusedControlVisible);
@@ -861,11 +887,33 @@
 		// The filmstrip hides during playback, so no filmstrip gesture survives it.
 		clearFilmstripGesture();
 		presenting = true;
+		presentTouch = null;
+		void screenWakeLock.acquire();
 		gestures.resetView();
 		void tick().then(() => root?.focus());
 	}
+	function presentPointerUp(event: PointerEvent) {
+		const touch = presentTouch;
+		presentTouch = null;
+		if (!presenting || !touch || touch.pointerId !== event.pointerId) return;
+		if (event.pointerType === 'mouse') return;
+		const dx = event.clientX - touch.startX;
+		const dy = event.clientY - touch.startY;
+		if (Math.abs(dx) >= PRESENT_SWIPE_PX && Math.abs(dx) > Math.abs(dy)) {
+			go(editor.index + (dx < 0 ? 1 : -1));
+			return;
+		}
+		if (Math.abs(dx) > PRESENT_TAP_SLOP_PX || Math.abs(dy) > PRESENT_TAP_SLOP_PX) return;
+		if (touch.interactive || insidePresentInteractive(event.target)) return;
+		const rect = viewport?.getBoundingClientRect();
+		if (!rect || rect.width <= 0) return;
+		const position = (event.clientX - rect.left) / rect.width;
+		if (position >= 2 / 3) go(editor.index + 1);
+		else if (position <= 1 / 3) go(editor.index - 1);
+	}
 	function exitPresent() {
 		presenting = false;
+		screenWakeLock.release();
 		fullscreenActive = false;
 		leaveFullscreen();
 		void tick().then(() =>
@@ -1492,8 +1540,21 @@
 					role="group"
 					aria-label={t('slides.canvas')}
 					onpointerdown={(event) => {
-						if (!presenting) gestures.startBackground(event);
+						if (!presenting) {
+							gestures.startBackground(event);
+							return;
+						}
+						if (event.pointerType !== 'mouse') {
+							presentTouch = {
+								pointerId: event.pointerId,
+								startX: event.clientX,
+								startY: event.clientY,
+								interactive: insidePresentInteractive(event.target)
+							};
+						}
 					}}
+					onpointerup={presentPointerUp}
+					onpointercancel={() => (presentTouch = null)}
 					ondragover={(event) => {
 						if (isFilesDrag(event)) event.preventDefault();
 					}}
@@ -2051,6 +2112,9 @@
 	.presenting .presentation-workspace {
 		min-height: 0;
 	}
+	.presenting .slide-viewport {
+		touch-action: pan-y;
+	}
 	.snap-control {
 		margin-left: auto;
 		min-height: 44px;
@@ -2437,6 +2501,26 @@
 	@media (max-height: 520px) {
 		.slide-viewport {
 			min-height: 0;
+		}
+	}
+
+	@media (max-height: 520px) and (min-width: 560px) {
+		.presenting .presentation-header,
+		.presenting .presentation-footer {
+			position: absolute;
+			left: 0;
+			right: 0;
+			z-index: 3;
+			background: color-mix(in srgb, var(--color-bg-1) 82%, transparent);
+		}
+		.presenting .presentation-header {
+			top: 0;
+		}
+		.presenting .presentation-footer {
+			bottom: 0;
+		}
+		.presenting .presentation-footer > span {
+			display: none;
 		}
 	}
 	@container (max-width: 800px) {

@@ -24,8 +24,40 @@ function parseCellBreaks(node: Nodes): void {
 	}
 }
 
+/**
+ * GFM table columns come from the header row. A body row with extra cells
+ * must keep the header shape, not widen the table and shift the header.
+ * Do not drop the excess content: fold it into the last retained cell with
+ * a literal pipe between the cells, so a whole-document serialization still
+ * keeps every character of user text. A pipe inside an inline code span
+ * splits a cell in GFM, so this case is reachable from ordinary source text.
+ */
+function foldExcessCells(node: Nodes): void {
+	if (node.type === 'table') {
+		const header = node.children[0];
+		const columns = header?.type === 'tableRow' ? header.children.length : 0;
+		if (columns > 0) {
+			for (const row of node.children.slice(1)) {
+				if (row.type !== 'tableRow' || row.children.length <= columns) continue;
+				const retained = row.children.slice(0, columns);
+				const last = retained[retained.length - 1];
+				if (!last || last.type !== 'tableCell') continue;
+				for (const excess of row.children.slice(columns)) {
+					if (excess.type !== 'tableCell') continue;
+					last.children = [...last.children, { type: 'text', value: '|' }, ...excess.children];
+				}
+				row.children = retained;
+			}
+		}
+	}
+	if ('children' in node) node.children.forEach(foldExcessCells);
+}
+
 const tableBreakRemark: RemarkPlugin = {
-	plugin: () => parseCellBreaks,
+	plugin: () => (tree: Nodes) => {
+		parseCellBreaks(tree);
+		foldExcessCells(tree);
+	},
 	options: {}
 };
 

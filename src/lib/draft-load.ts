@@ -36,13 +36,16 @@ export async function loadDraftLibrary(
 		}
 	}
 
-	// The projection hooks stay out of the boot bundle. Install them before
-	// publishing any row, then fill projections written before this version.
-	const hooks = await import('./draft-metadata');
+	// The projection hooks stay out of the boot bundle. Start their imports
+	// together, then install them before publishing any row so effects apply in
+	// the documented order. Fill projections written before this version after.
+	const [hooks, snippetHooks, trashHooks] = await Promise.all([
+		import('./draft-metadata'),
+		import('./snippet-hooks'),
+		import('./trash-summary-hooks')
+	]);
 	hooks.installDraftMetadataHooks();
-	const snippetHooks = await import('./snippet-hooks');
 	snippetHooks.installSnippetHooks();
-	const trashHooks = await import('./trash-summary-hooks');
 	trashHooks.installTrashSummaryHooks();
 	void trashHooks.backfillTrashSummaries().catch(() => undefined);
 	let manifests = await readDraftManifests();

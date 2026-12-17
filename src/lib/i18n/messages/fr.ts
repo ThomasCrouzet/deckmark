@@ -27,6 +27,10 @@ export const fr: Record<MessageKey, string> = {
 	...desktopBackupFr,
 	'docsCheck.command': 'Vérifier la documentation',
 	'docsCheck.commandHint': 'Lancez un audit hors ligne du projet sélectionné.',
+	'error.title': 'Page indisponible',
+	'error.message':
+		'Cette page n’a pas pu être ouverte. Elle est peut-être introuvable ou ne s’est pas chargée.',
+	'error.backHome': 'Retour à DeckMark',
 	'brand.name': 'DeckMark',
 	'brand.localWorkspace': 'Espace local',
 	'library.browseCount': 'Retrouver vos documents ({n})',
@@ -523,6 +527,7 @@ export const fr: Record<MessageKey, string> = {
 	'desktopMenu.file': 'Fichier',
 	'desktopMenu.new': 'Nouveau',
 	'desktopMenu.open': 'Ouvrir...',
+	'desktopMenu.quit': 'Quitter',
 	'desktopMenu.save': 'Enregistrer',
 	'desktopMenu.saveAs': 'Enregistrer sous...',
 	'desktopMenu.saveToDisk': 'Enregistrer sur le disque',
@@ -557,6 +562,7 @@ export const fr: Record<MessageKey, string> = {
 	// editor
 	'editor.placeholder': 'Écrivez votre markdown ici - ou tapez /  pour les commandes',
 	'editor.ariaLabel': 'Éditeur du document Markdown',
+	'editor.slashListboxLabel': 'Commandes slash',
 	'editor.previewLabel': 'Aperçu',
 	'editor.previewLoading': 'Rendu Mermaid…',
 	'editor.wikiLinkHint': '{key}+clic pour ouvrir ce lien',
@@ -1238,6 +1244,10 @@ export const fr: Record<MessageKey, string> = {
 		'Stockage plein : enregistrement impossible. Exportez une sauvegarde puis supprimez définitivement les documents inutiles de la corbeille. Fermer les onglets ne libère pas d’espace.',
 	'storage.saveFailed':
 		'Échec de l’enregistrement local - vos dernières modifications ne sont peut-être pas sauvegardées.',
+	'storage.newerVersion':
+		'Une version plus récente de DeckMark est ouverte dans un autre onglet. Rechargez cet onglet pour continuer à enregistrer.',
+	'storage.upgradeBlocked':
+		'Un autre onglet DeckMark est ouvert. Fermez-le pour terminer la mise à jour de cet onglet.',
 
 	// templates
 	'templates.defaultName': 'Modèle',

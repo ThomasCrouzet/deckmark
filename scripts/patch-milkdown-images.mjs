@@ -31,6 +31,17 @@ const patches = [
 		patchPath: resolve(root, 'patches/milkdown/deferred-katex.patch')
 	},
 	{
+		// Milkdown 7.23.1 looks up the schema type for every parsed and
+		// serialized node by spreading the node and mark maps into an object
+		// and scanning their match functions. The patch builds the target list
+		// once and caches each match by node type, which removes the repeated
+		// schema scan on large notes.
+		name: 'Milkdown schema lookup cache patch',
+		packageDirectory: 'node_modules/@milkdown/transformer',
+		expectedVersion: '7.23.1',
+		patchPath: resolve(root, 'patches/milkdown/schema-lookup-cache.patch')
+	},
+	{
 		// Milkdown 7.23.1 creates the block handle's floating-ui subscription
 		// at mount and keeps it for the life of the editor. That adds one
 		// scroll listener and one resize listener on the visual viewport for

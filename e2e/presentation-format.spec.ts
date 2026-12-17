@@ -356,6 +356,29 @@ test('keeps a separator inside a fence in one slide', async ({ page }, testInfo)
 	await attachFailure(testInfo, 'separator-in-fence', fixture, 'two slides only');
 });
 
+test('the Source shortcut does not comment text in the presentation source editor', async ({
+	page
+}, testInfo) => {
+	const fixture = presentationFixture(['A'.repeat(600 * 1024)]);
+	await seed(page, fixture);
+	const editor = await openSlides(page);
+	await openPresentationSource(editor);
+	const source = editor.getByTestId('slide-source-editor');
+	await expect(source.locator('.cm-editor')).toBeVisible();
+	await source.locator('.cm-content').click();
+	await page.keyboard.press('ControlOrMeta+Home');
+	const firstLine = source.locator('.cm-line').first();
+	const before = await firstLine.textContent();
+	await page.keyboard.press('ControlOrMeta+/');
+	const after = await firstLine.textContent();
+	expect(after).toBe(before);
+	expect(after).toBe('<!-- mdsh-slide:slide-1 -->');
+	await testInfo.attach('presentation-source-shortcut.json', {
+		body: JSON.stringify({ before, after }),
+		contentType: 'application/json'
+	});
+});
+
 test('edits a large deck source through the lazy CodeMirror path', async ({ page }, testInfo) => {
 	// Above the plain-textarea threshold, the source surface must stay a native
 	// CodeMirror document instead of a reactive full-string textarea value.

@@ -165,8 +165,7 @@ function sameShape(a: MarkdownNode, b: MarkdownNode): boolean {
 	if (a.type !== b.type) return false;
 	const left = a.children ?? [];
 	const right = b.children ?? [];
-	if (left.length !== right.length && (a.type !== 'tableRow' || right.length > left.length))
-		return false;
+	if (left.length !== right.length && a.type !== 'tableRow') return false;
 	for (let index = 0; index < Math.min(left.length, right.length); index += 1)
 		if (!sameShape(left[index]!, right[index]!)) return false;
 	return true;
@@ -871,7 +870,10 @@ export class SourceFidelity {
 			// transaction repairs the row and adds the missing cells as empty
 			// cells. Those cells hold no source bytes, so the route accepts this
 			// direction. A row that loses cells, or that gains a cell with
-			// content, keeps the whole-document route.
+			// content, keeps the whole-document route. Excess source cells fold
+			// into the last retained cell, so the retained cells keep their
+			// paths and a leaf edit stays local with the extra source cells
+			// remaining in the accepted source bytes.
 			if (
 				left.type === 'tableRow' &&
 				leftChildren.length < rightChildren.length &&

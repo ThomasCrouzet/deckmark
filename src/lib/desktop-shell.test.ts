@@ -182,6 +182,23 @@ describe('initDesktopShell', () => {
 		await vi.waitFor(() => expect(mocks.invoke).toHaveBeenCalledWith('desktop_complete_close'));
 	});
 
+	it('routes the native quit item through the close guard command', async () => {
+		mocks.isDesktop.mockReturnValue(true);
+		await initDesktopShell({ onMenuAction: vi.fn(), onOpenPaths: vi.fn(), labels });
+		const menuCalls = mocks.menuItemNew.mock.calls as unknown as Array<[MenuItemOptions]>;
+		const quit = menuCalls
+			.map(([options]) => options)
+			.find((options) => (options.id as string | undefined) === 'quit');
+		expect(quit).toBeDefined();
+		const predefined = mocks.predefinedMenuItemNew.mock.calls as unknown as Array<
+			[{ item?: string }]
+		>;
+		expect(predefined.some(([options]) => options.item === 'Quit')).toBe(false);
+		mocks.invoke.mockResolvedValue(pendingDelivery());
+		quit?.action?.();
+		await vi.waitFor(() => expect(mocks.invoke).toHaveBeenCalledWith('desktop_request_quit'));
+	});
+
 	it('keeps the native window open after a persistence failure', async () => {
 		mocks.isDesktop.mockReturnValue(true);
 		const onBeforeClose = vi.fn(async () => {
@@ -199,6 +216,20 @@ describe('initDesktopShell', () => {
 				expect.objectContaining({ notifyUser: expect.any(String) })
 			)
 		);
+		expect(mocks.invoke).not.toHaveBeenCalledWith('desktop_complete_close');
+	});
+
+	it('cancels the native close deadline after a persistence failure', async () => {
+		mocks.isDesktop.mockReturnValue(true);
+		const onBeforeClose = vi.fn(async () => {
+			throw new Error('quota');
+		});
+		await initDesktopShell({ onMenuAction: vi.fn(), onOpenPaths: vi.fn(), onBeforeClose, labels });
+		const closeListener = mocks.listen.mock.calls.find(
+			([name]) => name === 'mdsh://close-request'
+		)?.[1] as (event: { payload: number }) => void;
+		closeListener({ payload: 3 });
+		await vi.waitFor(() => expect(mocks.invoke).toHaveBeenCalledWith('desktop_refuse_close'));
 		expect(mocks.invoke).not.toHaveBeenCalledWith('desktop_complete_close');
 	});
 

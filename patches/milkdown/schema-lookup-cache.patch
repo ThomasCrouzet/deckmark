@@ -1,0 +1,86 @@
+diff --git a/lib/index.js b/lib/index.js
+--- a/lib/index.js
++++ b/lib/index.js
+@@ -61,14 +61,21 @@
+ 		this.#maybeMerge = (a, b) => {
+ 			if (this.#hasText(a) && this.#hasText(b) && Mark.sameSet(a.marks, b.marks)) return this.schema.text(a.text + b.text, a.marks);
+ 		};
++		this.#targets = [...Object.values(schema.nodes), ...Object.values(schema.marks)];
++		this.#parseCache = /* @__PURE__ */ new Map();
+ 		this.#matchTarget = (node) => {
+-			const result = Object.values({
+-				...this.schema.nodes,
+-				...this.schema.marks
+-			}).find((x) => {
+-				return x.spec.parseMarkdown.match(node);
+-			});
++			const key = `${node.type}\0${node.isHeader ? 1 : 0}\0${node.ordered ? 1 : 0}`;
++			const cached = this.#parseCache.get(key);
++			if (cached) return cached;
++			let result;
++			for (const x of this.#targets) {
++				if (x.spec.parseMarkdown.match(node)) {
++					result = x;
++					break;
++				}
++			}
+ 			if (!result) throw parserMatchError(node);
++			this.#parseCache.set(key, result);
+ 			return result;
+ 		};
+ 		this.#runNode = (node) => {
+@@ -165,6 +172,8 @@
+ 	#hasText;
+ 	#maybeMerge;
+ 	#matchTarget;
++	#targets;
++	#parseCache;
+ 	#runNode;
+ 	#closeNodeAndPush;
+ 	#addNodeAndPush;
+@@ -192,6 +201,8 @@
+ var isEmptyMark = (element) => !element.value && !element.children?.some((child) => child.type !== "text" || child.value);
+ var SerializerState = class extends Stack {
+ 	#openMarks;
++	#targets;
++	#serializeCache;
+ 	static {
+ 		this.create = (schema, remark) => {
+ 			const state = new this(schema);
+@@ -204,21 +215,28 @@
+ 	constructor(schema) {
+ 		super();
+ 		this.#openMarks = [];
+-		this.#matchTarget = (node) => {
+-			const result = Object.values({
+-				...this.schema.nodes,
+-				...this.schema.marks
+-			}).find((x) => {
+-				return x.spec.toMarkdown.match(node);
+-			});
++		this.#targets = [...Object.values(schema.nodes), ...Object.values(schema.marks)];
++		this.#serializeCache = /* @__PURE__ */ new Map();
++		this.#matchTarget = (node, isMark = false) => {
++			const key = `${isMark ? "m" : "n"}:${node.type.name}`;
++			const cached = this.#serializeCache.get(key);
++			if (cached) return cached;
++			let result;
++			for (const x of this.#targets) {
++				if (x.spec.toMarkdown.match(node)) {
++					result = x;
++					break;
++				}
++			}
+ 			if (!result) throw serializerMatchError(node.type);
++			this.#serializeCache.set(key, result);
+ 			return result;
+ 		};
+ 		this.#runProseNode = (node) => {
+ 			return this.#matchTarget(node).spec.toMarkdown.runner(this, node);
+ 		};
+ 		this.#runProseMark = (mark, node) => {
+-			return this.#matchTarget(mark).spec.toMarkdown.runner(this, mark, node);
++			return this.#matchTarget(mark, true).spec.toMarkdown.runner(this, mark, node);
+ 		};
+ 		this.#spanOf = (mark, siblings, index) => {
+ 			let span = 1;

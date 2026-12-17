@@ -47,17 +47,17 @@ export const coreCommands = [
 	{
 		id: 'sidebar',
 		label: 'toolbar.panel',
-		key: 'b',
-		shift: false,
-		shortcut: '⌘B',
+		key: 'x',
+		shift: true,
+		shortcut: '⌘⇧X',
 		document: false
 	},
 	{
 		id: 'mode-wysiwyg',
 		label: 'toolbar.modeEdit',
-		key: 'e',
-		shift: false,
-		shortcut: '⌘E',
+		key: 'y',
+		shift: true,
+		shortcut: '⌘⇧Y',
 		document: true
 	},
 	{

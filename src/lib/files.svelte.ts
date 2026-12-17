@@ -4,7 +4,7 @@ import { readPreference, writePreference } from './preferences';
 import { IMPORT_LIMITS } from './config';
 import type { SourceEdit } from './source-edit';
 import { browser } from '$app/env';
-import { db, newId } from './db';
+import { db, newId, setVersionChangeFlush } from './db';
 import type { DraftRow } from './db';
 import type { FileItem, TrashedFile } from './types';
 import {
@@ -2455,3 +2455,4 @@ class FilesStore {
 }
 
 export const filesStore = new FilesStore();
+setVersionChangeFlush(() => filesStore.flushPendingAwait());

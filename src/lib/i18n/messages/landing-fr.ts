@@ -16,6 +16,8 @@ export const landingFr = {
 	'landing.privateTitle': 'Privé et hors ligne',
 	'landing.privateText':
 		'Aucun serveur, aucun suivi. Vos brouillons restent dans ce navigateur. Installez l’application pour travailler sans connexion.',
+	'landing.privateTextDesktop':
+		'Aucun serveur, aucun suivi. Vos brouillons sont stockés sur cet appareil. L’application Desktop fonctionne sans connexion.',
 	'landing.previewFile': 'feuille-de-route.md',
 	'landing.previewHeading': 'Feuille de route',
 	'landing.previewItemOne': 'Publier la version 1.0',
@@ -23,7 +25,7 @@ export const landingFr = {
 	'landing.previewNext': 'Ensuite',
 	'landing.desktopLink': 'Application Desktop',
 	'landing.desktopHint':
-		'Pour macOS, Windows et Linux. Les installateurs ne sont pas signés. S’ouvre dans un nouvel onglet GitHub.',
+		'Pour macOS, Windows et Linux. L’application macOS est signée et notariée. Les versions Windows et Linux ne sont pas signées. S’ouvre dans un nouvel onglet GitHub.',
 	'landing.githubLink': 'Code source sur GitHub',
 	'landing.sidebarEmpty': 'Vos documents apparaissent ici.',
 	'welcome.newPresentation': 'Nouvelle présentation'

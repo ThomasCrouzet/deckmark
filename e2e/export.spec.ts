@@ -1,7 +1,18 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { resetAppState, runAction, seedFiles, openPalette, writeSourceContent } from './helpers';
+
+/** Type the HTML export command and wait until it is the selected option. */
+async function chooseHtmlExport(page: Page) {
+	await page.keyboard.type('Exporter en HTML');
+	// Enter runs the selected command, so wait for the filter to settle first.
+	await expect(
+		page
+			.getByRole('dialog', { name: 'Palette de commandes' })
+			.locator('[role="option"][aria-selected="true"]')
+	).toContainText('Exporter en HTML');
+}
 
 test.describe('Exports MD / HTML / PDF', () => {
 	test.beforeEach(async ({ page }) => {
@@ -24,7 +35,7 @@ test.describe('Exports MD / HTML / PDF', () => {
 			}
 		]);
 		await openPalette(page);
-		await page.keyboard.type('Exporter en HTML');
+		await chooseHtmlExport(page);
 		const downloadPromise = page.waitForEvent('download');
 		await page.keyboard.press('Enter');
 		const download = await downloadPromise;
@@ -44,7 +55,7 @@ test.describe('Exports MD / HTML / PDF', () => {
 	test('keeps math in the HTML export available offline', async ({ page, browser }, testInfo) => {
 		await seedFiles(page, [{ name: 'offline-math', content: '# Math\n\n$e^{i\\pi}+1=0$\n' }]);
 		await openPalette(page);
-		await page.keyboard.type('Exporter en HTML');
+		await chooseHtmlExport(page);
 		const downloadPromise = page.waitForEvent('download');
 		await page.keyboard.press('Enter');
 		const download = await downloadPromise;
@@ -80,7 +91,7 @@ test.describe('Exports MD / HTML / PDF', () => {
 
 		const exportHtml = async (name: string) => {
 			await openPalette(page);
-			await page.keyboard.type('Exporter en HTML');
+			await chooseHtmlExport(page);
 			const before = assetRequests.length;
 			const downloadPromise = page.waitForEvent('download');
 			await page.keyboard.press('Enter');

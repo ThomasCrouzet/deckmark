@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
 	ACTIVE_PROFILE_KEY,
 	applyExportProfile,
@@ -9,6 +9,7 @@ import {
 	MAX_PROFILES,
 	parseProfiles,
 	persistProfileSelection,
+	setActiveProfile,
 	readProfiles,
 	saveProfiles,
 	serializeProfiles,
@@ -170,5 +171,47 @@ describe('export profile import invariants', () => {
 		persistProfileSelection([profile], profile.id);
 		expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toHaveLength(1);
 		expect(localStorage.getItem(ACTIVE_PROFILE_KEY)).toBe(profile.id);
+	});
+});
+
+describe('export profiles without storage access', () => {
+	const original = Object.getOwnPropertyDescriptor(window, 'localStorage');
+
+	beforeEach(() => {
+		Object.defineProperty(window, 'localStorage', {
+			configurable: true,
+			get() {
+				throw new DOMException('blocked', 'SecurityError');
+			}
+		});
+	});
+
+	afterEach(() => {
+		if (original) Object.defineProperty(window, 'localStorage', original);
+	});
+
+	it('falls back to the built-in profiles and no active profile for exports', async () => {
+		const { activeProfile } = await import('./export-profiles');
+		expect(readProfiles().map((entry) => entry.id)).toEqual(
+			DEFAULT_PROFILES.map((entry) => entry.id)
+		);
+		expect(activeProfile()).toBeNull();
+	});
+
+	it('reports write failures instead of throwing a storage access error', () => {
+		for (const run of [
+			() => saveProfiles([profile]),
+			() => persistProfileSelection([profile], profile.id),
+			() => setActiveProfile(profile.id)
+		]) {
+			let caught: unknown;
+			try {
+				run();
+			} catch (error) {
+				caught = error;
+			}
+			expect(caught).toBeInstanceOf(Error);
+			expect((caught as Error).name).not.toBe('SecurityError');
+		}
 	});
 });

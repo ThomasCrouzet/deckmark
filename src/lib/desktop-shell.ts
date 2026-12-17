@@ -210,6 +210,20 @@ async function installAppMenu(
 			}
 		});
 
+	const quitItem = async () =>
+		MenuItem.new({
+			id: 'quit',
+			text: t('desktopMenu.quit'),
+			...(mac && !capturingShortcut ? { accelerator: 'Cmd+Q' } : {}),
+			action: () => {
+				void import('@tauri-apps/api/core')
+					.then(({ invoke }) => invoke<void>('desktop_request_quit'))
+					.catch((err: unknown) => {
+						reportError('desktop quit', err, { notifyUser: t('desktop.closeFailed') });
+					});
+			}
+		});
+
 	const fileMenu = await Submenu.new({
 		text: labels.file,
 		items: [
@@ -232,7 +246,7 @@ async function installAppMenu(
 			...(mac
 				? [await item('close-file', t('palette.closeFile'))]
 				: [await PredefinedMenuItem.new({ item: 'CloseWindow' })]),
-			...(mac ? [] : [await PredefinedMenuItem.new({ item: 'Quit' })])
+			...(mac ? [] : [await quitItem()])
 		]
 	});
 
@@ -282,7 +296,7 @@ async function installAppMenu(
 					await PredefinedMenuItem.new({ item: 'HideOthers' }),
 					await PredefinedMenuItem.new({ item: 'ShowAll' }),
 					await PredefinedMenuItem.new({ item: 'Separator' }),
-					await PredefinedMenuItem.new({ item: 'Quit' })
+					await quitItem()
 				]
 			})
 		);
@@ -332,8 +346,17 @@ async function installCloseGuard(onBeforeClose: () => void | Promise<void>): Pro
 		}
 		closing = Promise.resolve()
 			.then(acknowledge)
-			.then(onBeforeClose)
-			.then(() => invoke<void>('desktop_complete_close'))
+			.then(async () => {
+				try {
+					await onBeforeClose();
+				} catch (err) {
+					reportCloseError(err);
+					// An explicit refusal cancels the native close deadline.
+					await invoke<void>('desktop_refuse_close');
+					return;
+				}
+				await invoke<void>('desktop_complete_close');
+			})
 			.catch(reportCloseError)
 			.finally(() => {
 				closing = null;

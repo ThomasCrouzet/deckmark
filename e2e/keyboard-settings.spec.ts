@@ -1,5 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
-import { createFirstFile, openPalette, resetAppState } from './helpers';
+import {
+	createFirstFile,
+	openPalette,
+	resetAppState,
+	switchToSource,
+	writeSourceContent
+} from './helpers';
 
 async function openSettings(page: Page) {
 	await openPalette(page);
@@ -213,6 +219,126 @@ test('applies documented formatting, block, and history shortcuts in Edit mode',
 	});
 });
 
+test('Panel and Edit mode display chords that do not overlap writing shortcuts', async ({
+	page
+}, testInfo) => {
+	await createFirstFile(page);
+	const panel = page
+		.locator('#app-toolbar button[aria-controls="files-panel"][aria-keyshortcuts]')
+		.first();
+	const edit = page.locator('#app-toolbar [data-mode="wysiwyg"]');
+	const panelChord = await panel.getAttribute('aria-keyshortcuts');
+	const editChord = await edit.getAttribute('aria-keyshortcuts');
+	expect(panelChord).toBeTruthy();
+	expect(editChord).toBeTruthy();
+	expect(panelChord).not.toMatch(/(^|\+)B$/i);
+	expect(editChord).not.toMatch(/(^|\+)E$/i);
+	expect(editChord).not.toBe(panelChord);
+
+	await edit.click();
+	const editor = page.locator('.ProseMirror');
+	await expect(editor).toBeVisible({ timeout: 20_000 });
+	const sidebarBefore = await panel.getAttribute('aria-expanded');
+	await editor.click();
+	await page.keyboard.insertText('alpha');
+	await page.waitForTimeout(600);
+	await page.keyboard.press('ControlOrMeta+a');
+	await page.keyboard.press('ControlOrMeta+b');
+	await expect(editor.locator('strong')).toHaveText('alpha');
+	await expect(panel).toHaveAttribute('aria-expanded', sidebarBefore ?? 'true');
+	await page.keyboard.press('ControlOrMeta+e');
+	await expect(editor.locator('code')).toHaveText('alpha');
+	await expect(edit).toHaveAttribute('aria-checked', 'true');
+
+	await page.locator('#app-toolbar [data-mode="read"]').click();
+	await expect(edit).toHaveAttribute('aria-checked', 'false');
+	await page.locator('#app-toolbar [data-mode="read"]').focus();
+	await page.keyboard.press(panelChord!);
+	await expect(panel).not.toHaveAttribute('aria-expanded', sidebarBefore ?? 'true');
+	await page.keyboard.press(editChord!);
+	await expect(edit).toHaveAttribute('aria-checked', 'true');
+
+	await testInfo.attach('distinct-command-shortcuts.json', {
+		body: JSON.stringify({
+			command: 'npx playwright test e2e/keyboard-settings.spec.ts --project=chromium --workers=1',
+			panelChord,
+			editChord,
+			boldShortcut: 'ControlOrMeta+B',
+			inlineCodeShortcut: 'ControlOrMeta+E',
+			panelToggled: true,
+			editModeSwitched: true
+		}),
+		contentType: 'application/json'
+	});
+});
+
+test('Panel chord toggles from the Source editor without changing the document', async ({
+	page
+}, testInfo) => {
+	await createFirstFile(page);
+	await writeSourceContent(page, 'alpha');
+	const panel = page
+		.locator('#app-toolbar button[aria-controls="files-panel"][aria-keyshortcuts]')
+		.first();
+	const chord = await panel.getAttribute('aria-keyshortcuts');
+	expect(chord).toBeTruthy();
+	const editor = page.locator('.cm-content').first();
+	await editor.click();
+	const expanded = await panel.getAttribute('aria-expanded');
+	await page.keyboard.press(chord!);
+	await expect(panel).not.toHaveAttribute('aria-expanded', expanded ?? 'true');
+	await expect(editor).toHaveText('alpha');
+	await page.waitForTimeout(600);
+	await expect.poll(() => savedMarkdown(page)).toEqual(['alpha']);
+	await page.keyboard.press(chord!);
+	await expect(panel).toHaveAttribute('aria-expanded', expanded ?? 'true');
+	await testInfo.attach('panel-chord-source-editor.json', {
+		body: JSON.stringify({
+			command: 'npx playwright test e2e/keyboard-settings.spec.ts --project=chromium --workers=1',
+			chord,
+			content: 'alpha',
+			toggled: true
+		}),
+		contentType: 'application/json'
+	});
+});
+
+test('Panel chord toggles from the Edit editor without changing the document', async ({
+	page
+}, testInfo) => {
+	await createFirstFile(page);
+	await page.locator('button[data-mode="wysiwyg"]').click();
+	const editor = page.locator('.ProseMirror');
+	await expect(editor).toBeVisible({ timeout: 20_000 });
+	await editor.click();
+	await page.keyboard.insertText('alpha');
+	await page.waitForTimeout(600);
+	await expect.poll(() => savedMarkdown(page)).toEqual(['alpha']);
+	const panel = page
+		.locator('#app-toolbar button[aria-controls="files-panel"][aria-keyshortcuts]')
+		.first();
+	const chord = await panel.getAttribute('aria-keyshortcuts');
+	expect(chord).toBeTruthy();
+	const expanded = await panel.getAttribute('aria-expanded');
+	await page.keyboard.press(chord!);
+	await expect(panel).not.toHaveAttribute('aria-expanded', expanded ?? 'true');
+	await expect(editor).toHaveText('alpha');
+	await expect(editor.locator('strong')).toHaveCount(0);
+	await page.waitForTimeout(600);
+	await expect.poll(() => savedMarkdown(page)).toEqual(['alpha']);
+	await page.keyboard.press(chord!);
+	await expect(panel).toHaveAttribute('aria-expanded', expanded ?? 'true');
+	await testInfo.attach('panel-chord-edit-editor.json', {
+		body: JSON.stringify({
+			command: 'npx playwright test e2e/keyboard-settings.spec.ts --project=chromium --workers=1',
+			chord,
+			content: 'alpha',
+			toggled: true
+		}),
+		contentType: 'application/json'
+	});
+});
+
 test('reports the real owner of a shortcut conflict and accepts the default Save chord', async ({
 	page
 }, testInfo) => {
@@ -306,6 +432,59 @@ test('persists a customized shortcut and executes it once after reload', async (
 
 	await testInfo.attach('custom-shortcut', {
 		body: JSON.stringify({ command: 'new', shortcut: expectedShortcut, draftCount: 1 }),
+		contentType: 'application/json'
+	});
+});
+
+test('the Source shortcut does not comment text in the source editor', async ({
+	page
+}, testInfo) => {
+	await createFirstFile(page);
+	await switchToSource(page);
+	const editor = page.locator('.cm-content').first();
+	await editor.click();
+	await page.keyboard.insertText('line one');
+	await page.waitForTimeout(600);
+	await page.keyboard.press('ControlOrMeta+/');
+	await expect(editor).toHaveText('line one');
+	await expect.poll(() => savedMarkdown(page)).toEqual(['line one']);
+	await expect(page.locator('[data-mode][aria-checked="true"]')).toHaveAttribute(
+		'data-mode',
+		'source'
+	);
+	await testInfo.attach('source-shortcut-in-source.json', {
+		body: JSON.stringify({
+			command: 'npx playwright test e2e/keyboard-settings.spec.ts --project=chromium --workers=1',
+			input: 'line one',
+			saved: await savedMarkdown(page)
+		}),
+		contentType: 'application/json'
+	});
+});
+
+test('the Source shortcut leaves a code block unchanged and switches to Source', async ({
+	page
+}, testInfo) => {
+	await createFirstFile(page);
+	const input = '```js\nconst a = 1;\n```\n';
+	await writeSourceContent(page, input);
+	await page.locator('button[data-mode="wysiwyg"]').click();
+	const code = page.locator('.ProseMirror .cm-content').first();
+	await expect(code).toBeVisible({ timeout: 20_000 });
+	await code.click();
+	await page.keyboard.press('ControlOrMeta+/');
+	await expect(page.locator('[data-mode][aria-checked="true"]')).toHaveAttribute(
+		'data-mode',
+		'source'
+	);
+	await expect.poll(() => savedMarkdown(page)).toEqual([input.trim()]);
+	await testInfo.attach('source-shortcut-in-code-block.json', {
+		body: JSON.stringify({
+			command: 'npx playwright test e2e/keyboard-settings.spec.ts --project=chromium --workers=1',
+			input,
+			saved: await savedMarkdown(page),
+			mode: 'source'
+		}),
 		contentType: 'application/json'
 	});
 });

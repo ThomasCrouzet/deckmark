@@ -134,7 +134,7 @@ function sanitizeStoredProfiles(values: readonly unknown[]): ExportProfile[] {
 
 export function readProfiles(): ExportProfile[] {
 	try {
-		const raw = localStorage.getItem(STORAGE_KEY);
+		const raw = safeStorage()?.getItem(STORAGE_KEY);
 		if (!raw) return [...DEFAULT_PROFILES];
 		const parsed = JSON.parse(raw) as unknown;
 		const values = Array.isArray(parsed)
@@ -148,15 +148,40 @@ export function readProfiles(): ExportProfile[] {
 	}
 }
 
+/** Local storage access can throw when site data is blocked. */
+function safeStorage(): Storage | null {
+	try {
+		if (typeof localStorage === 'undefined') return null;
+		return localStorage;
+	} catch {
+		return null;
+	}
+}
+
+function requireStorage(): Storage {
+	const storage = safeStorage();
+	if (!storage) throw new Error('Local storage is unavailable.');
+	return storage;
+}
+
+function readStored(key: string): string | null {
+	try {
+		return safeStorage()?.getItem(key) ?? null;
+	} catch {
+		return null;
+	}
+}
+
 /** Writes only a complete, renderable collection. A refusal changes nothing. */
 export function saveProfiles(profiles: readonly ExportProfile[]): void {
+	const storage = requireStorage();
 	if (profiles.length === 0) throw new ExportProfileError('empty');
 	if (profiles.length > MAX_PROFILES) throw new ExportProfileError('excess');
 	const valid = profiles.filter(validProfile);
 	if (valid.length !== profiles.length) throw new ExportProfileError('invalid');
 	if (new Set(valid.map((profile) => profile.id)).size !== valid.length)
 		throw new ExportProfileError('duplicate');
-	localStorage.setItem(STORAGE_KEY, JSON.stringify(valid));
+	storage.setItem(STORAGE_KEY, JSON.stringify(valid));
 }
 
 /**
@@ -167,14 +192,15 @@ export function persistProfileSelection(
 	profiles: readonly ExportProfile[],
 	activeId: string | null
 ): void {
+	const storage = requireStorage();
 	if (activeId !== null && !profiles.some((profile) => profile.id === activeId))
 		throw new ExportProfileError('invalid');
-	const previousCollection = localStorage.getItem(STORAGE_KEY);
-	const previousActive = localStorage.getItem(ACTIVE_PROFILE_KEY);
+	const previousCollection = readStored(STORAGE_KEY);
+	const previousActive = readStored(ACTIVE_PROFILE_KEY);
 	try {
 		saveProfiles(profiles);
-		if (activeId === null) localStorage.removeItem(ACTIVE_PROFILE_KEY);
-		else localStorage.setItem(ACTIVE_PROFILE_KEY, activeId);
+		if (activeId === null) storage.removeItem(ACTIVE_PROFILE_KEY);
+		else storage.setItem(ACTIVE_PROFILE_KEY, activeId);
 	} catch (failure) {
 		restoreStoredValue(STORAGE_KEY, previousCollection);
 		restoreStoredValue(ACTIVE_PROFILE_KEY, previousActive);
@@ -185,8 +211,10 @@ export function persistProfileSelection(
 /** Rollback is best effort and must not hide the original write failure. */
 function restoreStoredValue(key: string, value: string | null): void {
 	try {
-		if (value === null) localStorage.removeItem(key);
-		else localStorage.setItem(key, value);
+		const storage = safeStorage();
+		if (!storage) return;
+		if (value === null) storage.removeItem(key);
+		else storage.setItem(key, value);
 	} catch {
 		// Keep the failure that stopped the write.
 	}
@@ -198,13 +226,13 @@ function restoreStoredValue(key: string, value: string | null): void {
  * change by default.
  */
 export function activeProfile(profiles = readProfiles()): ExportProfile | null {
-	const id = localStorage.getItem(ACTIVE_PROFILE_KEY);
+	const id = readStored(ACTIVE_PROFILE_KEY);
 	if (!id) return null;
 	return profiles.find((profile) => profile.id === id) ?? null;
 }
 
 export function setActiveProfile(id: string): void {
-	localStorage.setItem(ACTIVE_PROFILE_KEY, id);
+	requireStorage().setItem(ACTIVE_PROFILE_KEY, id);
 }
 
 export function createProfile(name: string, now = Date.now()): ExportProfile {

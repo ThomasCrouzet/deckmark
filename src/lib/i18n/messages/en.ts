@@ -28,6 +28,9 @@ export const en = {
 	...desktopBackupEn,
 	'docsCheck.command': 'Check documentation',
 	'docsCheck.commandHint': 'Run an offline audit of the selected project.',
+	'error.title': 'Page unavailable',
+	'error.message': 'This page could not be opened. It may be missing, or it did not load.',
+	'error.backHome': 'Back to DeckMark',
 	'brand.name': 'DeckMark',
 	'brand.localWorkspace': 'Local workspace',
 	'library.browseCount': 'Open your library ({n})',
@@ -510,6 +513,7 @@ export const en = {
 	'desktopMenu.file': 'File',
 	'desktopMenu.new': 'New',
 	'desktopMenu.open': 'Open...',
+	'desktopMenu.quit': 'Quit',
 	'desktopMenu.save': 'Save',
 	'desktopMenu.saveAs': 'Save As...',
 	'desktopMenu.saveToDisk': 'Save to disk',
@@ -544,6 +548,7 @@ export const en = {
 	// editor
 	'editor.placeholder': 'Write your markdown here - or type / for commands',
 	'editor.ariaLabel': 'Markdown document editor',
+	'editor.slashListboxLabel': 'Slash commands',
 	'editor.previewLabel': 'Preview',
 	'editor.previewLoading': 'Rendering Mermaid…',
 	'editor.wikiLinkHint': '{key}+click to open this link',
@@ -1210,6 +1215,10 @@ export const en = {
 	'storage.quotaFull':
 		'Storage full: cannot save. Export a backup, then permanently delete unneeded documents from the trash. Closing tabs does not free space.',
 	'storage.saveFailed': 'Local save failed - your latest changes may not have been saved.',
+	'storage.newerVersion':
+		'A newer version of DeckMark is open in another tab. Reload this tab to keep saving.',
+	'storage.upgradeBlocked':
+		'Another DeckMark tab is open. Close it so this tab can finish updating.',
 
 	// templates
 	'templates.defaultName': 'Template',

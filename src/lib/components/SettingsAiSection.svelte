@@ -97,7 +97,7 @@
 		/>
 	</label>
 	<div
-		class="mt-3 flex flex-wrap items-center gap-1"
+		class="mdsh-segmented mt-3 flex flex-wrap items-center gap-1"
 		role="group"
 		aria-label={t('settings.aiPrivacy')}
 	>

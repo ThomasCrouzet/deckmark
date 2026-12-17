@@ -746,4 +746,13 @@
 		font-size: 11px;
 		color: var(--color-fg-muted);
 	}
+
+	@media (max-width: 480px), (max-height: 640px) {
+		.collection-panel {
+			overflow-y: auto;
+		}
+		.collection-body {
+			flex: 1 0 50dvh;
+		}
+	}
 </style>

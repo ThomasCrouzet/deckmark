@@ -271,7 +271,7 @@
 		       border-t border-border bg-bg px-3 font-mono text-[11px] text-fg-muted"
 	>
 		{#if kind === 'note'}<div
-				class="flex min-w-0 flex-nowrap items-center gap-3 overflow-hidden"
+				class="hidden min-w-0 flex-nowrap items-center gap-3 overflow-hidden sm:flex"
 				data-testid="document-stats"
 			>
 				{#if selectionStats}
@@ -303,7 +303,7 @@
 		<div class="flex min-w-0 flex-nowrap items-center gap-2 overflow-hidden">
 			{#if backupDue && onOpenSettings && filesStore.library.some((file) => file.contentDeferred || file.content.trim())}
 				<button
-					class="shrink-0 truncate text-accent underline"
+					class="min-w-0 truncate text-accent underline"
 					title={t('statusBar.backupDue')}
 					onclick={() => {
 						backupDue = false;
@@ -339,7 +339,7 @@
 				</span>
 			{:else}
 				<span
-					class="min-w-0 truncate"
+					class="shrink-0 truncate"
 					data-testid="save-state"
 					title={t('statusBar.local', { state: saveLabel() })}
 				>

@@ -229,14 +229,21 @@ export function formatStorageBytes(value: number): string {
 	return `${amount.toFixed(amount >= 10 ? 0 : 1)} ${unit}`;
 }
 
-/** Detects the quota error variants exposed by supported browsers. */
+/**
+ * Detects the quota error variants exposed by supported browsers. Dexie wraps
+ * the browser DOMException in its own Error and exposes it through `inner`.
+ */
 export function isQuotaError(err: unknown): boolean {
-	if (err instanceof DOMException) {
-		return (
-			err.name === 'QuotaExceededError' || // Historical Firefox.
-			err.name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
-			err.code === 22
-		);
+	let current: unknown = err;
+	for (let depth = 0; depth < 8 && typeof current === 'object' && current !== null; depth++) {
+		const candidate = current as { name?: unknown; code?: unknown; inner?: unknown };
+		if (
+			candidate.name === 'QuotaExceededError' ||
+			candidate.name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
+			(candidate instanceof DOMException && candidate.code === 22)
+		)
+			return true;
+		current = (current as { inner?: unknown }).inner;
 	}
 	return false;
 }

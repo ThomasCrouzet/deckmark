@@ -60,6 +60,8 @@
 	let serializeMountedMarkdown: (() => string) | null = null;
 	let imageObserver: MutationObserver | null = null;
 	let imageResizeObserver: ResizeObserver | null = null;
+	let slashAriaObserver: MutationObserver | null = null;
+	let slashMenuFinder: MutationObserver | null = null;
 	let loadError = $state(false);
 	let retryVersion = $state(0);
 	let mountToken = 0;
@@ -1503,6 +1505,77 @@
 			}
 		};
 		applyListRoles();
+		// Expose the Crepe slash menu with the same combobox and listbox pattern
+		// as the command palette. Crepe moves the `.hover` class; MutationObserver
+		// mirrors it to aria-activedescendant and aria-selected.
+		const applySlashAria = () => {
+			const menu = container.querySelector<HTMLElement>('.milkdown-slash-menu');
+			if (!menu) return;
+			const open = menu.dataset.show === 'true';
+			menu.querySelector<HTMLElement>('.tab-group')?.setAttribute('aria-hidden', 'true');
+			const listbox = menu.querySelector<HTMLElement>('.menu-groups');
+			if (!listbox) return;
+			listbox.id = 'mdsh-slash-listbox';
+			listbox.setAttribute('role', 'listbox');
+			listbox.setAttribute('aria-label', t('editor.slashListboxLabel'));
+			let activeId = '';
+			for (const option of listbox.querySelectorAll<HTMLElement>('[data-index]')) {
+				const id = `mdsh-slash-opt-${option.dataset.index}`;
+				// Crepe keeps `.hover` on a closed menu. A closed menu has no selection.
+				const selected = open && option.classList.contains('hover');
+				option.id = id;
+				option.setAttribute('role', 'option');
+				option.setAttribute('aria-selected', selected ? 'true' : 'false');
+				if (selected) activeId = id;
+			}
+			for (const group of listbox.querySelectorAll<HTMLElement>('.menu-group')) {
+				const heading = group.querySelector<HTMLElement>('h6');
+				if (heading) {
+					heading.setAttribute('aria-hidden', 'true');
+					const label = heading.textContent?.trim();
+					if (label) group.setAttribute('aria-label', label);
+				}
+				group.setAttribute('role', 'group');
+				group.querySelector('ul')?.setAttribute('role', 'presentation');
+			}
+			const editor = container.querySelector<HTMLElement>('.ProseMirror');
+			if (!editor) return;
+			if (open && activeId) {
+				editor.setAttribute('role', 'combobox');
+				editor.setAttribute('aria-autocomplete', 'list');
+				editor.setAttribute('aria-expanded', 'true');
+				editor.setAttribute('aria-controls', 'mdsh-slash-listbox');
+				editor.setAttribute('aria-activedescendant', activeId);
+			} else {
+				// Restore the textbox role that Milkdown sets when the slash menu is
+				// closed, so other comboboxes (for example the command palette) stay
+				// unique and the editor label stays on a role that permits it.
+				editor.setAttribute('role', 'textbox');
+				editor.removeAttribute('aria-autocomplete');
+				editor.removeAttribute('aria-expanded');
+				editor.removeAttribute('aria-controls');
+				editor.removeAttribute('aria-activedescendant');
+			}
+		};
+		const attachSlashAria = () => {
+			const slashMenu = container.querySelector<HTMLElement>('.milkdown-slash-menu');
+			if (!slashMenu) return false;
+			applySlashAria();
+			slashAriaObserver = new MutationObserver(applySlashAria);
+			slashAriaObserver.observe(slashMenu, {
+				subtree: true,
+				childList: true,
+				attributes: true,
+				attributeFilter: ['class', 'data-show']
+			});
+			return true;
+		};
+		if (!attachSlashAria()) {
+			slashMenuFinder = new MutationObserver(() => {
+				if (attachSlashAria()) slashMenuFinder?.disconnect();
+			});
+			slashMenuFinder.observe(container, { subtree: true, childList: true });
+		}
 		imageResizeObserver = new ResizeObserver((entries) => {
 			let changed = false;
 			for (const entry of entries) {
@@ -1649,6 +1722,10 @@
 		imageObserver = null;
 		imageResizeObserver?.disconnect();
 		imageResizeObserver = null;
+		slashAriaObserver?.disconnect();
+		slashAriaObserver = null;
+		slashMenuFinder?.disconnect();
+		slashMenuFinder = null;
 		releaseVisualPreviews();
 		if (crepe) {
 			const instance = crepe;

@@ -84,6 +84,13 @@ pub fn run() {
                 .build(),
         )
         .plugin(tauri_plugin_window_state::Builder::default().build())
+        .on_menu_event(|app, event| {
+            // A hung webview cannot run the JS quit action. Handle the same
+            // item id here. The close state ignores the duplicate request.
+            if event.id() == "quit" {
+                shell::request_quit(app);
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             backup::desktop_backup_pick_root,
             backup::desktop_backup_write,
@@ -123,6 +130,8 @@ pub fn run() {
             shell::desktop_arm_close_guard,
             shell::desktop_ack_close_request,
             shell::desktop_complete_close,
+            shell::desktop_refuse_close,
+            shell::desktop_request_quit,
             shell::desktop_smoke_request_close,
             printing::desktop_print,
             shell::desktop_smoke_key,

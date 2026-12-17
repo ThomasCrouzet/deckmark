@@ -1,7 +1,9 @@
 import Dexie, { type Table } from 'dexie';
+import { t } from '#lib/i18n/index.js';
 import type { DocumentKind } from './document-kind';
 import { encodeDraftManifest } from './draft-manifest-key';
 import { documentKind } from './document-kind';
+import { notify } from './notify.svelte';
 import { hashSnippetCode } from './snippet-hash';
 
 export interface DraftRow {
@@ -411,10 +413,49 @@ class MdshDB extends Dexie {
 			merged.kind ??= documentKind(merged.content);
 			return { kind: merged.kind, manifest: encodeTemplateManifest(merged) };
 		});
+
+		// A newer tab holds an upgraded schema. Keep this connection open until
+		// pending drafts flush, then close it and ask the user to reload. Return
+		// false to stop the Dexie default handler that closes before the flush.
+		this.on('versionchange', () => {
+			void this.handleVersionChange();
+			return false;
+		});
+		// This tab opened a newer schema while another tab still holds the old
+		// connection. Explain why the upgrade waits.
+		this.on('blocked', () => {
+			notify.error(t('storage.upgradeBlocked'), { key: 'db-upgrade-blocked' });
+			return false;
+		});
+	}
+
+	private versionChangePending = false;
+
+	private async handleVersionChange(): Promise<void> {
+		if (this.versionChangePending) return;
+		this.versionChangePending = true;
+		try {
+			if (flushBeforeVersionChange) await flushBeforeVersionChange();
+		} catch {
+			// A failed flush must not block the upgrade forever.
+		}
+		this.close({ disableAutoOpen: true });
+		notify.actionable(t('storage.newerVersion'), {
+			label: t('pwa.reload'),
+			run: () => window.location.reload()
+		});
 	}
 }
 
 export const db = new MdshDB();
+
+type VersionChangeFlush = () => Promise<void>;
+let flushBeforeVersionChange: VersionChangeFlush | null = null;
+
+/** Registers the durability barrier that runs before a versionchange closes. */
+export function setVersionChangeFlush(handler: VersionChangeFlush): void {
+	flushBeforeVersionChange = handler;
+}
 
 export function newId(): string {
 	// `crypto.randomUUID()` is available in all target browsers (Chrome 92+,

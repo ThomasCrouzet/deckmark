@@ -70,7 +70,7 @@
 	<div
 		class={embedded
 			? 'flex shrink-0 flex-col gap-2 px-3 py-2'
-			: 'pointer-events-none fixed left-1/2 z-[60] flex w-[min(92vw,28rem)] -translate-x-1/2 flex-col gap-2'}
+			: 'pointer-events-none fixed left-1/2 z-[100] flex w-[min(92vw,28rem)] -translate-x-1/2 flex-col gap-2'}
 		style:top={embedded ? undefined : `${toolbarBottom + 16}px`}
 	>
 		{#each notify.toasts as toast (toast.id)}

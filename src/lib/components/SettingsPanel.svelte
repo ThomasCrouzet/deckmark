@@ -723,7 +723,7 @@
 					<div class="flex flex-wrap items-center justify-between gap-3">
 						<span class="text-sm text-fg-muted">{t('settings.theme')}</span>
 						<div
-							class="flex flex-wrap gap-1 rounded-md border border-border p-0.5"
+							class="mdsh-segmented flex flex-wrap gap-1 rounded-md border border-border p-0.5"
 							role="group"
 							aria-label={t('settings.themeChoice')}
 						>
@@ -744,7 +744,7 @@
 					<div class="mt-3 flex flex-wrap items-center justify-between gap-3">
 						<span class="text-sm text-fg-muted">{t('settings.language')}</span>
 						<div
-							class="flex flex-wrap gap-1 rounded-md border border-border p-0.5"
+							class="mdsh-segmented flex flex-wrap gap-1 rounded-md border border-border p-0.5"
 							role="group"
 							aria-label={t('settings.language')}
 						>
@@ -832,7 +832,7 @@
 					<div class="flex flex-wrap items-center justify-between gap-3">
 						<span class="text-sm text-fg-muted">{t('settings.width')}</span>
 						<div
-							class="flex flex-wrap justify-end gap-1 rounded-md border border-border p-0.5"
+							class="mdsh-segmented flex flex-wrap justify-end gap-1 rounded-md border border-border p-0.5"
 							role="group"
 							aria-label={t('settings.editorWidth')}
 						>

@@ -191,3 +191,205 @@ test('edits and presents a deck with touch input on a mobile viewport', async ({
 		contentType: 'application/json'
 	});
 });
+
+test('present mode holds a screen wake lock while visible', async ({ page }, testInfo) => {
+	test.skip(!testInfo.project.name.startsWith('mobile-'), 'mobile-only');
+	await page.evaluate(() => {
+		const log = { requested: [] as string[], released: 0 };
+		(window as unknown as { __wakeLog: typeof log }).__wakeLog = log;
+		const lock = {
+			released: false,
+			addEventListener() {},
+			release() {
+				lock.released = true;
+				log.released += 1;
+				return Promise.resolve();
+			}
+		};
+		Object.defineProperty(navigator, 'wakeLock', {
+			configurable: true,
+			value: {
+				request(type: string) {
+					log.requested.push(type);
+					return Promise.resolve(lock);
+				}
+			}
+		});
+	});
+	await page.getByTestId('welcome-new').tap();
+	await page.getByTestId('create-presentation').tap();
+	const editor = page.getByTestId('presentation-editor');
+	await expect(editor).toBeVisible({ timeout: 15_000 });
+	await editor.getByTestId('slide-add-text').tap();
+	await editor.getByTestId('slide-edit-text').tap();
+	await editor.getByTestId('slide-text-editor').fill('## Awake slide');
+	await editor.getByTestId('slide-text-done').tap();
+	await editor.getByTestId('slide-present').tap();
+	await expect(page.getByTestId('slide-present-exit')).toBeVisible();
+
+	const read = () =>
+		page.evaluate(
+			() =>
+				(window as unknown as { __wakeLog: { requested: string[]; released: number } }).__wakeLog
+		);
+	await expect.poll(async () => (await read()).requested).toEqual(['screen']);
+
+	await page.evaluate(() => {
+		Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
+		document.dispatchEvent(new Event('visibilitychange'));
+	});
+	await page.evaluate(() => {
+		Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
+		document.dispatchEvent(new Event('visibilitychange'));
+	});
+	await expect.poll(async () => (await read()).requested.length).toBe(2);
+
+	await page.getByTestId('slide-present-exit').tap();
+	await expect(editor.getByTestId('slide-canvas')).toBeVisible();
+	await expect.poll(async () => (await read()).released).toBeGreaterThanOrEqual(2);
+});
+
+test('present mode navigates with swipe and edge tap', async ({ page }, testInfo) => {
+	test.skip(!testInfo.project.name.startsWith('mobile-'), 'mobile-only');
+	await page.getByTestId('welcome-new').tap();
+	await page.getByTestId('create-presentation').tap();
+	const editor = page.getByTestId('presentation-editor');
+	await expect(editor).toBeVisible({ timeout: 15_000 });
+	const addSlideWithText = async (text: string) => {
+		await editor.getByTestId('slide-add-text').tap();
+		await editor.getByTestId('slide-edit-text').tap();
+		await editor.getByTestId('slide-text-editor').fill(`## ${text}`);
+		await editor.getByTestId('slide-text-done').tap();
+	};
+	await addSlideWithText('Slide one');
+	for (const text of ['Slide two', 'Slide three']) {
+		await editor.getByTestId('slide-add').tap();
+		await addSlideWithText(text);
+	}
+	await editor.getByTestId('slide-thumbnail').first().tap();
+	await editor.getByTestId('slide-present').tap();
+	await expect(page.getByTestId('slide-present-exit')).toBeVisible();
+	const viewport = editor.locator('.slide-viewport');
+	const gesture = async (type: 'swipe' | 'tap', direction: 1 | -1) => {
+		await viewport.evaluate(
+			(element, options) => {
+				const rect = element.getBoundingClientRect();
+				const y = rect.top + rect.height / 2;
+				const startX =
+					options.type === 'swipe'
+						? rect.left + rect.width / 2
+						: options.direction > 0
+							? rect.right - 20
+							: rect.left + 20;
+				const endX = options.type === 'swipe' ? startX + options.direction * 120 : startX;
+				const event = (kind: string, x: number) =>
+					new PointerEvent(kind, {
+						bubbles: true,
+						cancelable: true,
+						pointerId: 31,
+						pointerType: 'touch',
+						isPrimary: true,
+						buttons: kind === 'pointerup' ? 0 : 1,
+						clientX: x,
+						clientY: y
+					});
+				element.dispatchEvent(event('pointerdown', startX));
+				element.dispatchEvent(event('pointerup', endX));
+			},
+			{ type, direction }
+		);
+		await settleLayout(page);
+	};
+	await expect(page.getByText('Slide one', { exact: true }).last()).toBeVisible();
+
+	await gesture('swipe', -1);
+	await expect(page.getByText('Slide two', { exact: true }).last()).toBeVisible();
+	await gesture('swipe', -1);
+	await expect(page.getByText('Slide three', { exact: true }).last()).toBeVisible();
+	await gesture('swipe', 1);
+	await expect(page.getByText('Slide two', { exact: true }).last()).toBeVisible();
+	await gesture('tap', 1);
+	await expect(page.getByText('Slide three', { exact: true }).last()).toBeVisible();
+	await gesture('tap', -1);
+	await expect(page.getByText('Slide two', { exact: true }).last()).toBeVisible();
+	await page.getByTestId('slide-present-exit').tap();
+});
+
+test('an edge tap on a slide link activates the link without changing slide', async ({
+	page
+}, testInfo) => {
+	test.skip(!testInfo.project.name.startsWith('mobile-'), 'mobile-only');
+	await page.getByTestId('welcome-new').tap();
+	await page.getByTestId('create-presentation').tap();
+	const editor = page.getByTestId('presentation-editor');
+	await expect(editor).toBeVisible({ timeout: 15_000 });
+	const addSlideWithText = async (content: string) => {
+		await editor.getByTestId('slide-add-text').tap();
+		await editor.getByTestId('slide-edit-text').tap();
+		await editor.getByTestId('slide-text-editor').fill(content);
+		await editor.getByTestId('slide-text-done').tap();
+	};
+	await addSlideWithText('## Slide one');
+	await editor.getByTestId('slide-add').tap();
+	await addSlideWithText('## Slide two\n\n[Left link](https://example.com/)');
+	await editor.getByTestId('slide-add').tap();
+	await addSlideWithText('## Slide three');
+	await editor.getByTestId('slide-thumbnail').nth(1).tap();
+	await editor.getByTestId('slide-present').tap();
+	await expect(page.getByTestId('slide-present-exit')).toBeVisible();
+	await expect(page.getByText('Slide two', { exact: true }).last()).toBeVisible();
+	await page.evaluate(() => {
+		const state = { clicks: 0 };
+		(window as unknown as { __linkClicks: typeof state }).__linkClicks = state;
+		window.addEventListener('click', (event) => {
+			const target = event.target as Element | null;
+			if (target?.closest('a')) {
+				event.preventDefault();
+				state.clicks += 1;
+			}
+		});
+	});
+	const link = page.getByRole('link', { name: 'Left link', exact: true });
+	await expect(link).toBeVisible();
+	const inLeftZone = await link.evaluate((element) => {
+		const viewport = element.closest('.slide-viewport')!.getBoundingClientRect();
+		const rect = element.getBoundingClientRect();
+		return rect.left + rect.width / 2 <= viewport.left + viewport.width / 3;
+	});
+	expect(inLeftZone).toBe(true);
+	await link.tap();
+	await settleLayout(page);
+	const clicks = await page.evaluate(
+		() => (window as unknown as { __linkClicks: { clicks: number } }).__linkClicks.clicks
+	);
+	expect(clicks).toBe(1);
+	await expect(page.getByText('Slide two', { exact: true }).last()).toBeVisible();
+	await testInfo.attach('present-edge-link-tap.json', {
+		body: JSON.stringify({ clicks, slide: 'Slide two' }),
+		contentType: 'application/json'
+	});
+	await page.getByTestId('slide-present-exit').tap();
+});
+
+test('present mode fills a landscape phone screen', async ({ page }, testInfo) => {
+	test.skip(!testInfo.project.name.startsWith('mobile-'), 'mobile-only');
+	await page.setViewportSize({ width: 814, height: 380 });
+	await page.getByTestId('welcome-new').tap();
+	await page.getByTestId('create-presentation').tap();
+	const editor = page.getByTestId('presentation-editor');
+	await expect(editor).toBeVisible({ timeout: 15_000 });
+	await editor.getByTestId('slide-add-text').tap();
+	await editor.getByTestId('slide-edit-text').tap();
+	await editor.getByTestId('slide-text-editor').fill('## Landscape');
+	await editor.getByTestId('slide-text-done').tap();
+	await editor.getByTestId('slide-present').tap();
+	await expect(page.getByTestId('slide-present-exit')).toBeVisible();
+	const canvas = await page.getByTestId('slide-canvas').evaluate((element) => {
+		const rect = element.getBoundingClientRect();
+		return { width: rect.width, height: rect.height, top: rect.top };
+	});
+	expect(canvas.height).toBeGreaterThan(280);
+	expect(canvas.width).toBeGreaterThan(500);
+	expect(canvas.top).toBeLessThan(60);
+	await expect(page.locator('.presentation-footer > span')).toBeHidden();
+});

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { reportError } from '#lib/report.js';
+	import { presentationSourceBindings } from './source-keymap';
 
 	let {
 		initial,
@@ -48,7 +49,10 @@
 							drawSelection(),
 							highlightActiveLine(),
 							commands.history(),
-							keymap.of([...commands.defaultKeymap, ...commands.historyKeymap]),
+							keymap.of([
+								...presentationSourceBindings(commands.defaultKeymap),
+								...commands.historyKeymap
+							]),
 							EditorView.updateListener.of((update) => {
 								if (!update.docChanged) return;
 								clearTimeout(timer);
