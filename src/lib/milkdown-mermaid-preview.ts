@@ -42,9 +42,11 @@ function makeToken(language: string, content: string): string {
  * - `string` / `HTMLElement`: synchronous preview (not used here)
  */
 type ApplyPreview = (value: null | string | HTMLElement) => void;
-const lastTokens = new WeakMap<ApplyPreview, string>();
-const previewControllers = new WeakMap<ApplyPreview, AbortController>();
-const previewTimers = new WeakMap<ApplyPreview, ReturnType<typeof setTimeout>>();
+// The preview callback from the code block changes on each update. While the
+// caret is in a block, that block element gives a stable debounce identity.
+const lastTokens = new WeakMap<object, string>();
+const previewControllers = new WeakMap<object, AbortController>();
+const previewTimers = new WeakMap<object, ReturnType<typeof setTimeout>>();
 const MERMAID_PREVIEW_DEBOUNCE_MS = 350;
 
 export function renderMermaidPreview(
@@ -58,29 +60,33 @@ export function renderMermaidPreview(
 
 	if (!browser) return null;
 
+	const activeElement = document.activeElement;
+	const activeBlock =
+		activeElement instanceof Element ? activeElement.closest('.milkdown-code-block') : null;
+	const key: object = activeBlock ?? applyPreview;
 	const token = makeToken(language, content) + document.documentElement.getAttribute('data-theme');
-	lastTokens.set(applyPreview, token);
+	lastTokens.set(key, token);
 	// Cancel the previous preview for this block before it starts SVG work.
-	previewControllers.get(applyPreview)?.abort();
-	const pending = previewTimers.get(applyPreview);
+	previewControllers.get(key)?.abort();
+	const pending = previewTimers.get(key);
 	if (pending !== undefined) clearTimeout(pending);
 	const timer = setTimeout(() => {
-		previewTimers.delete(applyPreview);
-		if (lastTokens.get(applyPreview) !== token) return;
+		previewTimers.delete(key);
+		if (lastTokens.get(key) !== token) return;
 		const controller = new AbortController();
-		previewControllers.set(applyPreview, controller);
+		previewControllers.set(key, controller);
 		void renderToSvg(trimmed, controller.signal)
 			.then((html) => {
-				if (lastTokens.get(applyPreview) !== token) return;
+				if (lastTokens.get(key) !== token) return;
 				applyPreview(html);
 			})
 			.catch((err: unknown) => {
-				if (controller.signal.aborted || lastTokens.get(applyPreview) !== token) return;
+				if (controller.signal.aborted || lastTokens.get(key) !== token) return;
 				const msg = err instanceof Error ? err.message : String(err);
 				applyPreview(buildErrorBlock(msg, trimmed));
 			});
 	}, MERMAID_PREVIEW_DEBOUNCE_MS);
-	previewTimers.set(applyPreview, timer);
+	previewTimers.set(key, timer);
 
 	// Returning `undefined` = async preview (Milkdown will show previewLoading
 	// while the promise resolves).

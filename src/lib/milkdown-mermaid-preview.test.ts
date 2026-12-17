@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('$app/environment', () => ({ browser: true }));
 
@@ -18,6 +18,14 @@ const collect =
 	};
 
 describe('WYSIWYG Mermaid preview', () => {
+	beforeEach(() => {
+		vi.useFakeTimers();
+	});
+
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
 	it('debounces typing and drops superseded previews', async () => {
 		const signals: AbortSignal[] = [];
 		renderMermaidSvg.mockReset();
@@ -41,7 +49,7 @@ describe('WYSIWYG Mermaid preview', () => {
 		const apply = collect(previews);
 		renderMermaidPreview('mermaid', 'graph LR\nA-->B', apply);
 		renderMermaidPreview('mermaid', 'graph LR\nA-->C', apply);
-		await new Promise((resolve) => setTimeout(resolve, 430));
+		await vi.advanceTimersByTimeAsync(430);
 		expect(signals).toHaveLength(1);
 		expect(signals[0]!.aborted).toBe(false);
 		expect(previews.some((value) => value.includes('A--&gt;C'))).toBe(true);
@@ -59,12 +67,12 @@ describe('WYSIWYG Mermaid preview', () => {
 		renderMermaidPreview('mermaid', 'graph LR\nC-->D', applyFirst);
 		renderMermaidPreview('mermaid', 'graph LR\nC-->E', applyFirst);
 		renderMermaidPreview('mermaid', 'graph LR\nC-->D', applyFirst);
-		await new Promise((resolve) => setTimeout(resolve, 430));
+		await vi.advanceTimersByTimeAsync(430);
 		expect(renderMermaidSvg).toHaveBeenCalledTimes(1);
 		expect(renderMermaidSvg.mock.calls[0]?.[1]).toBe('graph LR\nC-->D');
 		expect(first.some((value) => value.includes('C--&gt;E'))).toBe(false);
 		renderMermaidPreview('mermaid', 'graph LR\nC-->D', collect(second));
-		await new Promise((resolve) => setTimeout(resolve, 430));
+		await vi.advanceTimersByTimeAsync(430);
 		expect(renderMermaidSvg).toHaveBeenCalledTimes(1);
 		expect(second.some((value) => value.includes('C--&gt;D'))).toBe(true);
 	});
@@ -81,7 +89,7 @@ describe('WYSIWYG Mermaid preview', () => {
 		const second: string[] = [];
 		renderMermaidPreview('mermaid', 'graph LR\nF-->G', collect(first));
 		renderMermaidPreview('mermaid', 'graph LR\nF-->G', collect(second));
-		await new Promise((resolve) => setTimeout(resolve, 430));
+		await vi.advanceTimersByTimeAsync(430);
 		expect(renderMermaidSvg).toHaveBeenCalledTimes(1);
 		expect(first.some((value) => value.includes('F--&gt;G'))).toBe(true);
 		expect(second.some((value) => value.includes('F--&gt;G'))).toBe(true);
