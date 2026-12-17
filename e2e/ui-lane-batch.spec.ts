@@ -141,7 +141,20 @@ test('announces a Markdown export in a polite status message', async ({ page }) 
 	await expect(status).toContainText(filename);
 });
 
-test('moves focus to the import report heading and announces its summary', async ({ page }) => {
+test('moves focus to an import report that lists skipped files', async ({ page }) => {
+	await resetAppState(page);
+	await page.locator('input[type="file"][accept*="text/markdown"]').setInputFiles([
+		{ name: 'report.md', mimeType: 'text/markdown', buffer: Buffer.from('# Report\n\nBody\n') },
+		{ name: 'binary.md', mimeType: 'text/markdown', buffer: Buffer.from([0, 1, 0, 255, 0, 3]) }
+	]);
+	const report = page.locator('section[aria-label="Bilan d’import"]');
+	await expect(report).toBeVisible();
+	const heading = report.getByRole('heading', { name: 'Import terminé', level: 2 });
+	await expect(heading).toBeFocused();
+	await expect(report.getByRole('status')).toContainText('Import terminé');
+});
+
+test('announces a clean import report without moving focus', async ({ page }) => {
 	await resetAppState(page);
 	await page.locator('input[type="file"][accept*="text/markdown"]').setInputFiles({
 		name: 'report.md',
@@ -149,10 +162,8 @@ test('moves focus to the import report heading and announces its summary', async
 		buffer: Buffer.from('# Report\n\nBody\n')
 	});
 	const report = page.locator('section[aria-label="Bilan d’import"]');
-	await expect(report).toBeVisible();
-	const heading = report.getByRole('heading', { name: 'Import terminé', level: 2 });
-	await expect(heading).toBeFocused();
 	await expect(report.getByRole('status')).toContainText('Import terminé');
+	await expect(report.getByRole('heading', { name: 'Import terminé', level: 2 })).not.toBeFocused();
 });
 
 test('sidebar rows keep one current state and omit selection toggles outside selection mode', async ({

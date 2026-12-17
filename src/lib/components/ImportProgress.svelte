@@ -6,7 +6,7 @@
 	let { blocked = false }: { blocked?: boolean } = $props();
 	let dismissed = $state(false);
 	let heading = $state<HTMLHeadingElement | null>(null);
-	let previousReport = $state<unknown>(null);
+	let focusedReport: unknown = null;
 	const report = $derived(
 		filesStore.importProgress ?? (!dismissed ? filesStore.lastImportReport : null)
 	);
@@ -19,13 +19,14 @@
 			return () => clearTimeout(timer);
 		}
 	});
+	// Move focus only to a finished report that needs attention. A clean import opens
+	// its document and announces the summary through the status region instead.
 	$effect(() => {
-		if (!report) {
-			previousReport = null;
-			return;
-		}
-		if (previousReport === null) void tick().then(() => heading?.focus({ preventScroll: true }));
-		previousReport = report;
+		const completed = filesStore.importProgress ? null : filesStore.lastImportReport;
+		if (!completed || completed === focusedReport) return;
+		if (!completed.failed && !completed.skipped && !completed.cancelled) return;
+		focusedReport = completed;
+		void tick().then(() => heading?.focus({ preventScroll: true }));
 	});
 	const reasons: Record<string, MessageKey> = {
 		'file-size': 'import.fileSize',
