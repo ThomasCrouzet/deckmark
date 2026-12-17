@@ -171,9 +171,9 @@ export async function initDesktopShell(handlers: DesktopShellHandlers): Promise<
 		try {
 			unsubs.push(await installCloseGuard(handlers.onBeforeClose));
 		} catch (err) {
-			reportError('install desktop close guard', err, {
-				notifyUser: t('desktop.closeFailed')
-			});
+			// The application is still open and no save failed. A startup warning
+			// must not claim that the latest changes could not be saved.
+			reportWarning('install desktop close guard', err);
 		}
 	}
 
@@ -190,6 +190,9 @@ async function installAppMenu(
 	const { Menu, MenuItem, PredefinedMenuItem, Submenu } = await import('@tauri-apps/api/menu');
 
 	const mac = isMac();
+	// GTK predefined Edit items need libxdo, and GTK does not implement the
+	// predefined CloseWindow or Quit items. Use custom items on Linux.
+	const linux = !mac && typeof navigator !== 'undefined' && /Linux/i.test(navigator.userAgent);
 	// AppKit consumes menu shortcuts. Windows and Linux use the webview handler.
 	const accelerator = (id: DesktopMenuAction) => {
 		if (!mac || capturingShortcut) return {};
@@ -224,6 +227,32 @@ async function installAppMenu(
 			}
 		});
 
+	const closeWindowItem = () =>
+		linux
+			? MenuItem.new({
+					id: 'close-window',
+					text: t('desktopMenu.closeWindow'),
+					action: () => {
+						void import('@tauri-apps/api/window')
+							.then(({ getCurrentWindow }) => getCurrentWindow().close())
+							.catch((err: unknown) => {
+								reportError('desktop close window', err, { notifyUser: t('desktop.closeFailed') });
+							});
+					}
+				})
+			: PredefinedMenuItem.new({ item: 'CloseWindow' });
+
+	const editItem = (id: 'cut' | 'copy' | 'paste' | 'selectAll') =>
+		MenuItem.new({
+			id,
+			text: t(`desktopMenu.${id}`),
+			action: () => {
+				if (!document.execCommand(id)) {
+					reportWarning(`desktop menu action "${id}"`, new Error('Edit command was rejected'));
+				}
+			}
+		});
+
 	const fileMenu = await Submenu.new({
 		text: labels.file,
 		items: [
@@ -243,9 +272,7 @@ async function installAppMenu(
 						await item('settings', labels.settings)
 					]),
 			await PredefinedMenuItem.new({ item: 'Separator' }),
-			...(mac
-				? [await item('close-file', t('palette.closeFile'))]
-				: [await PredefinedMenuItem.new({ item: 'CloseWindow' })]),
+			...(mac ? [await item('close-file', t('palette.closeFile'))] : [await closeWindowItem()]),
 			...(mac ? [] : [await quitItem()])
 		]
 	});
@@ -272,10 +299,19 @@ async function installAppMenu(
 			await historyItem(false),
 			await historyItem(true),
 			await PredefinedMenuItem.new({ item: 'Separator' }),
-			await PredefinedMenuItem.new({ item: 'Cut' }),
-			await PredefinedMenuItem.new({ item: 'Copy' }),
-			await PredefinedMenuItem.new({ item: 'Paste' }),
-			await PredefinedMenuItem.new({ item: 'SelectAll' })
+			...(linux
+				? [
+						await editItem('cut'),
+						await editItem('copy'),
+						await editItem('paste'),
+						await editItem('selectAll')
+					]
+				: [
+						await PredefinedMenuItem.new({ item: 'Cut' }),
+						await PredefinedMenuItem.new({ item: 'Copy' }),
+						await PredefinedMenuItem.new({ item: 'Paste' }),
+						await PredefinedMenuItem.new({ item: 'SelectAll' })
+					])
 		]
 	});
 

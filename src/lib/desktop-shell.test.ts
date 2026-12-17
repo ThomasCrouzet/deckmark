@@ -199,6 +199,32 @@ describe('initDesktopShell', () => {
 		await vi.waitFor(() => expect(mocks.invoke).toHaveBeenCalledWith('desktop_request_quit'));
 	});
 
+	it('uses custom Linux edit and window items that work without libxdo', async () => {
+		mocks.isDesktop.mockReturnValue(true);
+		vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(
+			'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15'
+		);
+		const exec = vi.fn(() => true);
+		document.execCommand = exec;
+		await initDesktopShell({ onMenuAction: vi.fn(), onOpenPaths: vi.fn(), labels });
+		const menuCalls = mocks.menuItemNew.mock.calls as unknown as Array<[MenuItemOptions]>;
+		const ids = menuCalls.map(([options]) => options.id);
+		for (const id of ['cut', 'copy', 'paste', 'selectAll', 'close-window']) {
+			expect(ids).toContain(id);
+		}
+		const predefined = mocks.predefinedMenuItemNew.mock.calls as unknown as Array<
+			[{ item?: unknown }]
+		>;
+		for (const item of ['Cut', 'Copy', 'Paste', 'SelectAll', 'CloseWindow', 'Quit']) {
+			expect(predefined.some(([options]) => options.item === item)).toBe(false);
+		}
+		menuCalls
+			.map(([options]) => options)
+			.find((options) => (options.id as string | undefined) === 'copy')
+			?.action?.();
+		expect(exec).toHaveBeenCalledWith('copy');
+	});
+
 	it('keeps the native window open after a persistence failure', async () => {
 		mocks.isDesktop.mockReturnValue(true);
 		const onBeforeClose = vi.fn(async () => {
@@ -449,10 +475,14 @@ describe('initDesktopShell', () => {
 			labels
 		});
 		expect(mocks.unlisten).toHaveBeenCalledOnce();
-		expect(mocks.reportError).toHaveBeenCalledWith(
+		expect(mocks.reportWarning).toHaveBeenCalledWith(
 			'install desktop close guard',
-			expect.any(Error),
-			expect.objectContaining({ notifyUser: expect.any(String) })
+			expect.any(Error)
+		);
+		expect(mocks.reportError).not.toHaveBeenCalledWith(
+			'install desktop close guard',
+			expect.anything(),
+			expect.anything()
 		);
 	});
 

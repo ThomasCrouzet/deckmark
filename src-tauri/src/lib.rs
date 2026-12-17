@@ -6,6 +6,7 @@ mod disk;
 mod disk_gate;
 mod git;
 mod http_body;
+mod native_error;
 mod printing;
 mod projects;
 mod shell;

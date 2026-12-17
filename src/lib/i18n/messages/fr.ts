@@ -422,6 +422,35 @@ export const fr: Record<MessageKey, string> = {
 		'Ce lien n’a pas pu être ouvert. Seuls les liens HTTP et HTTPS s’ouvrent dans votre navigateur.',
 	'desktop.closeFailed':
 		'La fenêtre reste ouverte car les dernières modifications n’ont pas pu être enregistrées. Réessayez ou exportez une copie.',
+	'nativeError.capabilityExpired':
+		"L'accès au fichier a expiré. Sélectionnez de nouveau le fichier.",
+	'nativeError.capabilityReadOnly': 'Ce fichier a été ouvert en lecture seule.',
+	'nativeError.diskConflict':
+		'Le fichier a changé sur le disque depuis son ouverture. Choisissez comment continuer.',
+	'nativeError.contentTooLarge': 'Le fichier ou la sélection dépasse la limite de taille.',
+	'nativeError.extensionNotAllowed': "Cette extension de fichier n'est pas autorisée.",
+	'nativeError.gitCommandFailed': "Git n'a pas pu terminer l'opération.",
+	'nativeError.gitCommitMessageInvalid':
+		'Le message de validation est vide, trop long ou contient des caractères non pris en charge.',
+	'nativeError.gitInvalidPath': "Le chemin sélectionné n'est pas valide pour cette opération Git.",
+	'nativeError.gitNoStagedChanges': "Aucune modification indexée n'est à valider.",
+	'nativeError.gitOutputTooLarge': 'La sortie Git dépasse la limite de 1 Mio.',
+	'nativeError.gitRepositoryInvalid': "Le dossier du dépôt Git n'est pas valide.",
+	'nativeError.gitReviewRequired':
+		'Vérifiez de nouveau les modifications indexées avant de valider.',
+	'nativeError.gitUnavailable': "Git n'a pas pu démarrer. Vérifiez que Git est installé.",
+	'nativeError.invalidPath': "Le nom du fichier ou du dossier n'est pas valide.",
+	'nativeError.operationFailed': "L'opération de bureau a échoué.",
+	'nativeError.pathChanged':
+		'Le fichier ou le dossier a changé depuis son autorisation. Sélectionnez-le de nouveau.',
+	'nativeError.registryInvalid':
+		"Les paramètres d'accès du bureau enregistrés ne sont pas valides.",
+	'nativeError.saveAsSameFile':
+		'Enregistrer sous ne peut pas sélectionner la source liée. Choisissez un autre nom.',
+	'nativeError.tooManyFiles': 'La sélection contient trop de fichiers.',
+	'nativeError.unsupportedContent': "Le contenu du fichier n'est pas pris en charge comme texte.",
+	'nativeError.unsupportedPath':
+		'Les liens symboliques et les types de fichiers non pris en charge sont refusés.',
 	'editor.imageCaption': 'Légende de l’image',
 	'editor.imageLinkPlaceholder': 'Lien de l’image (bloqué sans consentement)',
 	'editor.imageUpload': 'Importer une image',
@@ -520,6 +549,7 @@ export const fr: Record<MessageKey, string> = {
 	'desktopMenu.undo': 'Annuler',
 	'desktopMenu.redo': 'Rétablir',
 	'desktopMenu.window': 'Fenêtre',
+	'desktopMenu.closeWindow': 'Fermer la fenêtre',
 	'desktopMenu.exportHtml': 'Exporter en HTML',
 	'desktopMenu.exportMarkdown': 'Exporter en Markdown',
 	'desktopMenu.exportPdf': 'Exporter en PDF',
@@ -528,6 +558,10 @@ export const fr: Record<MessageKey, string> = {
 	'desktopMenu.new': 'Nouveau',
 	'desktopMenu.open': 'Ouvrir...',
 	'desktopMenu.quit': 'Quitter',
+	'desktopMenu.cut': 'Couper',
+	'desktopMenu.copy': 'Copier',
+	'desktopMenu.paste': 'Coller',
+	'desktopMenu.selectAll': 'Tout sélectionner',
 	'desktopMenu.save': 'Enregistrer',
 	'desktopMenu.saveAs': 'Enregistrer sous...',
 	'desktopMenu.saveToDisk': 'Enregistrer sur le disque',
