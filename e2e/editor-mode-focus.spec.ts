@@ -50,7 +50,7 @@ test('keeps the caret across Edit, Source and Read switches', async ({ page }, i
 
 	// Back to Edit through the documented shortcut, then keep typing. The
 	// restored selection is the one the visual editor owned before the switch.
-	await page.keyboard.press('Control+e');
+	await page.keyboard.press('Control+Shift+Y');
 	await expect(visual).toBeVisible({ timeout: 20_000 });
 	await expect.poll(() => mode(page)).toBe('wysiwyg');
 	await expect.poll(() => focusedSurface(page)).toBe('wysiwyg');
@@ -64,7 +64,7 @@ test('keeps the caret across Edit, Source and Read switches', async ({ page }, i
 	await expect.poll(() => mode(page)).toBe('read');
 	await expect.poll(() => focusedSurface(page)).toBe('read');
 
-	await page.keyboard.press('Control+e');
+	await page.keyboard.press('Control+Shift+Y');
 	await expect(visual).toBeVisible({ timeout: 20_000 });
 	await expect.poll(() => focusedSurface(page)).toBe('wysiwyg');
 	await page.keyboard.insertText(' final edit');
@@ -73,7 +73,7 @@ test('keeps the caret across Edit, Source and Read switches', async ({ page }, i
 	await attach(info, 'editor-mode-focus.json', {
 		command: 'npx playwright test e2e/editor-mode-focus.spec.ts --project=chromium --workers=1',
 		editToSource: 'Control+/ keeps the caret in the source view',
-		sourceToEdit: 'Control+e keeps the caret in the visual editor',
+		sourceToEdit: 'Control+Shift+Y keeps the caret in the visual editor',
 		readSurface: 'Control+r focuses the reading scroller',
 		content: await visual.textContent()
 	});

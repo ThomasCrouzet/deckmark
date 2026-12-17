@@ -75,7 +75,7 @@ test('offers Focus only in Read and exits it with the mode', async ({ page }, in
 
 	await focusToggle.click();
 	await expect(page.locator('body')).toHaveClass(/focus-mode/);
-	await page.keyboard.press('Control+e');
+	await page.keyboard.press('Control+Shift+Y');
 	await expect(page.locator('[data-mode="wysiwyg"]')).toHaveAttribute('aria-checked', 'true');
 	await expect(page.locator('body')).not.toHaveClass(/focus-mode/);
 	await expect(focusToggle).toHaveCount(0);

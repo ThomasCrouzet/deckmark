@@ -202,7 +202,7 @@ test('rejects Control-only app shortcuts on a Mac-reported web platform', async 
 	// The Command versions remain application commands: mode, find and new.
 	await page.keyboard.press('Meta+r');
 	await expect(page.locator('button[data-mode="read"]')).toHaveAttribute('aria-checked', 'true');
-	await page.keyboard.press('Meta+e');
+	await page.keyboard.press('Meta+Shift+Y');
 	await expect(page.locator('.milkdown')).toBeVisible({ timeout: 15_000 });
 	await expect(page.locator('button[data-mode="wysiwyg"]')).toHaveAttribute('aria-checked', 'true');
 	await page.locator('.milkdown .ProseMirror').click();
@@ -217,7 +217,7 @@ test('rejects Control-only app shortcuts on a Mac-reported web platform', async 
 			{
 				platform: await page.evaluate(() => navigator.platform),
 				rejected: ['Control+n', 'Control+o', 'Control+e', 'Control+f'],
-				accepted: ['Meta+r', 'Meta+e', 'Meta+f', 'Meta+n'],
+				accepted: ['Meta+r', 'Meta+Shift+Y', 'Meta+f', 'Meta+n'],
 				modes: ['source', 'wysiwyg'],
 				limitation:
 					'A Playwright key event does not prove a macOS engine text command or a browser-reserved key.'
