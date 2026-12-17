@@ -149,12 +149,15 @@ test.describe('Editor batch fixes', () => {
 		await openVisualEditor(page);
 		const editor = page.locator('.ProseMirror');
 		await editor.click();
+		await page.keyboard.type('Intro');
+		await page.keyboard.press('Enter');
 		await page.keyboard.type('/tableau');
 		await expect(page.locator('.milkdown-slash-menu')).toBeVisible();
 		await page.keyboard.press('Enter');
 		const table = page.locator('.milkdown-table-block');
 		await expect(table.locator('th, td').first()).toBeVisible();
 		const cell = table.locator('th, td').first();
+		const lastCell = table.locator('th, td').last();
 		await cell.click();
 		await expect
 			.poll(() => page.evaluate(() => document.activeElement?.className ?? ''))
@@ -172,20 +175,49 @@ test.describe('Editor batch fixes', () => {
 			expect(box?.width ?? 0).toBeGreaterThanOrEqual(24);
 			expect(box?.height ?? 0).toBeGreaterThanOrEqual(24);
 		}
-		await addRow.focus();
+		await lastCell.click();
+		const lastBox = await lastCell.boundingBox();
+		expect(lastBox).toBeTruthy();
+		await page.mouse.move(
+			(lastBox?.x ?? 0) + (lastBox?.width ?? 0) / 2,
+			(lastBox?.y ?? 0) + (lastBox?.height ?? 0) - 2
+		);
+		await expect(addRow).toBeVisible();
+		await page.keyboard.press('Tab');
+		await expect
+			.poll(() => page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? ''))
+			.toBe('Ajouter une ligne');
+		const rows = await table.locator('tr').count();
 		await page.keyboard.press('Enter');
-		await expect(table.locator('tr')).toHaveCount(3);
-		await editor
-			.locator('p')
-			.first()
-			.hover()
-			.catch(() => {});
-		const blockHandle = page.locator('.milkdown-block-handle .operation-item').first();
-		await expect(blockHandle).toHaveAttribute('role', 'button');
-		await expect(blockHandle).toHaveAttribute('aria-label', /Ajouter un bloc/);
-		const handleBox = await blockHandle.boundingBox();
+		await expect(table.locator('tr')).toHaveCount(rows + 1);
+		const handle = page.locator('.milkdown-block-handle').first();
+		const blockAdd = handle.locator('.operation-item').first();
+		const dragIcon = handle.locator('.operation-item').nth(1);
+		await expect(blockAdd).toHaveAttribute('role', 'button');
+		await expect(blockAdd).toHaveAttribute('aria-label', /Ajouter un bloc/);
+		const handleBox = await blockAdd.boundingBox();
 		expect(handleBox?.width ?? 0).toBeGreaterThanOrEqual(24);
 		expect(handleBox?.height ?? 0).toBeGreaterThanOrEqual(24);
+		await expect(dragIcon).toHaveAttribute('aria-hidden', 'true');
+		await expect(dragIcon).not.toHaveAttribute('role');
+		await expect(dragIcon).not.toHaveAttribute('tabindex');
+
+		await cell.click();
+		await page.keyboard.press('Escape');
+		await expect(handle).toHaveAttribute('data-show', 'false');
+		await expect(blockAdd).toHaveAttribute('tabindex', '-1');
+		await editor.locator('p').first().hover();
+		await expect(handle).toHaveAttribute('data-show', 'true');
+		await expect(blockAdd).toHaveAttribute('tabindex', '0');
+		await expect
+			.poll(() => page.evaluate(() => document.activeElement?.className ?? ''))
+			.toContain('ProseMirror');
+		await page.keyboard.press('Tab');
+		await expect
+			.poll(() => page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? ''))
+			.toBe('Ajouter un bloc');
+		await page.keyboard.press('Enter');
+		await expect(handle).toHaveAttribute('data-show', 'false');
 	});
 
 	test('#839 Escape then Tab releases focus like source mode', async ({ page }) => {
