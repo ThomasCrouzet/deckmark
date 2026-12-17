@@ -111,8 +111,8 @@ test('serves the expected Web release and keeps a draft offline', async ({
 		await testInfo.attach('page.html', { body: html, contentType: 'text/html' });
 		expect.soft(htmlSha256, 'The page HTML must match the expected release.').toBe(expectedHtmlSha);
 		if (expectedBasePath === '') {
-			// Cloudflare Pages serves static/_headers. GitHub Pages ignores that file
-			// and its host settings are outside the repository.
+			// Cloudflare Pages serves static/_headers and is the only verified target.
+			// GitHub Pages ignores that file and cannot send these headers.
 			const headers = response.headers();
 			expect.soft(headers['x-frame-options'], 'The host must deny framing.').toBe('DENY');
 			expect
