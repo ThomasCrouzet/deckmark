@@ -20,3 +20,21 @@ export function writePreference(key: string, value: string | null): boolean {
 		return false;
 	}
 }
+
+/**
+ * Watches one preference key across open tabs. A same-tab write does not emit
+ * a storage event, so the caller keeps its own in-memory update. `null` is a
+ * removed key or a cleared storage area; callers apply their default.
+ */
+export function subscribePreference(
+	key: string,
+	listener: (value: string | null) => void
+): () => void {
+	if (!browser || typeof window === 'undefined') return () => {};
+	const onStorage = (event: StorageEvent) => {
+		if (event.key === key) listener(event.newValue);
+		else if (event.key === null) listener(readPreference(key));
+	};
+	window.addEventListener('storage', onStorage);
+	return () => window.removeEventListener('storage', onStorage);
+}

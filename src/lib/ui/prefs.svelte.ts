@@ -10,7 +10,7 @@
 // Logic extracted from `+page.svelte` (L352-398, L458-467).
 
 import { browser } from '$app/env';
-import { readPreference, writePreference } from '#lib/preferences.js';
+import { readPreference, subscribePreference, writePreference } from '#lib/preferences.js';
 
 // Structural interface matching the exports of SourceEditor.svelte
 // (avoids importing the component, incompatible with InstanceType in Svelte 5).
@@ -114,12 +114,24 @@ export function createUiPrefs(opts: UiPrefsOptions) {
 	});
 
 	// Load from localStorage (to call in onMount, before hydrated = true).
+	let subscribed = false;
 	function loadPersistedPrefs() {
 		if (!browser) return;
 		// Focus is session-only and starts in Read. Ignore a stale preference.
 		focusMode = false;
 		typewriterMode = readPreference('mdsh:typewriter') === '1';
 		tocVisible = readPreference('mdsh:toc') !== '0';
+		if (subscribed) return;
+		subscribed = true;
+		subscribePreference('mdsh:focus', (value) => {
+			focusMode = value === '1';
+		});
+		subscribePreference('mdsh:typewriter', (value) => {
+			typewriterMode = value === '1';
+		});
+		subscribePreference('mdsh:toc', (value) => {
+			tocVisible = value !== '0';
+		});
 	}
 
 	function toggleFocusMode() {

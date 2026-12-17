@@ -7,7 +7,7 @@
 // imperatively (no `$effect`) to stay outside of any component scope.
 
 import { browser } from '$app/env';
-import { readPreference, writePreference } from '#lib/preferences.js';
+import { readPreference, subscribePreference, writePreference } from '#lib/preferences.js';
 import {
 	THEME_COLORS,
 	THEME_STORAGE_KEY,
@@ -46,6 +46,7 @@ class ThemeStore {
 		applyTheme(this.pref);
 	}
 	private mq: MediaQueryList | null = null;
+	private unsubscribePreference: (() => void) | null = null;
 	private onSystemChange = () => {
 		// Re-applies only if we follow the system (otherwise the pref is absolute).
 		if (this.pref === 'system') this.apply();
@@ -59,6 +60,12 @@ class ThemeStore {
 		if (!this.mq && typeof window.matchMedia === 'function') {
 			this.mq = window.matchMedia('(prefers-color-scheme: light)');
 			this.mq.addEventListener('change', this.onSystemChange);
+		}
+		if (!this.unsubscribePreference) {
+			this.unsubscribePreference = subscribePreference(THEME_STORAGE_KEY, (value) => {
+				this.pref = isThemePref(value) ? value : 'dark';
+				this.apply();
+			});
 		}
 		this.apply();
 	}
