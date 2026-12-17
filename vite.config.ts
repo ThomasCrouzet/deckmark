@@ -3,6 +3,7 @@ import { sveltekit } from '@sveltejs/kit/vite';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig, loadEnv } from 'vite';
 import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
 import { bundleGraphPlugin } from './scripts/bundle-graph.mjs';
 
 const dev = process.env.NODE_ENV !== 'production';
@@ -37,29 +38,45 @@ export default defineConfig(({ mode }) => {
 			allowedHosts: ['.ts.net', ...extraAllowedHosts]
 		},
 		resolve: {
-			alias:
-				edition === 'web'
-					? {
-							'@tauri-apps/api/core': nativeStub,
-							'@tauri-apps/api/event': nativeStub,
-							'@tauri-apps/api/menu': nativeStub,
-							'#lib/ai/native.js': fileURLToPath(
-								new URL('./src/lib/edition/web/ai-native-stub.ts', import.meta.url)
-							),
-							'#lib/desktop-shell.js': fileURLToPath(
-								new URL('./src/lib/desktop-shell.web.ts', import.meta.url)
-							),
-							'#lib/git-panel.js': fileURLToPath(
-								new URL('./src/lib/edition/web/git-panel.ts', import.meta.url)
-							),
-							'#lib/capture-surface.js': fileURLToPath(
-								new URL('./src/lib/capture-surface.web.ts', import.meta.url)
-							),
-							'#lib/capture-native.js': fileURLToPath(
-								new URL('./src/lib/capture-native.web.ts', import.meta.url)
-							)
-						}
-					: {}
+			alias: [
+				...(edition === 'web'
+					? [
+							{ find: '@tauri-apps/api/core', replacement: nativeStub },
+							{ find: '@tauri-apps/api/event', replacement: nativeStub },
+							{ find: '@tauri-apps/api/menu', replacement: nativeStub },
+							{
+								find: '#lib/ai/native.js',
+								replacement: fileURLToPath(
+									new URL('./src/lib/edition/web/ai-native-stub.ts', import.meta.url)
+								)
+							},
+							{
+								find: '#lib/desktop-shell.js',
+								replacement: fileURLToPath(
+									new URL('./src/lib/desktop-shell.web.ts', import.meta.url)
+								)
+							},
+							{
+								find: '#lib/git-panel.js',
+								replacement: fileURLToPath(
+									new URL('./src/lib/edition/web/git-panel.ts', import.meta.url)
+								)
+							},
+							{
+								find: '#lib/capture-surface.js',
+								replacement: fileURLToPath(
+									new URL('./src/lib/capture-surface.web.ts', import.meta.url)
+								)
+							},
+							{
+								find: '#lib/capture-native.js',
+								replacement: fileURLToPath(
+									new URL('./src/lib/capture-native.web.ts', import.meta.url)
+								)
+							}
+						]
+					: [])
+			]
 		},
 		define: {
 			'import.meta.env.VITE_EDITION': JSON.stringify(edition),
@@ -70,6 +87,22 @@ export default defineConfig(({ mode }) => {
 			__VUE_PROD_HYDRATION_MISMATCH_DETAILS__: 'false'
 		},
 		plugins: [
+			{
+				// The editor theme imports KaTeX CSS. Drop that import so Vite does not
+				// emit hashed duplicate fonts. The editor mounts the static stylesheet.
+				name: 'drop-bundled-katex-stylesheet',
+				enforce: 'pre',
+				load(id: string) {
+					const filePath = id.split('?')[0] ?? '';
+					if (!filePath.endsWith('/@milkdown/crepe/lib/theme/common/style.css')) return null;
+					const dir = filePath.slice(0, filePath.lastIndexOf('/'));
+					const latex = readFileSync(`${dir}/latex.css`, 'utf8').replace(
+						"@import 'katex/dist/katex.min.css';",
+						''
+					);
+					return readFileSync(filePath, 'utf8').replace("@import './latex.css';", latex);
+				}
+			},
 			{
 				// Mermaid keeps each layout engine behind a dynamic import. ELK adds
 				// about 1.5 MB of code, and the dagre layout stays pinned in

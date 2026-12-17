@@ -1,13 +1,12 @@
 // Markdown to HTML rendering with GFM + math (KaTeX) + syntax highlighting (highlight.js) + Mermaid diagrams.
 // Module lazy-loaded only at export time or for a reading view: zero impact on the initial bundle.
 //
-// KaTeX CSS is imported here so it joins the lazy chunk. Its fonts (via url())
-// are bundled by Vite and precached by the service worker - same stack for
-// the reading view in the app and for the PDF export iframe.
-
-import 'katex/dist/katex.min.css';
+// KaTeX CSS is loaded from the static /katex/ directory on first render. The
+// service worker precaches that single copy, shared with print and export.
 
 import { browser } from '$app/env';
+
+import { ensureKatexCss } from './katex-stylesheet';
 import { escapeHTML } from '../file-utils';
 import { getTags, getTitle, parseFrontmatter } from '../frontmatter';
 import { slugify } from '../wiki-links';
@@ -298,6 +297,7 @@ async function renderMarkdownCore(
 	md: string,
 	opts: RenderOptions = {}
 ): Promise<{ html: string; fm: Awaited<ReturnType<typeof parseFrontmatter>> }> {
+	ensureKatexCss();
 	const signal = opts.signal;
 	checkAborted(signal);
 	let started = performance.now();

@@ -256,6 +256,8 @@
 			crepeModulePromise = (async () => {
 				await import('@milkdown/crepe/theme/common/style.css');
 				await import('@milkdown/crepe/theme/frame-dark.css');
+				const { ensureKatexCss } = await import('../render/katex-stylesheet');
+				ensureKatexCss();
 				await import('../milkdown.css');
 				return import('@milkdown/crepe');
 			})().catch((error) => {
