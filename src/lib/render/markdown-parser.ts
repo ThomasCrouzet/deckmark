@@ -1,8 +1,8 @@
 import { Marked, type Tokens } from 'marked';
 import hljs from 'highlight.js/lib/common';
-import katex from 'katex';
 import { escapeHTML } from '../html-escape';
 import { HeadingIdAllocator, preprocessWikiLinks, slugify } from '../wiki-links';
+import { hasMath } from './markdown-source';
 import { RenderCache } from './render-cache';
 import type { RenderStageSample } from './render-stages';
 
@@ -30,7 +30,10 @@ type MathToken = Tokens.Generic & {
 	display?: boolean;
 };
 
-export function parseMarkdownSource(input: MarkdownParserInput): MarkdownParserOutput {
+export async function parseMarkdownSource(
+	input: MarkdownParserInput
+): Promise<MarkdownParserOutput> {
+	const katex = hasMath(input.content) ? (await import('katex')).default : null;
 	const executionThread: 'main' | 'worker' =
 		typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope
 			? 'worker'
@@ -54,6 +57,7 @@ export function parseMarkdownSource(input: MarkdownParserInput): MarkdownParserO
 			if (existing !== undefined) return existing;
 			let html: string;
 			try {
+				if (!katex) throw new Error('KaTeX was not loaded for this source');
 				html = katex.renderToString(tex, {
 					displayMode,
 					throwOnError: false,

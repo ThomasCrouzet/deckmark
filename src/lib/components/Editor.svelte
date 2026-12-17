@@ -14,6 +14,8 @@
 	import { renderMermaidPreview } from '../milkdown-mermaid-preview';
 	import { reportError } from '#lib/report.js';
 	import { i18n, t } from '#lib/i18n/index.js';
+	import { ensureKatexCss } from '#lib/render/katex-stylesheet.js';
+	import { hasMath } from '#lib/render/markdown-source.js';
 	import { blockEditLabels, toolbarLabels } from '#lib/editor-labels.js';
 	import { notify } from '#lib/notify.svelte.js';
 	import { filesStore } from '#lib/files.svelte.js';
@@ -256,8 +258,6 @@
 			crepeModulePromise = (async () => {
 				await import('@milkdown/crepe/theme/common/style.css');
 				await import('@milkdown/crepe/theme/frame-dark.css');
-				const { ensureKatexCss } = await import('../render/katex-stylesheet');
-				ensureKatexCss();
 				await import('../milkdown.css');
 				return import('@milkdown/crepe');
 			})().catch((error) => {
@@ -294,6 +294,7 @@
 
 	async function mount(initial: string, token: number, idForMount: string) {
 		if (!container) return;
+		if (hasMath(initial)) ensureKatexCss();
 		loadError = false;
 		structuralContainment = false;
 		// One sheet per mount. It carries the measured fallback lengths and lives
@@ -753,6 +754,7 @@
 						queueMicrotask(applyImageAlternatives);
 						if (token === mountToken) {
 							publishedRevision = revision;
+							if (hasMath(portableMarkdown)) ensureKatexCss();
 							onChange(portableMarkdown, idForMount, portableEdit ?? undefined);
 						} else onFlush?.(idForMount, portableMarkdown, portableEdit ?? undefined);
 					});

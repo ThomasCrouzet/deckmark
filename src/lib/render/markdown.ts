@@ -7,6 +7,7 @@
 import { browser } from '$app/env';
 
 import { ensureKatexCss } from './katex-stylesheet';
+import { hasMath } from './markdown-source';
 import { escapeHTML } from '../file-utils';
 import { getTags, getTitle, parseFrontmatter } from '../frontmatter';
 import { slugify } from '../wiki-links';
@@ -297,7 +298,7 @@ async function renderMarkdownCore(
 	md: string,
 	opts: RenderOptions = {}
 ): Promise<{ html: string; fm: Awaited<ReturnType<typeof parseFrontmatter>> }> {
-	ensureKatexCss();
+	if (hasMath(md)) ensureKatexCss();
 	const signal = opts.signal;
 	checkAborted(signal);
 	let started = performance.now();
@@ -436,16 +437,4 @@ export async function renderMarkdownDetailed(
 // on the `<a class="wiki-link">`).
 export { slugify, createRenderInstanceId };
 
-/**
- * Tests whether Markdown contains math notation. The inline pattern matches the
- * tokenizer and excludes prices such as "$10" and "$x$5". This avoids loading
- * KaTeX CSS when it is not needed.
- */
-export function hasMath(md: string): boolean {
-	return /\$\$[\s\S]+?\$\$|\$(?!\s)(?:\\\$|[^\n$])+?(?<!\s)\$(?!\d)/.test(md);
-}
-
-/** Quickly tests whether a markdown string contains a Mermaid block. */
-export function hasMermaid(md: string): boolean {
-	return /^[ \t]*(```|~~~)[ \t]*mermaid\b/m.test(md);
-}
+export { hasMath, hasMermaid } from './markdown-source';
