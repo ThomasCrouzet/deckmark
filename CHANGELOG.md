@@ -5,6 +5,50 @@ All notable changes to **DeckMark** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.0.1](https://github.com/ThomasCrouzet/deckmark/compare/v3.0.0...v3.0.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **a11y:** add a 3:1 pressed indicator to Settings segmented controls ([b3ddc6c](https://github.com/ThomasCrouzet/deckmark/commit/b3ddc6c6d13b38fe955128a6496a538a04467fe2))
+* **a11y:** expose the slash menu with the combobox and listbox pattern ([b3ddc6c](https://github.com/ThomasCrouzet/deckmark/commit/b3ddc6c6d13b38fe955128a6496a538a04467fe2))
+* **a11y:** keep toasts above modal panels ([b3ddc6c](https://github.com/ThomasCrouzet/deckmark/commit/b3ddc6c6d13b38fe955128a6496a538a04467fe2))
+* **a11y:** make the document tab close button at least 24 pixels wide ([b3ddc6c](https://github.com/ThomasCrouzet/deckmark/commit/b3ddc6c6d13b38fe955128a6496a538a04467fe2))
+* **a11y:** raise the selected mode switch contrast and add a non-color cue ([b3ddc6c](https://github.com/ThomasCrouzet/deckmark/commit/b3ddc6c6d13b38fe955128a6496a538a04467fe2))
+* **db:** flush and close the stale tab on schema upgrades ([#882](https://github.com/ThomasCrouzet/deckmark/issues/882)) ([b3ddc6c](https://github.com/ThomasCrouzet/deckmark/commit/b3ddc6c6d13b38fe955128a6496a538a04467fe2))
+* **desktop:** add a no-replace rename fallback for FAT volumes ([#862](https://github.com/ThomasCrouzet/deckmark/issues/862)) ([b3ddc6c](https://github.com/ThomasCrouzet/deckmark/commit/b3ddc6c6d13b38fe955128a6496a538a04467fe2))
+* **desktop:** allow case-only disk renames ([#861](https://github.com/ThomasCrouzet/deckmark/issues/861)) ([b3ddc6c](https://github.com/ThomasCrouzet/deckmark/commit/b3ddc6c6d13b38fe955128a6496a538a04467fe2))
+* **desktop:** force quit when the close guard does not answer ([b3ddc6c](https://github.com/ThomasCrouzet/deckmark/commit/b3ddc6c6d13b38fe955128a6496a538a04467fe2))
+* **desktop:** route native Quit through the close guard ([#860](https://github.com/ThomasCrouzet/deckmark/issues/860)) ([b3ddc6c](https://github.com/ThomasCrouzet/deckmark/commit/b3ddc6c6d13b38fe955128a6496a538a04467fe2))
+* **desktop:** skip non-UTF-8 argv paths at launch ([#859](https://github.com/ThomasCrouzet/deckmark/issues/859)) ([b3ddc6c](https://github.com/ThomasCrouzet/deckmark/commit/b3ddc6c6d13b38fe955128a6496a538a04467fe2))
+* **editor:** let Ctrl+/ reach the Source mode command in CodeMirror ([b3ddc6c](https://github.com/ThomasCrouzet/deckmark/commit/b3ddc6c6d13b38fe955128a6496a538a04467fe2))
+* **export:** guard localStorage access for export profiles ([#881](https://github.com/ThomasCrouzet/deckmark/issues/881)) ([b3ddc6c](https://github.com/ThomasCrouzet/deckmark/commit/b3ddc6c6d13b38fe955128a6496a538a04467fe2))
+* **export:** show an error when activating a profile fails ([b3ddc6c](https://github.com/ThomasCrouzet/deckmark/commit/b3ddc6c6d13b38fe955128a6496a538a04467fe2))
+* **mobile:** fill the screen in landscape presentation ([#851](https://github.com/ThomasCrouzet/deckmark/issues/851)) ([b3ddc6c](https://github.com/ThomasCrouzet/deckmark/commit/b3ddc6c6d13b38fe955128a6496a538a04467fe2))
+* **mobile:** give the collection table room on small screens ([#908](https://github.com/ThomasCrouzet/deckmark/issues/908)) ([b3ddc6c](https://github.com/ThomasCrouzet/deckmark/commit/b3ddc6c6d13b38fe955128a6496a538a04467fe2))
+* **mobile:** keep the save state readable in the phone status bar ([#852](https://github.com/ThomasCrouzet/deckmark/issues/852)) ([b3ddc6c](https://github.com/ThomasCrouzet/deckmark/commit/b3ddc6c6d13b38fe955128a6496a538a04467fe2))
+* **mobile:** keep the screen awake during a presentation ([#855](https://github.com/ThomasCrouzet/deckmark/issues/855)) ([b3ddc6c](https://github.com/ThomasCrouzet/deckmark/commit/b3ddc6c6d13b38fe955128a6496a538a04467fe2))
+* **mobile:** let wide tables scroll in Read mode ([#850](https://github.com/ThomasCrouzet/deckmark/issues/850)) ([b3ddc6c](https://github.com/ThomasCrouzet/deckmark/commit/b3ddc6c6d13b38fe955128a6496a538a04467fe2))
+* **mobile:** navigate present mode with swipe and edge tap ([#854](https://github.com/ThomasCrouzet/deckmark/issues/854)) ([b3ddc6c](https://github.com/ThomasCrouzet/deckmark/commit/b3ddc6c6d13b38fe955128a6496a538a04467fe2))
+* **mobile:** show a way back from an unknown path ([#912](https://github.com/ThomasCrouzet/deckmark/issues/912)) ([b3ddc6c](https://github.com/ThomasCrouzet/deckmark/commit/b3ddc6c6d13b38fe955128a6496a538a04467fe2))
+* **presentation:** keep edge taps on interactive slide content local ([b3ddc6c](https://github.com/ThomasCrouzet/deckmark/commit/b3ddc6c6d13b38fe955128a6496a538a04467fe2))
+* **presentation:** reacquire the wake lock after a browser release ([b3ddc6c](https://github.com/ThomasCrouzet/deckmark/commit/b3ddc6c6d13b38fe955128a6496a538a04467fe2))
+* **presentation:** remove Mod-/ from the source editor keymap ([b3ddc6c](https://github.com/ThomasCrouzet/deckmark/commit/b3ddc6c6d13b38fe955128a6496a538a04467fe2))
+* **shortcuts:** give Panel and Edit mode chords that do not clash with formatting ([b3ddc6c](https://github.com/ThomasCrouzet/deckmark/commit/b3ddc6c6d13b38fe955128a6496a538a04467fe2))
+* **shortcuts:** toggle the panel from active editors ([b3ddc6c](https://github.com/ThomasCrouzet/deckmark/commit/b3ddc6c6d13b38fe955128a6496a538a04467fe2))
+* **storage:** show quota guidance for Dexie quota errors ([#879](https://github.com/ThomasCrouzet/deckmark/issues/879)) ([b3ddc6c](https://github.com/ThomasCrouzet/deckmark/commit/b3ddc6c6d13b38fe955128a6496a538a04467fe2))
+* **table:** fold excess body cells instead of dropping them ([#918](https://github.com/ThomasCrouzet/deckmark/issues/918)) ([b3ddc6c](https://github.com/ThomasCrouzet/deckmark/commit/b3ddc6c6d13b38fe955128a6496a538a04467fe2))
+* **table:** ignore excess body cells at the GFM header width ([b3ddc6c](https://github.com/ThomasCrouzet/deckmark/commit/b3ddc6c6d13b38fe955128a6496a538a04467fe2))
+* **table:** keep excess source cells through a body edit ([b3ddc6c](https://github.com/ThomasCrouzet/deckmark/commit/b3ddc6c6d13b38fe955128a6496a538a04467fe2))
+* **welcome:** align signing claims and desktop edition copy ([#844](https://github.com/ThomasCrouzet/deckmark/issues/844), [#863](https://github.com/ThomasCrouzet/deckmark/issues/863)) ([b3ddc6c](https://github.com/ThomasCrouzet/deckmark/commit/b3ddc6c6d13b38fe955128a6496a538a04467fe2))
+
+
+### Performance Improvements
+
+* **boot:** load draft hook modules in parallel ([#872](https://github.com/ThomasCrouzet/deckmark/issues/872)) ([b3ddc6c](https://github.com/ThomasCrouzet/deckmark/commit/b3ddc6c6d13b38fe955128a6496a538a04467fe2))
+* **editor:** cut WYSIWYG open time on large notes ([b3ddc6c](https://github.com/ThomasCrouzet/deckmark/commit/b3ddc6c6d13b38fe955128a6496a538a04467fe2))
+* **sidebar:** avoid quadratic tag lookup during typing ([#871](https://github.com/ThomasCrouzet/deckmark/issues/871)) ([b3ddc6c](https://github.com/ThomasCrouzet/deckmark/commit/b3ddc6c6d13b38fe955128a6496a538a04467fe2))
+
 ## [3.0.0](https://github.com/ThomasCrouzet/deckmark/compare/v2.8.3...v3.0.0) (2026-12-05)
 
 
