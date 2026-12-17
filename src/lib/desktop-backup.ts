@@ -4,6 +4,7 @@
 // imports, so the Web Light build has no Tauri bridge and no scheduler. Each
 // snapshot uses the portable backup format and a folder that the user selects.
 
+import { nativeErrorMessage } from './native-error.js';
 import { browser } from '$app/env';
 import { IS_DESKTOP_EDITION } from './edition';
 import { readPreference, writePreference } from './preferences';
@@ -334,7 +335,7 @@ async function runScheduledBackup(): Promise<void> {
 		await writeBackupNow();
 	} catch (error) {
 		failed = true;
-		lastError = error instanceof Error ? error.message : String(error);
+		lastError = nativeErrorMessage(error);
 	} finally {
 		running = false;
 		const current = loadPreferences();

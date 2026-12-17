@@ -5,6 +5,7 @@ import {
 	type ImportOptions,
 	type ImportReport
 } from './import-limits';
+import { NativeCommandError, nativeErrorCode } from './native-error.js';
 import { IMPORT_LIMITS } from './config';
 /**
  * Opaque-capability disk I/O for the Tauri desktop shell.
@@ -105,7 +106,11 @@ async function grantForPath(path: string): Promise<NativeDiskGrant> {
 		await restorePromise;
 	}
 	const grant = grantsByPath.get(path);
-	if (!grant) throw new Error('Disk capability expired. Choose the file again.');
+	if (!grant)
+		throw new NativeCommandError(
+			'capability_expired',
+			'Disk capability expired. Choose the file again.'
+		);
 	return grant;
 }
 
@@ -309,7 +314,8 @@ export async function tauriSaveExportText(
 	const currentIo = await getIo();
 	const grant = await currentIo.saveExportGrant(suggestedName);
 	if (!grant) return null;
-	if (refusePath && grant.path === refusePath) throw new Error('save as source');
+	if (refusePath && grant.path === refusePath)
+		throw new NativeCommandError('save_as_same_file', 'save as source');
 	registerGrants([grant]);
 	const expectedRevision = grant.stat?.revision ?? null;
 	await currentIo.writeText(grant.token, content, expectedRevision, false);
@@ -345,7 +351,7 @@ export async function tauriForgetPath(path: string): Promise<void> {
 	try {
 		grant = await grantForPath(path);
 	} catch (error) {
-		if (error instanceof Error && error.message.includes('capability expired')) return;
+		if (nativeErrorCode(error) === 'capability_expired') return;
 		throw error;
 	}
 	await currentIo.forgetGrant(grant.token);

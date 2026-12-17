@@ -3,6 +3,7 @@
 //! A native picker creates each persistent root grant. Rust stores the grant in
 //! its private registry. The webview uses opaque identifiers and session tokens.
 
+use crate::native_error::NativeError;
 use cap_fs_ext::{DirExt, FollowSymlinks, OpenOptionsFollowExt};
 use cap_std::ambient_authority;
 use cap_std::fs::{Dir, File as CapFile, OpenOptions as CapOpenOptions};
@@ -1282,34 +1283,38 @@ fn pick_project_root(app: &tauri::AppHandle) -> Result<Option<PathBuf>, String> 
 pub async fn project_pick_root(
     app: tauri::AppHandle,
     projects: tauri::State<'_, ProjectStore>,
-) -> Result<Option<ProjectSnapshot>, String> {
+) -> Result<Option<ProjectSnapshot>, NativeError> {
     let Some(path) = pick_project_root(&app)? else {
         return Ok(None);
     };
     let (token, session) = projects.selected_root(path)?;
-    snapshot(token, session).map(Some)
+    snapshot(token, session)
+        .map(Some)
+        .map_err(NativeError::from)
 }
 
 #[tauri::command]
 pub async fn project_open_root(
     projects: tauri::State<'_, ProjectStore>,
     root_id: String,
-) -> Result<ProjectSnapshot, String> {
+) -> Result<ProjectSnapshot, NativeError> {
     let (token, session) = projects.open(&root_id)?;
     tauri::async_runtime::spawn_blocking(move || snapshot(token, session))
         .await
         .map_err(|error| error.to_string())?
+        .map_err(NativeError::from)
 }
 
 #[tauri::command]
 pub async fn project_refresh(
     projects: tauri::State<'_, ProjectStore>,
     token: String,
-) -> Result<ProjectSnapshot, String> {
+) -> Result<ProjectSnapshot, NativeError> {
     let session = projects.resolve(&token)?;
     tauri::async_runtime::spawn_blocking(move || snapshot(token, session))
         .await
         .map_err(|error| error.to_string())?
+        .map_err(NativeError::from)
 }
 
 #[tauri::command]
@@ -1317,7 +1322,7 @@ pub async fn project_manifest(
     projects: tauri::State<'_, ProjectStore>,
     token: String,
     verified: Option<bool>,
-) -> Result<ProjectManifest, String> {
+) -> Result<ProjectManifest, NativeError> {
     #[cfg(feature = "native-smoke")]
     smoke_calls::MANIFEST.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let session = projects.resolve(&token)?;
@@ -1326,6 +1331,7 @@ pub async fn project_manifest(
     })
     .await
     .map_err(|error| error.to_string())?
+    .map_err(NativeError::from)
 }
 
 #[tauri::command]
@@ -1333,13 +1339,14 @@ pub async fn project_read(
     projects: tauri::State<'_, ProjectStore>,
     token: String,
     relative_path: String,
-) -> Result<ProjectEntry, String> {
+) -> Result<ProjectEntry, NativeError> {
     #[cfg(feature = "native-smoke")]
     smoke_calls::READ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let session = projects.resolve(&token)?;
     tauri::async_runtime::spawn_blocking(move || read_entry(&session, &relative_path))
         .await
         .map_err(|error| error.to_string())?
+        .map_err(NativeError::from)
 }
 
 #[cfg(feature = "native-smoke")]
@@ -1367,7 +1374,7 @@ pub async fn project_write_text(
     relative_path: String,
     content: String,
     expected_revision: Option<String>,
-) -> Result<ProjectEntry, String> {
+) -> Result<ProjectEntry, NativeError> {
     let session = projects.resolve(&token)?;
     tauri::async_runtime::spawn_blocking(move || {
         write_entry(
@@ -1380,6 +1387,7 @@ pub async fn project_write_text(
     })
     .await
     .map_err(|error| error.to_string())?
+    .map_err(NativeError::from)
 }
 
 #[tauri::command]
@@ -1389,7 +1397,7 @@ pub async fn project_write_asset(
     relative_path: String,
     contents: Vec<u8>,
     expected_revision: Option<String>,
-) -> Result<ProjectEntry, String> {
+) -> Result<ProjectEntry, NativeError> {
     let session = projects.resolve(&token)?;
     tauri::async_runtime::spawn_blocking(move || {
         write_entry(
@@ -1402,6 +1410,7 @@ pub async fn project_write_asset(
     })
     .await
     .map_err(|error| error.to_string())?
+    .map_err(NativeError::from)
 }
 
 #[tauri::command]
@@ -1411,21 +1420,22 @@ pub async fn project_rename(
     from_path: String,
     to_path: String,
     expected_revision: String,
-) -> Result<ProjectEntry, String> {
+) -> Result<ProjectEntry, NativeError> {
     let session = projects.resolve(&token)?;
     tauri::async_runtime::spawn_blocking(move || {
         rename_entry(&session, &from_path, &to_path, &expected_revision)
     })
     .await
     .map_err(|error| error.to_string())?
+    .map_err(NativeError::from)
 }
 
 #[tauri::command]
 pub async fn project_revoke(
     projects: tauri::State<'_, ProjectStore>,
     token: String,
-) -> Result<(), String> {
-    projects.revoke(&token)
+) -> Result<(), NativeError> {
+    projects.revoke(&token).map_err(NativeError::from)
 }
 
 #[cfg(test)]
