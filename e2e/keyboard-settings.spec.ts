@@ -272,6 +272,73 @@ test('Panel and Edit mode display chords that do not overlap writing shortcuts',
 	});
 });
 
+test('Panel chord toggles from the Source editor without changing the document', async ({
+	page
+}, testInfo) => {
+	await createFirstFile(page);
+	await writeSourceContent(page, 'alpha');
+	const panel = page
+		.locator('#app-toolbar button[aria-controls="files-panel"][aria-keyshortcuts]')
+		.first();
+	const chord = await panel.getAttribute('aria-keyshortcuts');
+	expect(chord).toBeTruthy();
+	const editor = page.locator('.cm-content').first();
+	await editor.click();
+	const expanded = await panel.getAttribute('aria-expanded');
+	await page.keyboard.press(chord!);
+	await expect(panel).not.toHaveAttribute('aria-expanded', expanded ?? 'true');
+	await expect(editor).toHaveText('alpha');
+	await page.waitForTimeout(600);
+	await expect.poll(() => savedMarkdown(page)).toEqual(['alpha']);
+	await page.keyboard.press(chord!);
+	await expect(panel).toHaveAttribute('aria-expanded', expanded ?? 'true');
+	await testInfo.attach('panel-chord-source-editor.json', {
+		body: JSON.stringify({
+			command: 'npx playwright test e2e/keyboard-settings.spec.ts --project=chromium --workers=1',
+			chord,
+			content: 'alpha',
+			toggled: true
+		}),
+		contentType: 'application/json'
+	});
+});
+
+test('Panel chord toggles from the Edit editor without changing the document', async ({
+	page
+}, testInfo) => {
+	await createFirstFile(page);
+	await page.locator('button[data-mode="wysiwyg"]').click();
+	const editor = page.locator('.ProseMirror');
+	await expect(editor).toBeVisible({ timeout: 20_000 });
+	await editor.click();
+	await page.keyboard.insertText('alpha');
+	await page.waitForTimeout(600);
+	await expect.poll(() => savedMarkdown(page)).toEqual(['alpha']);
+	const panel = page
+		.locator('#app-toolbar button[aria-controls="files-panel"][aria-keyshortcuts]')
+		.first();
+	const chord = await panel.getAttribute('aria-keyshortcuts');
+	expect(chord).toBeTruthy();
+	const expanded = await panel.getAttribute('aria-expanded');
+	await page.keyboard.press(chord!);
+	await expect(panel).not.toHaveAttribute('aria-expanded', expanded ?? 'true');
+	await expect(editor).toHaveText('alpha');
+	await expect(editor.locator('strong')).toHaveCount(0);
+	await page.waitForTimeout(600);
+	await expect.poll(() => savedMarkdown(page)).toEqual(['alpha']);
+	await page.keyboard.press(chord!);
+	await expect(panel).toHaveAttribute('aria-expanded', expanded ?? 'true');
+	await testInfo.attach('panel-chord-edit-editor.json', {
+		body: JSON.stringify({
+			command: 'npx playwright test e2e/keyboard-settings.spec.ts --project=chromium --workers=1',
+			chord,
+			content: 'alpha',
+			toggled: true
+		}),
+		contentType: 'application/json'
+	});
+});
+
 test('reports the real owner of a shortcut conflict and accepts the default Save chord', async ({
 	page
 }, testInfo) => {

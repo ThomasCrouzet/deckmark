@@ -78,7 +78,7 @@ export function buildKeydownHandler(cb: ShortcutCallbacks) {
 		if (!command) return;
 		const activeId = cb.getActiveId();
 		if (command.document && !activeId) return;
-		if ((command.id === 'sidebar' || command.id === 'close-file') && editable) return;
+		if (command.id === 'close-file' && editable) return;
 		e.preventDefault();
 		switch (command.id) {
 			case 'new':
