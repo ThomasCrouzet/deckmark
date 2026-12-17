@@ -303,6 +303,7 @@ export const en = {
 	// common
 	'import.depth': 'Maximum folder depth reached',
 	'import.read': 'File could not be read',
+	'import.frontmatter': 'Front matter is not valid YAML. The title uses the file name.',
 	'import.binary': 'Binary file ignored',
 	'import.encoding': 'Unsupported or invalid text encoding',
 	'import.fileCount': 'File count limit reached',

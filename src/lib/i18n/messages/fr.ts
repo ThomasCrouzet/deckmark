@@ -306,6 +306,8 @@ export const fr: Record<MessageKey, string> = {
 	// common
 	'import.depth': 'Profondeur maximale des dossiers atteinte',
 	'import.read': 'Impossible de lire le fichier',
+	'import.frontmatter':
+		'Le front matter n’est pas un YAML valide. Le titre reprend le nom du fichier.',
 	'import.binary': 'Fichier binaire ignoré',
 	'import.encoding': 'Encodage du texte invalide ou non pris en charge',
 	'import.fileCount': 'Nombre maximal de fichiers atteint',

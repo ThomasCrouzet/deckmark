@@ -29,6 +29,12 @@ function frontmatterLines(raw: string): string[] {
 	return lines;
 }
 
+function opensYamlQuote(value: string, index: number): boolean {
+	let cursor = index - 1;
+	while (cursor >= 0 && /\s/.test(value[cursor]!)) cursor--;
+	return cursor < 0 || '[,{:-'.includes(value[cursor]!);
+}
+
 /** Removes a YAML comment that is outside quoted text. */
 function stripYamlComment(value: string): string {
 	let single = false;
@@ -36,11 +42,14 @@ function stripYamlComment(value: string): string {
 	for (let index = 0; index < value.length; index++) {
 		const character = value[index];
 		if (character === "'" && !double) {
-			if (single && value[index + 1] === "'") index++;
-			else single = !single;
+			if (single) {
+				if (value[index + 1] === "'") index++;
+				else single = false;
+			} else if (opensYamlQuote(value, index)) single = true;
 		} else if (character === '"' && !single) {
-			if (double && value[index - 1] === '\\') continue;
-			double = !double;
+			if (double) {
+				if (value[index - 1] !== '\\') double = false;
+			} else if (opensYamlQuote(value, index)) double = true;
 		} else if (character === '#' && !single && !double) {
 			if (index === 0 || /\s/.test(value[index - 1]!)) return value.slice(0, index);
 		}
@@ -56,19 +65,19 @@ function splitYamlList(value: string): string[] {
 	for (let index = 0; index < value.length; index++) {
 		const character = value[index]!;
 		if (character === "'" && !double) {
-			if (single && value[index + 1] === "'") {
-				current += "''";
-				index++;
-				continue;
-			}
-			single = !single;
+			if (single) {
+				if (value[index + 1] === "'") {
+					current += "''";
+					index++;
+					continue;
+				}
+				single = false;
+			} else if (opensYamlQuote(value, index)) single = true;
 			current += character;
 		} else if (character === '"' && !single) {
-			if (double && value[index - 1] === '\\') {
-				current += character;
-				continue;
-			}
-			double = !double;
+			if (double) {
+				if (value[index - 1] !== '\\') double = false;
+			} else if (opensYamlQuote(value, index)) double = true;
 			current += character;
 		} else if (character === ',' && !single && !double) {
 			items.push(current);
@@ -236,8 +245,10 @@ function validFrontmatterSyntax(raw: string): boolean {
 		if (quote === null && indentation.includes('\t')) return false;
 		let colonSeen = false;
 		let valueStart = -1;
+		let scalarStart = -1;
 		for (let index = 0; index < line.length; index++) {
 			const character = line[index]!;
+			const next = line[index + 1];
 			if (quote !== null) {
 				if (quote === '"' && character === '\\') {
 					index++;
@@ -253,27 +264,44 @@ function validFrontmatterSyntax(raw: string): boolean {
 				continue;
 			}
 			if (character === "'" || character === '"') {
-				quote = character;
-				continue;
+				if (scalarStart >= 0 && !line.slice(scalarStart, index).trim()) {
+					quote = character;
+					scalarStart = -1;
+					continue;
+				}
+			} else if (scalarStart >= 0 && !/\s/.test(character)) {
+				scalarStart = -1;
 			}
 			if (character === '#' && (index === 0 || /\s/.test(line[index - 1]!))) break;
+			if (index === leading && character === '-' && (next === undefined || /\s/.test(next))) {
+				scalarStart = index + 1;
+				continue;
+			}
 			if (character === '[' || character === '{') {
 				flow.push(character);
+				scalarStart = index + 1;
 				continue;
 			}
 			if (character === ']' || character === '}') {
 				const expected = character === ']' ? '[' : '{';
 				if (flow.pop() !== expected) return false;
+				scalarStart = -1;
 				continue;
 			}
-			if (flow.length > 0) continue;
+			if (flow.length > 0) {
+				if (character === ',') scalarStart = index + 1;
+				else if (character === ':' && (next === undefined || /\s/.test(next))) {
+					scalarStart = index + 1;
+				}
+				continue;
+			}
 			if (character !== ':') continue;
-			const next = line[index + 1];
 			if (next !== undefined && !/\s/.test(next)) continue;
 			if (!colonSeen) {
 				colonSeen = true;
 				if (!line.slice(leading, index).trim()) return false;
 				valueStart = index + 1;
+				scalarStart = index + 1;
 				continue;
 			}
 			return false;
@@ -286,6 +314,11 @@ function validFrontmatterSyntax(raw: string): boolean {
 		}
 	}
 	return quote === null && flow.length === 0;
+}
+
+export function hasMalformedFrontmatter(content: string): boolean {
+	const { raw } = stripFrontmatter(content);
+	return raw !== '' && !validFrontmatterSyntax(raw);
 }
 
 export function deriveMetadata(source: MetadataSource): MetadataSnapshot {

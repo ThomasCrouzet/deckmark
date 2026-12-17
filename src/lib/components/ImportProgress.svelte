@@ -34,7 +34,8 @@
 		encoding: 'import.encoding',
 		binary: 'import.binary',
 		read: 'import.read',
-		depth: 'import.depth'
+		depth: 'import.depth',
+		frontmatter: 'import.frontmatter'
 	};
 </script>
 
@@ -68,7 +69,7 @@
 			<p class="mt-1 text-fg-muted">{formatStorageBytes(report.bytes)}</p>
 		</div>
 		{#if report.issues.length > 0}
-			<details class="mt-2">
+			<details class="mt-2" open={report.issues.some((issue) => issue.reason === 'frontmatter')}>
 				<summary class="cursor-pointer">{t('import.details')}</summary>
 				<ul class="mt-1 space-y-1">
 					{#each report.issues as issue, index (index)}

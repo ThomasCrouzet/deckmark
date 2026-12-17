@@ -1,7 +1,16 @@
 import { IMPORT_LIMITS } from './config';
+import { isMarkdownExtension } from './document-kind';
+import { hasMalformedFrontmatter } from './metadata-derive';
 
 export type ImportIssueReason =
-	'file-size' | 'batch-size' | 'file-count' | 'encoding' | 'binary' | 'read' | 'depth';
+	| 'file-size'
+	| 'batch-size'
+	| 'file-count'
+	| 'encoding'
+	| 'binary'
+	| 'read'
+	| 'depth'
+	| 'frontmatter';
 export interface ImportReport {
 	processed: number;
 	imported: number;
@@ -150,6 +159,10 @@ export class ImportSession {
 		this.report.imported++;
 		this.publish();
 	}
+	warn(name: string, reason: ImportIssueReason): void {
+		this.report.issues.push({ name, reason });
+		this.publish();
+	}
 	reserve(size: number): void {
 		if (this.admitted >= IMPORT_LIMITS.maxFiles) throw new ImportReadError('file-count');
 		if (!Number.isSafeInteger(size) || size < 0 || size > IMPORT_LIMITS.maxFileBytes)
@@ -171,6 +184,8 @@ export class ImportSession {
 			);
 			if (this.cancelled) return null;
 			validateMarkdownContent(content);
+			if (isMarkdownExtension(file.name) && hasMalformedFrontmatter(content))
+				this.warn(file.name, 'frontmatter');
 			return content;
 		} catch (error) {
 			if (this.cancelled) return null;
