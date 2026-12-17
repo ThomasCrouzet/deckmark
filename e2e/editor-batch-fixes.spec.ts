@@ -123,9 +123,9 @@ test.describe('Editor batch fixes', () => {
 		await page.keyboard.press('Shift+Home');
 		const toolbar = page.locator('.milkdown-toolbar');
 		await expect(toolbar).toBeVisible();
-		await page.keyboard.press('Alt+F10');
 		await expect(toolbar).toHaveAttribute('role', 'toolbar');
 		await expect(toolbar).toHaveAttribute('aria-label', /mise en forme/);
+		await page.keyboard.press('Alt+F10');
 		await expect
 			.poll(() =>
 				page.evaluate(() => document.activeElement?.getAttribute('data-toolbar-item') ?? '')
