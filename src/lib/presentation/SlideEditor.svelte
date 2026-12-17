@@ -1142,7 +1142,7 @@
 	inert={promptStore.open}
 	use:focusTrap={{ active: presenting }}
 >
-	{#if presenting}<h2 class="sr-only">{t('slides.title')}</h2>{/if}
+	{#if presenting}<h1 class="sr-only">{t('slides.title')}</h1>{/if}
 	<header class="presentation-header">
 		{#if !presenting}
 			<div class="header-actions">

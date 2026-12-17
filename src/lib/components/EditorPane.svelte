@@ -29,6 +29,7 @@
 		DocumentSnapshot
 	} from '#lib/document-revisions.js';
 	import type { SourceEdit } from '#lib/source-edit.js';
+	import { sourceHeadingIndex } from '#lib/document-navigation.js';
 
 	interface Props {
 		kind: DocumentKind;
@@ -115,6 +116,14 @@
 	let sourceLine = $state(1);
 	let splitView = $state(false);
 	const SPLIT_VIEW_KEY = 'mdsh:split-view';
+	const documentHasH1 = $derived(
+		activeFile && kind === 'note'
+			? sourceHeadingIndex(activeFile.content).headings.some((heading) => heading.level === 1)
+			: false
+	);
+	const shellTitleVisible = $derived(
+		!!activeFile && (!documentHasH1 || (kind === 'note' && mode === 'source' && !splitView))
+	);
 
 	function toggleSplitView(): void {
 		splitView = !splitView;
@@ -157,8 +166,10 @@
 			</p>{/await}
 	{/if}
 	<div bind:this={contentRoot} class="relative min-h-0 flex-1">
-		{#if activeFile}
+		{#if shellTitleVisible && activeFile}
 			<h1 class="sr-only">{filesStore.displayTitle(activeFile.id)}</h1>
+		{/if}
+		{#if activeFile}
 			{#if kind === 'presentation'}
 				{#key activeFile.id}
 					{#await import('#lib/presentation/entry.js')}

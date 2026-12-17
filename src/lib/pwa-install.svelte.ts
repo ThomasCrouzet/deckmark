@@ -61,13 +61,14 @@ class PwaInstallState {
 		const event = this.deferred;
 		if (!event) return;
 		this.deferred = null;
-		await event.prompt();
 		try {
+			await event.prompt();
 			await event.userChoice;
 		} catch {
-			// A dismissed or failed prompt leaves the install entry available.
+			// The browser consumed the prompt event or rejected the prompt.
+		} finally {
+			this.canInstall = false;
 		}
-		this.canInstall = false;
 	}
 
 	dismissHint(): void {

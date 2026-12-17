@@ -15,6 +15,15 @@ function input(bytes: number[], size = bytes.length): File {
 	} as unknown as File;
 }
 
+function textInput(name: string, text: string): File {
+	const bytes = new TextEncoder().encode(text);
+	return {
+		name,
+		size: bytes.byteLength,
+		arrayBuffer: vi.fn(async () => bytes.slice().buffer)
+	} as unknown as File;
+}
+
 describe('import limits and decoding', () => {
 	it('rejects an excessive total before a read and keeps the used budget', async () => {
 		const session = new ImportSession();
@@ -186,5 +195,22 @@ describe('FileReader compatibility path', () => {
 		});
 		expect(() => session.accept()).not.toThrow();
 		expect(session.report.imported).toBe(1);
+	});
+	it('warns for malformed front matter without failing the import', async () => {
+		const session = new ImportSession();
+		const content = await session.read(
+			textInput('note.md', '---\ntitle: [unclosed\n---\n\n# Body\n')
+		);
+		expect(content).toContain('# Body');
+		expect(session.report.failed).toBe(0);
+		expect(session.report.issues).toEqual([{ name: 'note.md', reason: 'frontmatter' }]);
+	});
+	it('accepts quoted front matter values and ignores non-markdown code', async () => {
+		const session = new ImportSession();
+		expect(
+			await session.read(textInput('note.md', "---\ntitle: L'été\n---\nBody\n"))
+		).not.toBeNull();
+		expect(await session.read(textInput('script.ts', '---\nnot yaml: [\n---\n'))).not.toBeNull();
+		expect(session.report.issues).toEqual([]);
 	});
 });

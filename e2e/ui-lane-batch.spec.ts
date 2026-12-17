@@ -55,6 +55,80 @@ test('settings changed in one tab reach another open tab', async ({ page, contex
 	await other.close();
 });
 
+test('focus and table of contents persist while another tab switches mode', async ({
+	page,
+	context
+}) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await resetAppState(page);
+	await seedFiles(page, [{ name: 'prefs', content: '# Heading\n\nBody\n' }]);
+	await page.locator('button[data-mode="read"]').click();
+
+	const toc = page.locator('.mdsh-toc-col');
+	await expect(toc).toBeVisible();
+
+	const other = await context.newPage();
+	await other.goto('/');
+	await waitReady(other);
+	await other.evaluate(() => {
+		const scope = window as unknown as { __mdshPreferenceEvents?: Record<string, number> };
+		scope.__mdshPreferenceEvents = {};
+		window.addEventListener('storage', (event) => {
+			if (!event.key) return;
+			scope.__mdshPreferenceEvents![event.key] =
+				(scope.__mdshPreferenceEvents![event.key] ?? 0) + 1;
+		});
+	});
+	await other.locator('button[data-mode="wysiwyg"]').click();
+	await expect(other.locator('button[data-mode="wysiwyg"]')).toHaveAttribute(
+		'aria-checked',
+		'true'
+	);
+
+	const waitForPreferenceEvent = (key: string) =>
+		expect
+			.poll(() =>
+				other.evaluate(
+					(storageKey) =>
+						(
+							window as unknown as {
+								__mdshPreferenceEvents?: Record<string, number>;
+							}
+						).__mdshPreferenceEvents?.[storageKey] ?? 0,
+					key
+				)
+			)
+			.toBeGreaterThan(0);
+
+	await openSettings(page);
+	const settings = page.getByRole('dialog', { name: 'Réglages' });
+	const tocToggle = settings.getByRole('button', { name: 'Table des matières' });
+	await expect(tocToggle).toHaveAttribute('aria-pressed', 'true');
+	await tocToggle.click();
+	await expect(tocToggle).toHaveAttribute('aria-pressed', 'false');
+	await waitForPreferenceEvent('mdsh:toc');
+	await expect(toc).toHaveCount(0);
+	await expect(other.locator('.mdsh-toc-col')).toHaveCount(0);
+	await expect.poll(() => page.evaluate(() => localStorage.getItem('mdsh:toc'))).toBe('0');
+
+	await page.keyboard.press('Escape');
+	await expect(settings).toBeHidden();
+	const focusToggle = page.getByTestId('focus-toggle');
+	await expect(focusToggle).toBeVisible();
+	await focusToggle.click();
+	await expect(focusToggle).toHaveAttribute('aria-pressed', 'true');
+	await expect(page.locator('body')).toHaveClass(/focus-mode/);
+	await waitForPreferenceEvent('mdsh:focus');
+	await other.locator('button[data-mode="read"]').click();
+	await expect(other.locator('button[data-mode="read"]')).toHaveAttribute('aria-checked', 'true');
+	await expect(other.locator('body')).not.toHaveClass(/focus-mode/);
+	await expect(page.locator('body')).toHaveClass(/focus-mode/);
+	await expect(focusToggle).toHaveAttribute('aria-pressed', 'true');
+	await expect.poll(() => page.evaluate(() => localStorage.getItem('mdsh:focus'))).toBe('1');
+
+	await other.close();
+});
+
 test('announces a Markdown export in a polite status message', async ({ page }) => {
 	await resetAppState(page);
 	await seedFiles(page, [{ name: 'demo', content: '# Demo\n\nContent.\n' }]);
@@ -152,7 +226,13 @@ test('malformed front matter falls back to the file name and warns in properties
 		mimeType: 'text/markdown',
 		buffer: Buffer.from('---\ntitle: [unclosed\ntags: : :\n---\n# Body\n')
 	});
-	await expect(page.locator('section[aria-label="Bilan d’import"]')).toBeVisible();
+	const report = page.locator('section[aria-label="Bilan d’import"]');
+	await expect(report).toBeVisible();
+	await expect(report.locator('details')).toHaveAttribute('open', '');
+	await expect(report.locator('details li')).toContainText('bad-fm.md');
+	await expect(report.locator('details li')).toContainText(
+		'Le front matter n’est pas un YAML valide. Le titre reprend le nom du fichier.'
+	);
 	await expect.poll(() => page.title()).toBe('bad-fm - DeckMark');
 	const row = page.locator('aside .mdsh-file-row button[data-file-id]').first();
 	await expect(row).toContainText('bad-fm');
@@ -246,5 +326,65 @@ test('a presentation view also has one document heading', async ({ page }) => {
 	await expect(heading).toHaveCount(1);
 	await editor.getByTestId('slide-present').click();
 	await expect(editor).toHaveAttribute('aria-modal', 'true');
+	const dialog = page.getByRole('dialog', { name: 'Éditeur de présentations' });
+	await expect(dialog).toBeVisible();
+	const dialogHeading = dialog.getByRole('heading', { level: 1 });
+	await expect(dialogHeading).toHaveCount(1);
+	await expect(dialogHeading).toHaveText('Éditeur de présentations');
+});
+
+test('a document heading replaces the shell heading in rendered views', async ({ page }) => {
+	await resetAppState(page);
+	await createFirstFile(page);
+	await writeSourceContent(page, '# Heading\n\nBody.\n');
+	const heading = page.getByRole('heading', { level: 1 });
+	for (const mode of ['wysiwyg', 'read']) {
+		await page.locator(`button[data-mode="${mode}"]`).click();
+		await expect(heading).toHaveCount(1);
+		await expect(heading).toHaveText('Heading');
+	}
+	await page.locator('button[data-mode="source"]').click();
+	await expect(page.getByTestId('split-view-toggle')).toBeVisible();
+	await page.getByTestId('split-view-toggle').click();
 	await expect(heading).toHaveCount(1);
+	await expect(heading).toHaveText('Heading');
+	await page.getByTestId('split-view-toggle').click();
+	await expect(heading).toHaveCount(1);
+	await writeSourceContent(page, 'Body only.\n');
+	for (const mode of ['wysiwyg', 'read', 'source']) {
+		await page.locator(`button[data-mode="${mode}"]`).click();
+		await expect(heading).toHaveCount(1);
+	}
+});
+test('a rejected install prompt removes the entry without an unhandled rejection', async ({
+	page
+}) => {
+	await resetAppState(page);
+	await createFirstFile(page);
+	await page.evaluate(() => {
+		const scope = window as unknown as { __mdshUnhandled?: string[] };
+		scope.__mdshUnhandled = [];
+		window.addEventListener('unhandledrejection', (event) => {
+			scope.__mdshUnhandled!.push(String(event.reason));
+		});
+		const event = new Event('beforeinstallprompt', { cancelable: true });
+		Object.assign(event, {
+			prompt: () => Promise.reject(new Error('prompt rejected')),
+			userChoice: Promise.resolve({ outcome: 'dismissed' })
+		});
+		window.dispatchEvent(event);
+	});
+	await openSettings(page);
+	const settings = page.getByRole('dialog', { name: 'Réglages' });
+	const install = settings.getByTestId('install-app');
+	await expect(install).toBeVisible();
+	await install.click();
+	await expect(install).toHaveCount(0);
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() => (window as unknown as { __mdshUnhandled?: string[] }).__mdshUnhandled?.length ?? 0
+			)
+		)
+		.toBe(0);
 });
