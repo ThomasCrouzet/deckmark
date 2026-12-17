@@ -182,9 +182,16 @@
 	let sidebarOpen = $state(false);
 	let viewportWidth = $state(1024);
 	let previousMobile = false;
+	let restoreSidebarOnWide = false;
 	$effect(() => {
 		const mobile = viewportWidth < 768;
-		if (mobile && !previousMobile) sidebarOpen = false;
+		if (mobile && !previousMobile) {
+			restoreSidebarOnWide = sidebarOpen;
+			sidebarOpen = false;
+		} else if (!mobile && previousMobile) {
+			if (restoreSidebarOnWide) sidebarOpen = true;
+			restoreSidebarOnWide = false;
+		}
 		previousMobile = mobile;
 	});
 	let dragOver = $state(false);

@@ -629,3 +629,26 @@ test.describe('Mobile touch text and controls', () => {
 		expect(fontSize).toBeGreaterThanOrEqual(16);
 	});
 });
+
+test('the docked sidebar returns when the viewport widens again after split view', async ({
+	page
+}, testInfo) => {
+	test.skip(!testInfo.project.name.startsWith('mobile-'), 'mobile-only');
+	await page.setViewportSize({ width: 1024, height: 768 });
+	await resetAppState(page);
+	const panel = page.locator('#files-panel');
+	await expect(panel).toBeVisible();
+	await expect(panel).not.toHaveAttribute('aria-hidden', 'true');
+	const widthBefore = await panel.evaluate((element) => element.getBoundingClientRect().width);
+	expect(widthBefore).toBeGreaterThanOrEqual(200);
+
+	// An iPad Split View narrowing closes the drawer and does not forget the
+	// docked state of the sidebar.
+	await page.setViewportSize({ width: 320, height: 768 });
+	await expect(panel).toHaveAttribute('aria-hidden', 'true');
+	await page.setViewportSize({ width: 1024, height: 768 });
+	await expect(panel).not.toHaveAttribute('aria-hidden', 'true');
+	const box = await panel.boundingBox();
+	expect(box?.width ?? 0).toBeGreaterThanOrEqual(200);
+	expect(box?.x ?? -1).toBeGreaterThanOrEqual(0);
+});
