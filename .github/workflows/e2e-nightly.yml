@@ -1,0 +1,112 @@
+name: E2E nightly
+
+# The pull request and release gate runs a core set of workflows on Firefox
+# and WebKit and skips the benchmark specs. This run covers the rest every
+# night: the full Firefox and WebKit selections and the benchmark specs on
+# Chromium. It does not block a merge or a release. A red run is a defect to
+# triage, not a reason to rerun.
+on:
+  schedule:
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-nightly
+  cancel-in-progress: true
+
+jobs:
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      image: ${{ steps.image.outputs.image }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Resolve the pinned Playwright image
+        id: image
+        run: echo "image=$(node scripts/ci-playwright-image.mjs)" >> "$GITHUB_OUTPUT"
+
+  e2e:
+    needs: [image]
+    runs-on: ubuntu-24.04
+    container:
+      image: ${{ needs.image.outputs.image }}
+      options: --user root
+    env:
+      HOME: /root
+    strategy:
+      # Every slice runs to the end, so one run reports every failure.
+      fail-fast: false
+      matrix:
+        include:
+          - name: firefox-1
+            args: --project=firefox --shard=1/2
+          - name: firefox-2
+            args: --project=firefox --shard=2/2
+          - name: webkit-1
+            args: --project=webkit --shard=1/3
+          - name: webkit-2
+            args: --project=webkit --shard=2/3
+          - name: webkit-3
+            args: --project=webkit --shard=3/3
+          - name: benchmarks
+            args: >-
+              --project=chromium
+              e2e/representative-editor-report.spec.ts
+              e2e/document-memory-plateau.spec.ts
+              e2e/image-input-latency.spec.ts
+              e2e/editor-publish-stall.spec.ts
+              e2e/editor-input-latency.spec.ts
+              e2e/presentation-performance.spec.ts
+    name: e2e (${{ matrix.name }})
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: Build and record provenance
+        run: |
+          npm run build
+          node scripts/build-provenance.mjs write --kind e2e --instrumentation source-fidelity
+        env:
+          VITE_SOURCE_FIDELITY_METRICS: '1'
+          BASE_PATH: ''
+
+      - name: E2E tests
+        run: xvfb-run -a npx playwright test --ignore-snapshots --grep-invert "Snapshots visuels" $ARGS
+        env:
+          ARGS: ${{ matrix.args }}
+          E2E_NIGHTLY: '1'
+          E2E_PREBUILT: '1'
+          E2E_MAX_FAILURES: '0'
+
+      - name: Upload failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-nightly-${{ matrix.name }}-attempt-${{ github.run_attempt }}
+          path: |
+            test-results/**/trace.zip
+            test-results/**/*.png
+            test-results/**/error-context.md
+            test-results/results.json
+          if-no-files-found: ignore
+          retention-days: 7

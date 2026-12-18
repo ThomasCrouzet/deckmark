@@ -781,20 +781,28 @@ test.describe('Mobile touch text and controls', () => {
 			.locator('.cm-content')
 			.fill('# Statut\n\nUn paragraphe avec assez de mots pour produire des statistiques.\n');
 		await waitForSaved(page);
+		// A late autosave can swap the save-state label for the saving label, so
+		// the save-state size is polled until the label is back.
+		await expect
+			.poll(() =>
+				page.evaluate(() => {
+					const element = document.querySelector('[data-testid="save-state"]');
+					return element ? Number.parseFloat(getComputedStyle(element).fontSize) : 0;
+				})
+			)
+			.toBeGreaterThanOrEqual(12);
 		const sizes = await page.evaluate(() => {
 			const size = (element: Element | null) =>
 				element ? Number.parseFloat(getComputedStyle(element).fontSize) : 0;
 			return {
 				statusBar: size(document.querySelector('#app-statusbar')),
 				stats: size(document.querySelector('[data-testid="document-stats"] span')),
-				saveState: size(document.querySelector('[data-testid="save-state"]')),
 				typeBadge: size(document.querySelector('[data-testid="document-kind"]')),
 				titleSave: size(document.querySelector('.title-save'))
 			};
 		});
 		expect(sizes.statusBar).toBeGreaterThanOrEqual(12);
 		expect(sizes.stats).toBeGreaterThanOrEqual(12);
-		expect(sizes.saveState).toBeGreaterThanOrEqual(12);
 		expect(sizes.typeBadge).toBeGreaterThanOrEqual(12);
 		if (sizes.titleSave > 0) expect(sizes.titleSave).toBeGreaterThanOrEqual(12);
 	});

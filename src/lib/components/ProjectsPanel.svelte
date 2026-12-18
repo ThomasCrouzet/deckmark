@@ -99,8 +99,19 @@
 		await projectExplorer.load();
 	}
 
-	async function run(operation: () => Promise<void>) {
-		if (busy) return;
+	// Operations run one at a time. A file input change during the startup
+	// reopen waits for it instead of being dropped: the hidden inputs stay
+	// reachable through drop and programmatic changes while the buttons are
+	// disabled.
+	let queue: Promise<void> = Promise.resolve();
+
+	function run(operation: () => Promise<void>): Promise<void> {
+		const next = queue.then(() => runNow(operation));
+		queue = next.catch(() => {});
+		return next;
+	}
+
+	async function runNow(operation: () => Promise<void>) {
 		busy = true;
 		error = false;
 		errorDetail = '';

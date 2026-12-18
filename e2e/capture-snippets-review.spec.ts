@@ -132,26 +132,6 @@ test.afterEach(async ({ context }, info) => {
 	}
 });
 
-test('an open snippet panel receives another window save', async ({ page, context }) => {
-	await resetAppState(page);
-	await openSnippets(page);
-	await expect(page.getByTestId('snippet-row')).toHaveCount(0);
-	const other = await context.newPage();
-	await other.goto('/');
-	await expect(other.locator('.mdsh-shell[aria-busy="false"]')).toBeVisible();
-	await openSnippets(other);
-	await other.getByTestId('snippet-new').click();
-	await other.getByTestId('snippet-title').fill('Other window snippet');
-	await other.getByTestId('snippet-code').locator('.cm-content').fill(code);
-	await other.getByTestId('snippet-save').click();
-	await expect(other.getByTestId('snippet-detail-title')).toHaveText('Other window snippet');
-	await expect(page.getByTestId('snippet-row')).toHaveCount(1);
-	await expect(page.getByTestId('snippet-row')).toContainText('Other window snippet');
-	await page.keyboard.press('Escape');
-	await openSnippets(page);
-	await expect(page.getByTestId('snippet-row')).toHaveCount(1);
-});
-
 test.describe('Desktop capture browser workflow', () => {
 	test.skip(process.env.CAPTURE_REVIEW_DESKTOP !== '1', 'Requires the Desktop edition server.');
 

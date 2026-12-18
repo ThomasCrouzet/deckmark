@@ -392,8 +392,8 @@ jobs:
         shard: ${{ fromJSON(needs.ci-tier.outputs.shard_matrix) }}
     # Each shard retains one worker and the complete browser project selection.
     # Sixteen shards reduce the critical path without increasing the worker
-    # count on one runner. The slowest single test (about 9 minutes) sets the
-    # floor. The shard check compares the local report with the expected
+    # count on one runner. The benchmark specs run in the nightly workflow, so
+    # no single long test sets the floor. The shard check compares the local report with the expected
     # shard list. It prints executed, justified skip, retry and flaky counts.
     # Only a failed shard uploads its diagnostics.
     timeout-minutes: 40

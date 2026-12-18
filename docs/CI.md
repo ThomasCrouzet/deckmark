@@ -403,12 +403,34 @@ defines the count once. Each shard runs on a dedicated runner, so extra workers
 would put several browsers and their memory on one machine. The suite includes
 CPU-sensitive timing and drag checks.
 
-The suite takes about 141 runner-minutes per run, and three indivisible
-representative report tests take 8.3 to 9.0 minutes each. A per-run replay of 8
-green CI runs with the measured weights gives a slowest shard test step of 19.0
-minutes at 8 shards and 9.8 minutes (median, max 10.6) at 16 shards. If a shard
-waits more than one minute for a runner in three consecutive ready runs, reduce
-the count to 14 (median 11.2 minutes).
+The gate suite takes about 97 runner-minutes per run (weights of
+`scripts/e2e-shard-weights.json`, 5825 s). The plan gives about 6.1 minutes of
+test time per shard at 16 shards and 8.1 minutes at 12. The representative
+report tests (8.3 to 9.0 minutes each) and the other benchmark specs run only in
+the nightly workflow, so no single test sets the shard floor. If a shard waits
+more than one minute for a runner in three consecutive ready runs, reduce the
+count to 12.
+
+### Gate scope and nightly coverage
+
+The pull request and release gate runs:
+
+- the full Chromium, mobile Chromium and mobile WebKit selections;
+- a core set of Firefox and WebKit workflows (`firefoxCore` and `webkitCore` in
+  `playwright.config.ts`): editing, source fidelity, tables, images, export,
+  presentation files, IME and keyboard dialogs, offline review and backups.
+
+It skips the benchmark specs (`benchmarkSpecs` in `playwright.config.ts`). They
+measure wall-clock time and heap on a shared runner, so a red result does not
+identify a defect in the change. The desktop `web-benchmark` job still enforces
+the performance budgets.
+
+`.github/workflows/e2e-nightly.yml` sets `E2E_NIGHTLY=1` and runs the full
+Firefox and WebKit selections and the benchmark specs every night at 02:17 UTC,
+and on manual dispatch. It does not block a merge or a release. It sets
+`E2E_MAX_FAILURES=0`, so one run reports every failure. A red nightly run is a
+defect: open an issue under the flaky-test rule, then fix it. Do not rerun it to
+get a green result.
 
 CI retries a failed test once (`retries: 1`). A test that passes only on its retry
 has status `flaky`. The shard check prints each one as
@@ -463,8 +485,8 @@ their required consumers. The check also compares source, tree, projects, filter
 prebuilt identity, so a list and a run are only compared under the same effective
 inputs.
 
-This change does not remove a check, a browser project, a benchmark or a native
-platform.
+The gate keeps every browser project. The Firefox and WebKit selections that it
+skips run in the nightly workflow.
 
 ### Duration-balanced partitions
 
