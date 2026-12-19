@@ -320,6 +320,14 @@ body {
 	outline: 2px solid var(--color-focus);
 	outline-offset: 2px;
 }
+/* A field primitive draws its focus as the 2 px Focus border (layered rule
+   in @layer components). This global ring is not in a layer, so it wins over
+   every layered rule. Remove it here, out of the layer, so a field has one
+   ring and the aria-invalid Danger border stays visible. The forced colors
+   rule below sets the Highlight outline again. */
+:is(.ui-field, .ui-select):focus-visible {
+	outline: none;
+}
 
 /* Show the skip link only when it has keyboard focus (WCAG 2.4.1).
    The link targets <main id="main"> in +page.svelte. */

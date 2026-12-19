@@ -301,9 +301,6 @@
 		width: 100%;
 		min-width: 0;
 	}
-	.insert-row select:focus-visible {
-		outline: none;
-	}
 	.link {
 		display: flex;
 		flex-direction: column;

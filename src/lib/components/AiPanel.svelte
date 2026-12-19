@@ -996,9 +996,6 @@
 		line-height: 1.5;
 		resize: vertical;
 	}
-	.ai-body :is(.ui-field):focus-visible {
-		outline: none;
-	}
 	.ai-run {
 		display: flex;
 		flex-wrap: wrap;

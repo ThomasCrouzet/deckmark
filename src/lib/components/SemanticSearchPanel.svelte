@@ -623,9 +623,6 @@
 	.semantic-settings select {
 		font-weight: 400;
 	}
-	.semantic-settings select:focus-visible {
-		outline: none;
-	}
 	.actions {
 		display: flex;
 		flex-wrap: wrap;

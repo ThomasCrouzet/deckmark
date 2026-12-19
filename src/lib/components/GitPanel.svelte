@@ -892,11 +892,6 @@
 		border-top: 1px solid var(--color-line);
 		background: var(--color-chrome);
 	}
-	/* The unlayered global :focus-visible outline wins over the layered field
-	   primitive. The message field shows its focus as the 2 px Focus border. */
-	.git-message:focus-visible {
-		outline: none;
-	}
 	.git-message {
 		height: 72px;
 		padding: 10px;
