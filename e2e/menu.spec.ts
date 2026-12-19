@@ -28,6 +28,9 @@ const focusedLabel = (page: Page) =>
 	page.evaluate(() => document.activeElement?.getAttribute('data-label') ?? null);
 
 test('the menu opens from its trigger and supports the keyboard', async ({ page }) => {
+	// The typeahead buffer expires after 500 ms of Date.now(). A controlled
+	// clock moves past it without a fixed wait.
+	await page.clock.install();
 	await page.setViewportSize({ width: 1440, height: 900 });
 	const trigger = await mountMenu(page);
 	const menu = page.getByRole('menu', { name: 'Actions' });
@@ -55,7 +58,7 @@ test('the menu opens from its trigger and supports the keyboard', async ({ page 
 	expect(await focusedLabel(page)).toBe('Move document up');
 	await page.keyboard.press('m');
 	expect(await focusedLabel(page)).toBe('Move document to trash');
-	await page.waitForTimeout(600);
+	await page.clock.fastForward(600);
 	await page.keyboard.type('cl');
 	expect(await focusedLabel(page)).toBe('Close document tab');
 
