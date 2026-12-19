@@ -2133,6 +2133,16 @@
 		padding: 0;
 		background: var(--color-chrome);
 	}
+	/* Present: notices float over the top of the stage. In the flow they
+	   pushed the slide down and made it smaller ("Presentation created" is
+	   a visible toast since decision D11). */
+	.presenting > :global(.mdsh-toasts) {
+		position: absolute;
+		inset: 0 0 auto;
+		z-index: var(--z-control);
+		align-items: center;
+		pointer-events: none;
+	}
 
 	/* Shared quiet control: 32 high (44 on touch), radius 4, Ink label. The
 	   primitive buttons (.ui-btn) keep their own look. */
