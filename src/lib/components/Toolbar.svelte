@@ -583,6 +583,9 @@
 		.document-meta :global(.file-status-label) {
 			display: none;
 		}
+		.document-meta :global(.file-status.labelled .file-status-dot) {
+			display: block;
+		}
 	}
 	/* A very narrow window (320 px at 200 percent zoom gives 160 CSS px): the
 	   menu, More and palette controls need 146 px. The title gives up its
@@ -620,6 +623,9 @@
 		.document-meta :global(.file-status-label),
 		.focus-action span {
 			display: none;
+		}
+		.document-meta :global(.file-status.labelled .file-status-dot) {
+			display: block;
 		}
 		.export-action span {
 			display: none;
