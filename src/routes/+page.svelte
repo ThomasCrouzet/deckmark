@@ -699,6 +699,12 @@
 	// compile-time flag removes this block from production.
 	if (import.meta.env.VITE_SOURCE_FIDELITY_METRICS === '1' && typeof window !== 'undefined') {
 		(window as unknown as { __mdshTest?: unknown }).__mdshTest = {
+			// Opens the assistant drawer while AI is off. The product has no
+			// path to it in that state; the assistant-off frame capture uses it.
+			openAssistant() {
+				modals.openAi();
+				return true;
+			},
 			// Mounts the anchored menu harness (e2e/menu.spec.ts). The menu has
 			// no product consumer yet; later lots mount it in the shell.
 			async mountMenu(position: { x?: number; y?: number } = {}) {
