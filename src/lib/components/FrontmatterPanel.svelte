@@ -427,6 +427,11 @@
 	.fm-mono {
 		font-family: var(--font-mono);
 	}
+	/* The touch sheet shows every value in the UI sans
+	   (op/screens/phone/inspector-sheet.jsx). */
+	:global(:root[data-touch-capable='true']) .fm-value.fm-mono {
+		font-family: var(--font-sans);
+	}
 	.fm-check {
 		display: flex;
 		min-height: 32px;
