@@ -325,9 +325,56 @@
 		.welcome-facts li {
 			min-height: 28px;
 		}
+		/* Phone choices are touch buttons (op/screens/phone/welcome.jsx Btn):
+		   44 high, centred icon and label, Edge stroke on Raised; the first
+		   one is the Accent fill with the chamfer of .ui-btn--primary. */
+		.welcome-actions {
+			gap: 8px;
+		}
 		.welcome-action {
-			min-height: 48px;
+			position: relative;
+			isolation: isolate;
+			min-height: 44px;
+			justify-content: center;
+			gap: 8px;
+			padding: 0 16px;
+			border-color: var(--color-edge);
+			border-radius: var(--radius-control);
+			background: var(--color-raised);
 			font-size: 15px;
+		}
+		.welcome-action :global(svg) {
+			color: var(--color-ink);
+		}
+		.welcome-action-label {
+			flex: 0 1 auto;
+		}
+		.welcome-action-primary {
+			border-color: transparent;
+			background: transparent;
+			color: var(--color-on-accent);
+		}
+		.welcome-action-primary::before {
+			content: '';
+			position: absolute;
+			inset: -1px;
+			z-index: var(--z-behind);
+			border-radius: inherit;
+			background: var(--color-accent);
+			clip-path: polygon(
+				0 0,
+				calc(100% - var(--chamfer)) 0,
+				100% var(--chamfer),
+				100% 100%,
+				0 100%
+			);
+		}
+		.welcome-action-primary :global(svg) {
+			color: var(--color-on-accent);
+		}
+		.welcome-github span {
+			text-decoration: underline;
+			text-underline-offset: 3px;
 		}
 		.welcome-github {
 			display: flex;
