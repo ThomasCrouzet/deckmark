@@ -390,9 +390,14 @@
 	.mdsh-statusbar {
 		container: statusbar / inline-size;
 	}
+	/* The counts take the shrink first. The end group can then shrink too,
+	   so on a phone the backup label truncates and the save state stays. */
+	.mdsh-status-group:not(.mdsh-status-end) {
+		flex-shrink: 1000;
+	}
 	.mdsh-status-end {
 		flex: 0 1 auto;
-		min-width: min-content;
+		min-width: 0;
 	}
 	@container statusbar (max-width: 1099px) {
 		.mdsh-local-indicator {
