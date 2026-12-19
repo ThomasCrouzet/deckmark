@@ -334,7 +334,7 @@
 
 <div class="image-document" data-testid="image-document">
 	<div class="image-toolbar">
-		<span class="image-kind"><ImageIcon size={14} aria-hidden="true" />{t('documents.image')}</span>
+		<span class="image-kind"><ImageIcon size={16} aria-hidden="true" />{t('documents.image')}</span>
 		<span class="image-meta" data-testid="image-meta">{file.mime ?? 'image'} · {file.name}</span>
 		<div class="ink-tools" role="toolbar" aria-label={t('annotations.toolbar')}>
 			<button
@@ -344,7 +344,7 @@
 				title={t('annotations.pen')}
 				data-testid="image-pen"
 			>
-				<Pen size={14} />
+				<Pen size={16} />
 			</button>
 			<button
 				type="button"
@@ -353,7 +353,7 @@
 				title={t('annotations.highlighter')}
 				data-testid="image-highlighter"
 			>
-				<Highlighter size={14} />
+				<Highlighter size={16} />
 			</button>
 			<button
 				type="button"
@@ -362,7 +362,7 @@
 				title={t('annotations.eraser')}
 				data-testid="image-eraser"
 			>
-				<Eraser size={14} />
+				<Eraser size={16} />
 			</button>
 			{#each COLORS as swatch, index (swatch)}
 				<button
@@ -385,7 +385,7 @@
 				disabled={strokes.length === 0}
 				title={t('annotations.undo')}
 			>
-				<Undo2 size={14} />
+				<Undo2 size={16} />
 			</button>
 			<button
 				type="button"
@@ -393,7 +393,7 @@
 				disabled={redoStack.length === 0}
 				title={t('annotations.redo')}
 			>
-				<Redo2 size={14} />
+				<Redo2 size={16} />
 			</button>
 			<button
 				type="button"
@@ -401,7 +401,7 @@
 				title={t('annotations.clear')}
 				data-testid="image-clear"
 			>
-				<Trash2 size={14} />
+				<Trash2 size={16} />
 			</button>
 		</div>
 		<div class="zoom-controls">
@@ -410,7 +410,7 @@
 				onclick={() => (zoom = Math.max(0.1, zoom - 0.1))}
 				title={t('documents.zoomOut')}
 			>
-				<ZoomOut size={14} />
+				<ZoomOut size={16} />
 			</button>
 			<span data-testid="image-zoom">{zoomPercent}%</span>
 			<button
@@ -418,7 +418,7 @@
 				onclick={() => (zoom = Math.min(4, zoom + 0.1))}
 				title={t('documents.zoomIn')}
 			>
-				<ZoomIn size={14} />
+				<ZoomIn size={16} />
 			</button>
 			<button type="button" onclick={fitZoom}>{t('documents.fit')}</button>
 		</div>
@@ -428,7 +428,7 @@
 			disabled={!exportReady}
 			data-testid="image-export"
 		>
-			<Download size={14} aria-hidden="true" />
+			<Download size={16} aria-hidden="true" />
 			{t('documents.exportAnnotated')}
 		</button>
 		<button type="button" onclick={() => filesStore.export(file.id)}>{t('toolbar.export')}</button>
@@ -470,37 +470,53 @@
 		min-height: 0;
 		flex-direction: column;
 	}
+	/* Image header: the PDF header look (48 px Page bar, 13 px labels) with
+	   the product's ink, zoom and export tools as quiet 32 px tools. */
 	.image-toolbar {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 8px;
-		padding: 6px 10px;
-		border-bottom: 1px solid var(--color-border);
-		background: var(--color-bg-1);
-		font-size: 11px;
-		color: var(--color-fg-muted);
+		min-height: 48px;
+		padding: 8px 12px 8px 16px;
+		border-bottom: 1px solid var(--color-line);
+		background: var(--color-page);
+		font-size: 13px;
+		line-height: 1.4;
+		color: var(--color-muted);
 	}
 	.image-kind {
 		display: inline-flex;
 		align-items: center;
-		gap: 4px;
-		color: var(--color-fg);
+		gap: 8px;
+		color: var(--color-ink);
 		font-weight: 500;
+	}
+	.image-kind :global(svg) {
+		color: var(--color-muted);
 	}
 	.image-meta {
 		min-width: 0;
+		flex: 1;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+		color: var(--color-dim);
 		font-family: var(--font-mono);
-		font-size: 10px;
+		font-size: 12px;
 	}
 	.ink-tools,
 	.zoom-controls {
 		display: flex;
 		align-items: center;
-		gap: 3px;
+		gap: 2px;
+	}
+	.ink-tools::after {
+		content: '';
+		width: 1px;
+		height: 20px;
+		margin: 0 4px;
+		background: var(--color-line);
 	}
 	.image-toolbar button {
 		display: inline-flex;
@@ -508,38 +524,58 @@
 		min-width: 32px;
 		align-items: center;
 		justify-content: center;
-		gap: 4px;
-		padding: 3px 7px;
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-xs);
-		background: var(--color-bg-2);
-		color: var(--color-fg);
-		font-size: 11px;
+		gap: 8px;
+		padding: 0 8px;
+		border: none;
+		border-radius: var(--radius-control);
+		background: transparent;
+		color: var(--color-ink);
+		font-size: 13px;
+		font-weight: 500;
 		cursor: pointer;
 	}
-	.image-toolbar button[aria-pressed='true'] {
-		border-color: var(--color-accent);
-		color: var(--color-accent);
+	.image-toolbar button:hover:not(:disabled) {
+		background: var(--color-hover);
 	}
+	.image-toolbar button[aria-pressed='true'] {
+		background: var(--color-selected);
+	}
+	.image-toolbar > button {
+		padding: 0 12px;
+		border: 1px solid var(--color-edge);
+		background: var(--color-raised);
+	}
+	.zoom-controls span {
+		min-width: 40px;
+		color: var(--color-muted);
+		font: 400 12px/1.4 var(--font-mono);
+		text-align: center;
+	}
+	/* Ink swatches: an 18 px dot in a 28 px round target, a 2 px Ink ring on
+	   the active one. */
 	.ink-color {
-		width: 24px;
-		min-width: 24px;
+		width: 28px;
+		min-width: 28px;
 		padding: 0 !important;
+		border-radius: var(--radius-round) !important;
+		background-clip: content-box !important;
+		border: 5px solid transparent !important;
 	}
 	.ink-color.active {
-		outline: 2px solid var(--color-fg);
-		outline-offset: 1px;
+		outline: 2px solid var(--color-ink);
+		outline-offset: -2px;
 	}
 	.ink-size input {
-		width: 60px;
+		width: 72px;
+		accent-color: var(--color-accent);
 	}
 	.image-viewport {
 		display: block;
 		min-height: 0;
 		flex: 1;
 		overflow: auto;
-		padding: 16px;
-		background: var(--color-bg);
+		padding: 24px;
+		background: var(--color-hover);
 	}
 	.image-canvas {
 		display: block;
@@ -550,12 +586,12 @@
 	}
 	.image-status {
 		margin: 0 0 8px;
-		padding: 6px 10px;
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-xs);
-		background: var(--color-bg-1);
-		font-size: 11px;
-		color: var(--color-fg-muted);
+		padding: 8px 12px;
+		border: 1px solid var(--color-line);
+		border-radius: var(--radius-control);
+		background: var(--color-raised);
+		font-size: 13px;
+		color: var(--color-ink);
 	}
 	@media (max-width: 700px) {
 		.image-meta {

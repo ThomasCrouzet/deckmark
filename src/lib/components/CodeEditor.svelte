@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { CodeXml } from '@lucide/svelte';
 	import type { Compartment } from '@codemirror/state';
 	import type { EditorView } from '@codemirror/view';
 	import { editorStateCache } from '#lib/editor-state.js';
@@ -9,7 +10,8 @@
 	import { t } from '#lib/i18n/index.js';
 	import { convertLineEndings, detectLineEnding } from '#lib/code/text-changes.js';
 	import { externalDocumentChange } from '#lib/code/external-changes.js';
-	import { SourceText } from '#lib/source-extensions.js';
+	import { SourceText, searchPanelTheme } from '#lib/source-extensions.js';
+	import { themedHighlightSpecs } from '#lib/editor-labels.js';
 	import {
 		createNativeChanges,
 		createPublishPipeline,
@@ -402,6 +404,7 @@
 					{
 						syntaxHighlighting,
 						defaultHighlightStyle,
+						HighlightStyle,
 						indentOnInput,
 						indentUnit,
 						bracketMatching,
@@ -465,7 +468,11 @@
 					optionCompartments.indent.of(indentUnit.of(indentUnitValue())),
 					optionCompartments.wrap.of(wrap && !initialDegraded ? EditorView.lineWrapping : []),
 					optionCompartments.invisibles.of([]),
-					syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
+					// Syn token colors, shared with Source mode and Edit mode code blocks.
+					syntaxHighlighting(
+						HighlightStyle.define(themedHighlightSpecs(defaultHighlightStyle.specs)),
+						{ fallback: true }
+					),
 					compartment.of(languageSupport),
 					...(readonly ? [EditorState.readOnly.of(true), EditorView.editable.of(false)] : []),
 					EditorView.updateListener.of((update) => {
@@ -511,28 +518,43 @@
 					EditorView.theme({
 						'&': {
 							height: '100%',
-							color: 'var(--color-fg)',
-							backgroundColor: 'var(--color-bg)'
+							color: 'var(--color-ink)',
+							backgroundColor: 'var(--color-page)'
 						},
+						'.cm-scroller': { lineHeight: '1.7' },
 						'.cm-content': {
 							fontFamily: 'var(--font-mono)',
 							fontSize: '13px',
-							padding: '12px 0'
+							padding: '24px 0',
+							caretColor: 'var(--color-accent)'
+						},
+						'.cm-cursor, .cm-dropCursor': {
+							borderLeftColor: 'var(--color-accent)',
+							borderLeftWidth: '2px'
 						},
 						'.cm-gutters': {
-							backgroundColor: 'var(--color-bg-1)',
-							color: 'var(--color-fg-dim)',
-							borderRight: '1px solid var(--color-border)'
+							backgroundColor: 'transparent',
+							color: 'var(--color-dim)',
+							border: 'none',
+							fontFamily: 'var(--font-mono)',
+							fontSize: '12px'
 						},
-						'.cm-activeLine': {
-							backgroundColor: 'color-mix(in oklab, var(--color-bg-3) 45%, transparent)'
+						'.cm-gutter.cm-lineNumbers .cm-gutterElement': {
+							boxSizing: 'border-box',
+							minWidth: '52px',
+							padding: '0 16px 0 8px',
+							textAlign: 'right'
 						},
-						'.cm-activeLineGutter': { backgroundColor: 'var(--color-bg-2)' },
+						'.cm-activeLine': { backgroundColor: 'var(--color-hover)' },
+						'.cm-activeLineGutter': {
+							backgroundColor: 'var(--color-hover)',
+							color: 'var(--color-ink)'
+						},
 						'.cm-selectionBackground, &.cm-focused .cm-selectionBackground': {
-							backgroundColor: 'var(--color-accent)',
-							opacity: '0.3'
+							backgroundColor: 'var(--color-text-sel)'
 						},
-						'.cm-invisible-newline': { color: 'var(--color-fg-dim)', opacity: '0.6' }
+						'.cm-invisible-newline': { color: 'var(--color-dim)', opacity: '0.6' },
+						...searchPanelTheme
 					})
 				];
 				const cached = editorHistory.editorHistoryCache.get(fileId);
@@ -690,6 +712,7 @@
 {:else}
 	<div class="code-shell">
 		<div class="code-toolbar" role="toolbar" aria-label={t('code.toolbar')}>
+			<CodeXml class="code-language-icon" size={16} aria-hidden="true" />
 			<span
 				class="code-language"
 				class:fallback={resolution.fallback}
@@ -708,6 +731,7 @@
 					{t('code.longLineDegraded')}
 				</span>
 			{/if}
+			<span class="code-spacer" aria-hidden="true"></span>
 			<span class="code-eol" data-testid="code-eol">{eol === '\r\n' ? 'CRLF' : 'LF'}</span>
 			<button type="button" onclick={toggleLineEnding} data-testid="code-eol-toggle">
 				{eol === '\r\n' ? t('code.toLf') : t('code.toCrlf')}
@@ -728,9 +752,11 @@
 			>
 				{t('code.invisibles')}
 			</button>
+			<span class="code-divider" aria-hidden="true"></span>
 			<label>
 				<span>{t('code.indent')}</span>
 				<select
+					class="ui-select"
 					bind:value={indentStyle}
 					aria-label={t('code.indentStyle')}
 					data-testid="code-indent-style"
@@ -742,6 +768,7 @@
 			<label>
 				<span>{t('code.indentSize')}</span>
 				<select
+					class="ui-select"
 					bind:value={indentSize}
 					aria-label={t('code.indentSize')}
 					data-testid="code-indent-size"
@@ -839,37 +866,53 @@
 		min-height: 0;
 		flex-direction: column;
 	}
+	/* Code file options: a 48 px Page bar, the language on the start side
+	   and the options on the end side. */
 	.code-toolbar {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 8px;
-		padding: 4px 10px;
-		border-bottom: 1px solid var(--color-border);
-		background: var(--color-bg-1);
-		font-size: 11px;
-		color: var(--color-fg-muted);
+		min-height: 48px;
+		padding: 8px 12px 8px 16px;
+		border-bottom: 1px solid var(--color-line);
+		background: var(--color-page);
+		font-size: 13px;
+		line-height: 1.4;
+		color: var(--color-muted);
+	}
+	.code-toolbar :global(.code-language-icon) {
+		flex: none;
+		color: var(--color-muted);
 	}
 	.code-language {
-		font-weight: 600;
-		color: var(--color-fg);
+		font-weight: 500;
+		color: var(--color-ink);
+	}
+	.code-spacer {
+		flex: 1;
 	}
 	.code-highlight-status {
-		padding: 1px 6px;
-		border: 1px solid var(--color-warning);
-		border-radius: var(--radius-xs);
+		padding: 2px 6px;
+		border-radius: var(--radius-control);
+		background: var(--color-warning-tint);
 		color: var(--color-warning);
+		font-size: 12px;
+		font-weight: 500;
 	}
+	.code-divider,
 	.json-separator {
 		width: 1px;
-		align-self: stretch;
-		background: var(--color-border);
+		height: 20px;
+		margin: 0 4px;
+		background: var(--color-line);
 	}
 	.json-status {
 		font-family: var(--font-mono);
+		font-size: 12px;
 	}
 	.json-status.valid {
-		color: var(--color-accent);
+		color: var(--color-success);
 	}
 	.json-status.invalid,
 	.json-error {
@@ -879,34 +922,51 @@
 		color: var(--color-warning);
 	}
 	.code-eol {
-		padding: 1px 5px;
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-xs);
-		font-family: var(--font-mono);
+		display: inline-flex;
+		align-items: center;
+		height: 32px;
+		padding: 0 4px;
+		color: var(--color-dim);
+		font: 400 12px/1.4 var(--font-mono);
 	}
-	.code-toolbar button,
-	.code-toolbar select {
-		min-height: 30px;
-		padding: 2px 8px;
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-xs);
-		background: var(--color-bg-2);
-		color: var(--color-fg);
-		font-size: 11px;
+	/* Ghost buttons: 32 px, no border, Hover fill. A pressed toggle keeps a
+	   visible state: Selected fill. */
+	.code-toolbar button {
+		height: 32px;
+		padding: 0 12px;
+		border: none;
+		border-radius: var(--radius-control);
+		background: transparent;
+		color: var(--color-ink);
+		font-size: 13px;
+		font-weight: 500;
+		cursor: pointer;
+	}
+	.code-toolbar button:hover:not(:disabled) {
+		background: var(--color-hover);
 	}
 	.code-toolbar button[aria-pressed='true'] {
-		border-color: var(--color-accent);
-		color: var(--color-accent);
+		background: var(--color-selected);
+	}
+	/* `.ui-select` gives the field look. The frame widths: 104 and 64. */
+	.code-toolbar select[data-testid='code-indent-style'] {
+		width: 104px;
+	}
+	.code-toolbar select[data-testid='code-indent-size'] {
+		width: 64px;
 	}
 	.code-toolbar label {
 		display: inline-flex;
 		align-items: center;
-		gap: 4px;
+		gap: 8px;
+		color: var(--color-muted);
 	}
-	.code-toolbar button:focus-visible,
-	.code-toolbar select:focus-visible {
+	.code-toolbar button:focus-visible {
 		outline: 2px solid var(--color-focus);
 		outline-offset: 2px;
+	}
+	:global(:root[data-touch-capable='true']) .code-toolbar :is(button, select) {
+		min-height: 44px;
 	}
 	.code-host {
 		min-height: 0;
