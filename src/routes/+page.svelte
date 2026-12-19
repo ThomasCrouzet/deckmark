@@ -185,6 +185,20 @@
 			contextTimer = null;
 		}, 2000);
 	}
+	// Decision D11 (op/screens/slides/deck-new.jsx): a new presentation shows
+	// "Presentation created." as a visible toast. The toast is a polite status,
+	// so it replaces the context announcement. Other kinds keep the announcement.
+	function announceCreated(kind: DocumentKind) {
+		const type =
+			kind === 'code'
+				? 'documents.code'
+				: kind === 'presentation'
+					? 'documents.presentation'
+					: 'documents.note';
+		const message = t('documents.created', { type: t(type) });
+		if (kind === 'presentation') notify.success(message);
+		else announceContext(message);
+	}
 	let sidebarOpen = $state(false);
 	let viewportWidth = $state(1280);
 	let viewportHeight = $state(800);
@@ -472,13 +486,7 @@
 			await filesStore.createDocument(kind, options);
 			modals.newDocumentOpen = false;
 			if (drawerNow()) sidebarOpen = false;
-			const type =
-				kind === 'code'
-					? 'documents.code'
-					: kind === 'presentation'
-						? 'documents.presentation'
-						: 'documents.note';
-			announceContext(t('documents.created', { type: t(type) }));
+			announceCreated(kind);
 		} catch (error) {
 			reportError('create document', error, { notifyUser: t('page.saveToDiskError') });
 		}
@@ -516,11 +524,7 @@
 		});
 		modals.newDocumentOpen = false;
 		if (drawerNow()) sidebarOpen = false;
-		announceContext(
-			t('documents.created', {
-				type: t(document.kind === 'presentation' ? 'documents.presentation' : 'documents.note')
-			})
-		);
+		announceCreated(document.kind === 'presentation' ? 'presentation' : 'note');
 	}
 
 	function handleDemo() {
