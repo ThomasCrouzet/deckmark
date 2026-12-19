@@ -74,6 +74,9 @@
 	let imageObserver: MutationObserver | null = null;
 	let imageResizeObserver: ResizeObserver | null = null;
 	let slashAriaObserver: MutationObserver | null = null;
+	// Close button of the phone insert sheet, kept to remove its listeners.
+	let slashCloseButton: HTMLButtonElement | null = null;
+	const keepEditorSelection = (event: Event) => event.preventDefault();
 	let slashMenuFinder: MutationObserver | null = null;
 	let loadError = $state(false);
 	let retryVersion = $state(0);
@@ -1814,9 +1817,10 @@
 				close.className = 'mdsh-slash-close';
 				close.innerHTML = editorIcon('x');
 				// Keep the editor focus and selection, as the menu rows do.
-				close.addEventListener('pointerdown', (event) => event.preventDefault());
+				close.addEventListener('pointerdown', keepEditorSelection);
 				close.addEventListener('click', closeSlashMenu);
 				menu.prepend(close);
+				slashCloseButton = close;
 			}
 			const closeLabel = t('prompt.close');
 			if (close.getAttribute('aria-label') !== closeLabel) {
@@ -2034,6 +2038,9 @@
 		imageResizeObserver = null;
 		slashAriaObserver?.disconnect();
 		slashAriaObserver = null;
+		slashCloseButton?.removeEventListener('pointerdown', keepEditorSelection);
+		slashCloseButton?.removeEventListener('click', closeSlashMenu);
+		slashCloseButton = null;
 		slashMenuFinder?.disconnect();
 		slashMenuFinder = null;
 		releaseVisualPreviews();
