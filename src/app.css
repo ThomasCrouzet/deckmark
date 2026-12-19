@@ -1578,5 +1578,5 @@ html[data-touch-capable='true'] .mdsh-scroll-nav button {
 }
 :root[data-touch-capable='true'] {
 	--mdsh-source-font-size: 16px;
-	--mdsh-source-line-height: 26px;
+	--mdsh-source-line-height: 24px;
 }

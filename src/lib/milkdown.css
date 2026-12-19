@@ -1148,3 +1148,94 @@ milkdown-editor,
 		background: ButtonText;
 	}
 }
+
+/* Phone insert sheet (C19 insert-sheet). On a phone with a coarse pointer
+   the slash menu docks as a bottom sheet with block tiles. Crepe sets the
+   menu position inline, so the sheet position needs !important. */
+@media (max-width: 599px) {
+	:root[data-touch-capable='true'] .milkdown .milkdown-slash-menu {
+		position: fixed !important;
+		inset: auto 0 var(--mdsh-keyboard-inset, 0px) 0 !important;
+		z-index: var(--z-menu);
+		width: auto !important;
+		max-width: none !important;
+		max-height: min(70dvh, 520px);
+		padding: 20px 16px calc(16px + var(--mdsh-safe-bottom, 0px));
+		border-width: 1px 0 0;
+		border-radius: var(--radius-round) var(--radius-round) 0 0;
+		overflow-y: auto;
+		transform: none !important;
+	}
+	:root[data-touch-capable='true'] .milkdown .milkdown-slash-menu::before {
+		content: attr(data-sheet-title);
+		display: block;
+		margin: 0 0 8px;
+		color: var(--color-ink);
+		font-size: 17px;
+		font-weight: 600;
+		line-height: 1.3;
+	}
+	:root[data-touch-capable='true'] .milkdown .milkdown-slash-menu::after {
+		content: '';
+		position: absolute;
+		top: 8px;
+		left: 50%;
+		width: 36px;
+		height: 4px;
+		border-radius: 2px;
+		background: var(--color-edge);
+		transform: translateX(-50%);
+	}
+	:root[data-touch-capable='true'] .milkdown .milkdown-slash-menu .tab-group {
+		display: none;
+	}
+	:root[data-touch-capable='true'] .milkdown .milkdown-slash-menu .menu-groups {
+		max-height: none;
+		padding: 0;
+	}
+	:root[data-touch-capable='true'] .milkdown .milkdown-slash-menu .menu-group ul {
+		display: grid;
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		gap: 8px;
+	}
+	:root[data-touch-capable='true'] .milkdown .milkdown-slash-menu .menu-group li {
+		flex-direction: column;
+		justify-content: center;
+		gap: 6px;
+		min-height: 64px;
+		height: auto;
+		padding: 8px 4px;
+		border: 1px solid var(--color-edge);
+		border-radius: var(--radius-surface);
+		font-size: 13px;
+		text-align: center;
+	}
+	:root[data-touch-capable='true'] .milkdown .milkdown-slash-menu .menu-group li > span:last-child {
+		font-size: 13px;
+		line-height: 1.3;
+		overflow: hidden;
+		max-width: 100%;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+}
+
+/* Table cells never hyphenate words. On a phone with a coarse pointer a
+   wide table scrolls inside its own wrapper (C19 wide content). */
+.milkdown .milkdown-table-block :is(th, td) {
+	hyphens: manual;
+}
+@media (max-width: 599px) {
+	:root[data-touch-capable='true'] .milkdown .milkdown-table-block .table-wrapper {
+		overflow-x: auto;
+		overscroll-behavior-x: contain;
+	}
+	:root[data-touch-capable='true'] .milkdown .milkdown-table-block table {
+		width: max-content;
+		min-width: 100%;
+		table-layout: auto;
+	}
+	:root[data-touch-capable='true'] .milkdown .milkdown-table-block :is(th, td) {
+		white-space: nowrap;
+	}
+}

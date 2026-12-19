@@ -17,10 +17,13 @@
 
 	interface Props {
 		items: KeyboardBarItem[];
+		/** Left edge and width of the editor pane, in CSS pixels. */
+		left?: number;
+		width?: number;
 		onRun: (key: string) => void;
 	}
 
-	let { items, onRun }: Props = $props();
+	let { items, left = 0, width = 0, onRun }: Props = $props();
 </script>
 
 <!-- Formatting bar above the software keyboard (O4). Coarse pointers only.
@@ -30,6 +33,9 @@
 	role="toolbar"
 	aria-label={t('editor.formattingToolbar')}
 	data-testid="keyboard-bar"
+	style:left={width > 0 ? `${left}px` : undefined}
+	style:width={width > 0 ? `${width}px` : undefined}
+	style:right={width > 0 ? 'auto' : undefined}
 >
 	{#each items as item (item.key)}
 		<button
@@ -59,9 +65,6 @@
 				{/each}
 			</svg>
 		</button>
-		{#if item.key === 'add'}
-			<span class="mdsh-keyboard-bar-sep" aria-hidden="true"></span>
-		{/if}
 	{/each}
 </div>
 
@@ -74,10 +77,10 @@
 		left: 0;
 		right: 0;
 		bottom: var(--mdsh-keyboard-inset, 0px);
-		z-index: var(--z-float);
+		z-index: var(--z-sticky);
 		display: flex;
 		align-items: center;
-		gap: 2px;
+		gap: 0;
 		height: 48px;
 		padding: 0 max(2px, var(--mdsh-safe-right)) 0 max(2px, var(--mdsh-safe-left));
 		overflow-x: auto;
@@ -89,7 +92,7 @@
 	@media (min-width: 600px) {
 		.mdsh-keyboard-bar {
 			height: 52px;
-			padding-inline: 8px;
+			padding-inline: 4px;
 		}
 	}
 	.mdsh-keyboard-bar-item {
@@ -113,13 +116,6 @@
 	.mdsh-keyboard-bar-item:focus-visible {
 		outline: 2px solid var(--color-focus);
 		outline-offset: -2px;
-	}
-	.mdsh-keyboard-bar-sep {
-		flex: none;
-		width: 1px;
-		height: 24px;
-		margin: 0 4px;
-		background: var(--color-line);
 	}
 	@media (forced-colors: active) {
 		.mdsh-keyboard-bar-item[aria-pressed='true'] {

@@ -88,7 +88,8 @@ test('Read and Edit share one content column and one heading scale', async ({
 	expect(read.paragraphX).toBe(edit.paragraphX);
 	expect(read.headingSize).toBe(edit.headingSize);
 	expect(read.headingWeight).toBe(edit.headingWeight);
-	expect(Number.parseFloat(read.headingSize!)).toBeGreaterThanOrEqual(32);
+	// DeckMark 4 frames: H1 30 px semibold on a fine pointer.
+	expect(Number.parseFloat(read.headingSize!)).toBeGreaterThanOrEqual(30);
 	expect(Number.parseFloat(read.headingSize!)).toBeLessThanOrEqual(36);
 	expect(Number(read.headingWeight)).toBeGreaterThanOrEqual(600);
 

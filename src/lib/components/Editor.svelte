@@ -149,6 +149,9 @@
 	let barPhone = $state(false);
 	let barSelection = $state(false);
 	let barActive = $state<Record<string, boolean>>({});
+	// The bar spans the editor pane, not the sidebar or the panels beside it.
+	let barLeft = $state(0);
+	let barWidth = $state(0);
 	const showKeyboardBar = $derived(barTouch && barFocused && barInset > 0 && !readonly);
 	const keyboardBarItems = $derived.by((): KeyboardBarItem[] => {
 		void i18n.locale;
@@ -178,6 +181,9 @@
 		barPhone = window.innerWidth < 600;
 		barInset =
 			Number.parseFloat(getComputedStyle(root).getPropertyValue('--mdsh-keyboard-inset')) || 0;
+		const rect = container?.getBoundingClientRect();
+		barLeft = rect ? Math.round(rect.left) : 0;
+		barWidth = rect ? Math.round(rect.width) : 0;
 	}
 
 	async function refreshKeyboardBarActive() {
@@ -1759,6 +1765,8 @@
 			const menu = container.querySelector<HTMLElement>('.milkdown-slash-menu');
 			if (!menu) return;
 			const open = menu.dataset.show === 'true';
+			// Title of the phone insert sheet (milkdown.css), an existing label.
+			menu.dataset.sheetTitle = t('editor.blockAdd');
 			menu.querySelector<HTMLElement>('.tab-group')?.setAttribute('aria-hidden', 'true');
 			const listbox = menu.querySelector<HTMLElement>('.menu-groups');
 			if (!listbox) return;
@@ -2076,7 +2084,12 @@
 	}}
 ></div>
 {#if showKeyboardBar}
-	<KeyboardBar items={keyboardBarItems} onRun={(key) => void runKeyboardBarItem(key)} />
+	<KeyboardBar
+		items={keyboardBarItems}
+		left={barLeft}
+		width={barWidth}
+		onRun={(key) => void runKeyboardBarItem(key)}
+	/>
 {/if}
 
 <style>
@@ -2090,6 +2103,13 @@
 	.mdsh-editor.mdsh-has-keyboard-bar {
 		padding-bottom: 52px;
 		scroll-padding-bottom: 60px;
+	}
+	/* On a phone the keyboard bar holds the formatting tools, so the
+	   floating selection toolbar does not cover the text (C19 selection). */
+	@media (max-width: 599px) {
+		.mdsh-editor.mdsh-has-keyboard-bar :global(.milkdown-toolbar) {
+			display: none !important;
+		}
 	}
 	.mdsh-editor-error {
 		margin: 1rem;

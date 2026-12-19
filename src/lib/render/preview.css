@@ -48,6 +48,19 @@
 	overflow-x: auto;
 	overscroll-behavior-x: contain;
 }
+.mdsh-preview :is(th, td) {
+	hyphens: manual;
+}
+/* The scrolling table keeps each cell on one line, so it scrolls instead of
+   wrapping every word. */
+:root[data-touch-capable='true'] .mdsh-preview :is(th, td) {
+	white-space: nowrap;
+}
+@media (max-width: 599px) {
+	.mdsh-preview :is(th, td) {
+		white-space: nowrap;
+	}
+}
 @media (min-width: 600px) {
 	:root:not([data-touch-capable='true']) .mdsh-preview table {
 		display: table;
@@ -97,7 +110,8 @@
 	list-style: none;
 }
 
-.mdsh-preview li.task-list-item > input[type='checkbox'] {
+.mdsh-preview li.task-list-item > input[type='checkbox'],
+.mdsh-preview li.task-list-item > p:first-child > input[type='checkbox'] {
 	appearance: none;
 	-webkit-appearance: none;
 	position: relative;
@@ -115,12 +129,14 @@
 	opacity: 1;
 }
 
-.mdsh-preview li.task-list-item > input[type='checkbox']:checked {
+.mdsh-preview li.task-list-item > input[type='checkbox']:checked,
+.mdsh-preview li.task-list-item > p:first-child > input[type='checkbox']:checked {
 	border-color: var(--color-accent);
 	background: var(--color-accent);
 }
 
-.mdsh-preview li.task-list-item > input[type='checkbox']:checked::after {
+.mdsh-preview li.task-list-item > input[type='checkbox']:checked::after,
+.mdsh-preview li.task-list-item > p:first-child > input[type='checkbox']:checked::after {
 	content: '';
 	position: absolute;
 	left: 4px;
@@ -147,7 +163,11 @@
 }
 
 /* Done tasks read as Dim struck text, as in Edit mode. */
-.mdsh-preview li.task-list-item:has(> input[type='checkbox']:checked) {
+.mdsh-preview
+	li.task-list-item:has(
+		> input[type='checkbox']:checked,
+		> p:first-child > input[type='checkbox']:checked
+	) {
 	color: var(--color-dim);
 	text-decoration: line-through;
 }
