@@ -1151,7 +1151,9 @@ body.typewriter-mode .mdsh-editor {
 		color: var(--color-ink);
 		font-size: 16px;
 		font-weight: 600;
-		line-height: 1.4;
+		/* A whole pixel line height: a fractional one (16 x 1.4) gives
+		   fractional offsets that can clip a wrapped title. */
+		line-height: 22px;
 	}
 	.ui-dialog-body {
 		display: flex;
