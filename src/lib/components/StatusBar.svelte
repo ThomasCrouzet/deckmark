@@ -344,7 +344,10 @@
 				<span role="status" class="min-w-0 truncate text-danger" title={t('statusBar.saveFailed')}>
 					{t('statusBar.saveFailed')}
 				</span>
-				<button class="shrink-0 font-medium text-danger" onclick={() => void retrySave()}>
+				<button
+					class="shrink-0 font-medium text-danger underline underline-offset-2"
+					onclick={() => void retrySave()}
+				>
 					{t('statusBar.retrySave')}
 				</button>
 			{:else if filesStore.hasPendingSave}
