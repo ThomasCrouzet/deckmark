@@ -311,10 +311,16 @@
 		() => textEdit.finish(),
 		() => multiSelect
 	);
+	// The editor keeps a 24 px margin round the slide. Present fills the
+	// stage edge to edge (op/screens/phone/present.jsx, slides/present.jsx).
+	const stageMargin = $derived(presenting ? 0 : 48);
 	const scale = $derived(
 		Math.max(
 			0.08,
-			Math.min((viewportWidth - 48) / editor.deck.width, (viewportHeight - 48) / editor.deck.height)
+			Math.min(
+				(viewportWidth - stageMargin) / editor.deck.width,
+				(viewportHeight - stageMargin) / editor.deck.height
+			)
 		) * gestures.zoom
 	);
 	const editingElement = $derived(textEdit.element);
@@ -3534,6 +3540,23 @@
 		.zoom-controls button {
 			min-width: 34px;
 			padding: 0 4px;
+		}
+		/* A tall phone has room under the canvas: the label sits above a two
+		   line field, as op/screens/phone/deck-editor.jsx. */
+		@media (min-height: 640px) {
+			.notes {
+				display: block;
+				padding: 8px 12px;
+			}
+			.notes span {
+				margin-bottom: 4px;
+			}
+			.notes textarea {
+				width: 100%;
+				min-height: 48px;
+				height: 64px;
+				padding: 6px 10px;
+			}
 		}
 	}
 </style>
