@@ -16,13 +16,25 @@ import {
 	type ViewUpdate
 } from '@codemirror/view';
 import { t } from './i18n';
-export { markdown } from '@codemirror/lang-markdown';
+import { markdown as markdownLanguageSupport } from '@codemirror/lang-markdown';
+import { styleTags, tags } from '@lezer/highlight';
 export { externalDocumentChange as patch } from './code/external-changes';
 export {
 	editorHistoryCache,
 	restoreHistoryState,
 	captureHistoryState
 } from './editor-history-cache';
+
+/**
+ * Markdown support for Source mode. Heading marks (`#`) and list markers take
+ * the keyword tag, so the theme gives them the SynKey color. The other marks
+ * (emphasis, code, link and quote) keep the default processing instruction tag.
+ */
+const markerStyles = { props: [styleTags({ 'HeaderMark ListMark': tags.keyword })] };
+
+export function markdown(): Extension {
+	return markdownLanguageSupport({ extensions: [markerStyles] });
+}
 
 export function codeMirrorPhrases(): Record<string, string> {
 	return {
