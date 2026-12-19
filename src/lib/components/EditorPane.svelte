@@ -380,10 +380,18 @@
 	.mdsh-split-toggle > :global(svg) {
 		display: none;
 	}
+	/* Touch and phone top bars use 44 px controls (Toolbar.svelte). */
+	:global(#app-toolbar:is(.is-touch, .is-phone)) .mdsh-split-toggle {
+		min-width: 44px;
+		min-height: 44px;
+	}
 	@container (max-width: 1039px) {
 		.mdsh-split-toggle {
 			width: var(--control-h);
 			padding: 0;
+		}
+		:global(#app-toolbar:is(.is-touch, .is-phone)) .mdsh-split-toggle {
+			width: 44px;
 		}
 		.mdsh-split-toggle > :global(svg) {
 			display: block;
