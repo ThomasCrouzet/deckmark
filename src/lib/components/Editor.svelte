@@ -244,17 +244,22 @@
 		return () => window.removeEventListener('resize', onResize);
 	});
 
-	// Follow the software keyboard only while a touch editor has focus. A note
-	// on a fine pointer holds no visual-viewport or selection listener.
+	// Follow the software keyboard only while a touch editor has focus. The
+	// layout holds the only visual-viewport listener and publishes the inset as
+	// `--mdsh-keyboard-inset` on the root element. The editor reads that value
+	// when the root style changes, so a note holds no visual-viewport listener.
 	$effect(() => {
 		if (!barTouch || !barFocused) return;
-		const onViewport = () => requestAnimationFrame(readKeyboardBarState);
+		const onInset = () => requestAnimationFrame(readKeyboardBarState);
 		const onSelection = () => void refreshKeyboardBarActive();
-		const viewport = window.visualViewport;
-		viewport?.addEventListener('resize', onViewport);
+		const insetObserver = new MutationObserver(onInset);
+		insetObserver.observe(document.documentElement, {
+			attributes: true,
+			attributeFilter: ['style']
+		});
 		document.addEventListener('selectionchange', onSelection);
 		return () => {
-			viewport?.removeEventListener('resize', onViewport);
+			insetObserver.disconnect();
 			document.removeEventListener('selectionchange', onSelection);
 		};
 	});
