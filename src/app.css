@@ -1568,3 +1568,15 @@ html[data-touch-capable='true'] .mdsh-scroll-nav button {
 		padding: 0 !important;
 	}
 }
+
+/* lot EDITOR */
+/* Source mode text: mono 13 in 22 px rows on a fine pointer (C04 Source).
+   A coarse pointer keeps 16 px (D15), so iOS Safari does not zoom on focus. */
+:root {
+	--mdsh-source-font-size: 13px;
+	--mdsh-source-line-height: 22px;
+}
+:root[data-touch-capable='true'] {
+	--mdsh-source-font-size: 16px;
+	--mdsh-source-line-height: 24px;
+}
