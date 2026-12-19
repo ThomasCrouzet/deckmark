@@ -119,6 +119,13 @@
 	text-align: left;
 }
 
+/* Touch: Read mode tables use the touch cell of the editor, 16 px text in
+   48 px rows (op/screens/tablet/wide-content.jsx). */
+:root[data-touch-capable='true'] .mdsh-preview :is(th, td) {
+	height: 48px;
+	font-size: 16px;
+}
+
 :where(.milkdown .ProseMirror, .mdsh-preview) tr:last-child > :is(th, td) {
 	border-bottom: none;
 }
