@@ -1069,12 +1069,7 @@
 							</label>
 							<div class="set-row">
 								<span class="set-row-text">
-									<span
-										class="set-row-label"
-										class:text-success={captureSettings.status.registered}
-										role="status"
-										data-testid="capture-settings-status"
-									>
+									<span class="set-row-label" role="status" data-testid="capture-settings-status">
 										{captureStatusText}
 									</span>
 									{#if captureSettings.error}
