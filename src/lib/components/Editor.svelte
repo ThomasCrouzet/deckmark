@@ -175,6 +175,17 @@
 		return items;
 	});
 
+	/** Hides the Crepe slash menu (the Escape path) and keeps the caret. */
+	async function closeSlashMenu() {
+		if (!crepe) return;
+		const { editorViewCtx } = await import('#lib/milkdown-editor-plugins.js');
+		crepe.editor.action((ctx) => {
+			// Crepe registers its menu API under this slice name and does not export it.
+			(ctx.get('menuAPICtx' as never) as { hide?: () => void } | undefined)?.hide?.();
+			ctx.get(editorViewCtx).focus();
+		});
+	}
+
 	function readKeyboardBarState() {
 		const root = document.documentElement;
 		barTouch = root.dataset.touchCapable === 'true';
@@ -244,17 +255,22 @@
 		return () => window.removeEventListener('resize', onResize);
 	});
 
-	// Follow the software keyboard only while a touch editor has focus. A note
-	// on a fine pointer holds no visual-viewport or selection listener.
+	// Follow the software keyboard only while a touch editor has focus. The
+	// layout holds the only visual-viewport listener and publishes the inset as
+	// `--mdsh-keyboard-inset` on the root element. The editor reads that value
+	// when the root style changes, so a note holds no visual-viewport listener.
 	$effect(() => {
 		if (!barTouch || !barFocused) return;
-		const onViewport = () => requestAnimationFrame(readKeyboardBarState);
+		const onInset = () => requestAnimationFrame(readKeyboardBarState);
 		const onSelection = () => void refreshKeyboardBarActive();
-		const viewport = window.visualViewport;
-		viewport?.addEventListener('resize', onViewport);
+		const insetObserver = new MutationObserver(onInset);
+		insetObserver.observe(document.documentElement, {
+			attributes: true,
+			attributeFilter: ['style']
+		});
 		document.addEventListener('selectionchange', onSelection);
 		return () => {
-			viewport?.removeEventListener('resize', onViewport);
+			insetObserver.disconnect();
 			document.removeEventListener('selectionchange', onSelection);
 		};
 	});
@@ -1774,6 +1790,24 @@
 			const open = menu.dataset.show === 'true';
 			// Title of the phone insert sheet (milkdown.css), an existing label.
 			menu.dataset.sheetTitle = t('editor.blockAdd');
+			// Close button of the phone insert sheet (C19). CSS shows it only on a
+			// phone with a coarse pointer. Crepe clears the menu once when it
+			// mounts its content, so the observer adds the button again.
+			let close = menu.querySelector<HTMLButtonElement>(':scope > .mdsh-slash-close');
+			if (!close) {
+				close = document.createElement('button');
+				close.type = 'button';
+				close.className = 'mdsh-slash-close';
+				close.innerHTML = editorIcon('x');
+				// Keep the editor focus and selection, as the menu rows do.
+				close.addEventListener('pointerdown', (event) => event.preventDefault());
+				close.addEventListener('click', closeSlashMenu);
+				menu.prepend(close);
+			}
+			const closeLabel = t('prompt.close');
+			if (close.getAttribute('aria-label') !== closeLabel) {
+				close.setAttribute('aria-label', closeLabel);
+			}
 			menu.querySelector<HTMLElement>('.tab-group')?.setAttribute('aria-hidden', 'true');
 			const listbox = menu.querySelector<HTMLElement>('.menu-groups');
 			if (!listbox) return;

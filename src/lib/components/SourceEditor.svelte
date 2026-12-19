@@ -242,7 +242,7 @@
 		keymap: typeof import('@codemirror/view').keymap;
 		lineNumbers: typeof import('@codemirror/view').lineNumbers;
 		highlightActiveLine: typeof import('@codemirror/view').highlightActiveLine;
-		markdown: typeof import('@codemirror/lang-markdown').markdown;
+		markdown: typeof import('../source-extensions').markdown;
 		indentWithTab: typeof import('@codemirror/commands').indentWithTab;
 		defaultKeymap: typeof import('@codemirror/commands').defaultKeymap;
 		history: typeof import('@codemirror/commands').history;

@@ -233,7 +233,10 @@ describe('Mermaid checks before DOM creation', () => {
 			const second = renderMermaidSvg('second', 'graph LR\nA-->B', 'default');
 			await expect(first).rejects.toThrow('invalid');
 			await expect(second).resolves.toContain('<text>A</text>');
-			expect(initialize.mock.calls.map(([config]) => config?.theme)).toEqual(['dark', 'default']);
+			expect(initialize.mock.calls.map(([config]) => config?.theme)).toEqual(['base', 'base']);
+			expect(initialize.mock.calls.map(([config]) => config?.themeVariables?.['darkMode'])).toEqual(
+				[true, false]
+			);
 			expect(initialize.mock.calls[1]?.[0]).toMatchObject({
 				htmlLabels: false,
 				flowchart: { htmlLabels: false },

@@ -14,6 +14,9 @@ export interface PromptConfig {
 	message?: string;
 	defaultValue?: string;
 	placeholder?: string;
+	/** Visible label above the text field (prompt mode). A password prompt
+	 * without a label shows its placeholder as the label (C08 passphrase). */
+	label?: string;
 	confirmLabel?: string;
 	cancelLabel?: string;
 	alternateLabel?: string;
@@ -34,14 +37,17 @@ class PromptStore {
 			// a pending promise. UX: a concurrent call wants to replace the old
 			// dialog.
 			this.cancel();
-			this.config = { mode: 'prompt', ...opts };
+			const label = opts.label ?? (opts.inputType === 'password' ? opts.placeholder : undefined);
+			this.config = { mode: 'prompt', ...opts, ...(label ? { label } : {}) };
 			this.open = true;
 			this.resolver = (v) => resolve(typeof v === 'string' ? v : null);
 		});
 	}
 
 	/** Opens a confirmation modal. Returns `true` if confirmed, `false` otherwise. */
-	confirm(opts: Omit<PromptConfig, 'mode' | 'defaultValue' | 'placeholder'>): Promise<boolean> {
+	confirm(
+		opts: Omit<PromptConfig, 'mode' | 'defaultValue' | 'placeholder' | 'label'>
+	): Promise<boolean> {
 		return new Promise<boolean>((resolve) => {
 			this.cancel();
 			this.config = { mode: 'confirm', ...opts };
@@ -52,7 +58,10 @@ class PromptStore {
 
 	/** Opens a three-way decision. Closing always returns `null`. */
 	choose(
-		opts: Omit<PromptConfig, 'mode' | 'defaultValue' | 'placeholder' | 'alternateLabel'> & {
+		opts: Omit<
+			PromptConfig,
+			'mode' | 'defaultValue' | 'placeholder' | 'label' | 'alternateLabel'
+		> & {
 			alternateLabel: string;
 		}
 	): Promise<'primary' | 'alternate' | null> {
