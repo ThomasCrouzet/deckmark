@@ -3493,10 +3493,13 @@
 		.filmstrip-bottom button {
 			width: 44px;
 		}
+		/* The row wraps when a long label (French) leaves the field less than
+		   96 px, for example at 160 CSS px (320 px at 200 percent zoom). */
 		.notes {
 			display: flex;
+			flex-wrap: wrap;
 			align-items: center;
-			gap: 8px;
+			gap: 2px 8px;
 			padding: 2px 8px;
 		}
 		.notes span {
@@ -3506,7 +3509,7 @@
 			white-space: nowrap;
 		}
 		.notes textarea {
-			flex: 1;
+			flex: 1 1 96px;
 			min-width: 0;
 			width: auto;
 			min-height: 26px;
