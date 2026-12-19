@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { X } from '@lucide/svelte';
+	import { FileText, RefreshCw, Search, X } from '@lucide/svelte';
 	import { focusTrap, visualViewportPanel } from '#lib/a11y/focusTrap.js';
 	import { isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import { filesStore } from '#lib/files.svelte.js';
@@ -357,9 +357,9 @@
 </script>
 
 {#if open}
-	<div class="semantic-backdrop" use:visualViewportPanel={'.semantic-panel'}>
+	<div class="semantic-backdrop panel-sheet-host" use:visualViewportPanel={'.semantic-panel'}>
 		<div
-			class="semantic-panel"
+			class="semantic-panel panel-sheet"
 			role="dialog"
 			aria-modal="true"
 			aria-labelledby="semantic-title"
@@ -370,128 +370,173 @@
 			}}
 			data-testid="semantic-panel"
 		>
-			<header>
-				<h2 id="semantic-title">{t('semantic.title')}</h2>
-				<button type="button" onclick={onClose} aria-label={t('settings.close')}>
-					<X size={16} />
+			<span class="panel-grabber" aria-hidden="true"></span>
+			<header class="ui-dialog-head semantic-head">
+				<h2 id="semantic-title" class="ui-dialog-title">{t('semantic.title')}</h2>
+				<button
+					type="button"
+					class="ui-icon-btn"
+					onclick={onClose}
+					aria-label={t('settings.close')}
+				>
+					<X aria-hidden="true" />
 				</button>
 			</header>
 			<div class="semantic-body">
-				<label class="toggle">
-					<input
-						type="checkbox"
-						checked={enabled}
-						onchange={(event) => setEnabled(event.currentTarget.checked)}
-						data-testid="semantic-enabled"
-					/>
-					<span>{t('semantic.enable')}</span>
-				</label>
-				<p class="note">{t('semantic.note')}</p>
-				{#if preferenceWarning}
-					<p class="note" role="status" data-testid="semantic-preference-note">
-						{t('semantic.preferenceNote')}
-					</p>
-				{/if}
-				{#if enabled}
-					<label>
-						<span>{t('semantic.scope')}</span>
-						<select bind:value={projectId} onchange={changeScope} data-testid="semantic-scope">
-							<option value={null}>{t('semantic.library')}</option>
-							{#if filesStore.active?.projectId}
-								<option value={filesStore.active.projectId}>{t('semantic.project')}</option>
-							{/if}
-						</select>
-					</label>
-					<div class="actions">
-						<button
-							type="button"
-							disabled={indexing}
-							onclick={() => void buildIndex()}
-							data-testid="semantic-index"
-						>
-							{t('semantic.build')}
-						</button>
-						<button
-							type="button"
-							disabled={indexing}
-							onclick={() => void clearIndex()}
-							data-testid="semantic-clear"
-						>
-							{t('semantic.clear')}
-						</button>
-						<span role="status">{t('semantic.count', { n: count })}</span>
+				<div class="semantic-index">
+					<div class="semantic-enable">
+						<label class="toggle">
+							<span class="toggle-text">{t('semantic.enable')}</span>
+							<input
+								type="checkbox"
+								class="ui-switch"
+								checked={enabled}
+								onchange={(event) => setEnabled(event.currentTarget.checked)}
+								data-testid="semantic-enabled"
+							/>
+						</label>
+						<p class="note">{t('semantic.note')}</p>
 					</div>
-					{#if clearFailed}
-						<p class="note" role="alert">{t('semantic.clearError')}</p>
+					{#if preferenceWarning}
+						<p class="note" role="status" data-testid="semantic-preference-note">
+							{t('semantic.preferenceNote')}
+						</p>
 					{/if}
-					{#if countError}
-						<div class="note error" data-testid="semantic-count-error" role="alert">
-							<span>{t('semantic.countError')}</span>
+					{#if enabled}
+						<div class="semantic-settings">
+							<label>
+								<span>{t('semantic.scope')}</span>
+								<select
+									class="ui-select"
+									bind:value={projectId}
+									onchange={changeScope}
+									data-testid="semantic-scope"
+								>
+									<option value={null}>{t('semantic.library')}</option>
+									{#if filesStore.active?.projectId}
+										<option value={filesStore.active.projectId}>{t('semantic.project')}</option>
+									{/if}
+								</select>
+							</label>
+							<label>
+								<span>{t('semantic.model')}</span>
+								<select
+									class="ui-select"
+									bind:value={modelId}
+									onchange={changeModel}
+									data-testid="semantic-model"
+								>
+									{#each SEMANTIC_MODELS as model (model.id)}
+										<option value={model.id}>{model.name} · {model.dims}</option>
+									{/each}
+								</select>
+							</label>
+						</div>
+						<p class="note">
+							{SEMANTIC_MODELS.find((model) => model.id === modelId)?.description}
+						</p>
+						{#if incompatibleRows > 0}
+							<p class="note" role="status">{t('semantic.rebuild')}</p>
+						{:else if staleRows > 0}
+							<p class="note" role="status">{t('semantic.stale')}</p>
+						{/if}
+						<div class="actions">
 							<button
 								type="button"
-								data-testid="semantic-count-retry"
-								onclick={() => void loadCount()}
+								class="ui-btn"
+								disabled={indexing}
+								onclick={() => void buildIndex()}
+								data-testid="semantic-index"
 							>
-								{t('semantic.countRetry')}
+								<RefreshCw aria-hidden="true" />
+								{t('semantic.build')}
 							</button>
+							<button
+								type="button"
+								class="ui-btn ui-btn--ghost"
+								disabled={indexing}
+								onclick={() => void clearIndex()}
+								data-testid="semantic-clear"
+							>
+								{t('semantic.clear')}
+							</button>
+							<span class="count" role="status">{t('semantic.count', { n: count })}</span>
 						</div>
+						{#if clearFailed}
+							<p class="note error" role="alert">{t('semantic.clearError')}</p>
+						{/if}
+						{#if countError}
+							<div class="note error" data-testid="semantic-count-error" role="alert">
+								<span>{t('semantic.countError')}</span>
+								<button
+									type="button"
+									class="ui-btn"
+									data-testid="semantic-count-retry"
+									onclick={() => void loadCount()}
+								>
+									{t('semantic.countRetry')}
+								</button>
+							</div>
+						{/if}
+						{#if indexError}
+							<p class="note error" role="alert" data-testid="semantic-index-error">
+								{t('semantic.indexError')}
+							</p>
+						{/if}
 					{/if}
-					{#if indexError}
-						<p class="note error" role="alert" data-testid="semantic-index-error">
-							{t('semantic.indexError')}
-						</p>
-					{/if}
-					<label>
-						<span>{t('semantic.model')}</span>
-						<select bind:value={modelId} onchange={changeModel} data-testid="semantic-model">
-							{#each SEMANTIC_MODELS as model (model.id)}
-								<option value={model.id}>{model.name} · {model.dims}</option>
-							{/each}
-						</select>
-					</label>
-					<p class="note">
-						{SEMANTIC_MODELS.find((model) => model.id === modelId)?.description}
-					</p>
-					{#if incompatibleRows > 0}
-						<p class="note" role="status">{t('semantic.rebuild')}</p>
-					{:else if staleRows > 0}
-						<p class="note" role="status">{t('semantic.stale')}</p>
-					{/if}
-					<label>
-						<span>{t('semantic.query')}</span>
-						<input
-							type="search"
-							bind:value={query}
-							oninput={() => void runSearch()}
-							data-testid="semantic-query"
-						/>
-					</label>
-					{#if searchError}
-						<p class="note error" role="alert" data-testid="semantic-search-error">
-							{t('semantic.searchError')}
-						</p>
-					{/if}
+				</div>
+				{#if enabled}
+					<div class="semantic-query">
+						<label>
+							<span>{t('semantic.query')}</span>
+							<span class="query-field">
+								<Search aria-hidden="true" />
+								<input
+									type="search"
+									bind:value={query}
+									oninput={() => void runSearch()}
+									data-testid="semantic-query"
+								/>
+							</span>
+						</label>
+						{#if searchError}
+							<p class="note error" role="alert" data-testid="semantic-search-error">
+								{t('semantic.searchError')}
+							</p>
+						{/if}
+					</div>
 					<ul class="results" aria-label={t('semantic.results')}>
 						{#each results as hit (hit.draftId)}
 							<li>
 								<button type="button" onclick={() => openHit(hit)} data-testid="semantic-hit">
-									<strong>{hit.path}</strong>
-									<span>{t('semantic.line', { line: hit.line, score: hit.score.toFixed(2) })}</span>
+									<span class="hit-head">
+										<FileText aria-hidden="true" />
+										<strong>{hit.path}</strong>
+										<span class="hit-meta">
+											{t('semantic.line', { line: hit.line, score: hit.score.toFixed(2) })}
+										</span>
+									</span>
 									<small>{hit.text}</small>
 								</button>
 							</li>
 						{:else}
-							<li class="note">{query ? t('semantic.noResults') : t('semantic.prompt')}</li>
+							<li class="note empty">{query ? t('semantic.noResults') : t('semantic.prompt')}</li>
 						{/each}
 					</ul>
-					<p class="note">{t('semantic.offline')}</p>
 				{/if}
 			</div>
+			{#if enabled}
+				<p class="semantic-footer">{t('semantic.offline')}</p>
+			{/if}
 		</div>
 	</div>
 {/if}
 
 <style>
+	/* DeckMark 4 Local search index (op/screens/panels/semantic-search.jsx):
+	   a 720 px dialog with a 52 px header, the index band on Chrome (switch,
+	   scope and model side by side, actions and count), the query field, the
+	   result rows and a 36 px footer note. The results keep their 6 px gap. */
 	.semantic-backdrop {
 		position: fixed;
 		inset: 0;
@@ -504,107 +549,205 @@
 	.semantic-panel {
 		display: flex;
 		max-height: calc(100dvh - 32px);
-		width: min(100%, 680px);
+		width: min(100%, 720px);
 		flex-direction: column;
 		overflow: hidden;
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-lg);
+		border: 1px solid var(--color-line);
+		border-radius: var(--radius-surface);
 		background: var(--color-raised);
-		color: var(--color-fg);
+		color: var(--color-ink);
 		box-shadow: var(--shadow-float);
 	}
-	header {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		padding: 12px 16px;
-		border-bottom: 1px solid var(--color-border);
-	}
-	h2 {
-		margin: 0;
-		font-size: 15px;
-	}
-	header button {
-		min-width: 36px;
-		min-height: 36px;
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-xs);
-		background: transparent;
-		color: var(--color-fg);
+	.semantic-head {
+		flex: none;
+		min-height: 52px;
+		padding: 0 8px 0 16px;
+		border-bottom: 1px solid var(--color-line);
 	}
 	.semantic-body {
 		display: flex;
 		min-height: 0;
+		flex: 1;
 		flex-direction: column;
-		gap: 8px;
 		overflow-y: auto;
-		padding: 12px 16px;
 	}
-	label {
+	.semantic-index {
 		display: flex;
 		flex-direction: column;
-		gap: 2px;
-		font-size: 11px;
-		color: var(--color-fg-muted);
+		gap: 12px;
+		padding: 16px;
+		border-bottom: 1px solid var(--color-line);
+		background: var(--color-chrome);
+	}
+	.semantic-enable {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: center;
+		column-gap: 12px;
+		row-gap: 2px;
 	}
 	label.toggle {
-		flex-direction: row;
-		align-items: center;
-		gap: 6px;
+		display: contents;
 	}
-	label input[type='search'],
-	label select {
-		min-height: 34px;
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-xs);
-		background: var(--color-bg-2);
-		color: var(--color-fg);
-		padding: 2px 6px;
+	.toggle-text {
+		grid-column: 1;
+		grid-row: 1;
+		color: var(--color-ink);
+		font-size: 13px;
+		font-weight: 500;
+	}
+	.toggle :global(.ui-switch) {
+		grid-column: 2;
+		grid-row: 1 / span 2;
+	}
+	.semantic-enable .note {
+		grid-column: 1;
+		grid-row: 2;
+		color: var(--color-dim);
+	}
+	.semantic-settings {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 12px;
+	}
+	.semantic-settings label,
+	.semantic-query label {
+		display: flex;
+		min-width: 0;
+		flex-direction: column;
+		gap: 6px;
+		color: var(--color-ink);
+		font-size: 13px;
+		font-weight: 500;
+	}
+	.semantic-settings select {
+		font-weight: 400;
+	}
+	.semantic-settings select:focus-visible {
+		outline: none;
 	}
 	.actions {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 6px;
-		font-size: 11px;
+		gap: 8px;
 	}
-	.actions button {
-		min-height: 32px;
-		padding: 3px 9px;
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-xs);
-		background: var(--color-bg-2);
-		color: var(--color-fg);
+	.count {
+		margin-left: auto;
+		color: var(--color-muted);
+		font-size: 12px;
+	}
+	.semantic-query {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		padding: 12px 16px 8px;
+	}
+	.query-field {
+		display: flex;
+		min-height: var(--control-h);
+		align-items: center;
+		gap: 8px;
+		padding: 0 10px;
+		border: 1px solid var(--color-edge);
+		border-radius: var(--radius-control);
+		background: var(--color-raised);
+		color: var(--color-dim);
+	}
+	.query-field:focus-within {
+		border-color: var(--color-focus);
+		box-shadow: inset 0 0 0 1px var(--color-focus);
+	}
+	.query-field :global(svg) {
+		flex: none;
+		width: 16px;
+		height: 16px;
+	}
+	.query-field input {
+		min-width: 0;
+		flex: 1;
+		min-height: calc(var(--control-h) - 2px);
+		border: 0;
+		background: transparent;
+		color: var(--color-ink);
+		font-size: 13px;
+		font-weight: 400;
+	}
+	.query-field input:focus-visible {
+		outline: none;
 	}
 	.results {
 		display: flex;
 		flex-direction: column;
 		gap: 6px;
 		margin: 0;
-		padding: 0;
+		padding: 0 4px 4px;
 		list-style: none;
 	}
 	.results button {
 		display: flex;
 		width: 100%;
 		flex-direction: column;
-		gap: 2px;
-		padding: 8px;
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-xs);
-		background: var(--color-bg-2);
-		color: var(--color-fg);
+		gap: 4px;
+		padding: 10px 12px;
+		border: 0;
+		border-radius: var(--radius-control);
+		background: transparent;
+		color: var(--color-ink);
 		text-align: left;
-		font-size: 11px;
+	}
+	.results button:hover {
+		background: var(--color-hover);
+	}
+	.results button:focus-visible {
+		outline-offset: -2px;
+		background: var(--color-selected);
+	}
+	.hit-head {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+	.hit-head :global(svg) {
+		flex: none;
+		width: 16px;
+		height: 16px;
+		color: var(--color-muted);
+	}
+	.hit-head strong {
+		min-width: 0;
+		flex: 1;
+		overflow: hidden;
+		font-family: var(--font-mono);
+		font-size: 13px;
+		font-weight: 400;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.hit-meta {
+		flex: none;
+		color: var(--color-dim);
+		font-size: 12px;
 	}
 	.results small {
-		color: var(--color-fg-muted);
+		display: -webkit-box;
+		overflow: hidden;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		color: var(--color-muted);
+		font-size: 13px;
+		line-height: 1.5;
 		white-space: pre-wrap;
 	}
 	.note {
 		margin: 0;
-		font-size: 11px;
-		color: var(--color-fg-muted);
+		color: var(--color-dim);
+		font-size: 12px;
+		line-height: 1.4;
+	}
+	.empty {
+		padding: 10px 12px;
 	}
 	.note.error {
 		display: flex;
@@ -613,12 +756,26 @@
 		gap: 6px;
 		color: var(--color-danger);
 	}
-	.note.error button {
-		min-height: 28px;
-		padding: 2px 8px;
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-xs);
-		background: var(--color-bg-2);
-		color: var(--color-fg);
+	.semantic-footer {
+		display: flex;
+		flex: none;
+		min-height: 36px;
+		align-items: center;
+		margin: 0;
+		padding: 6px 16px;
+		border-top: 1px solid var(--color-line);
+		color: var(--color-dim);
+		font-size: 12px;
+	}
+	@media (max-width: 599.98px) {
+		.semantic-settings {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		:global(:root[data-touch-capable='true']) .semantic-head {
+			border-bottom: 0;
+		}
+		:global(:root[data-touch-capable='true']) .semantic-footer {
+			padding-bottom: calc(6px + var(--mdsh-safe-bottom));
+		}
 	}
 </style>
