@@ -8,6 +8,7 @@
 	import { gitFr } from '#lib/i18n/messages/git-fr.js';
 	import { promptStore } from '#lib/prompt.svelte.js';
 	import { nativeErrorCode, nativeErrorMessage } from '#lib/native-error.js';
+	import { FileText, GitBranch, RefreshCw, X } from '@lucide/svelte';
 	import {
 		gitCommit,
 		gitDiff,
@@ -359,12 +360,12 @@
 </script>
 
 <div
-	class="fixed inset-0 z-[var(--z-dialog-raised)] flex items-center justify-center bg-scrim p-3"
+	class="git-backdrop fixed inset-0 z-[var(--z-dialog-raised)] flex items-center justify-center bg-scrim p-3"
 	role="presentation"
 	use:visualViewportPanel={'[role="dialog"]'}
 >
 	<div
-		class="flex max-h-[92dvh] w-full max-w-6xl flex-col overflow-hidden rounded-lg border border-border bg-raised text-fg shadow-float"
+		class="git-dialog mdsh-dialog-panel"
 		role="dialog"
 		aria-modal="true"
 		aria-labelledby="git-panel-title"
@@ -375,140 +376,145 @@
 		inert={promptStore.open}
 		onkeydown={onKeydown}
 	>
-		<header class="flex items-center gap-3 border-b border-border p-4">
+		<header class="git-head">
 			<div class="min-w-0 flex-1">
-				<h2 id="git-panel-title" class="truncate font-semibold">{tg('git.title')}</h2>
-				<p class="truncate text-xs text-fg-muted">{projectName}</p>
+				<h2 id="git-panel-title" class="git-title">{tg('git.title')}</h2>
+				<p class="truncate text-xs text-dim">{projectName}</p>
 			</div>
 			{#if status}
-				<span class="text-xs text-fg-muted">
-					{#if status.detached}{tg('git.detached.short')}
-					{:else if status.branch}{status.branch}
-					{:else}{tg('git.branchUnknown')}{/if}
-					{#if status.head}<span class="ml-2 font-mono">{status.head.slice(0, 8)}</span>{/if}
+				<span class="git-branch">
+					<GitBranch aria-hidden="true" />
+					<span class="font-mono text-ink">
+						{#if status.detached}{tg('git.detached.short')}
+						{:else if status.branch}{status.branch}
+						{:else}{tg('git.branchUnknown')}{/if}
+					</span>
+					{#if status.head}<span class="font-mono text-dim">{status.head.slice(0, 8)}</span>{/if}
 				</span>
 			{/if}
+			{#if refreshing}<span role="status" class="text-xs text-muted">{tg('git.busy')}</span>{/if}
+			{#if status}
+				<span class="text-xs whitespace-nowrap text-muted">
+					{tg('git.count', { n: status.files.length })}
+				</span>
+			{/if}
+			<button
+				type="button"
+				class="ui-btn"
+				onclick={() => void refresh()}
+				disabled={busy || refreshing || loading}
+			>
+				<RefreshCw aria-hidden="true" />
+				<span>{tg('git.refresh')}</span>
+			</button>
 			<button
 				bind:this={closeButton}
 				type="button"
 				onclick={close}
 				disabled={busy}
-				class="rounded border border-border px-3 py-1"
+				class="ui-icon-btn"
 				aria-label={tg('git.close')}
 			>
-				x
+				<X aria-hidden="true" />
 			</button>
 		</header>
-		<div class="flex flex-wrap items-center gap-2 border-b border-border p-3">
-			<button
-				type="button"
-				onclick={() => void refresh()}
-				disabled={busy || refreshing || loading}
-				class="rounded border border-border px-3 py-1 text-sm"
-			>
-				{tg('git.refresh')}
-			</button>
-			{#if refreshing}<span role="status" class="text-xs text-fg-muted">{tg('git.busy')}</span>{/if}
-			{#if status}
-				<span class="text-xs text-fg-muted">{tg('git.count', { n: status.files.length })}</span>
-			{/if}
-		</div>
 		{#if errorMessage}
-			<p
-				role="alert"
-				data-testid="git-operation-error"
-				class="border-b border-border bg-bg-2 px-4 py-2 text-sm text-danger"
-			>
+			<p role="alert" data-testid="git-operation-error" class="git-bar git-bar--danger">
 				{errorMessage}
 			</p>
 		{/if}
 		{#if notice}
-			<p role="status" class="border-b border-border bg-bg-2 px-4 py-2 text-sm">
-				{notice}
-			</p>
+			<p role="status" class="git-bar">{notice}</p>
 		{/if}
-		<div class="min-h-0 flex-1 overflow-auto">
-			{#if loading}
-				<p role="status" class="p-4 text-sm text-fg-muted">{tg('git.loading')}</p>
-			{:else if status}
-				<div class="grid gap-4 p-4 lg:grid-cols-[minmax(18rem,24rem)_minmax(0,1fr)]">
-					<div class="min-w-0 space-y-3">
+		{#if loading}
+			<p role="status" class="px-6 py-4 text-ui text-muted">{tg('git.loading')}</p>
+		{:else if status}
+			<div class="git-body">
+				<div class="git-files">
+					<div class="git-groups">
 						{#if status.repository === 'parent'}
-							<p role="status" class="rounded border border-border bg-bg-2 p-3 text-sm">
+							<p role="status" class="git-note">
 								{status.repositoryName
 									? tg('git.parent.named', { name: status.repositoryName })
 									: tg('git.parent.unnamed')}
 							</p>
 						{/if}
 						{#if status.detached}
-							<p role="status" class="rounded border border-border bg-bg-2 p-3 text-sm">
-								{tg('git.detached')}
-							</p>
+							<p role="status" class="git-note">{tg('git.detached')}</p>
 						{/if}
 						{#if status.initial}
-							<p role="status" class="rounded border border-border bg-bg-2 p-3 text-sm">
-								{tg('git.initial')}
-							</p>
+							<p role="status" class="git-note">{tg('git.initial')}</p>
 						{/if}
 						{#if status.conflicts.length > 0}
-							<p role="alert" class="rounded border border-danger p-3 text-sm text-danger">
+							<p role="alert" class="git-note git-note--danger">
 								{tg('git.conflicts', { paths: status.conflicts.join(', ') })}
 							</p>
 						{/if}
 						{#if status.nestedRepositories.length > 0}
-							<p role="status" class="rounded border border-border bg-bg-2 p-3 text-sm">
+							<p role="status" class="git-note">
 								{tg('git.nested', { paths: status.nestedRepositories.join(', ') })}
 							</p>
 						{/if}
 						{#if status.nestedScanTruncated}
-							<p role="status" class="text-xs text-fg-muted">{tg('git.nestedTruncated')}</p>
+							<p role="status" class="px-2 text-xs text-muted">{tg('git.nestedTruncated')}</p>
 						{/if}
 						{#if status.outsideChanges > 0}
-							<p role="status" class="rounded border border-border bg-bg-2 p-3 text-sm">
+							<p role="status" class="git-note">
 								{tg('git.outsideChanges', { n: status.outsideChanges })}
 							</p>
 						{/if}
 						{#if status.clean}
-							<p role="status" class="text-sm text-fg-muted">{tg('git.clean')}</p>
+							<p role="status" class="px-2 py-1 text-ui text-muted">{tg('git.clean')}</p>
 						{/if}
 						{#each groups as group (group.key)}
 							<section data-git-group={group.key}>
-								<h3 class="flex items-center justify-between text-sm font-semibold">
-									<span>{group.label}</span>
-									<span class="text-xs font-normal text-fg-muted">{group.files.length}</span>
+								<h3 class="git-group-title">
+									<span class="flex-1">{group.label}</span>
+									<span class="ui-row-meta">{group.files.length}</span>
 								</h3>
 								{#if group.files.length === 0}
-									<p class="text-xs text-fg-muted">{tg('git.group.empty')}</p>
+									<p class="git-none">{tg('git.group.empty')}</p>
 								{:else}
-									<ul class="mt-1 space-y-1">
+									<!-- Decision 7: the rows keep the 4 px space of 3.1.0. -->
+									<ul class="space-y-1">
 										{#each group.files.slice(0, groupLimit) as row (row.file.path)}
-											<li class="flex min-w-0 items-center gap-2">
-												<input
-													type="checkbox"
-													checked={row.staged}
-													disabled={!mutable || busy || row.file.conflicted}
-													aria-label={row.staged
-														? tg('git.unstage', { path: row.file.path })
-														: tg('git.stage', { path: row.file.path })}
-													onchange={(event) =>
-														void toggleStage(
-															row.file,
-															(event.currentTarget as HTMLInputElement).checked
-														)}
-												/>
+											<li class="git-row" class:is-selected={selectedPath === row.file.path}>
+												<span class="git-check">
+													<input
+														type="checkbox"
+														class="ui-check"
+														checked={row.staged}
+														disabled={!mutable || busy || row.file.conflicted}
+														aria-label={row.staged
+															? tg('git.unstage', { path: row.file.path })
+															: tg('git.stage', { path: row.file.path })}
+														onchange={(event) =>
+															void toggleStage(
+																row.file,
+																(event.currentTarget as HTMLInputElement).checked
+															)}
+													/>
+												</span>
 												<button
 													type="button"
-													class="min-w-0 flex-1 break-all text-left font-mono text-xs"
-													class:text-accent={selectedPath === row.file.path}
+													class="git-row-button"
+													title={row.file.originalPath
+														? `${row.file.path} (${row.file.originalPath})`
+														: row.file.path}
 													onclick={() => void selectFile(row.file)}
 												>
-													{row.file.path}
-													{#if row.file.originalPath}
-														<span class="text-fg-muted"> ({row.file.originalPath})</span>
-													{/if}
+													<FileText aria-hidden="true" />
+													<span class="git-path">
+														{row.file.path}
+														{#if row.file.originalPath}
+															<span class="text-dim"> ({row.file.originalPath})</span>
+														{/if}
+													</span>
 												</button>
 												{#if row.partlyStaged}
-													<span class="text-xs text-fg-muted">{tg('git.file.partlyStaged')}</span>
+													<span class="text-xs whitespace-nowrap text-dim">
+														{tg('git.file.partlyStaged')}
+													</span>
 												{/if}
 											</li>
 										{/each}
@@ -517,60 +523,94 @@
 							</section>
 						{/each}
 					</div>
-					<div class="min-w-0 space-y-4">
-						<section aria-labelledby="git-diff-title">
-							<div class="flex flex-wrap items-center gap-2">
-								<h3 id="git-diff-title" class="flex-1 text-sm font-semibold">
-									{selectedPath ? tg('git.diff', { path: selectedPath }) : tg('git.diff')}
+					<section class="git-commit" aria-labelledby="git-commit-title">
+						<div class="flex items-center gap-2">
+							<h3 id="git-commit-title" class="flex-1 text-ui font-semibold">
+								{tg('git.commit.title')}
+							</h3>
+							<span class="text-xs text-muted">{tg('git.commit.count', { n: commitCount })}</span>
+						</div>
+						<textarea
+							class="ui-field git-message"
+							rows="3"
+							maxlength="2000"
+							bind:value={commitMessage}
+							placeholder={tg('git.commit.placeholder')}
+							aria-label={tg('git.commit.message')}
+							disabled={busy || !mutable}></textarea>
+						<div class="flex flex-wrap items-center justify-end gap-2">
+							{#if !mutable}
+								<span class="min-w-0 flex-1 text-xs text-muted">{tg('git.readOnly')}</span>
+							{/if}
+							<button
+								type="button"
+								class="ui-btn ui-btn--primary git-commit-button"
+								disabled={commitDisabled}
+								onclick={() => void createCommit()}
+							>
+								{tg('git.commit.action')}
+							</button>
+						</div>
+					</section>
+				</div>
+				<div class="git-diff-col">
+					<section
+						class="git-diff"
+						aria-labelledby={selectedPath ? 'git-diff-title' : undefined}
+						aria-label={selectedPath ? undefined : tg('git.selectFile')}
+					>
+						{#if !selectedPath}
+							<p class="git-empty">{tg('git.selectFile')}</p>
+						{:else}
+							<div class="git-diff-head">
+								<h3 id="git-diff-title" class="git-diff-title">
+									{tg('git.diff', { path: selectedPath })}
 								</h3>
 								{#if selectedFile && !selectedFile.untracked}
-									<button
-										type="button"
-										class="rounded border border-border px-2 py-0.5 text-xs"
-										class:bg-selected={!diffStaged}
-										onclick={() => void setDiffMode(false)}
-									>
-										{tg('git.diff.worktree')}
-									</button>
-									<button
-										type="button"
-										class="rounded border border-border px-2 py-0.5 text-xs"
-										class:bg-selected={diffStaged}
-										onclick={() => void setDiffMode(true)}
-									>
-										{tg('git.diff.staged')}
-									</button>
+									<div class="ui-seg">
+										<button
+											type="button"
+											aria-pressed={!diffStaged}
+											onclick={() => void setDiffMode(false)}
+										>
+											{tg('git.diff.worktree')}
+										</button>
+										<button
+											type="button"
+											aria-pressed={diffStaged}
+											onclick={() => void setDiffMode(true)}
+										>
+											{tg('git.diff.staged')}
+										</button>
+									</div>
 								{/if}
 							</div>
-							{#if !selectedPath}
-								<p class="mt-2 text-sm text-fg-muted">{tg('git.selectFile')}</p>
-							{:else if diffLoading}
-								<p role="status" class="mt-2 text-sm text-fg-muted">{tg('git.diff.loading')}</p>
+							{#if diffLoading}
+								<p role="status" class="git-empty">{tg('git.diff.loading')}</p>
 							{:else if diffTooLarge}
 								<p
 									role="alert"
 									data-testid="git-diff-too-large"
-									class="mt-2 rounded border border-danger p-3 text-sm text-danger"
+									class="git-note git-note--danger m-4"
 								>
 									{tg('git.diff.review.tooLarge')}
 								</p>
 							{:else if !diff}
-								<p class="mt-2 text-sm text-fg-muted">{tg('git.diff.empty')}</p>
+								<p class="git-empty">{tg('git.diff.empty')}</p>
 							{:else}
 								<!-- The focusable list lets keyboard users scroll long diffs. -->
 								<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 								<ol
 									bind:this={diffList}
-									class="mt-2 max-h-[40dvh] overflow-auto rounded border border-border bg-bg p-0 font-mono text-xs leading-5"
+									class="git-lines"
 									aria-label={tg('git.diff', { path: selectedPath })}
 									tabindex="0"
 								>
 									{#each diffRows as line, index (index)}
 										<li
-											class="whitespace-pre-wrap break-words px-2"
-											class:text-danger={line.startsWith('-') && !line.startsWith('---')}
-											class:text-accent={line.startsWith('+') && !line.startsWith('+++')}
-											class:text-fg-muted={line.startsWith('@@') ||
+											class:git-line--del={line.startsWith('-') && !line.startsWith('---')}
+											class:git-line--add={line.startsWith('+') && !line.startsWith('+++')}
+											class:git-line--meta={line.startsWith('@@') ||
 												line.startsWith('---') ||
 												line.startsWith('+++')}
 										>
@@ -579,137 +619,432 @@
 									{/each}
 								</ol>
 								{#if diffTruncated}
-									<div class="mt-2 flex flex-wrap items-center gap-2" data-testid="git-diff-review">
-										<button
-											type="button"
-											class="rounded border border-border px-2 py-0.5 text-xs"
-											data-testid="git-diff-first"
-											aria-disabled={diffPageIndex === 0}
-											onclick={() => goToDiffPage(0)}
+									<div class="git-review">
+										<div class="flex flex-wrap items-center gap-2" data-testid="git-diff-review">
+											<button
+												type="button"
+												class="ui-btn"
+												data-testid="git-diff-first"
+												aria-disabled={diffPageIndex === 0}
+												onclick={() => goToDiffPage(0)}
+											>
+												{tg('git.diff.review.first')}
+											</button>
+											<button
+												type="button"
+												class="ui-btn"
+												data-testid="git-diff-previous"
+												aria-disabled={diffPageIndex === 0}
+												onclick={() => goToDiffPage(diffPageIndex - 1)}
+											>
+												{tg('git.diff.review.previous')}
+											</button>
+											<button
+												type="button"
+												class="ui-btn"
+												data-testid="git-diff-next"
+												aria-disabled={diffOnLastPage}
+												onclick={() => goToDiffPage(diffPageIndex + 1)}
+											>
+												{tg('git.diff.review.next')}
+											</button>
+											<button
+												type="button"
+												class="ui-btn"
+												data-testid="git-diff-last"
+												aria-disabled={diffOnLastPage}
+												onclick={() => goToDiffPage(diffPageCount - 1, 'end')}
+											>
+												{tg('git.diff.review.last')}
+											</button>
+										</div>
+										<p
+											role="status"
+											aria-live="polite"
+											data-testid="git-diff-range"
+											data-review-state={diffOnLastPage ? 'complete' : 'partial'}
+											class="mt-2 text-xs text-muted"
 										>
-											{tg('git.diff.review.first')}
-										</button>
-										<button
-											type="button"
-											class="rounded border border-border px-2 py-0.5 text-xs"
-											data-testid="git-diff-previous"
-											aria-disabled={diffPageIndex === 0}
-											onclick={() => goToDiffPage(diffPageIndex - 1)}
-										>
-											{tg('git.diff.review.previous')}
-										</button>
-										<button
-											type="button"
-											class="rounded border border-border px-2 py-0.5 text-xs"
-											data-testid="git-diff-next"
-											aria-disabled={diffOnLastPage}
-											onclick={() => goToDiffPage(diffPageIndex + 1)}
-										>
-											{tg('git.diff.review.next')}
-										</button>
-										<button
-											type="button"
-											class="rounded border border-border px-2 py-0.5 text-xs"
-											data-testid="git-diff-last"
-											aria-disabled={diffOnLastPage}
-											onclick={() => goToDiffPage(diffPageCount - 1, 'end')}
-										>
-											{tg('git.diff.review.last')}
-										</button>
+											{diffOnLastPage
+												? tg('git.diff.review.complete', {
+														start: diffStart + 1,
+														end: diffEnd,
+														total: diffLines.length,
+														pages: diffPageCount
+													})
+												: tg('git.diff.review.partial', {
+														start: diffStart + 1,
+														end: diffEnd,
+														total: diffLines.length,
+														page: diffPageIndex + 1,
+														pages: diffPageCount
+													})}
+										</p>
 									</div>
-									<p
-										role="status"
-										aria-live="polite"
-										data-testid="git-diff-range"
-										data-review-state={diffOnLastPage ? 'complete' : 'partial'}
-										class="mt-1 text-xs text-fg-muted"
-									>
-										{diffOnLastPage
-											? tg('git.diff.review.complete', {
-													start: diffStart + 1,
-													end: diffEnd,
-													total: diffLines.length,
-													pages: diffPageCount
-												})
-											: tg('git.diff.review.partial', {
-													start: diffStart + 1,
-													end: diffEnd,
-													total: diffLines.length,
-													page: diffPageIndex + 1,
-													pages: diffPageCount
-												})}
-									</p>
 								{/if}
 							{/if}
-						</section>
-						<section aria-labelledby="git-commit-title">
-							<h3 id="git-commit-title" class="text-sm font-semibold">
-								{tg('git.commit.title')}
-							</h3>
-							<p class="text-xs text-fg-muted">{tg('git.commit.count', { n: commitCount })}</p>
-							<textarea
-								class="mt-2 w-full rounded border border-border bg-bg p-2 text-sm"
-								rows="3"
-								maxlength="2000"
-								bind:value={commitMessage}
-								placeholder={tg('git.commit.placeholder')}
-								aria-label={tg('git.commit.message')}
-								disabled={busy || !mutable}></textarea>
-							<div class="mt-2 flex flex-wrap items-center gap-2">
-								<button
-									type="button"
-									class="rounded border border-border px-3 py-1 text-sm"
-									disabled={commitDisabled}
-									onclick={() => void createCommit()}
-								>
-									{tg('git.commit.action')}
-								</button>
-								{#if !mutable}<span class="text-xs text-fg-muted">{tg('git.readOnly')}</span>{/if}
-							</div>
-						</section>
-						<section aria-labelledby="git-log-title">
-							<h3 id="git-log-title" class="text-sm font-semibold">{tg('git.log')}</h3>
-							{#if log.length === 0}
-								<p class="text-sm text-fg-muted">{tg('git.log.empty')}</p>
-							{:else}
-								<ol class="mt-1 space-y-1">
-									{#each log as commit (commit.hash)}
-										<li class="rounded border border-border bg-bg p-2 text-xs">
-											<div class="flex flex-wrap items-baseline gap-2">
-												<span class="font-mono text-fg-muted">{commit.shortHash}</span>
-												<span class="min-w-0 flex-1 break-words">{commit.subject}</span>
-											</div>
-											<div class="mt-0.5 text-fg-muted">
-												{commit.author}
-												{#if commit.timestamp}<span> {formatDate(commit.timestamp)}</span>{/if}
-											</div>
-										</li>
-									{/each}
-								</ol>
-							{/if}
-						</section>
-					</div>
+						{/if}
+					</section>
+					<section class="git-log" aria-labelledby="git-log-title">
+						<h3 id="git-log-title" class="git-log-title">{tg('git.log')}</h3>
+						{#if log.length === 0}
+							<p class="px-4 pb-2 text-ui text-muted">{tg('git.log.empty')}</p>
+						{:else}
+							<!-- The commit list scrolls on its own; keyboard users can focus it. -->
+							<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+							<ol class="git-commits space-y-1" aria-labelledby="git-log-title" tabindex="0">
+								{#each log as commit (commit.hash)}
+									<li class="git-commit-row">
+										<span class="font-mono text-xs text-dim">{commit.shortHash}</span>
+										<span class="git-subject" title={commit.subject}>{commit.subject}</span>
+										<span class="git-meta">
+											{commit.author}
+											{#if commit.timestamp}<span> {formatDate(commit.timestamp)}</span>{/if}
+										</span>
+									</li>
+								{/each}
+							</ol>
+						{/if}
+					</section>
 				</div>
-			{/if}
-		</div>
+			</div>
+		{/if}
 	</div>
 </div>
 
 <style>
-	button {
-		border-radius: 4px;
+	/* Decision 5: Git changes stays a dialog. Its content takes the GitPage
+	   frame of op/screens/desktop/_lib.jsx: a 64 header, a 420 file column with
+	   the commit form at its foot, and the diff column. */
+	.git-dialog {
+		display: flex;
+		flex-direction: column;
+		width: min(1176px, 100%);
+		height: min(92dvh, 860px);
+		overflow: hidden;
+		background: var(--color-page);
+		color: var(--color-ink);
 	}
-	button:hover:enabled {
+	.git-head {
+		display: flex;
+		flex: none;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px 12px;
+		min-height: 64px;
+		padding: 8px 12px 8px 24px;
+		border-bottom: 1px solid var(--color-line);
+	}
+	.git-title {
+		overflow: hidden;
+		font-size: var(--text-title);
+		font-weight: 600;
+		line-height: 1.25;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.git-branch {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		min-height: 24px;
+		padding: 0 8px;
+		border-radius: var(--radius-control);
+		background: var(--color-hover);
+		font-size: 12px;
+		white-space: nowrap;
+	}
+	.git-branch :global(svg) {
+		width: 16px;
+		height: 16px;
+		color: var(--color-muted);
+	}
+	.git-bar {
+		flex: none;
+		padding: 8px 24px;
+		border-bottom: 1px solid var(--color-line);
+		background: var(--color-chrome);
+		font-size: var(--text-ui);
+	}
+	.git-bar--danger {
+		background: var(--color-danger-tint);
+		color: var(--color-danger);
+	}
+	.git-body {
+		display: flex;
+		flex: 1 1 auto;
+		min-height: 0;
+	}
+	.git-files {
+		display: flex;
+		flex: none;
+		flex-direction: column;
+		width: 420px;
+		min-height: 0;
+		border-right: 1px solid var(--color-line);
+	}
+	.git-groups {
+		display: flex;
+		flex: 1 1 auto;
+		flex-direction: column;
+		gap: 1px;
+		min-height: 0;
+		padding: 12px;
+		overflow-y: auto;
+	}
+	.git-note {
+		margin-bottom: 8px;
+		padding: 8px 12px;
+		border: 1px solid var(--color-line);
+		border-radius: var(--radius-surface);
+		background: var(--color-chrome);
+		font-size: var(--text-ui);
+		line-height: 1.5;
+	}
+	.git-note--danger {
+		border-color: var(--color-danger);
+		background: var(--color-danger-tint);
+		color: var(--color-danger);
+	}
+	.git-group-title {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		min-height: 32px;
+		padding: 0 8px;
+		color: var(--color-dim);
+		font-size: 12px;
+		font-weight: 500;
+	}
+	.git-none {
+		display: flex;
+		align-items: center;
+		min-height: 28px;
+		padding-left: 8px;
+		color: var(--color-dim);
+		font-size: 12px;
+	}
+	.git-row {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		min-width: 0;
+		min-height: 36px;
+		padding: 0 8px 0 4px;
+		border-radius: var(--radius-control);
+	}
+	.git-row:hover {
 		background: var(--color-hover);
 	}
-	button:disabled {
-		opacity: 0.5;
+	.git-row.is-selected {
+		background: var(--color-selected);
 	}
-	button:focus-visible,
-	input:focus-visible,
-	textarea:focus-visible,
-	ol:focus-visible {
-		outline: 2px solid var(--color-focus);
-		outline-offset: 2px;
+	.git-check {
+		display: inline-flex;
+		flex: none;
+		align-items: center;
+		justify-content: center;
+		width: 24px;
+		height: 24px;
+	}
+	.git-row-button {
+		display: flex;
+		flex: 1 1 auto;
+		align-items: center;
+		gap: 6px;
+		min-width: 0;
+		min-height: 32px;
+		padding: 0;
+		border: 0;
+		border-radius: var(--radius-control);
+		background: transparent;
+		color: var(--color-ink);
+		font-size: var(--text-ui);
+		text-align: start;
+	}
+	.git-row-button:focus-visible {
+		outline-offset: 0;
+	}
+	.git-row-button :global(svg) {
+		flex: none;
+		width: 16px;
+		height: 16px;
+		color: var(--color-muted);
+	}
+	.git-row.is-selected .git-row-button {
+		font-weight: 500;
+	}
+	.git-row.is-selected .git-row-button :global(svg) {
+		color: var(--color-ink);
+	}
+	.git-path {
+		overflow: hidden;
+		min-width: 0;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.git-commit {
+		display: flex;
+		flex: none;
+		flex-direction: column;
+		gap: 8px;
+		padding: 12px;
+		border-top: 1px solid var(--color-line);
+		background: var(--color-chrome);
+	}
+	.git-message {
+		height: 72px;
+		padding: 10px;
+		resize: none;
+	}
+	/* Primary button: 136 in the frame, wider when a label needs it. */
+	.git-commit-button {
+		min-width: 136px;
+	}
+	.git-diff-col {
+		display: flex;
+		flex: 1 1 auto;
+		flex-direction: column;
+		min-width: 0;
+		min-height: 0;
+	}
+	.git-diff {
+		display: flex;
+		flex: 1 1 auto;
+		flex-direction: column;
+		min-height: 0;
+	}
+	.git-diff-head {
+		display: flex;
+		flex: none;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px;
+		min-height: 48px;
+		padding: 4px 16px;
+		border-bottom: 1px solid var(--color-line);
+	}
+	.git-diff-title {
+		flex: 1 1 auto;
+		min-width: 0;
+		font-size: var(--text-ui);
+		font-weight: 600;
+		overflow-wrap: anywhere;
+	}
+	.git-empty {
+		padding: 24px 16px 0;
+		color: var(--color-muted);
+		font-size: var(--text-ui);
+	}
+	/* One <ol> with one <li> per line, and its own scroll container
+	   (e2e/git-diff.spec.ts reads its scrollTop). */
+	.git-lines {
+		flex: 1 1 auto;
+		min-height: 120px;
+		margin: 0;
+		padding: 8px 0;
+		overflow: auto;
+		font-family: var(--font-mono);
+		font-size: var(--text-ui);
+		line-height: 1.6;
+		list-style: none;
+	}
+	.git-lines:focus-visible {
+		outline-offset: -2px;
+	}
+	.git-lines li {
+		min-height: 24px;
+		padding: 2px 16px;
+		overflow-wrap: anywhere;
+		white-space: pre-wrap;
+	}
+	.git-lines li.git-line--add {
+		background: var(--color-accent-tint);
+	}
+	.git-lines li.git-line--del {
+		background: var(--color-danger-tint);
+		color: var(--color-danger);
+	}
+	.git-lines li.git-line--meta {
+		color: var(--color-dim);
+	}
+	.git-review {
+		flex: none;
+		padding: 8px 16px;
+		border-top: 1px solid var(--color-line);
+	}
+	.git-log {
+		display: flex;
+		flex: none;
+		flex-direction: column;
+		max-height: 40%;
+		padding-bottom: 8px;
+		border-top: 1px solid var(--color-line);
+	}
+	.git-log-title {
+		display: flex;
+		flex: none;
+		align-items: center;
+		min-height: 36px;
+		padding: 0 16px;
+		font-size: var(--text-ui);
+		font-weight: 600;
+	}
+	.git-commits {
+		min-height: 0;
+		margin: 0;
+		padding: 0;
+		overflow-y: auto;
+		list-style: none;
+	}
+	.git-commits:focus-visible {
+		outline-offset: -2px;
+	}
+	.git-commit-row {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		min-height: 32px;
+		padding: 0 16px;
+	}
+	.git-subject {
+		flex: 1 1 auto;
+		min-width: 0;
+		overflow: hidden;
+		font-size: var(--text-ui);
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.git-meta {
+		flex: none;
+		color: var(--color-dim);
+		font-size: 12px;
+		white-space: nowrap;
+	}
+	/* A narrow window stacks the two columns and scrolls the body. */
+	@media (max-width: 899.98px) {
+		.git-body {
+			flex-direction: column;
+			overflow-y: auto;
+		}
+		.git-files {
+			width: auto;
+			border-right: 0;
+			border-bottom: 1px solid var(--color-line);
+		}
+		.git-groups {
+			overflow: visible;
+		}
+		.git-diff-col,
+		.git-diff {
+			flex: none;
+		}
+		.git-lines {
+			flex: none;
+			max-height: 50dvh;
+		}
+		.git-log {
+			max-height: none;
+		}
 	}
 </style>
