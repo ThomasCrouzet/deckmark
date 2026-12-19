@@ -1149,6 +1149,31 @@ milkdown-editor,
 	}
 }
 
+/* Close button of the phone insert sheet. Hidden outside the sheet. */
+.milkdown .milkdown-slash-menu > .mdsh-slash-close {
+	display: none;
+	position: absolute;
+	top: 20px;
+	right: 4px;
+	align-items: center;
+	justify-content: center;
+	width: 44px;
+	height: 44px;
+	padding: 0;
+	border: 0;
+	border-radius: var(--radius-control);
+	background: transparent;
+	color: var(--color-muted);
+	cursor: pointer;
+}
+.milkdown .milkdown-slash-menu > .mdsh-slash-close:hover {
+	background: var(--color-hover);
+}
+.milkdown .milkdown-slash-menu > .mdsh-slash-close svg {
+	width: 20px;
+	height: 20px;
+}
+
 /* Phone insert sheet (C19 insert-sheet). On a phone with a coarse pointer
    the slash menu docks as a bottom sheet with block tiles. Crepe sets the
    menu position inline, so the sheet position needs !important. */
@@ -1166,14 +1191,20 @@ milkdown-editor,
 		overflow-y: auto;
 		transform: none !important;
 	}
+	/* Sheet header (op/screens/phone/_lib.jsx Sheet): 20 px grabber area, a
+	   48 px row with the 17 px title and a 44 px Close icon button. */
 	:root[data-touch-capable='true'] .milkdown .milkdown-slash-menu::before {
 		content: attr(data-sheet-title);
 		display: block;
-		margin: 0 0 8px;
+		margin: 0;
+		padding-right: 40px;
 		color: var(--color-ink);
 		font-size: 17px;
 		font-weight: 600;
-		line-height: 1.3;
+		line-height: 48px;
+	}
+	:root[data-touch-capable='true'] .milkdown .milkdown-slash-menu > .mdsh-slash-close {
+		display: inline-flex;
 	}
 	:root[data-touch-capable='true'] .milkdown .milkdown-slash-menu::after {
 		content: '';
