@@ -1127,3 +1127,53 @@ test('the source editor caret stays above the software keyboard', async ({ page 
 		)
 	).toBe(`${expectedInset}px`);
 });
+
+// Review B6: the touch keyboard bar shows while the software keyboard is up,
+// and a tap runs its command without taking the caret from the editor.
+test('the keyboard bar runs Bold and keeps the caret', async ({ page }, testInfo) => {
+	test.skip(!testInfo.project.name.startsWith('mobile-'), 'mobile-only');
+	await page.addInitScript(() => {
+		const target = new EventTarget();
+		const state = { height: window.innerHeight };
+		Object.defineProperties(target, {
+			height: { get: () => state.height },
+			width: { get: () => window.innerWidth },
+			offsetTop: { get: () => 0 },
+			offsetLeft: { get: () => 0 },
+			pageTop: { get: () => 0 },
+			pageLeft: { get: () => 0 },
+			scale: { get: () => 1 }
+		});
+		Object.defineProperty(window, 'visualViewport', { configurable: true, value: target });
+		(window as unknown as { __mdshKeyboard: (height: number) => void }).__mdshKeyboard = (
+			height: number
+		) => {
+			state.height = height;
+			target.dispatchEvent(new Event('resize'));
+		};
+	});
+	await page.setViewportSize({ width: 390, height: 700 });
+	await resetAppState(page);
+	await page.getByTestId('welcome-new').click();
+	await page.getByTestId('create-note').click();
+	await page.locator('button[data-mode="wysiwyg"]').click();
+	const editor = page.locator('.milkdown .ProseMirror');
+	await expect(editor).toBeVisible({ timeout: 20_000 });
+	await editor.click();
+	await page.keyboard.press('Control+End');
+	await page.keyboard.type('Plain');
+	await page.keyboard.press('Shift+Home');
+
+	const bar = page.getByTestId('keyboard-bar');
+	await expect(bar).toHaveCount(0);
+	await page.evaluate(() =>
+		(window as unknown as { __mdshKeyboard: (height: number) => void }).__mdshKeyboard(400)
+	);
+	await expect(bar).toBeVisible();
+
+	await bar.locator('[data-key="bold"]').tap();
+	await expect(editor.locator('strong')).toHaveText('Plain');
+	await expect(editor).toBeFocused();
+	expect(await page.evaluate(() => window.getSelection()?.toString())).toBe('Plain');
+	await expect(bar.locator('[data-key="bold"]')).toHaveAttribute('aria-pressed', 'true');
+});
