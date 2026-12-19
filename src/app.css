@@ -2817,7 +2817,7 @@ textarea.ui-field.set-mono {
    carries the bottom safe area, so the view does not add it again.
    ========================================================================== */
 .mdsh-phone-nav-slot--settings {
-	z-index: calc(var(--z-dialog) + 1);
+	z-index: var(--z-dialog-raised);
 }
 @media (max-width: 599.98px) {
 	.mdsh-settings[data-layout='phone'] {
