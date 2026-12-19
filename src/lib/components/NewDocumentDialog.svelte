@@ -1,6 +1,14 @@
 <script lang="ts">
 	import { onDestroy, onMount, tick } from 'svelte';
-	import { Braces, Code, FileText, Presentation, Search } from '@lucide/svelte';
+	import {
+		Braces,
+		CodeXml,
+		FileText,
+		LayoutTemplate,
+		Presentation,
+		Search,
+		X
+	} from '@lucide/svelte';
 	import { focusTrap, visualViewportPanel } from '#lib/a11y/focusTrap.js';
 	import { isComposingKey, isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import { t } from '#lib/i18n/index.js';
@@ -187,43 +195,70 @@
 			}
 		}}
 	>
+		<span class="grabber" aria-hidden="true"></span>
+		<header class="ui-dialog-head head">
+			<h2 id="new-document-title" class="ui-dialog-title">{t('documents.new')}</h2>
+		</header>
 		<div class="dialog-body">
-			<h2 id="new-document-title">{t('documents.new')}</h2>
 			<div class="cards">
 				<button
 					bind:this={note}
+					type="button"
 					data-testid="create-note"
 					disabled={busy}
 					onclick={() => void run(() => onCreate('note'))}
 				>
-					<FileText size={28} /><strong>{t('documents.createNote')}</strong><span>
-						{t('documents.noteDescription')}
+					<FileText aria-hidden="true" />
+					<span class="card-text">
+						<strong>{t('documents.createNote')}</strong><span class="card-sub">
+							{t('documents.noteDescription')}
+						</span>
 					</span>
+					<span class="card-key"><kbd class="ui-kbd" aria-hidden="true">↵</kbd></span>
 				</button>
 				<button
+					type="button"
 					data-testid="create-presentation"
 					disabled={busy}
 					onclick={() => void run(() => onCreate('presentation'))}
 				>
-					<Presentation size={28} /><strong>{t('documents.createPresentation')}</strong><span>
-						{t('documents.presentationDescription')}
+					<Presentation aria-hidden="true" />
+					<span class="card-text">
+						<strong>{t('documents.createPresentation')}</strong><span class="card-sub">
+							{t('documents.presentationDescription')}
+						</span>
 					</span>
+					<span class="card-key"><kbd class="ui-kbd" aria-hidden="true">↵</kbd></span>
 				</button>
 				<button
 					bind:this={codeButton}
+					type="button"
 					data-testid="create-code"
 					disabled={busy}
 					aria-expanded={codeOpen}
 					onclick={openCodeForm}
 				>
-					<Code size={28} /><strong>{t('documents.createCode')}</strong><span>
-						{t('documents.codeDescription')}
+					<CodeXml aria-hidden="true" />
+					<span class="card-text">
+						<strong>{t('documents.createCode')}</strong><span class="card-sub">
+							{t('documents.codeDescription')}
+						</span>
 					</span>
+					<span class="card-key"><kbd class="ui-kbd" aria-hidden="true">↵</kbd></span>
 				</button>
-				<button data-testid="create-json" disabled={busy} onclick={() => void createJson()}>
-					<Braces size={28} /><strong>{t('documents.createJson')}</strong><span>
-						{t('documents.jsonDescription')}
+				<button
+					type="button"
+					data-testid="create-json"
+					disabled={busy}
+					onclick={() => void createJson()}
+				>
+					<Braces aria-hidden="true" />
+					<span class="card-text">
+						<strong>{t('documents.createJson')}</strong><span class="card-sub">
+							{t('documents.jsonDescription')}
+						</span>
 					</span>
+					<span class="card-key"><kbd class="ui-kbd" aria-hidden="true">↵</kbd></span>
 				</button>
 			</div>
 			{#if codeOpen}
@@ -235,9 +270,10 @@
 					}}
 				>
 					<label>
-						<span>{t('documents.codeLanguage')}</span>
+						<span class="ui-field-label">{t('documents.codeLanguage')}</span>
 						<select
 							bind:this={languageSelect}
+							class="ui-select"
 							value={languageId}
 							data-testid="create-code-language"
 							onchange={(event) => chooseLanguage(event.currentTarget.value as CodeLanguageId)}
@@ -248,9 +284,10 @@
 						</select>
 					</label>
 					<label>
-						<span>{t('documents.codeFileName')}</span>
+						<span class="ui-field-label">{t('documents.codeFileName')}</span>
 						<input
 							type="text"
+							class="ui-field"
 							bind:value={codeName}
 							data-testid="create-code-name"
 							aria-label={t('documents.codeFileName')}
@@ -259,14 +296,15 @@
 						/>
 					</label>
 					{#if codeNameError}
-						<p class="code-error" role="alert" data-testid="create-code-error">
+						<p class="code-error ui-field-error" role="alert" data-testid="create-code-error">
 							{codeNameError}
 						</p>
 					{/if}
-					<p class="code-hint">{t('documents.codeNameHint')}</p>
+					<p class="code-hint ui-field-hint">{t('documents.codeNameHint')}</p>
 					<div class="code-actions">
 						<button
 							type="submit"
+							class="ui-btn ui-btn--primary"
 							data-testid="create-code-submit"
 							disabled={busy || !codeNameValid}
 						>
@@ -274,6 +312,7 @@
 						</button>
 						<button
 							type="button"
+							class="ui-btn"
 							data-testid="create-code-cancel"
 							disabled={busy}
 							onclick={() => void closeCodeForm()}
@@ -287,7 +326,7 @@
 			<section class="templates" aria-labelledby="template-choice-title">
 				<h3 id="template-choice-title">{t('templates.choose')}</h3>
 				<label class="template-search">
-					<Search size={14} aria-hidden="true" />
+					<Search aria-hidden="true" />
 					<span class="sr-only">{t('templates.search')}</span>
 					<input
 						type="search"
@@ -299,8 +338,27 @@
 				</label>
 				{#each [{ key: 'builtin', label: t('templates.builtinGroup'), items: visibleBuiltin }, { key: 'saved', label: t('templates.userGroup'), items: saved }] as group (group.key)}
 					{#if group.items.length > 0}
-						<div class="template-group-head">
-							<h4>{group.label}</h4>
+						<h4 class="ui-group-title">{group.label}</h4>
+						<div class="template-list">
+							{#each group.items as template (template.id)}
+								<button
+									type="button"
+									disabled={busy}
+									data-testid={`create-template-${template.id}`}
+									onclick={() => void run(() => onCreateFromTemplate(template.id))}
+								>
+									<LayoutTemplate aria-hidden="true" />
+									<span class="card-text">
+										<strong>{template.name}</strong>
+										<span class="card-sub">{template.description}</span>
+									</span>
+									<em>
+										{t(
+											template.kind === 'presentation' ? 'documents.presentation' : 'documents.note'
+										)}
+									</em>
+								</button>
+							{/each}
 							{#if group.key === 'builtin' && hiddenTemplates > 0}
 								{#if !showAll}
 									<button
@@ -325,24 +383,6 @@
 								{/if}
 							{/if}
 						</div>
-						<div class="template-list">
-							{#each group.items as template (template.id)}
-								<button
-									type="button"
-									disabled={busy}
-									data-testid={`create-template-${template.id}`}
-									onclick={() => void run(() => onCreateFromTemplate(template.id))}
-								>
-									<strong>{template.name}</strong>
-									<span>{template.description}</span>
-									<em>
-										{t(
-											template.kind === 'presentation' ? 'documents.presentation' : 'documents.note'
-										)}
-									</em>
-								</button>
-							{/each}
-						</div>
 					{/if}
 				{/each}
 				{#if !ready}
@@ -352,11 +392,28 @@
 				{/if}
 			</section>
 		</div>
-		<button class="cancel" disabled={busy} onclick={onClose}>{t('slides.cancel')}</button>
+		<div class="ui-dialog-actions actions">
+			<button type="button" class="cancel ui-btn ui-btn--ghost" disabled={busy} onclick={onClose}>
+				{t('slides.cancel')}<kbd class="ui-btn-kbd" aria-hidden="true">Esc</kbd>
+			</button>
+		</div>
+		<!-- The close button is last in the focus order and drawn in the header. -->
+		<button
+			type="button"
+			class="ui-icon-btn close"
+			disabled={busy}
+			onclick={onClose}
+			aria-label={t('prompt.close')}
+		>
+			<X aria-hidden="true" />
+		</button>
 	</div>
 </div>
 
 <style>
+	/* DeckMark 4 "Create a document" (op/screens/shell/new-document.jsx):
+	   dialog 480, type rows 52 with a Line border, template rows 44, and the
+	   Chrome action row with a quiet Cancel. */
 	.backdrop {
 		position: fixed;
 		inset: 0;
@@ -369,200 +426,217 @@
 		display: flex;
 		flex-direction: column;
 		min-width: 0;
-		width: min(100%, 680px);
+		width: min(100%, 480px);
 		max-height: calc(100dvh - 32px);
 		overflow: hidden;
-		padding: 24px;
 		border: var(--mdsh-dialog-border);
 		border-radius: var(--mdsh-dialog-radius);
 		background: var(--color-raised);
-		color: var(--color-fg);
+		color: var(--color-ink);
 		box-shadow: var(--mdsh-dialog-shadow);
 	}
-	h2 {
+	.grabber {
+		display: none;
+	}
+	.dialog {
+		position: relative;
+	}
+	.head {
 		flex: none;
-		margin: 0 0 20px;
-		font-size: 18px;
-		font-weight: 600;
+		min-height: 48px;
+		padding-right: 48px;
 	}
-	h3 {
-		margin: 18px 0 8px;
-		font-size: 12px;
-		font-weight: 600;
-		letter-spacing: 0.06em;
-		text-transform: uppercase;
-		color: var(--color-fg-dim);
-	}
-	h4 {
-		margin: 10px 0 6px;
-		font-size: 11px;
-		font-weight: 500;
-		color: var(--color-fg-muted);
-	}
-	.cards {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-		grid-auto-rows: max-content;
-		gap: 16px;
-		padding: 4px;
+	.close {
+		position: absolute;
+		top: 12px;
+		right: 8px;
 	}
 	.dialog-body {
 		display: flex;
 		min-height: 0;
 		flex: 1 1 auto;
 		flex-direction: column;
+		gap: 16px;
+		padding: 8px 20px 20px;
 		overflow-y: auto;
 	}
+	.cards {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+	}
+	.cards button,
+	.template-list button {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		min-width: 0;
+		width: 100%;
+		padding: 0 12px;
+		border: 1px solid var(--color-line);
+		border-radius: var(--radius-control);
+		background: transparent;
+		color: var(--color-ink);
+		text-align: start;
+		cursor: pointer;
+	}
+	.cards button {
+		min-height: 52px;
+	}
+	.cards button :global(svg),
+	.template-list button :global(svg) {
+		flex: none;
+		width: 16px;
+		height: 16px;
+	}
+	.cards button :global(svg) {
+		color: var(--color-ink);
+	}
+	.cards button:hover:not(:disabled),
+	.cards button[aria-expanded='true'] {
+		border-color: var(--color-edge);
+		background: var(--color-hover);
+	}
+	.card-text {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+	.card-text strong {
+		font-size: var(--text-ui);
+		font-weight: 500;
+		line-height: 1.4;
+	}
+	.card-sub {
+		color: var(--color-dim);
+		font-size: 12px;
+		line-height: 1.4;
+	}
+	.card-key {
+		display: flex;
+		flex: none;
+	}
+	/* The Enter hint shows on the hovered or focused type row only. */
+	.cards button:not(:hover, :focus-visible) .card-key {
+		visibility: hidden;
+	}
+	.cards button:focus-visible,
+	.template-list button:focus-visible {
+		outline-offset: -2px;
+	}
+	button:disabled {
+		opacity: 0.55;
+		cursor: wait;
+	}
 	.templates {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
 		min-height: 0;
-		margin-top: 6px;
-		padding: 4px;
+	}
+	h3 {
+		margin: 0;
+		font-size: var(--text-ui);
+		font-weight: 500;
+		line-height: 1.4;
+	}
+	h4 {
+		margin: 0;
+		padding: 0 4px;
 	}
 	.template-search {
 		display: flex;
 		align-items: center;
-		gap: 6px;
-		padding: 4px 8px;
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-sm);
-		background: var(--color-bg-2);
-		color: var(--color-fg-muted);
+		gap: 8px;
+		min-height: var(--control-h);
+		padding: 0 10px;
+		border: 1px solid var(--color-edge);
+		border-radius: var(--radius-control);
+		background: var(--color-raised);
+		color: var(--color-dim);
+	}
+	.template-search :global(svg) {
+		flex: none;
+		width: 16px;
+		height: 16px;
+	}
+	.template-search:focus-within {
+		border-color: var(--color-focus);
+		box-shadow: inset 0 0 0 1px var(--color-focus);
 	}
 	.template-search input {
-		min-height: 32px;
+		min-height: calc(var(--control-h) - 2px);
 		flex: 1;
+		min-width: 0;
 		border: 0;
 		background: transparent;
-		color: var(--color-fg);
+		color: var(--color-ink);
+		font-size: var(--text-ui);
+		outline: none;
+	}
+	.template-search input::placeholder {
+		color: var(--color-dim);
+		opacity: 1;
+	}
+	.template-search input:focus-visible {
 		outline: none;
 	}
 	.template-list {
-		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: 8px;
-	}
-	.template-group-head {
 		display: flex;
-		min-height: 32px;
-		align-items: center;
-		justify-content: space-between;
+		flex-direction: column;
 		gap: 8px;
-	}
-	.template-group-head h4 {
-		margin: 0;
-	}
-	.template-expander {
-		flex: none;
-		min-height: 28px;
-		padding: 2px 8px;
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-sm);
-		background: transparent;
-		color: var(--color-fg-muted);
-		font-size: 11px;
-		text-align: center;
-	}
-	.template-expander:hover {
-		border-color: var(--color-accent);
-		color: var(--color-fg);
 	}
 	.template-list button {
-		min-width: 0;
-		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
-		gap: 2px;
-		padding: 8px 10px;
-		background: var(--color-bg-2);
-		text-align: left;
+		min-height: 44px;
+		padding: 0 8px;
+		border-color: transparent;
 	}
-	.template-list button strong {
-		font-size: 13px;
-		font-weight: 600;
+	.template-list button :global(svg) {
+		color: var(--color-muted);
+	}
+	.template-list button:hover:not(:disabled) {
+		background: var(--color-hover);
 	}
 	.template-list button em {
-		font-size: 10px;
+		flex: none;
+		color: var(--color-dim);
+		font-family: var(--font-mono);
+		font-size: 12px;
 		font-style: normal;
-		color: var(--color-fg-dim);
+	}
+	.template-list .template-expander {
+		min-height: 32px;
+		color: var(--color-dim);
+		font-size: var(--text-ui);
 	}
 	.template-empty {
-		margin: 8px 0;
+		margin: 0;
+		padding: 0 8px;
+		color: var(--color-muted);
 		font-size: 12px;
-		color: var(--color-fg-muted);
 	}
-	button {
-		min-height: 44px;
-		padding: 12px;
-		cursor: pointer;
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-sm);
-	}
-	.cards button {
-		min-width: 0;
-		overflow-wrap: anywhere;
-		display: flex;
-		align-items: flex-start;
-		flex-direction: column;
-		gap: 12px;
-		text-align: left;
-		background: var(--color-bg-2);
-	}
-	span {
-		font-size: 14px;
-		color: var(--color-fg-muted);
-	}
-	button:hover {
-		border-color: var(--color-accent);
-	}
-	button:focus-visible {
-		outline: 2px solid var(--color-focus);
-		outline-offset: 3px;
-	}
-	button:disabled {
-		opacity: 0.5;
-		cursor: wait;
-	}
-	.cancel {
+	.actions {
 		flex: none;
-		align-self: flex-start;
-		margin-top: 12px;
 	}
 	.code-form {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 		gap: 12px;
-		margin: 4px;
 		padding: 12px;
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-sm);
-		background: var(--color-bg-2);
+		border: 1px solid var(--color-line);
+		border-radius: var(--radius-control);
+		background: var(--color-chrome);
 	}
 	.code-form label {
 		display: grid;
-		gap: 4px;
-		font-size: 12px;
-		color: var(--color-fg-muted);
-	}
-	.code-form select,
-	.code-form input {
-		min-height: 36px;
-		padding: 6px 8px;
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-sm);
-		background: var(--color-bg-1);
-		color: var(--color-fg);
-	}
-	.code-form input[aria-invalid='true'] {
-		border-color: var(--color-danger);
+		gap: 6px;
 	}
 	.code-hint,
 	.code-error {
 		grid-column: 1 / -1;
 		margin: 0;
-		font-size: 12px;
-	}
-	.code-error {
-		color: var(--color-danger);
 	}
 	.code-actions {
 		grid-column: 1 / -1;
@@ -575,50 +649,24 @@
 			grid-template-columns: minmax(0, 1fr);
 		}
 	}
-	@media (max-width: 640px) {
-		.template-list {
-			grid-template-columns: minmax(0, 1fr);
-		}
-	}
 	@media (max-width: 480px) {
-		.dialog {
-			padding: 16px;
+		.backdrop {
+			padding: 12px;
 		}
-		/* The titles are self-explanatory. Dropping the descriptions keeps the
-		   dialog usable without scrolling on a phone. */
-		.cards {
-			gap: 8px;
-		}
-		.cards button {
-			gap: 8px;
-			padding: 10px;
-		}
-		.cards button span {
-			display: none;
-		}
-	}
-	@media (max-width: 360px) {
-		/* Below a phone width the two type columns no longer fit. */
-		.cards {
-			grid-template-columns: minmax(0, 1fr);
+		.dialog-body {
+			padding: 8px 16px 16px;
 		}
 	}
 	@media (max-width: 260px) {
 		/* 200 percent browser zoom on a 320 pixel screen leaves 160 CSS pixels.
-		   This block follows the phone block on purpose: a hidden description
-		   collapses to a zero-size box, so the zoom layout keeps the text laid
-		   out and clamps it instead. */
-		.cards,
-		.template-list {
-			grid-template-columns: minmax(0, 1fr);
-		}
+		   Keep the text laid out and clamp it: measurement checks reject a
+		   zero-size child. */
 		.cards button {
 			min-height: 0;
-			padding: 8px;
+			padding: 6px 8px;
 			gap: 6px;
 		}
-		.cards button span {
-			/* Keep the node laid out: measurement checks reject a zero-size child. */
+		.card-sub {
 			display: -webkit-box;
 			overflow: hidden;
 			-webkit-box-orient: vertical;
@@ -627,6 +675,9 @@
 			font-size: 10px;
 			line-height: 1.15;
 		}
+		.dialog-body {
+			padding: 4px 8px 8px;
+		}
 	}
 	@media (max-width: 240px) {
 		.backdrop {
@@ -634,10 +685,95 @@
 		}
 		.dialog {
 			max-height: calc(100dvh - 16px);
-			padding: 8px;
 		}
-		.cancel {
-			margin-top: 8px;
+	}
+
+	/* Phone (below 600 px on a coarse pointer, op/screens/phone/new-sheet.jsx):
+	   a bottom sheet with a grabber, touch rows without a border, and a full
+	   width Cancel in the footer. */
+	@media (max-width: 599.98px) {
+		:global(:root[data-touch-capable='true']) .backdrop {
+			align-items: end;
+			padding: var(--mdsh-safe-top) 0 0;
+		}
+		:global(:root[data-touch-capable='true']) .dialog {
+			width: 100%;
+			max-height: min(700px, 100%);
+			border-bottom-right-radius: 0;
+			border-bottom-left-radius: 0;
+		}
+		:global(:root[data-touch-capable='true']) .grabber {
+			display: block;
+			flex: none;
+			width: 36px;
+			height: 4px;
+			margin: 8px auto;
+			border-radius: 2px;
+			background: var(--color-edge);
+		}
+		:global(:root[data-touch-capable='true']) .head {
+			min-height: 48px;
+			padding: 0 52px 0 16px;
+		}
+		:global(:root[data-touch-capable='true']) .close {
+			top: 22px;
+			right: 4px;
+		}
+		:global(:root[data-touch-capable='true']) .head :global(.ui-dialog-title) {
+			font-size: 17px;
+		}
+		:global(:root[data-touch-capable='true']) .dialog-body {
+			gap: 8px;
+			padding: 0 8px 8px;
+		}
+		:global(:root[data-touch-capable='true']) .cards {
+			gap: 8px;
+			padding-bottom: 8px;
+			border-bottom: 1px solid var(--color-line);
+		}
+		:global(:root[data-touch-capable='true']) .cards button,
+		:global(:root[data-touch-capable='true']) .template-list button {
+			gap: 8px;
+			min-height: 48px;
+			padding: 0 8px;
+			border-color: transparent;
+		}
+		:global(:root[data-touch-capable='true']) .cards button :global(svg),
+		:global(:root[data-touch-capable='true']) .template-list button :global(svg) {
+			width: 20px;
+			height: 20px;
+		}
+		:global(:root[data-touch-capable='true']) .card-text strong {
+			font-size: 16px;
+			font-weight: 400;
+		}
+		:global(:root[data-touch-capable='true']) .card-sub {
+			font-size: 13px;
+		}
+		:global(:root[data-touch-capable='true']) .templates {
+			gap: 8px;
+		}
+		:global(:root[data-touch-capable='true']) h3 {
+			padding: 4px 8px 0;
+			font-size: 15px;
+		}
+		:global(:root[data-touch-capable='true']) .template-search {
+			margin: 0 8px;
+		}
+		:global(:root[data-touch-capable='true']) h4 {
+			padding: 0 8px;
+		}
+		:global(:root[data-touch-capable='true']) .template-list .template-expander {
+			font-size: 16px;
+		}
+		:global(:root[data-touch-capable='true']) .actions {
+			padding: 8px 16px calc(8px + var(--mdsh-safe-bottom));
+			background: var(--color-raised);
+		}
+		:global(:root[data-touch-capable='true']) .actions .cancel {
+			width: 100%;
+			border-color: var(--color-edge);
+			background: var(--color-raised);
 		}
 	}
 </style>

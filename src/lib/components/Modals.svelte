@@ -12,6 +12,7 @@
 	import type { DocumentKind } from '#lib/document-kind.js';
 	import { t } from '#lib/i18n/index.js';
 	import { visualViewportPanel } from '#lib/a11y/focusTrap.js';
+	import { Search } from '@lucide/svelte';
 	import { isComposingKey, isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import type { createModals } from '#lib/ui/modals.svelte.js';
 	import type { createEditorWidth } from '#lib/ui/editor-width.svelte.js';
@@ -138,8 +139,8 @@
 		     slow load must not hide the dialog after a click. Show the named
 		     dialog at once and fill it when the module arrives. -->
 		<div
-			class="fixed inset-0 z-[var(--z-dialog)] flex items-start justify-center bg-scrim px-4 pb-4
-			       pt-[max(env(safe-area-inset-top),12vh)]"
+			class="palette-pending-overlay fixed inset-0 z-[var(--z-dialog)] flex items-start justify-center bg-scrim px-4 pb-4
+			       pt-[max(env(safe-area-inset-top),min(96px,12vh))]"
 			style:padding-left="max(env(safe-area-inset-left), 1rem)"
 			style:padding-right="max(env(safe-area-inset-right), 1rem)"
 			role="dialog"
@@ -150,32 +151,34 @@
 			use:visualViewportPanel
 		>
 			<div
-				class="mdsh-dialog-panel flex w-full max-w-xl items-center rounded-lg border border-border
-				       bg-raised px-4 py-3 shadow-float"
+				class="mdsh-dialog-panel palette-pending-panel flex w-full max-w-[640px] flex-col bg-raised"
 			>
 				<h2 id="palette-pending-title" class="sr-only">
 					{t(modals.paletteView === 'actions' ? 'actions.title' : 'palette.dialogLabel')}
 				</h2>
 				{#if modals.paletteView === 'actions'}
-					<p class="text-sm text-fg-muted" role="status" tabindex="-1" use:focusOnMount>
+					<p class="palette-pending-status" role="status" tabindex="-1" use:focusOnMount>
 						{t('palette.loading')}
 					</p>
 				{:else}
-					<div class="flex w-full flex-col gap-2">
-						<input
-							bind:value={pendingQuery}
-							use:focusOnMount
-							onkeydown={handlePendingKey}
-							type="text"
-							placeholder={t('palette.inputPlaceholder')}
-							class="min-w-0 flex-1 bg-transparent font-mono text-sm text-fg outline-none placeholder:text-fg-dim"
-							spellcheck="false"
-							autocapitalize="off"
-							autocomplete="off"
-							aria-label={t('palette.inputLabel')}
-						/>
-						<p class="text-sm text-fg-muted" role="status">{t('palette.loading')}</p>
+					<div class="palette-pending-row">
+						<span class="palette-pending-field">
+							<Search class="palette-pending-icon" aria-hidden="true" />
+							<input
+								bind:value={pendingQuery}
+								use:focusOnMount
+								onkeydown={handlePendingKey}
+								type="text"
+								placeholder={t('palette.inputPlaceholder')}
+								class="palette-pending-input"
+								spellcheck="false"
+								autocapitalize="off"
+								autocomplete="off"
+								aria-label={t('palette.inputLabel')}
+							/>
+						</span>
 					</div>
+					<p class="palette-pending-status" role="status">{t('palette.loading')}</p>
 				{/if}
 			</div>
 		</div>
@@ -415,3 +418,85 @@
 		<!-- Load failure handled by the loader (toast + close). -->
 	{/await}
 {/if}
+
+<style>
+	/* The pending palette shell has the look of the palette input row, so the
+	   swap to the loaded palette does not move the field. */
+	.palette-pending-row {
+		display: flex;
+		align-items: center;
+		min-height: 52px;
+		padding: 0 10px 0 16px;
+		border-bottom: 1px solid var(--color-line);
+	}
+	.palette-pending-field {
+		display: flex;
+		flex: 1;
+		align-items: center;
+		gap: 12px;
+		min-width: 0;
+	}
+	.palette-pending-field :global(.palette-pending-icon) {
+		flex: none;
+		width: 16px;
+		height: 16px;
+		color: var(--color-dim);
+	}
+	.palette-pending-input {
+		flex: 1;
+		min-width: 0;
+		border: 0;
+		background: transparent;
+		color: var(--color-ink);
+		caret-color: var(--color-accent);
+		font-size: 16px;
+		line-height: 1.4;
+		outline: none;
+	}
+	.palette-pending-input::placeholder {
+		color: var(--color-dim);
+		opacity: 1;
+	}
+	.palette-pending-status {
+		display: flex;
+		align-items: center;
+		min-height: 44px;
+		margin: 0;
+		padding: 0 18px;
+		color: var(--color-muted);
+		font-size: var(--text-ui);
+	}
+	:global(:root[data-touch-capable='true']) .palette-pending-row {
+		min-height: 56px;
+		padding-right: 6px;
+	}
+	:global(:root[data-touch-capable='true']) .palette-pending-input {
+		font-size: 17px;
+	}
+	@media (max-width: 599.98px) {
+		:global(:root[data-touch-capable='true']) .palette-pending-overlay {
+			padding: var(--mdsh-safe-top) var(--mdsh-safe-right) 0 var(--mdsh-safe-left) !important;
+		}
+		:global(:root[data-touch-capable='true']) .palette-pending-panel {
+			max-width: none;
+			height: 100%;
+			border-bottom-right-radius: 0 !important;
+			border-bottom-left-radius: 0 !important;
+		}
+		:global(:root[data-touch-capable='true']) .palette-pending-row {
+			min-height: 0;
+			padding: 12px 52px 8px 12px;
+		}
+		:global(:root[data-touch-capable='true']) .palette-pending-field {
+			gap: 8px;
+			min-height: 44px;
+			padding: 0 10px;
+			border: 1px solid var(--color-focus);
+			border-radius: var(--radius-control);
+			box-shadow: inset 0 0 0 1px var(--color-focus);
+		}
+		:global(:root[data-touch-capable='true']) .palette-pending-input {
+			font-size: 16px;
+		}
+	}
+</style>
