@@ -762,11 +762,13 @@
 	}
 	/* Annotation bar: a floating surface of 32 px text tools, separated
 	   in groups, under the top bar on the end side. */
+	/* Above the editor width handle (EditorPane, --z-control): at some pane
+	   widths the handle runs under the toolbar and took its clicks. */
 	.annotation-bar {
 		position: absolute;
 		top: 8px;
 		right: 12px;
-		z-index: var(--z-float);
+		z-index: var(--z-sticky);
 		display: flex;
 		flex-wrap: wrap;
 		max-width: min(calc(100% - 24px), 720px);
