@@ -223,7 +223,7 @@ test('keeps the Library open for composing Enter and activates once after compos
 	const toolbar = page.locator('#app-toolbar input');
 	await expect(toolbar).toHaveValue('beta-library');
 	await page.getByRole('button', { name: 'Actions', exact: true }).click();
-	await page.getByRole('button', { name: 'Bibliothèque de documents', exact: true }).click();
+	await page.getByRole('menuitem', { name: 'Bibliothèque de documents', exact: true }).click();
 	const library = page.getByRole('dialog', { name: 'Bibliothèque de documents', exact: true });
 	const input = library.getByRole('textbox');
 	await expect(input).toBeFocused();

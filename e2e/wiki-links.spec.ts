@@ -279,7 +279,13 @@ test.describe('Wiki links in Edit mode', () => {
 		await page.keyboard.type(' [[Ideas]][[Diagrams]]');
 		const merged = paragraph.locator('span[data-mdsh-wiki-link]').last();
 		await expect(merged).toContainText('[[Diagrams]]');
-		const box = (await merged.boundingBox())!;
+		// The Contents column narrows the editor, so the link can wrap. Use the
+		// box of its last line.
+		const box = await merged.evaluate((element) => {
+			const rects = element.getClientRects();
+			const last = rects[rects.length - 1]!;
+			return { x: last.left, y: last.top, width: last.width, height: last.height };
+		});
 		await page.keyboard.down('ControlOrMeta');
 		await page.mouse.click(box.x + box.width - 6, box.y + box.height / 2);
 		await page.keyboard.up('ControlOrMeta');

@@ -1,6 +1,12 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
-import { createFirstFile, openPalette, resetAppState, writeSourceContent } from './helpers';
+import {
+	createFirstFile,
+	exportFromToolbar,
+	openPalette,
+	resetAppState,
+	writeSourceContent
+} from './helpers';
 import { databaseState } from './storage-evidence';
 
 test.use({ locale: 'en-US', reducedMotion: 'reduce' });
@@ -252,7 +258,7 @@ test('keeps the BOM at offset zero when it creates front matter', async ({
 	await expect(page.getByTestId('frontmatter-panel')).toHaveCount(0);
 
 	const downloadPromise = page.waitForEvent('download');
-	await page.getByRole('button', { name: 'Exporter' }).first().click();
+	await exportFromToolbar(page);
 	const download = await downloadPromise;
 	const path = await download.path();
 	if (!path) throw new Error('The exported Markdown file is missing');

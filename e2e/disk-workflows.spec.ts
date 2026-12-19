@@ -1,6 +1,13 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
-import { createFirstFile, resetAppState, writeSourceContent } from './helpers';
+import {
+	actionsMenu,
+	createFirstFile,
+	openActions,
+	resetAppState,
+	runAction,
+	writeSourceContent
+} from './helpers';
 
 test.use({ locale: 'fr-FR', reducedMotion: 'reduce' });
 
@@ -75,8 +82,8 @@ async function mockSavePicker(page: Page, name: string) {
 /** Save As moved from the toolbar to the labeled Actions menu (issue #721). */
 async function saveAsFromActions(page: Page) {
 	await page.locator('[data-actions-trigger]').click();
-	const actions = page.getByRole('dialog', { name: 'Actions', exact: true });
-	await actions.getByRole('button', { name: 'Enregistrer sous', exact: true }).click();
+	const actions = page.getByRole('menu', { name: 'Actions', exact: true });
+	await actions.locator(`[role="menuitem"][data-label="Enregistrer sous"]`).click();
 }
 
 async function importLinkedFile(page: Page, name: string, content: string) {
@@ -134,7 +141,13 @@ test('unsupported File System Access API falls back to a download copy', async (
 
 	await expect(toolbarStatus(page)).toHaveAttribute('data-origin', 'draft');
 	await expect(editMode(page)).toHaveAttribute('data-mode', 'draft');
-	await expect(page.getByTestId('edit-original')).toHaveCount(0);
+	// Edit the original moved from the top bar to the Actions menu (decision D4).
+	await openActions(page);
+	await expect(actionsMenu(page).locator('[data-menu-item="edit-original"]')).toHaveAttribute(
+		'aria-disabled',
+		'true'
+	);
+	await page.keyboard.press('Escape');
 	expect(downloaded).toContain('Local fallback');
 
 	await attachWorkflow(
@@ -261,12 +274,12 @@ test('Edit copy detaches the draft and Edit original returns to the source', asy
 	await createFirstFile(page);
 	await importLinkedFile(page, 'detach.md', '# Detach\n\nOriginal');
 
-	await page.getByTestId('edit-copy').click();
+	await runAction(page, 'edit-copy');
 	await expect(toolbarStatus(page)).toHaveAttribute('data-origin', 'temporary');
 	await expect(editMode(page)).toHaveAttribute('data-mode', 'copy');
 	await expect(page.locator('input[aria-label^="Nom du fichier"]')).toHaveValue(/copie$/);
 
-	await page.getByTestId('edit-original').click();
+	await runAction(page, 'edit-original');
 	await expect(toolbarStatus(page)).toHaveAttribute('data-origin', 'disk');
 	await expect(editMode(page)).toHaveAttribute('data-mode', 'in-place');
 	await expect(page.locator('input[aria-label^="Nom du fichier"]')).toHaveValue('detach');

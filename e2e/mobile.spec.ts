@@ -219,13 +219,14 @@ test.describe('Mobile UI - sidebar drawer', () => {
 		await expect(page.locator('input[aria-label^="Nom du fichier"]')).toBeVisible();
 		await page.getByRole('button', { name: 'Menu' }).click();
 		await expect(drawer(page)).toBeVisible();
-		const actions = drawer(page).locator('details').filter({ hasText: 'Actions du document' });
+		// The delete action is in the row menu of the document (decision D6).
+		// Focus returns to the row menu trigger when the menu closes.
+		const deleteButton = drawer(page).locator('[data-row-menu][data-active="true"]');
 		const confirm = page.getByRole('dialog', { name: 'Déplacer ce document dans la corbeille ?' });
-		const deleteButton = actions.getByRole('button', { name: /corbeille/ });
 
 		async function openDeleteConfirm() {
-			if ((await actions.getAttribute('open')) === null) await actions.locator('summary').click();
 			await deleteButton.click();
+			await page.getByRole('menuitem', { name: /corbeille/ }).click();
 			await expect(confirm).toBeVisible();
 		}
 
@@ -502,9 +503,9 @@ test('mobile actions expose export and the document library with a neutral keybo
 	await expect(page.locator('#app-toolbar .lucide-keyboard')).toBeVisible();
 	await expect(page.locator('#app-toolbar .lucide-command')).toHaveCount(0);
 	await page.getByRole('button', { name: 'Actions', exact: true }).click();
-	const actions = page.getByRole('dialog', { name: 'Actions', exact: true });
-	await expect(actions.getByRole('button', { name: 'Exporter en PDF' })).toBeVisible();
-	await actions.getByRole('button', { name: 'Bibliothèque de documents', exact: true }).click();
+	const actions = page.getByRole('menu', { name: 'Actions', exact: true });
+	await expect(actions.getByRole('menuitem', { name: 'Exporter en PDF' })).toBeVisible();
+	await actions.getByRole('menuitem', { name: 'Bibliothèque de documents', exact: true }).click();
 	await expect(page.getByRole('dialog', { name: 'Bibliothèque de documents' })).toBeVisible();
 });
 
@@ -822,9 +823,9 @@ test.describe('Mobile touch text and controls', () => {
 		expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
 	});
 
-	test('the welcome shortcut legend does not show labels without keys on touch tablets', async ({
-		page
-	}) => {
+	// Decision O1 removed the shortcut legend. The start choices must not show
+	// shortcut keys on touch tablets either.
+	test('the welcome start choices show no shortcut keys on touch tablets', async ({ page }) => {
 		await page.setViewportSize({ width: 810, height: 1080 });
 		await resetAppState(page);
 		await page.getByTestId('welcome-new').click();
@@ -832,13 +833,14 @@ test.describe('Mobile touch text and controls', () => {
 		await page.locator('button[data-mode="source"]').click();
 		await page.locator('.cm-content').fill('# Note\n\nUn paragraphe.\n');
 		await waitForSaved(page);
+		// A touch tablet in portrait shows the sidebar as a drawer.
+		await page.locator('#app-toolbar button[aria-controls="files-panel"]').click();
 		await page.getByTestId('home-logo').click();
 		await expect(page.getByTestId('welcome-new')).toBeVisible();
-		const shortcuts = page.locator('.welcome-shortcuts');
-		await expect(shortcuts).toBeHidden();
+		await expect(page.locator('.welcome-hint')).toBeHidden();
 		expect(
 			await page
-				.locator('kbd')
+				.locator('.welcome-actions kbd')
 				.first()
 				.evaluate((element) => getComputedStyle(element).display)
 		).toBe('none');

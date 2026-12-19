@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
-import { openPalette, resetAppState, seedFiles } from './helpers';
+import { exportFromToolbar, openPalette, resetAppState, seedFiles } from './helpers';
 
 test.use({ locale: 'fr-FR', reducedMotion: 'reduce' });
 
@@ -222,7 +222,7 @@ test.afterEach(async ({ page, browser }, info) => {
 test('keeps the Markdown object URL until the download begins', async ({ page }, info) => {
 	await seedFiles(page, [{ name: 'download-lifetime', content: markdown }]);
 	const bytes = await saveDownload(page, info, 'download-lifetime.md', () =>
-		page.getByRole('button', { name: 'Exporter' }).first().click()
+		exportFromToolbar(page)
 	);
 
 	expect(bytes.equals(Buffer.from(markdown, 'utf8'))).toBe(true);
@@ -238,7 +238,7 @@ test('keeps each object URL across three consecutive Markdown downloads', async 
 	const urls: string[] = [];
 	for (let index = 0; index < 3; index += 1) {
 		const bytes = await saveDownload(page, info, `consecutive-${index + 1}.md`, () =>
-			page.getByRole('button', { name: 'Exporter' }).first().click()
+			exportFromToolbar(page)
 		);
 		expect(bytes.equals(Buffer.from(markdown, 'utf8'))).toBe(true);
 		expect(sha256(bytes)).toBe(expectedHashes.markdown);
@@ -300,8 +300,8 @@ test('keeps the binary object URL for a larger image and exact bytes', async ({ 
 		// Save As moved to the labeled Actions menu (issue #721).
 		await page.locator('[data-actions-trigger]').click();
 		await page
-			.getByRole('dialog', { name: 'Actions', exact: true })
-			.getByRole('button', { name: 'Enregistrer sous', exact: true })
+			.getByRole('menu', { name: 'Actions', exact: true })
+			.locator(`[role="menuitem"][data-label="Enregistrer sous"]`)
 			.click();
 	});
 	expect(bytes.equals(largeImage)).toBe(true);
@@ -318,7 +318,7 @@ test('revokes the object URL after a failed click', async ({ page }) => {
 			true;
 	});
 
-	await page.getByRole('button', { name: 'Exporter' }).first().click();
+	await exportFromToolbar(page);
 	await expect(page.getByRole('alert').filter({ hasText: /échoué/ })).toBeVisible();
 
 	const url = await latestCreatedUrl(page);

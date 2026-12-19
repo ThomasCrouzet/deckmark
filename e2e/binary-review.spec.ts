@@ -165,8 +165,8 @@ for (const fixture of fixtures) {
 				// Both actions live in the labeled Actions menu (issue #721).
 				await page.locator('[data-actions-trigger]').click();
 				await page
-					.getByRole('dialog', { name: 'Actions', exact: true })
-					.getByRole('button', { name: action.label, exact: true })
+					.getByRole('menu', { name: 'Actions', exact: true })
+					.locator(`[role="menuitem"][data-label="${action.label}"]`)
 					.click();
 			});
 			expect(result.name).toBe(fixture.name);

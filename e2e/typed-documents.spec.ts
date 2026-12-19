@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
-import { resetAppState } from './helpers';
+import { exportFromToolbar, resetAppState } from './helpers';
 
 test.use({ locale: 'en-US', reducedMotion: 'reduce' });
 
@@ -133,7 +133,7 @@ test('edits a code file and keeps its extension on export', async ({ page }, inf
 	await page.keyboard.insertText('fn main() {\n    println!("ok");\n}\n');
 	await page.waitForTimeout(600);
 	const downloadPromise = page.waitForEvent('download');
-	await page.getByRole('button', { name: 'Exporter', exact: true }).click();
+	await exportFromToolbar(page);
 	const download = await downloadPromise;
 	expect(download.suggestedFilename()).toBe('main.rs');
 	const text = await readFile((await download.path())!, 'utf8');

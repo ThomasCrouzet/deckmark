@@ -72,7 +72,6 @@ async function focusEnd(page: Page) {
 // Run the visible delete and confirmation handlers in the input task. This keeps
 // browser automation latency outside the 200 ms Milkdown notification window.
 async function armImmediateDelete(page: Page, abortTrash = false) {
-	await page.locator('aside summary').filter({ hasText: 'Actions du document' }).click();
 	await focusEnd(page);
 	await page.evaluate((abortTrash) => {
 		const record = (type: string, content?: string) =>
@@ -106,15 +105,20 @@ async function armImmediateDelete(page: Page, abortTrash = false) {
 					event.isTrusted ? 'trusted-local-input' : 'untrusted-input',
 					event.target instanceof HTMLElement ? event.target.innerText : ''
 				);
+				// The delete action is in the row menu of the active document. Open
+				// the menu, then run the item once the menu renders.
 				queueMicrotask(() => {
-					const button = [
-						...document.querySelectorAll<HTMLButtonElement>('aside details button')
-					].find(
-						(button) => button.textContent?.trim() === 'Déplacer le document dans la corbeille'
-					);
-					if (!button) throw new Error('Single-file delete action is missing');
-					record('delete-click');
-					button.click();
+					document
+						.querySelector<HTMLButtonElement>('#files-panel [data-row-menu][data-active="true"]')
+						?.click();
+					setTimeout(() => {
+						const button = document.querySelector<HTMLButtonElement>(
+							'[role="menu"] [data-menu-item="delete"]'
+						);
+						if (!button) throw new Error('Single-file delete action is missing');
+						record('delete-click');
+						button.click();
+					}, 0);
 				});
 			},
 			{ once: true }

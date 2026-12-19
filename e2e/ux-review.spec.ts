@@ -390,8 +390,8 @@ for (const locale of ['en', 'fr'] as const) {
 		await note(page);
 		await page.getByRole('button', { name: 'Actions', exact: true }).click();
 		await page
-			.getByRole('dialog', { name: 'Actions', exact: true })
-			.getByRole('button', { name: labels[locale].search, exact: true })
+			.getByRole('menu', { name: 'Actions', exact: true })
+			.locator(`[role="menuitem"][data-label="${labels[locale].search}"]`)
 			.click();
 		const search = page.getByRole('dialog', { name: labels[locale].search, exact: true });
 		await expect(search).toBeVisible();

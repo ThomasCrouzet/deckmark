@@ -332,13 +332,13 @@ test('actions expose the library and renaming repairs incoming links', async ({ 
 		{ name: 'beta', content: '[[alpha|Label]]' }
 	]);
 	await page.getByRole('button', { name: 'Actions', exact: true }).click();
-	await page.getByRole('button', { name: 'Bibliothèque de documents', exact: true }).click();
+	await page.getByRole('menuitem', { name: 'Bibliothèque de documents', exact: true }).click();
 	const library = page.getByRole('dialog', { name: 'Bibliothèque de documents' });
 	await expect(library.getByRole('textbox')).toBeFocused();
 	await page.keyboard.press('Escape');
 	await expect(page.getByRole('button', { name: 'Actions', exact: true })).toBeFocused();
 	await page.getByRole('button', { name: 'Actions', exact: true }).click();
-	await page.getByRole('button', { name: 'Bibliothèque de documents', exact: true }).click();
+	await page.getByRole('menuitem', { name: 'Bibliothèque de documents', exact: true }).click();
 	await library.getByRole('textbox').fill('alpha');
 	await library.getByRole('button', { name: 'Ouvrir alpha.md', exact: true }).click();
 	await page.locator('#app-toolbar input').fill('gamma');
@@ -355,7 +355,7 @@ test('actions expose the library and renaming repairs incoming links', async ({ 
 test('the library card is one keyboard stop and Enter opens the document', async ({ page }) => {
 	await seedFiles(page, [{ name: 'keyboard', content: 'Keyboard card target' }]);
 	await page.getByRole('button', { name: 'Actions', exact: true }).click();
-	await page.getByRole('button', { name: 'Bibliothèque de documents', exact: true }).click();
+	await page.getByRole('menuitem', { name: 'Bibliothèque de documents', exact: true }).click();
 	const library = page.getByRole('dialog', { name: 'Bibliothèque de documents' });
 	await expect(library.getByRole('textbox')).toBeFocused();
 	const focusedLabel = () =>
@@ -381,7 +381,7 @@ test('outline navigation and reading search keep the selected mode', async ({ pa
 		}
 	]);
 	await page.getByRole('button', { name: 'Actions', exact: true }).click();
-	await page.getByRole('button', { name: 'Plan du document', exact: true }).click();
+	await page.getByRole('menuitem', { name: 'Plan du document', exact: true }).click();
 	const outline = page.getByRole('navigation', { name: 'Plan du document' });
 	await expect(outline.getByRole('button')).toHaveCount(2);
 	await outline.getByRole('button', { name: 'Second' }).click();
