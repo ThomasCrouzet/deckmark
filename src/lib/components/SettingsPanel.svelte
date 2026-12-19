@@ -490,6 +490,12 @@
 			shortcuts: [formatKbd('⌘I')]
 		},
 		{
+			id: 'link',
+			label: t('editor.link'),
+			context: t('settings.shortcutEditMode'),
+			shortcuts: [formatKbd('⌘⇧K')]
+		},
+		{
 			id: 'inline-code',
 			label: t('settings.shortcutInlineCode'),
 			context: t('settings.shortcutEditMode'),

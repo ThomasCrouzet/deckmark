@@ -79,6 +79,7 @@ test('lists supported writing shortcuts with localized mode and platform labels'
 	await expect(writing.locator('dt')).toHaveText([
 		'Gras',
 		'Italique',
+		'Lien',
 		'Code en ligne',
 		'Barré',
 		'Paragraphe',
@@ -118,6 +119,7 @@ test('lists supported writing shortcuts with localized mode and platform labels'
 		const mac = /Mac|iPhone|iPad|iPod/i.test(navigator.platform);
 		return {
 			bold: mac ? '⌘B' : 'Ctrl+B',
+			link: mac ? '⌘⇧K' : 'Ctrl+Shift+K',
 			heading: mac ? '⌘⌥2' : 'Ctrl+Alt+2',
 			bulletList: mac ? '⌘⌥8' : 'Ctrl+Alt+8',
 			indentList: mac ? ['Tab', '⌘]'] : ['Tab', 'Ctrl+]'],
@@ -127,6 +129,8 @@ test('lists supported writing shortcuts with localized mode and platform labels'
 		};
 	});
 	await expect(writing.locator('[data-writing-shortcut="bold"] kbd')).toHaveText(expected.bold);
+	await expect(writing.locator('[data-writing-shortcut="link"] kbd')).toHaveText(expected.link);
+	await expect(writing.locator('[data-writing-shortcut="link"]')).toContainText('Mode Éditer');
 	await expect(writing.locator('[data-writing-shortcut="heading-2"] kbd')).toHaveText(
 		expected.heading
 	);
@@ -154,6 +158,7 @@ test('lists supported writing shortcuts with localized mode and platform labels'
 	await expect(englishWriting.locator('dt')).toHaveText([
 		'Bold',
 		'Italic',
+		'Link',
 		'Inline code',
 		'Strikethrough',
 		'Paragraph',
