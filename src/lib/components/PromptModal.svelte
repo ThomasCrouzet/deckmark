@@ -25,6 +25,7 @@
 	import { t } from '#lib/i18n/index.js';
 	import { X } from '@lucide/svelte';
 	import Toasts from './Toasts.svelte';
+	import { promptStore } from '#lib/prompt.svelte.js';
 
 	interface Props {
 		open: boolean;
@@ -33,6 +34,7 @@
 		message?: string | undefined;
 		defaultValue?: string | undefined;
 		placeholder?: string | undefined;
+		label?: string | undefined;
 		confirmLabel?: string | undefined;
 		cancelLabel?: string | undefined;
 		alternateLabel?: string | undefined;
@@ -49,6 +51,7 @@
 		message,
 		defaultValue = '',
 		placeholder,
+		label,
 		confirmLabel,
 		cancelLabel,
 		alternateLabel,
@@ -66,6 +69,11 @@
 	// A blank line splits the message into paragraphs (the restore summary,
 	// then its explanation).
 	const paragraphs = $derived((message ?? '').split(/\n\s*\n/));
+	// Visible field label (C08 passphrase). The singleton mount passes the
+	// store fields one by one, so the label also comes from the store.
+	const fieldLabel = $derived(
+		mode === 'prompt' ? (label ?? (open ? promptStore.config?.label : undefined)) : undefined
+	);
 	let inputEl: HTMLInputElement | null = $state(null);
 	let confirmEl: HTMLButtonElement | null = $state(null);
 	let cancelEl: HTMLButtonElement | null = $state(null);
@@ -162,17 +170,23 @@
 				{/if}
 
 				{#if mode === 'prompt'}
-					<input
-						bind:this={inputEl}
-						bind:value
-						type={inputType}
-						{placeholder}
-						class="ui-field prompt-input"
-						spellcheck="false"
-						autocapitalize="off"
-						autocomplete="off"
-						aria-label={title}
-					/>
+					<div class="prompt-field">
+						{#if fieldLabel}
+							<label for="prompt-modal-input" class="ui-field-label">{fieldLabel}</label>
+						{/if}
+						<input
+							id="prompt-modal-input"
+							bind:this={inputEl}
+							bind:value
+							type={inputType}
+							{placeholder}
+							class="ui-field prompt-input"
+							spellcheck="false"
+							autocapitalize="off"
+							autocomplete="off"
+							aria-label={fieldLabel ? undefined : title}
+						/>
+					</div>
 				{/if}
 			</div>
 
@@ -242,6 +256,11 @@
 	}
 	.prompt-actions {
 		flex: none;
+	}
+	/* Label 13 medium, 6 px above the box (op/common.jsx Field). */
+	.prompt-field {
+		display: flex;
+		flex-direction: column;
 	}
 	.prompt-panel--template .prompt-confirm {
 		min-width: 132px;
