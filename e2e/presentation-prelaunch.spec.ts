@@ -33,7 +33,7 @@ test('Present requests real fullscreen and Exit leaves it', async ({ page }, tes
 	page.on('pageerror', (error) => pageErrors.push(error.message));
 	await resetEnglishApp(page);
 	const editor = await createPresentation(page);
-	await editor.getByTestId('slide-present').click();
+	await editor.page().getByTestId('slide-present').click();
 	await expect(editor).toHaveAttribute('aria-modal', 'true');
 	// The click handler runs the request, so the browser grants user activation.
 	await expect.poll(() => fullscreenTestId(page), { timeout: 5_000 }).toBe('presentation-editor');
@@ -86,7 +86,7 @@ test('a placeholder stays empty on the projected and exported slide', async ({
 	await textarea.press('Escape');
 	await expect(textarea).toHaveCount(0);
 
-	await editor.getByTestId('slide-present').click();
+	await editor.page().getByTestId('slide-present').click();
 	await expect(editor).toHaveAttribute('aria-modal', 'true');
 	const projected = editor.getByTestId('slide-canvas');
 	await expect(projected).not.toContainText('Your text');

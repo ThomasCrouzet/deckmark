@@ -92,7 +92,7 @@ for (const locale of ['en', 'fr'] as const) {
 				page
 			}, info) => {
 				const editor = page.getByTestId('presentation-editor');
-				const present = editor.getByTestId('slide-present');
+				const present = editor.page().getByTestId('slide-present');
 				await expect(present).toBeEnabled();
 				await expect(present).toHaveAccessibleDescription('');
 				await openPresentationSource(editor);

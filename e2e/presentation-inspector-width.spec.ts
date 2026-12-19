@@ -330,9 +330,9 @@ test('keeps the toolbar and the selected object usable while the inspector chang
 	const selectionStatus = editor.getByTestId('slide-selection-status');
 	const toolbar: Array<[Locator, string]> = [
 		[editor.getByTestId('slide-add-text'), 'add text'],
-		[editor.getByTestId('slide-export'), 'export'],
-		[editor.getByTestId('slide-notes-toggle'), 'notes'],
-		[editor.getByTestId('slide-present'), 'present'],
+		[editor.page().getByTestId('slide-export'), 'export'],
+		[editor.page().getByTestId('slide-notes-toggle'), 'notes'],
+		[editor.page().getByTestId('slide-present'), 'present'],
 		[editor.getByTestId('slide-properties'), 'properties']
 	];
 	const evidence = [];
@@ -361,7 +361,8 @@ test('keeps the toolbar and the selected object usable while the inspector chang
 	for (const [control, label] of toolbar) await assertReachable(control, label);
 	const overlay = await boxOf(inspector);
 	const root = await boxOf(editor);
-	const header = await boxOf(editor.locator('.presentation-header'));
+	// Decision D11: the deck header row is in the app top bar, above the editor.
+	const header = await boxOf(page.locator('.presentation-header'));
 	expect(overlay).not.toBeNull();
 	expect(root).not.toBeNull();
 	expect(header).not.toBeNull();

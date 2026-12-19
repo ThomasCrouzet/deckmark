@@ -337,7 +337,7 @@ test('a presentation view also has one document heading', async ({ page }) => {
 	await expect(editor).toBeVisible();
 	const heading = page.getByRole('heading', { level: 1 });
 	await expect(heading).toHaveCount(1);
-	await editor.getByTestId('slide-present').click();
+	await editor.page().getByTestId('slide-present').click();
 	await expect(editor).toHaveAttribute('aria-modal', 'true');
 	const dialog = page.getByRole('dialog', { name: 'Éditeur de présentations' });
 	await expect(dialog).toBeVisible();

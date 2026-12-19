@@ -46,7 +46,7 @@ test('keeps shorter fences inside a presentation code sample', async ({ page }, 
 	await page.getByRole('button', { name: 'Fermer le bilan d’import', exact: true }).click();
 	const editor = page.getByTestId('presentation-editor');
 	await expect(editor.getByTestId('slide-thumbnail')).toHaveCount(2);
-	await editor.getByTestId('slide-present').click();
+	await editor.page().getByTestId('slide-present').click();
 	await expect(editor).toContainText('1 / 2');
 	await expect(editor.getByTestId('slide-canvas').locator('pre')).toContainText(
 		'Inside the sample'

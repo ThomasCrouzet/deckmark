@@ -33,12 +33,23 @@
 			try {
 				const [
 					{ EditorState },
-					{ EditorView, drawSelection, highlightActiveLine, keymap },
-					commands
+					{
+						EditorView,
+						drawSelection,
+						highlightActiveLine,
+						highlightActiveLineGutter,
+						keymap,
+						lineNumbers
+					},
+					commands,
+					{ sourceTheme }
 				] = await Promise.all([
 					import('@codemirror/state'),
 					import('@codemirror/view'),
-					import('@codemirror/commands')
+					import('@codemirror/commands'),
+					// The Source mode theme of the editor lot: mono 13, 52 px Dim gutter,
+					// active line on Hover, TextSel selection.
+					import('../source-extensions')
 				]);
 				if (disposed) return;
 				view = new EditorView({
@@ -46,8 +57,17 @@
 						doc: initial,
 						extensions: [
 							EditorView.lineWrapping,
+							sourceTheme(),
+							// Source panel (op/screens/slides/_lib.jsx SourceView): pt 16,
+							// 22 px lines.
+							EditorView.theme({
+								'.cm-scroller': { lineHeight: '22px' },
+								'.cm-content': { padding: '16px 16px 16px 0' }
+							}),
+							lineNumbers(),
 							drawSelection(),
 							highlightActiveLine(),
+							highlightActiveLineGutter(),
 							commands.history(),
 							keymap.of([
 								...presentationSourceBindings(commands.defaultKeymap),
@@ -95,11 +115,13 @@
 		min-height: 6em;
 		width: 100%;
 		overflow: auto;
-		border: 1px solid var(--color-border);
-		border-radius: 6px;
-		background: var(--color-bg-1);
-		color: var(--color-fg);
+		background: var(--color-page);
+		color: var(--color-ink);
 		font: 13px/1.6 var(--font-mono, monospace);
+	}
+	/* Decision D15: a coarse pointer keeps the 16 px source text. */
+	:global(:root:not([data-touch-capable='true'])) .source-editor {
+		--mdsh-source-font-size: 13px;
 	}
 
 	.source-editor :global(.cm-editor) {
@@ -109,9 +131,5 @@
 
 	.source-editor :global(.cm-scroller) {
 		font: inherit;
-	}
-
-	.source-editor :global(.cm-content) {
-		padding: 16px;
 	}
 </style>

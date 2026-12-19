@@ -61,7 +61,15 @@
 		Code2,
 		Maximize,
 		ZoomIn,
-		ZoomOut
+		ZoomOut,
+		ArrowUp,
+		ArrowDown,
+		Info,
+		CircleAlert,
+		LoaderCircle,
+		FileText,
+		Printer,
+		LayoutTemplate
 	} from '@lucide/svelte';
 
 	let { onPresentingChange = () => {} }: { onPresentingChange?: (value: boolean) => void } =
@@ -105,6 +113,18 @@
 	let parseAlert = $state<HTMLParagraphElement | null>(null);
 	let advancedOpen = $state(false);
 	let exportOpen = $state(false);
+	let advancedSummary = $state<HTMLElement | null>(null);
+	let presentButton = $state<HTMLButtonElement | null>(null);
+	// Phone frames put every present control in one bottom bar
+	// (op/screens/phone/present.jsx and present-landscape.jsx).
+	const PRESENT_COMPACT_QUERY = '(max-width: 599px), (max-height: 520px)';
+	let presentCompact = $state(
+		typeof matchMedia === 'function' && matchMedia(PRESENT_COMPACT_QUERY).matches
+	);
+	const HEADER_INLINE_QUERY = '(max-width: 299px)';
+	let headerInline = $state(
+		typeof matchMedia === 'function' && matchMedia(HEADER_INLINE_QUERY).matches
+	);
 	let notesOpen = $state(true);
 	let inspectorOpen = $state(true);
 	// 'auto' follows the usable editor width. A manual toggle keeps the user
@@ -149,9 +169,12 @@
 	const FILMSTRIP_OVERSCAN = 4;
 	const FILMSTRIP_SMALL_DECK = 40;
 	const thumbnailItemHeight = $derived.by(() => {
-		const previewWidth = Math.max(40, filmstripWidth - 43);
+		// Row: 12 px start padding, 16 px number, 8 px gap, 28 px end padding.
+		// The phone landscape list (128 px) has no number column: 16 px each side.
+		const previewWidth = Math.max(40, filmstripWidth - (filmstripWidth < 160 ? 32 : 64));
 		const ratio = editor.deck.width / editor.deck.height;
-		return Math.max(56, Math.round(previewWidth / ratio + 24));
+		// 4 px block padding on each side and the 10 px gap between rows.
+		return Math.max(56, Math.round(previewWidth / ratio + 18));
 	});
 	const thumbnailWindow = $derived.by(() => {
 		const count = editor.deck.slides.length;
@@ -702,6 +725,99 @@
 			void textEdit.begin();
 		}
 	}
+	// Decision D11: move the deck header into the app top bar slot. The block
+	// is the only node of its {#if} branch, so Svelte removes it from the slot
+	// when the branch ends. Without a slot (no app top bar) it stays in place.
+	// Below 300 px the top bar has no space for the deck controls beside the
+	// shell controls, so they stay as a row at the top of the editor.
+	function toolbarSlot(node: HTMLElement, inline: boolean) {
+		const home = document.createComment('presentation-header');
+		node.before(home);
+		const place = (keepInline: boolean) => {
+			const slot = document.getElementById('app-toolbar-slot');
+			if (slot && !keepInline) slot.appendChild(node);
+			else home.after(node);
+			node.classList.toggle('inline-row', !slot || keepInline);
+		};
+		place(inline);
+		// Escape closes an open header menu and returns focus to its summary.
+		node.addEventListener('keydown', headerKey);
+		return {
+			update: place,
+			destroy() {
+				node.removeEventListener('keydown', headerKey);
+				node.remove();
+				home.remove();
+			}
+		};
+	}
+	// The header row scrolls on a narrow top bar, so an open menu uses fixed
+	// coordinates under its summary instead of the clipped row box.
+	function placeMenu(details: HTMLDetailsElement) {
+		const menu = details.querySelector<HTMLElement>('.action-menu');
+		const summary = details.querySelector('summary');
+		if (!menu || !summary) return;
+		if (!details.open) {
+			menu.style.removeProperty('top');
+			menu.style.removeProperty('left');
+			return;
+		}
+		if (details === advancedSummary?.parentElement) exportOpen = false;
+		else advancedOpen = false;
+		const box = summary.getBoundingClientRect();
+		const view = document.documentElement.clientWidth;
+		const width = menu.offsetWidth;
+		let left = box.left;
+		if (left + width > view - 8) left = Math.max(8, box.right - width);
+		menu.style.top = `${Math.round(box.bottom + 4)}px`;
+		menu.style.left = `${Math.round(left)}px`;
+	}
+	// The top bar stays inert until the shell sees the end of present mode, and
+	// the present focus trap leaves focus on the editor root. For a few frames,
+	// give focus back to the control while focus is on the body or the root.
+	function focusHeaderControl(target: () => HTMLElement | null, frames = 10) {
+		const element = target();
+		const active = document.activeElement;
+		if (
+			element &&
+			active !== element &&
+			(!active || active === document.body || active === root || frames === 10)
+		)
+			element.focus();
+		if (frames > 0) requestAnimationFrame(() => focusHeaderControl(target, frames - 1));
+	}
+	function headerKey(event: KeyboardEvent) {
+		if (!isClosingEscape(event)) return;
+		const details = (event.target as HTMLElement).closest('details');
+		if (!details?.open) return;
+		event.preventDefault();
+		event.stopPropagation();
+		details.open = false;
+		details.querySelector('summary')?.focus();
+	}
+	function closeHeaderMenus(event: PointerEvent) {
+		if (!advancedOpen && !exportOpen) return;
+		const target = event.target as Node | null;
+		const header = document.querySelector('.presentation-header');
+		if (target && header?.contains(target)) return;
+		advancedOpen = false;
+		exportOpen = false;
+	}
+	$effect(() => {
+		const query = matchMedia(PRESENT_COMPACT_QUERY);
+		const inlineQuery = matchMedia(HEADER_INLINE_QUERY);
+		const update = () => {
+			presentCompact = query.matches;
+			headerInline = inlineQuery.matches;
+		};
+		update();
+		query.addEventListener('change', update);
+		inlineQuery.addEventListener('change', update);
+		return () => {
+			query.removeEventListener('change', update);
+			inlineQuery.removeEventListener('change', update);
+		};
+	});
 	function focusClickedButton(event: MouseEvent) {
 		if (event.button !== 0 || !(event.target instanceof Element)) return;
 		const button = event.target.closest('button');
@@ -976,9 +1092,7 @@
 		screenWakeLock.release();
 		fullscreenActive = false;
 		leaveFullscreen();
-		void tick().then(() =>
-			root?.querySelector<HTMLButtonElement>('[data-testid="slide-present"]')?.focus()
-		);
+		void tick().then(() => focusHeaderControl(() => presentButton));
 	}
 	function openSource() {
 		textEdit.finish();
@@ -1002,9 +1116,7 @@
 		sourceError = '';
 		sourceUsesCodeMirror = false;
 		sourceOpen = false;
-		void tick().then(() =>
-			root?.querySelector<HTMLButtonElement>('[data-testid="slide-advanced"]')?.focus()
-		);
+		void tick().then(() => focusHeaderControl(() => advancedSummary));
 	}
 	function applySource() {
 		const draft = sourceEditor?.getValue() ?? sourceDraft;
@@ -1090,6 +1202,7 @@
 </script>
 
 <svelte:window
+	onpointerdowncapture={closeHeaderMenus}
 	onpointermove={gestures.pointerMove}
 	onpointerup={(event) => {
 		gestures.pointerEnd(event);
@@ -1108,10 +1221,12 @@
 	run: () => void,
 	disabled = false,
 	describedBy: string | undefined = undefined,
-	Icon: typeof Copy | undefined = undefined
+	Icon: typeof Copy | undefined = undefined,
+	on = false
 )}
 	<button
 		type="button"
+		class:on
 		data-testid={'slide-' + id}
 		onclick={run}
 		{disabled}
@@ -1143,113 +1258,136 @@
 	use:focusTrap={{ active: presenting }}
 >
 	{#if presenting}<h1 class="sr-only">{t('slides.title')}</h1>{/if}
-	<header class="presentation-header">
-		{#if !presenting}
+	{#if !presenting}
+		<!-- Decision D11: the deck header controls live in the app top bar slot.
+		     The block moves into #app-toolbar-slot and keeps its own handlers. -->
+		<div
+			class="presentation-header"
+			use:toolbarSlot={headerInline}
+			onclickcapture={focusClickedButton}
+		>
 			<div class="header-actions">
-				<details bind:open={advancedOpen}>
+				<details bind:open={advancedOpen} ontoggle={(event) => placeMenu(event.currentTarget)}>
 					<summary
+						bind:this={advancedSummary}
+						class="deck-btn"
 						data-testid="slide-advanced"
 						aria-label={t('slides.advanced')}
 						title={t('slides.advanced')}
 					>
-						<Settings2 size={18} /><span class="compact-label">{t('slides.advanced')}</span>
+						<Settings2 size={16} /><span class="compact-label">{t('slides.advanced')}</span>
 					</summary>
 					<div class="action-menu">
-						{@render action('source', 'slides.source', openSource)}
+						{@render action('source', 'slides.source', openSource, false, undefined, Code2)}
 						{@render action(
 							'save-template',
 							'palette.saveAsTemplate',
 							() => void saveAsTemplate(),
-							busy || editor.error
+							busy || editor.error,
+							undefined,
+							LayoutTemplate
 						)}
 					</div>
 				</details>
-				<details bind:open={exportOpen}>
+				<details bind:open={exportOpen} ontoggle={(event) => placeMenu(event.currentTarget)}>
 					<summary
+						class="deck-btn"
 						data-testid="slide-export"
 						aria-label={t('slides.export')}
 						title={t('slides.export')}
 					>
-						<Download size={17} /><span class="compact-label">{t('slides.export')}</span>
+						<Download size={16} /><span class="compact-label">{t('slides.export')}</span>
 					</summary>
 					<div class="action-menu">
 						{@render action(
 							'export-md',
 							'slides.exportMarkdown',
 							() => void exportFile('md'),
-							busy || editor.error
+							busy || editor.error,
+							undefined,
+							FileText
 						)}
 						{@render action(
 							'export-html',
 							'slides.exportHtml',
 							() => void exportFile('html'),
-							busy || editor.error
+							busy || editor.error,
+							undefined,
+							Code2
 						)}
 						{@render action(
 							'export-pdf',
 							'slides.exportPdf',
 							() => void exportFile('pdf'),
-							busy || editor.error
+							busy || editor.error,
+							undefined,
+							Printer
 						)}
 					</div>
 				</details>
 				<button
+					class="deck-icon-btn"
 					data-testid="slide-notes-toggle"
 					aria-label={t('slides.notes')}
 					title={t('slides.notes')}
 					aria-pressed={notesOpen}
 					onclick={() => (notesOpen = !notesOpen)}
 				>
-					<StickyNote size={17} /><span class="compact-label">{t('slides.notes')}</span>
+					<StickyNote size={16} />
 				</button>
 				<button
-					class="primary"
+					bind:this={presentButton}
+					class="ui-btn ui-btn--primary present-button"
 					data-testid="slide-present"
 					onclick={present}
 					aria-describedby={sourceOpen ? `${guidanceId}-present` : undefined}
 					disabled={editor.error || sourceOpen}
 				>
-					<Play size={15} />{t('slides.present')}
+					<Play size={16} /><span class="present-label">{t('slides.present')}</span>
 				</button>
 			</div>
-		{:else}
-			<span class="present-count">{editor.index + 1} / {editor.deck.slides.length}</span>
-			{@render action('present-notes', showNotes ? 'slides.hideNotes' : 'slides.showNotes', () => {
-				showNotes = !showNotes;
-			})}
+		</div>
+	{:else if !presentCompact}
+		<header class="present-header">
+			{@render action(
+				'present-notes',
+				showNotes ? 'slides.hideNotes' : 'slides.showNotes',
+				() => {
+					showNotes = !showNotes;
+				},
+				false,
+				undefined,
+				StickyNote,
+				showNotes
+			)}
 			{#if typeof root?.requestFullscreen === 'function'}<button
+					class="present-icon"
 					data-testid="slide-present-fullscreen"
 					title={t('slides.fullscreen')}
 					aria-label={t('slides.fullscreen')}
 					aria-pressed={fullscreenActive}
 					onclick={toggleFullscreen}
 				>
-					<Maximize size={18} />
+					<Maximize size={16} />
 				</button>{/if}
-		{/if}
-		{#if presenting}<button
-				class="icon-button"
-				data-testid="slide-present-exit"
-				onclick={exitPresent}
-			>
-				<X size={20} />{t('slides.exitPresent')}
-			</button>{/if}
-	</header>
-	{#if !presenting && sourceOpen}<p id={`${guidanceId}-present`} class="action-hint">
-			{t('slides.presentSourceHint')}
-		</p>{/if}
+			<button class="present-exit" data-testid="slide-present-exit" onclick={exitPresent}>
+				<X size={16} />{t('slides.exitPresent')}
+			</button>
+		</header>
+	{/if}
 	<p class="sr-only" role="status" aria-live="polite" data-testid="slide-selection-status">
 		{selectionAnnouncement}
 	</p>
 	{#if presenting}<Toasts embedded />{/if}
 	{#if userMessage}<p class="message" role="status">
-			{userMessage}<button
+			<Info size={16} aria-hidden="true" /><span>{userMessage}</span><button
+				class="message-close"
 				aria-label={t('slides.close')}
 				onclick={() => {
 					userMessage = '';
 				}}
 			>
-				×
+				<X size={16} />
 			</button>
 		</p>{/if}
 	{#if editor.error}<p
@@ -1259,135 +1397,28 @@
 			role="alert"
 			data-testid="slide-source-error"
 		>
-			{t('slides.invalidSource')}
+			<CircleAlert size={16} aria-hidden="true" /><span>{t('slides.invalidSource')}</span>
 		</p>{/if}
 	{#if busy && spinnerStore.visible}
-		<div class="message" role="status">
-			{spinnerStore.message}
-			{#if spinnerStore.cancel}<button onclick={spinnerStore.cancel}>
+		<div class="message busy" role="status">
+			<LoaderCircle size={16} aria-hidden="true" /><span>{spinnerStore.message}</span>
+			{#if spinnerStore.cancel}<button class="ui-btn" onclick={spinnerStore.cancel}>
 					{t('export.cancel')}
 				</button>{/if}
 		</div>
 	{/if}
-	{#if !presenting && !sourceOpen && !editor.error}
-		<div
-			class="presentation-tools"
-			role="toolbar"
-			aria-label={t('slides.insert')}
-			use:rovingToolbar
-		>
-			<button
-				class="icon-button"
-				data-testid="slide-undo"
-				aria-label={t('slides.undo')}
-				title={t('slides.undo')}
-				onclick={() => {
-					textEdit.finish();
-					editor.undo();
-				}}
-				disabled={!editor.undoEntries.length}
-			>
-				<Undo2 size={18} />
-			</button>
-			<button
-				class="icon-button"
-				data-testid="slide-redo"
-				aria-label={t('slides.redo')}
-				title={t('slides.redo')}
-				onclick={() => {
-					textEdit.finish();
-					editor.redo();
-				}}
-				disabled={!editor.redoEntries.length}
-			>
-				<Redo2 size={18} />
-			</button>
-			<span class="tool-separator"></span>
-			<button
-				data-testid="slide-add-text"
-				aria-label={t('slides.text')}
-				title={t('slides.text')}
-				onclick={() => add('text')}
-			>
-				<Type size={17} /><span class="compact-label">{t('slides.text')}</span>
-			</button>
-			<button
-				data-testid="slide-add-image"
-				aria-label={t('slides.image')}
-				title={t('slides.image')}
-				onclick={() => add('image')}
-			>
-				<Image size={17} /><span class="compact-label">{t('slides.image')}</span>
-			</button>
-			<button
-				data-testid="slide-add-rectangle"
-				aria-label={t('slides.rectangle')}
-				title={t('slides.rectangle')}
-				onclick={() => add('rectangle')}
-			>
-				<Square size={17} /><span class="compact-label">{t('slides.rectangle')}</span>
-			</button>
-			<button
-				data-testid="slide-add-rounded-rectangle"
-				aria-label={t('slides.rounded-rectangle')}
-				title={t('slides.rounded-rectangle')}
-				onclick={() => add('rounded-rectangle')}
-			>
-				<svg
-					width="17"
-					height="17"
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="2"
-					aria-hidden="true"
-				>
-					<rect x="3" y="3" width="18" height="18" rx="6" />
-				</svg><span class="compact-label">{t('slides.rounded-rectangle')}</span>
-			</button>
-			<button
-				data-testid="slide-add-ellipse"
-				aria-label={t('slides.ellipse')}
-				title={t('slides.ellipse')}
-				onclick={() => add('ellipse')}
-			>
-				<Circle size={17} /><span class="compact-label">{t('slides.ellipse')}</span>
-			</button>
-			<button
-				data-testid="slide-add-line"
-				aria-label={t('slides.line')}
-				title={t('slides.line')}
-				onclick={() => add('line')}
-			>
-				<Minus size={17} /><span class="compact-label">{t('slides.line')}</span>
-			</button>
-			<button
-				data-testid="slide-add-arrow"
-				aria-label={t('slides.arrow')}
-				title={t('slides.arrow')}
-				onclick={() => add('arrow')}
-			>
-				<ArrowUpRight size={17} /><span class="compact-label">{t('slides.arrow')}</span>
-			</button>
-			<span class="tool-separator"></span>
-			<button
-				data-testid="slide-properties"
-				aria-label={t('slides.properties')}
-				title={t('slides.properties')}
-				aria-pressed={inspectorOpen}
-				onclick={() => {
-					inspectorOpen = !inspectorOpen;
-					inspectorPreference = inspectorOpen ? 'open' : 'closed';
-				}}
-			>
-				<SlidersHorizontal size={17} /><span class="compact-label">{t('slides.properties')}</span>
-			</button>
-		</div>
-	{/if}
 	{#if sourceOpen || editor.error}
 		<div class="source-panel">
-			<p id={`${guidanceId}-source`}><Code2 size={18} />{t('slides.sourceHint')}</p>
-			{#if sourceError}<p bind:this={sourceAlert} tabindex="-1" role="alert">{sourceError}</p>{/if}
+			<div class="source-hint">
+				<Info size={16} aria-hidden="true" />
+				<p id={`${guidanceId}-source`}>{t('slides.sourceHint')}</p>
+				{#if sourceOpen}<p id={`${guidanceId}-present`} class="present-hint">
+						{t('slides.presentSourceHint')}
+					</p>{/if}
+			</div>
+			{#if sourceError}<p class="source-error" bind:this={sourceAlert} tabindex="-1" role="alert">
+					<CircleAlert size={16} aria-hidden="true" /><span>{sourceError}</span>
+				</p>{/if}
 			{#if sourceUsesCodeMirror}
 				<PresentationSourceEditor
 					bind:this={sourceEditor}
@@ -1409,10 +1440,14 @@
 					spellcheck="false"></textarea>
 			{/if}
 			<div class="source-actions">
-				<button class="primary" data-testid="slide-source-apply" onclick={applySource}>
+				<button
+					class="ui-btn ui-btn--primary"
+					data-testid="slide-source-apply"
+					onclick={applySource}
+				>
 					{t('slides.apply')}
 				</button>
-				<button data-testid="slide-source-cancel" onclick={cancelSource}>
+				<button class="ui-btn" data-testid="slide-source-cancel" onclick={cancelSource}>
 					{t('slides.cancel')}
 				</button>
 			</div>
@@ -1423,13 +1458,15 @@
 				<aside class="slide-filmstrip" aria-label={t('slides.slides')}>
 					<div class="filmstrip-actions">
 						<button
+							class="add-slide"
 							data-testid="slide-add"
+							title={t('slides.add')}
 							onclick={() => {
 								textEdit.finish();
 								editor.addSlide();
 							}}
 						>
-							<Plus size={16} />{t('slides.add')}
+							<Plus size={16} /><span class="add-slide-label">{t('slides.add')}</span>
 						</button>
 					</div>
 					<div
@@ -1526,7 +1563,7 @@
 							disabled={editor.index === 0}
 							onclick={() => editor.moveSlide(editor.index, editor.index - 1)}
 						>
-							<ChevronLeft size={16} />
+							<ArrowUp size={16} class="axis-v" /><ChevronLeft size={16} class="axis-h" />
 						</button>
 						<button
 							data-testid="slide-move-next"
@@ -1535,76 +1572,202 @@
 							disabled={editor.index === editor.deck.slides.length - 1}
 							onclick={() => editor.moveSlide(editor.index, editor.index + 1)}
 						>
-							<ChevronRight size={16} />
+							<ArrowDown size={16} class="axis-v" /><ChevronRight size={16} class="axis-h" />
 						</button>
 					</div>
 				</aside>
 			{/if}
 			<div class="stage-column">
-				{#if !presenting}<div
-						class="selection-tools"
+				{#if !presenting}
+					<div
+						class="presentation-tools"
 						role="toolbar"
-						tabindex={editor.selected.length ? undefined : 0}
-						aria-label={t('slides.objects')}
-						aria-describedby={!editor.selected.length ? `${guidanceId}-selection` : undefined}
+						aria-label={t('slides.insert')}
 						use:rovingToolbar
 					>
-						{@render action(
-							'copy',
-							'slides.copy',
-							() => {
-								copySelection();
-							},
-							!editor.selected.length,
-							!editor.selected.length ? `${guidanceId}-selection` : undefined,
-							Copy
-						)}
-						{@render action(
-							'paste',
-							'slides.paste',
-							() => editor.paste(),
-							!editor.clipboardAvailable,
-							undefined,
-							ClipboardPaste
-						)}
-						{@render action(
-							'duplicate',
-							'slides.duplicate',
-							() => editor.duplicate(),
-							!editor.selected.length,
-							!editor.selected.length ? `${guidanceId}-selection` : undefined,
-							CopyPlus
-						)}
-						{@render action(
-							'delete',
-							'slides.delete',
-							() => editor.remove(),
-							!editor.selected.length,
-							!editor.selected.length ? `${guidanceId}-selection` : undefined,
-							Trash2
-						)}
-						{@render action(
-							'edit-text',
-							'slides.editText',
-							() => void textEdit.begin(),
-							!editor.primary || ['image', 'line', 'arrow'].includes(editor.primary.type),
-							!editor.selected.length ? `${guidanceId}-selection` : undefined,
-							Pencil
-						)}
-						<label class="snap-control">
-							<input
-								type="checkbox"
-								aria-label={t('slides.snap')}
-								bind:checked={gestures.snap}
-							/><span class="snap-label">{t('slides.snap')}</span>
-						</label>
+						<button
+							class="icon-button"
+							data-testid="slide-undo"
+							aria-label={t('slides.undo')}
+							title={t('slides.undo')}
+							onclick={() => {
+								textEdit.finish();
+								editor.undo();
+							}}
+							disabled={!editor.undoEntries.length}
+						>
+							<Undo2 size={16} />
+						</button>
+						<button
+							class="icon-button"
+							data-testid="slide-redo"
+							aria-label={t('slides.redo')}
+							title={t('slides.redo')}
+							onclick={() => {
+								textEdit.finish();
+								editor.redo();
+							}}
+							disabled={!editor.redoEntries.length}
+						>
+							<Redo2 size={16} />
+						</button>
+						<span class="tool-separator"></span>
+						<button
+							data-testid="slide-add-text"
+							aria-label={t('slides.text')}
+							title={t('slides.text')}
+							onclick={() => add('text')}
+						>
+							<Type size={16} /><span class="compact-label">{t('slides.text')}</span>
+						</button>
+						<button
+							data-testid="slide-add-image"
+							aria-label={t('slides.image')}
+							title={t('slides.image')}
+							onclick={() => add('image')}
+						>
+							<Image size={16} /><span class="compact-label">{t('slides.image')}</span>
+						</button>
+						<span class="tool-separator"></span>
+						<button
+							class="icon-button"
+							data-testid="slide-add-rectangle"
+							aria-label={t('slides.rectangle')}
+							title={t('slides.rectangle')}
+							onclick={() => add('rectangle')}
+						>
+							<Square size={16} />
+						</button>
+						<button
+							class="icon-button"
+							data-testid="slide-add-rounded-rectangle"
+							aria-label={t('slides.rounded-rectangle')}
+							title={t('slides.rounded-rectangle')}
+							onclick={() => add('rounded-rectangle')}
+						>
+							<svg
+								width="16"
+								height="16"
+								viewBox="0 0 24 24"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="2"
+								aria-hidden="true"
+							>
+								<rect x="3" y="3" width="18" height="18" rx="6" />
+							</svg>
+						</button>
+						<button
+							class="icon-button"
+							data-testid="slide-add-ellipse"
+							aria-label={t('slides.ellipse')}
+							title={t('slides.ellipse')}
+							onclick={() => add('ellipse')}
+						>
+							<Circle size={16} />
+						</button>
+						<button
+							class="icon-button"
+							data-testid="slide-add-line"
+							aria-label={t('slides.line')}
+							title={t('slides.line')}
+							onclick={() => add('line')}
+						>
+							<Minus size={16} />
+						</button>
+						<button
+							class="icon-button"
+							data-testid="slide-add-arrow"
+							aria-label={t('slides.arrow')}
+							title={t('slides.arrow')}
+							onclick={() => add('arrow')}
+						>
+							<ArrowUpRight size={16} />
+						</button>
+						<span class="tool-separator"></span>
+						<button
+							class="properties-toggle"
+							data-testid="slide-properties"
+							aria-label={t('slides.properties')}
+							title={t('slides.properties')}
+							aria-pressed={inspectorOpen}
+							onclick={() => {
+								inspectorOpen = !inspectorOpen;
+								inspectorPreference = inspectorOpen ? 'open' : 'closed';
+							}}
+						>
+							<SlidersHorizontal size={16} /><span class="compact-label">
+								{t('slides.properties')}
+							</span>
+						</button>
+					</div>
+				{/if}
+				{#if !presenting}<div class="selection-bar">
+						<div
+							class="selection-tools"
+							role="toolbar"
+							tabindex={editor.selected.length ? undefined : 0}
+							aria-label={t('slides.objects')}
+							aria-describedby={!editor.selected.length ? `${guidanceId}-selection` : undefined}
+							use:rovingToolbar
+						>
+							{@render action(
+								'copy',
+								'slides.copy',
+								() => {
+									copySelection();
+								},
+								!editor.selected.length,
+								!editor.selected.length ? `${guidanceId}-selection` : undefined,
+								Copy
+							)}
+							{@render action(
+								'paste',
+								'slides.paste',
+								() => editor.paste(),
+								!editor.clipboardAvailable,
+								undefined,
+								ClipboardPaste
+							)}
+							{@render action(
+								'duplicate',
+								'slides.duplicate',
+								() => editor.duplicate(),
+								!editor.selected.length,
+								!editor.selected.length ? `${guidanceId}-selection` : undefined,
+								CopyPlus
+							)}
+							{@render action(
+								'delete',
+								'slides.delete',
+								() => editor.remove(),
+								!editor.selected.length,
+								!editor.selected.length ? `${guidanceId}-selection` : undefined,
+								Trash2
+							)}
+							{@render action(
+								'edit-text',
+								'slides.editText',
+								() => void textEdit.begin(),
+								!editor.primary || ['image', 'line', 'arrow'].includes(editor.primary.type),
+								!editor.selected.length ? `${guidanceId}-selection` : undefined,
+								Pencil
+							)}
+							<label class="snap-control">
+								<input
+									type="checkbox"
+									class="ui-check"
+									aria-label={t('slides.snap')}
+									bind:checked={gestures.snap}
+								/><span class="snap-label">{t('slides.snap')}</span>
+							</label>
+						</div>
+						<!-- The hint is outside the toolbar row: on a narrow editor it takes a
+					     line of its own and the toolbar keeps one row. -->
+						{#if !editor.selected.length}<span id={`${guidanceId}-selection`} class="action-hint">
+								{t('slides.selectToEdit')}
+							</span>{/if}
 					</div>{/if}
-				{#if !presenting && !editor.selected.length}<p
-						id={`${guidanceId}-selection`}
-						class="action-hint"
-					>
-						{t('slides.selectToEdit')}
-					</p>{/if}
 				<div
 					class="slide-viewport"
 					bind:this={viewport}
@@ -1720,9 +1883,7 @@
 											data-testid="slide-rotate"
 											aria-label={t('slides.rotate')}
 											onpointerdown={(event) => gestures.startHandle(event, 'rotate')}
-										>
-											↻
-										</button>
+										></button>
 									</div>
 								{/if}
 								{#if editingElement}
@@ -1770,7 +1931,7 @@
 							textEdit.format('*')
 						)}{@render action('text-list', 'slides.bulletList', () => textEdit.format('- '))}
 						<span>{t('slides.textHint')}</span><button
-							class="primary"
+							class="ui-btn ui-btn--primary"
 							data-testid="slide-text-done"
 							onclick={() => textEdit.finish()}
 						>
@@ -1831,24 +1992,59 @@
 				/>{/if}
 		</div>
 	{/if}
-	<footer class="presentation-footer">
+	<footer class="presentation-footer" class:present-bar={presenting && presentCompact}>
 		{#if presenting}
 			<button
+				class="present-icon"
 				data-testid="slide-present-prev"
 				aria-label={t('slides.previous')}
+				title={t('slides.previous')}
 				disabled={editor.index === 0}
 				onclick={() => go(editor.index - 1)}
 			>
-				<ChevronLeft size={20} />
-			</button><span>{editor.index + 1} / {editor.deck.slides.length}</span>
+				<ChevronLeft size={presentCompact ? 20 : 16} />
+			</button><span class="present-position">
+				{editor.index + 1} / {editor.deck.slides.length}
+			</span>
 			<button
+				class="present-icon"
 				data-testid="slide-present-next"
 				aria-label={t('slides.next')}
+				title={t('slides.next')}
 				disabled={editor.index === editor.deck.slides.length - 1}
 				onclick={() => go(editor.index + 1)}
 			>
-				<ChevronRight size={20} />
+				<ChevronRight size={presentCompact ? 20 : 16} />
 			</button>
+			{#if presentCompact}
+				<!-- Phone frames (op/screens/phone/present.jsx, present-landscape.jsx):
+				     one bar with the position, notes, fullscreen and exit controls. -->
+				<span class="present-divider" aria-hidden="true"></span>
+				<button
+					class="present-icon"
+					class:on={showNotes}
+					data-testid="slide-present-notes"
+					aria-label={t(showNotes ? 'slides.hideNotes' : 'slides.showNotes')}
+					title={t(showNotes ? 'slides.hideNotes' : 'slides.showNotes')}
+					onclick={() => (showNotes = !showNotes)}
+				>
+					<StickyNote size={20} />
+				</button>
+				{#if typeof root?.requestFullscreen === 'function'}<button
+						class="present-icon"
+						data-testid="slide-present-fullscreen"
+						title={t('slides.fullscreen')}
+						aria-label={t('slides.fullscreen')}
+						aria-pressed={fullscreenActive}
+						onclick={toggleFullscreen}
+					>
+						<Maximize size={20} />
+					</button>{/if}
+				<span class="present-spacer" aria-hidden="true"></span>
+				<button class="present-exit" data-testid="slide-present-exit" onclick={exitPresent}>
+					<X size={20} /><span class="present-exit-label">{t('slides.exitPresent')}</span>
+				</button>
+			{/if}
 		{:else}
 			<span>{t('slides.slide', { n: editor.index + 1 })} / {editor.deck.slides.length}</span>
 			<span class="save-state" role="status">
@@ -1909,6 +2105,8 @@
 </div>
 
 <style>
+	/* DeckMark 4 slide editor (op/screens/slides/_lib.jsx). The deck colours
+	   stay the deck theme (decision D2); only the chrome uses app tokens. */
 	.presentation-editor {
 		overflow-y: auto;
 		position: relative;
@@ -1918,9 +2116,10 @@
 		container-type: inline-size;
 		display: flex;
 		flex-direction: column;
-		background: var(--color-bg);
-		color: var(--color-fg);
+		background: var(--color-page);
+		color: var(--color-ink);
 		font-family: var(--font-sans, system-ui, sans-serif);
+		font-size: var(--text-ui, 13px);
 		outline: none;
 	}
 	.presentation-editor.presenting {
@@ -1929,259 +2128,409 @@
 		inset: 0;
 		z-index: var(--z-presenting);
 		height: 100dvh;
+		/* The global short-viewport dialog padding (app.css) must not shrink
+		   the presentation stage. */
+		padding: 0;
+		background: var(--color-chrome);
+	}
+
+	/* Shared quiet control: 32 high (44 on touch), radius 4, Ink label. The
+	   primitive buttons (.ui-btn) keep their own look. */
+	button:where(:not(.ui-btn)) {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
+		min-height: 32px;
+		min-width: 32px;
+		padding: 0 8px;
+		border: 1px solid transparent;
+		border-radius: var(--radius-control, 4px);
+		font: inherit;
+		font-size: 13px;
+		font-weight: 500;
+		line-height: 1.3;
+		color: var(--color-ink);
+		background: transparent;
+		cursor: pointer;
+		white-space: nowrap;
+	}
+	button:not(.ui-btn):hover:not(:disabled) {
+		background: var(--color-hover);
+	}
+	button:where(:not(.ui-btn)):disabled {
+		opacity: 0.55;
+		cursor: default;
+	}
+	button:not(.ui-btn)[aria-pressed='true'],
+	button.on {
+		background: var(--color-selected);
+		color: var(--color-ink);
+	}
+	button:focus-visible,
+	input:focus-visible,
+	textarea:focus-visible,
+	summary:focus-visible {
+		outline: 2px solid var(--color-focus);
+		outline-offset: 2px;
+	}
+	button :global(svg) {
+		flex: none;
+	}
+	.icon-button {
+		padding: 0;
+		width: 32px;
+	}
+	.ui-btn {
+		white-space: nowrap;
+	}
+
+	/* Deck header in the app top bar (DeckApp extra: Advanced, Export,
+	   Presenter notes, then Present). */
+	/* The title shrinks first (to its 72 px minimum), then this row. */
+	.presentation-header {
+		display: flex;
+		flex: 0 1 auto;
+		min-width: 0;
+		align-items: center;
+	}
+	.header-actions {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+	.header-actions > * {
+		flex: none;
 	}
 	details {
 		position: relative;
 	}
 	summary {
-		cursor: pointer;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		gap: 6px;
-		padding: 6px 10px;
-		min-height: 44px;
-		min-width: 44px;
-		border-radius: 6px;
-		font-size: 12px;
 		list-style: none;
-		white-space: nowrap;
+		cursor: pointer;
 	}
 	summary::-webkit-details-marker {
 		display: none;
 	}
-	summary:hover,
-	details[open] > summary,
-	button[aria-pressed='true'] {
-		background: var(--color-bg-3);
-		/* The light theme accent keeps 4.5:1 on raised surfaces but only 4.05:1
-		   on this pressed background, so the dimmed accent keeps the state AA. */
-		color: var(--color-accent-dim);
-	}
-	summary:focus-visible {
-		outline: 2px solid var(--color-focus);
-	}
-	.action-menu {
-		position: absolute;
-		top: 100%;
-		left: 0;
-		z-index: var(--z-menu);
-		display: flex;
-		flex-direction: column;
-		padding: 6px;
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-sm);
-		background: var(--color-bg-1);
-		box-shadow: var(--shadow-float);
-	}
-	.source-actions {
-		display: flex;
-		gap: 8px;
-		position: sticky;
-		bottom: 0;
-		background: var(--color-bg);
-	}
-	.next-slide {
-		position: relative;
-		width: 160px;
-		aspect-ratio: 16 / 9;
-		overflow: hidden;
-	}
-	button {
+	.deck-btn {
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		gap: 6px;
-		min-height: 44px;
-		min-width: 44px;
-		padding: 6px 10px;
-		border: 1px solid transparent;
-		border-radius: 6px;
-		font:
-			12px/1.3 system-ui,
-			sans-serif;
-		color: inherit;
-		background: transparent;
-		cursor: pointer;
+		gap: 8px;
+		min-width: 32px;
+		height: var(--control-h, 32px);
+		padding: 0 12px;
+		border: 1px solid var(--color-edge);
+		border-radius: var(--radius-control, 4px);
+		background: var(--color-raised);
+		color: var(--color-ink);
+		font-size: 13px;
+		font-weight: 500;
 		white-space: nowrap;
 	}
-	button:hover {
-		background: var(--color-bg-3);
+	.deck-btn:hover,
+	details[open] > .deck-btn {
+		background: var(--color-selected);
 	}
-	button:disabled {
-		opacity: 0.35;
-		cursor: default;
+	.deck-icon-btn {
+		width: 32px;
+		height: 32px;
+		padding: 0;
+		color: var(--color-muted);
 	}
-	button:focus-visible,
-	input:focus-visible,
-	textarea:focus-visible {
-		outline: 2px solid var(--color-focus);
-		outline-offset: 2px;
+	.deck-icon-btn[aria-pressed='true'] {
+		color: var(--color-ink);
 	}
-	button.primary {
-		background: var(--color-accent);
-		color: var(--color-on-accent);
-		padding-inline: 15px;
-		font-weight: 650;
+	.present-button {
+		min-width: 104px;
 	}
-	.presentation-header {
+	.action-menu {
+		position: fixed;
+		z-index: var(--z-menu);
 		display: flex;
-		align-items: center;
-		gap: 4px;
-		min-height: 48px;
-		padding: 1px 8px;
-		border-bottom: 1px solid var(--color-border);
-		background: var(--color-bg-1);
-		flex: none;
+		flex-direction: column;
+		width: 264px;
+		max-width: calc(100vw - 16px);
+		padding: 4px;
+		border: 1px solid var(--color-line);
+		border-radius: var(--radius-surface, 8px);
+		background: var(--color-raised);
+		box-shadow: var(--shadow-float);
 	}
-	.header-actions {
+	.action-menu button {
+		justify-content: flex-start;
 		width: 100%;
+		min-height: 32px;
+		padding: 0 8px;
+		font-weight: 400;
+		text-align: start;
+		white-space: normal;
+	}
+	.action-menu button :global(svg) {
+		color: var(--color-muted);
+	}
+	/* Touch top bar (op/screens/tablet/_lib.jsx TTop, phone PTop): 44 px. */
+	:global(:is(.is-touch, .is-phone)) .deck-btn,
+	:global(:is(.is-touch, .is-phone)) .deck-icon-btn {
+		min-width: 44px;
+		height: 44px;
+	}
+	:global(:is(.is-touch, .is-phone)) .present-button {
+		min-height: 44px;
+	}
+	:global(:is(.is-touch, .is-phone)) .header-actions {
+		gap: 2px;
+	}
+	:global(:is(.is-touch, .is-phone)) .action-menu button {
+		min-height: 44px;
+		font-size: 15px;
+	}
+	/* Phone top bar (op/screens/phone/deck-editor.jsx): four 44 px icon
+	   buttons. The visible Present text stays as the accessible name. */
+	:global(.is-phone) .presentation-header .compact-label,
+	:global(.is-phone) .present-label {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+	/* The phone top bar keeps the shell Actions and palette buttons, so the
+	   deck row scrolls. It is anchored to its end: Present stays in view and
+	   only the start of Advanced can be clipped. */
+	/* The phone title gives space to the deck controls: four 44 px controls fit
+	   beside the shell controls in a 390 px top bar. */
+	:global(#app-toolbar.is-phone:has(.presentation-header) .document-title) {
+		min-width: 60px;
+	}
+	/* The title shrinks first: the row keeps the four controls (180 px) while
+	   the window leaves 210 px for the shell controls and a 60 px title. */
+	:global(.is-phone) .presentation-header:not(:global(.inline-row)) {
+		min-width: min(180px, calc(100vw - 210px));
+	}
+	/* Below 300 px the controls are a wrapping row at the top of the editor. */
+	.presentation-header:global(.inline-row) {
+		flex: none;
+		justify-content: flex-end;
+		min-height: 48px;
+		padding: 2px 8px;
+		border-bottom: 1px solid var(--color-line);
+		background: var(--color-chrome);
+		/* The row wraps, so it does not scroll or clip its menus. */
+		overflow: visible;
+	}
+	.presentation-header:global(.inline-row) .header-actions {
+		flex-wrap: wrap;
+		justify-content: flex-end;
+	}
+	:global(.is-phone) .presentation-header {
+		overflow-x: auto;
+		overflow-y: hidden;
+		scrollbar-width: none;
+		direction: rtl;
+		/* Slack for sub-pixel row widths: a scrolled control is fully visible. */
+		padding-inline: 2px;
+		scroll-padding-inline: 2px;
+	}
+	:global(.is-phone) .header-actions {
+		flex-direction: row-reverse;
+		gap: 0;
+	}
+	:global(.is-phone) .header-actions > * {
+		direction: ltr;
+	}
+	:global(.is-phone) .presentation-header :is(button, summary):focus-visible {
+		outline-offset: -2px;
+	}
+	:global(.is-phone) .deck-btn {
+		width: 44px;
+		padding: 0;
+		border-color: transparent;
+		background: transparent;
+	}
+	:global(.is-phone) .present-button {
+		min-width: 44px;
+		width: 44px;
+		padding: 0;
+		color: var(--color-ink);
+	}
+	:global(.is-phone) .present-button:not(:disabled)::before {
+		display: none;
+	}
+	:global(.is-phone) .present-button:hover:not(:disabled) {
+		background: var(--color-hover);
+	}
+	@container (max-width: 899px) {
+		.presentation-header .compact-label {
+			display: none;
+		}
+		.deck-btn {
+			padding: 0 8px;
+		}
+	}
+	/* A narrow top bar keeps every deck control on one scrolling row. */
+	@container (max-width: 520px) {
+		.presentation-header {
+			overflow-x: auto;
+			overflow-y: hidden;
+			scrollbar-width: none;
+			padding-inline: 2px;
+			scroll-padding-inline: 2px;
+		}
+		.presentation-header :is(button, summary):focus-visible {
+			outline-offset: -2px;
+		}
+	}
+
+	/* Message strips (DeckMessage): min 44, px 16, gap 12, bottom Line. */
+	.message,
+	.error,
+	.overflow-warning {
 		display: flex;
 		align-items: center;
-		gap: 3px;
-	}
-	.header-actions > * {
-		flex: none;
-	}
-	.header-actions .primary {
-		margin-left: auto;
-	}
-	.action-hint {
+		gap: 12px;
+		min-height: 44px;
 		margin: 0;
-		padding: 6px 10px;
+		padding: 6px 16px;
 		flex: none;
-		font-size: 12px;
-		line-height: 1.5;
-		color: var(--color-fg-muted);
-		overflow-wrap: anywhere;
+		border-bottom: 1px solid var(--color-line);
+		background: var(--color-accent-tint);
+		color: var(--color-ink);
+		font-size: 13px;
+		font-weight: 500;
 	}
-	.icon-button {
-		padding: 8px;
+	.message > span,
+	.error > span {
+		flex: 1;
+		min-width: 0;
 	}
-	.presentation-tools {
+	.message :global(svg),
+	.error :global(svg) {
+		flex: none;
+	}
+	.error {
+		background: var(--color-danger-tint);
+		color: var(--color-danger);
+	}
+	.message-close {
+		width: 32px;
+		padding: 0;
+		color: var(--color-muted);
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		.busy > :global(svg) {
+			animation: deck-spin 1s linear infinite;
+		}
+	}
+	@keyframes deck-spin {
+		to {
+			transform: rotate(360deg);
+		}
+	}
+
+	/* Insert and object toolbars (Stage: Insert, Objects): 44 high, px 8,
+	   gap 2, Page, bottom Line. */
+	.selection-bar {
+		display: flex;
+		align-items: center;
+		flex: none;
+		width: 100%;
+		min-width: 0;
+		border-bottom: 1px solid var(--color-line);
+		background: var(--color-page);
+		container: selection / inline-size;
+	}
+	.selection-bar > .selection-tools {
+		flex: 1 1 auto;
+		width: auto;
+		border-bottom: 0;
+	}
+	.presentation-tools,
+	.selection-tools {
 		min-width: 0;
 		width: 100%;
 		display: flex;
 		align-items: center;
-		gap: 3px;
-		padding: 2px 8px;
-		border-bottom: 1px solid var(--color-border);
+		gap: 2px;
+		min-height: 44px;
+		padding: 0 8px;
+		border-bottom: 1px solid var(--color-line);
+		background: var(--color-page);
 		overflow-x: auto;
 		scrollbar-width: thin;
 		scroll-padding-inline: 8px;
 		flex: none;
 	}
 	.tool-separator {
-		height: 22px;
+		height: 20px;
 		width: 1px;
-		background: var(--color-border);
-		margin: 0 3px;
+		background: var(--color-line);
+		margin: 0 4px;
 		flex: none;
 	}
 	.presentation-tools > button,
 	.selection-tools > button {
 		flex: none;
 	}
-	button :global(svg) {
-		flex: none;
+	.presentation-tools > button:not(.icon-button):not(.properties-toggle) {
+		padding: 0 12px;
 	}
-	.presentation-workspace {
-		display: flex;
-		flex: 1;
-		min-height: 240px;
-		min-width: 0;
+	.properties-toggle {
+		margin-left: auto;
+		padding: 0 12px;
+		border-color: var(--color-edge);
+		background: var(--color-raised);
 	}
-	.slide-filmstrip {
-		width: 174px;
-		display: flex;
-		flex-direction: column;
-		border-right: 1px solid var(--color-border);
-		background: var(--color-bg-1);
-		flex: none;
-	}
-	.filmstrip-actions {
-		padding: 10px 6px;
-		border-bottom: 1px solid var(--color-border);
-	}
-	.filmstrip-actions button {
-		width: 100%;
-		border-color: var(--color-border);
-	}
-	.thumbnails {
-		flex: 1;
-		min-height: 0;
-		overflow: auto;
-		padding: 12px 8px;
-	}
-	.slide-thumbnail {
-		display: flex;
-		box-sizing: border-box;
-		align-items: flex-start;
-		width: 100%;
-		gap: 7px;
-		padding: 6px 3px;
-		margin-bottom: 10px;
-		white-space: normal;
-		border: 1px solid transparent;
-		border-radius: 6px;
-	}
-	.slide-thumbnail.current {
-		border-color: var(--color-accent);
-		background: var(--color-bg-3);
-	}
-	.slide-number {
-		font-size: 10px;
-		width: 14px;
-		flex: none;
-		text-align: center;
-		padding-top: 2px;
-		color: var(--color-fg-muted);
-	}
-	.thumbnail-preview {
-		position: relative;
-		display: block;
-		width: 100%;
-		overflow: hidden;
-		box-shadow: 0 1px 4px #0002;
-		pointer-events: none;
-	}
-	.filmstrip-bottom {
-		display: flex;
-		justify-content: center;
-		padding: 5px;
-		border-top: 1px solid var(--color-border);
-	}
-	.filmstrip-bottom button {
-		padding: 6px;
-	}
-	.stage-column {
-		display: flex;
-		flex-direction: column;
-		min-width: 0;
-		min-height: 0;
-		flex: 1;
-	}
-	.selection-tools {
-		container: selection / inline-size;
-		display: flex;
-		align-items: center;
-		min-width: 0;
-		flex: none;
-		overflow: auto;
-		padding: 2px 8px;
-		gap: 2px;
-		scrollbar-width: thin;
-		scroll-padding-inline: 8px;
-		background: var(--color-bg-1);
-		border-bottom: 1px solid var(--color-border);
+	.presentation-tools {
+		container: insert / inline-size;
 	}
 	.selection-tools button {
+		padding: 0 12px;
+	}
+	.action-hint {
+		flex: none;
+		order: -1;
+		margin-left: auto;
+		padding: 0 4px 0 12px;
+		color: var(--color-dim);
 		font-size: 12px;
+		white-space: nowrap;
+	}
+	/* The hint sits left of the toolbar end on a wide editor (Stage: Objects). */
+	.selection-bar:has(.action-hint) > .selection-tools {
+		order: -2;
+		flex: 0 1 auto;
+	}
+	/* With the hint, labelled actions need about 800 px: below that the
+	   actions are icons with their names as tooltips. */
+	@container selection (max-width: 800px) {
+		.selection-tools .compact-label {
+			display: none;
+		}
+		.selection-tools button {
+			padding: 0 8px;
+		}
 	}
 	@container selection (max-width: 720px) {
+		.selection-bar {
+			flex-wrap: wrap;
+		}
+		.selection-bar:has(.action-hint) > .selection-tools {
+			flex: 1 1 100%;
+		}
+		.action-hint {
+			flex: 1 1 100%;
+			margin: 0;
+			padding: 0 12px 8px;
+			white-space: normal;
+		}
 		.selection-tools .compact-label,
 		.snap-control .snap-label {
 			display: none;
+		}
+		.selection-tools button {
+			padding: 0 8px;
 		}
 		.snap-control {
 			justify-content: center;
@@ -2194,22 +2543,133 @@
 		outline: 2px solid var(--color-focus);
 		outline-offset: -2px;
 	}
-	.presenting .presentation-workspace {
-		min-height: 0;
-	}
-	.presenting .slide-viewport {
-		touch-action: pan-y;
-	}
 	.snap-control {
 		margin-left: auto;
-		min-height: 44px;
+		min-height: 32px;
 		flex: none;
-		padding: 0 8px;
+		padding: 0 4px;
 		display: flex;
 		gap: 6px;
 		align-items: center;
-		font-size: 12px;
+		font-size: 13px;
 		white-space: nowrap;
+	}
+
+	/* Workspace and slide list (Filmstrip: 200 wide, Chrome, right Line). */
+	.presentation-workspace {
+		display: flex;
+		flex: 1;
+		min-height: 240px;
+		min-width: 0;
+	}
+	.presenting .presentation-workspace {
+		min-height: 0;
+	}
+	.slide-filmstrip {
+		width: 200px;
+		display: flex;
+		flex-direction: column;
+		border-right: 1px solid var(--color-line);
+		background: var(--color-chrome);
+		flex: none;
+	}
+	/* A docked sidebar on a tablet leaves a narrow editor: the canvas keeps
+	   the width. */
+	@container (max-width: 920px) {
+		.slide-filmstrip {
+			width: 176px;
+		}
+	}
+	.filmstrip-actions {
+		display: flex;
+		align-items: center;
+		min-height: 48px;
+		padding: 0 12px;
+		border-bottom: 1px solid var(--color-line);
+	}
+	.add-slide {
+		width: 100%;
+		min-width: 0;
+		padding: 0 12px;
+		border-color: var(--color-edge);
+		background: var(--color-raised);
+	}
+	.add-slide-label {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.thumbnails {
+		flex: 1;
+		min-height: 0;
+		overflow: auto;
+		padding: 6px 0;
+	}
+	.slide-thumbnail {
+		display: flex;
+		box-sizing: border-box;
+		align-items: flex-start;
+		justify-content: flex-start;
+		width: 100%;
+		gap: 8px;
+		padding: 4px 28px 4px 12px;
+		margin-bottom: 10px;
+		white-space: normal;
+		border: 0;
+		border-radius: 0;
+	}
+	.slide-thumbnail.current {
+		background: var(--color-selected);
+	}
+	.slide-number {
+		width: 16px;
+		flex: none;
+		text-align: right;
+		font-family: var(--font-mono);
+		font-size: 12px;
+		font-weight: 400;
+		color: var(--color-dim);
+	}
+	.slide-thumbnail.current .slide-number {
+		color: var(--color-ink);
+	}
+	.thumbnail-preview {
+		position: relative;
+		display: block;
+		flex: 1;
+		min-width: 0;
+		overflow: hidden;
+		border: 1px solid var(--color-line);
+		border-radius: 4px;
+		pointer-events: none;
+	}
+	.slide-thumbnail.current .thumbnail-preview {
+		border: 2px solid var(--color-focus);
+	}
+	.filmstrip-bottom {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 4px;
+		min-height: 44px;
+		border-top: 1px solid var(--color-line);
+	}
+	.filmstrip-bottom button {
+		width: 32px;
+		padding: 0;
+		color: var(--color-muted);
+	}
+	.filmstrip-bottom :global(.axis-h) {
+		display: none;
+	}
+
+	/* Stage column: canvas on Hover, slide with a 1 px Line, no shadow. */
+	.stage-column {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+		min-height: 0;
+		flex: 1;
 	}
 	.slide-viewport {
 		flex: 1;
@@ -2219,19 +2679,25 @@
 		justify-content: center;
 		align-items: center;
 		overflow: hidden;
-		background: var(--color-bg-2);
+		background: var(--color-hover);
 		touch-action: none;
 		user-select: none;
+	}
+	.presenting .slide-viewport {
+		touch-action: pan-y;
 	}
 	.slide-positioner {
 		flex: none;
 		position: relative;
+		outline: 1px solid var(--color-line);
+	}
+	.presenting .slide-positioner {
+		outline: 0;
 	}
 	.slide-canvas {
 		position: relative;
 		transform-origin: top left;
 		flex: none;
-		box-shadow: 0 2px 12px #0003;
 		isolation: isolate;
 	}
 	.slide-render {
@@ -2246,6 +2712,7 @@
 	button.slide-object {
 		position: absolute;
 		min-height: 0;
+		min-width: 0;
 		padding: 0;
 		border: 0;
 		border-radius: 0;
@@ -2258,32 +2725,62 @@
 	button.slide-object[data-object-type='text'] {
 		cursor: text;
 	}
-	button.slide-object:hover {
-		outline: calc(1px / var(--slide-scale)) solid #2563eb80;
+	/* Selection on any deck theme: a Focus line with a Raised halo, so one of
+	   the two colours keeps contrast on a light or a dark slide. */
+	button.slide-object:hover:not(:disabled) {
+		background: transparent;
+		outline: calc(1px / var(--slide-scale)) solid
+			color-mix(in srgb, var(--color-focus) 60%, transparent);
 	}
 	button.slide-object.selected {
-		outline: calc(1px / var(--slide-scale)) solid #2563eb;
+		outline: calc(2px / var(--slide-scale)) solid var(--color-focus);
+		box-shadow: 0 0 0 calc(3px / var(--slide-scale)) var(--color-raised);
+	}
+	button.slide-object[aria-pressed='true'] {
+		background: transparent;
 	}
 	button.slide-object:focus-visible {
-		outline: calc(2px / var(--slide-scale)) solid #2563eb;
+		outline: calc(2px / var(--slide-scale)) solid var(--color-focus);
+		outline-offset: calc(2px / var(--slide-scale));
 	}
 	.selection-box {
 		position: absolute;
 		pointer-events: none;
-		outline: calc(1px / var(--slide-scale)) solid #2563eb;
+		outline: calc(2px / var(--slide-scale)) solid var(--color-focus);
+		box-shadow: 0 0 0 calc(3px / var(--slide-scale)) var(--color-raised);
 		z-index: var(--z-float);
 	}
-	button.resize-handle {
+	/* Handles: 10 px, radius 2, Raised fill, 1.5 px Focus border. The hit
+	   area is 24 px (44 on a coarse pointer) through ::after. */
+	button.resize-handle,
+	button.rotate-handle {
 		position: absolute;
-		width: calc(12px / var(--slide-scale));
-		height: calc(12px / var(--slide-scale));
 		min-height: 0;
+		min-width: 0;
 		padding: 0;
-		border: calc(1.5px / var(--slide-scale)) solid #2563eb;
-		border-radius: 0;
-		background: #fff;
+		border: calc(1.5px / var(--slide-scale)) solid var(--color-focus);
+		background: var(--color-raised);
 		pointer-events: auto;
 		touch-action: none;
+	}
+	button.resize-handle:hover:not(:disabled),
+	button.rotate-handle:hover:not(:disabled) {
+		background: var(--color-raised);
+	}
+	button.resize-handle::after,
+	button.rotate-handle::after {
+		content: '';
+		position: absolute;
+		left: 50%;
+		top: 50%;
+		width: calc(24px / var(--slide-scale));
+		height: calc(24px / var(--slide-scale));
+		transform: translate(-50%, -50%);
+	}
+	button.resize-handle {
+		width: calc(12px / var(--slide-scale));
+		height: calc(12px / var(--slide-scale));
+		border-radius: calc(2px / var(--slide-scale));
 		transform: translate(-50%, -50%);
 	}
 	.resize-handle.nw {
@@ -2307,28 +2804,26 @@
 		cursor: nwse-resize;
 	}
 	button.rotate-handle {
-		position: absolute;
 		left: 50%;
-		top: calc(-30px / var(--slide-scale));
-		width: calc(22px / var(--slide-scale));
-		height: calc(22px / var(--slide-scale));
-		min-height: 0;
-		padding: 0;
-		border: calc(1px / var(--slide-scale)) solid #2563eb;
+		top: calc(-34px / var(--slide-scale));
+		width: calc(12px / var(--slide-scale));
+		height: calc(12px / var(--slide-scale));
 		border-radius: 50%;
-		background: #fff;
-		color: #1d4ed8;
-		font-size: calc(16px / var(--slide-scale));
-		pointer-events: auto;
-		touch-action: none;
 		transform: translateX(-50%);
 		cursor: grab;
+	}
+	@media (pointer: coarse) {
+		button.resize-handle::after,
+		button.rotate-handle::after {
+			width: calc(44px / var(--slide-scale));
+			height: calc(44px / var(--slide-scale));
+		}
 	}
 	.slide-text-editor {
 		position: absolute;
 		z-index: var(--z-control);
 		resize: none;
-		border: 2px solid #2563eb;
+		border: 2px solid var(--color-focus);
 		padding: 12px;
 		line-height: 1.35;
 		font-family: system-ui, sans-serif;
@@ -2342,14 +2837,14 @@
 		width: 84%;
 		text-align: center;
 		font-size: 28px;
-		color: #64748b;
+		color: #5b6474;
 		pointer-events: none;
 	}
 	.guide {
 		position: absolute;
 		z-index: var(--z-float);
 		pointer-events: none;
-		background: #e11d48;
+		background: var(--color-focus);
 	}
 	.guide.vertical {
 		top: 0;
@@ -2363,70 +2858,104 @@
 	}
 	.marquee {
 		position: absolute;
-		border: 1px solid #2563eb;
-		background: #2563eb20;
+		border: calc(1px / var(--slide-scale)) solid var(--color-focus);
+		background: color-mix(in srgb, var(--color-focus) 12%, transparent);
 		pointer-events: none;
 		z-index: var(--z-float);
 	}
+
+	/* Text tools while a text box is edited: 48 high, px 12, gap 8, Page,
+	   top Line; the hint follows the three buttons. */
+	.text-tools {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		min-height: 48px;
+		padding: 0 12px;
+		border-top: 1px solid var(--color-line);
+		background: var(--color-page);
+		flex: none;
+	}
+	.text-tools > button:not(.ui-btn) {
+		padding: 0 12px;
+		border-color: var(--color-edge);
+		background: var(--color-raised);
+	}
+	.text-tools span {
+		flex: 1;
+		min-width: 0;
+		padding-left: 8px;
+		font-size: 12px;
+		color: var(--color-dim);
+	}
+	.text-tools .ui-btn--primary {
+		min-width: 72px;
+	}
+
+	/* Presenter notes: min 124 high, px 24, py 12, gap 6, Page, top Line. */
 	.notes {
 		/* A label is inline by default: its block textarea would overflow the box and
 		   let the footer overlap it on short viewports. */
 		display: block;
-		border-top: 1px solid var(--color-border);
-		padding: 8px 14px;
-		background: var(--color-bg-1);
+		border-top: 1px solid var(--color-line);
+		padding: 12px 24px;
+		background: var(--color-page);
 		flex: none;
 	}
 	.notes span {
 		display: block;
 		font-size: 12px;
-		color: var(--color-fg-muted);
-		margin-bottom: 4px;
+		font-weight: 500;
+		color: var(--color-dim);
+		margin-bottom: 6px;
 	}
 	.notes textarea {
 		display: block;
 		width: 100%;
+		height: 76px;
 		min-height: 38px;
 		max-height: 120px;
 		resize: vertical;
-		background: transparent;
-		border: 0;
-		color: var(--color-fg);
+		padding: 8px 10px;
+		border: 1px solid var(--color-edge);
+		border-radius: var(--radius-control, 4px);
+		background: var(--color-raised);
+		color: var(--color-ink);
 		font:
-			12px/1.4 system-ui,
+			14px/1.5 var(--font-sans, system-ui),
 			sans-serif;
 	}
-	.text-tools {
-		display: flex;
-		align-items: center;
-		gap: 6px;
-		padding: 6px 12px;
-		background: var(--color-bg-1);
-		flex: none;
+	.notes textarea::placeholder {
+		color: var(--color-dim);
 	}
-	.text-tools span {
-		font-size: 12px;
-		color: var(--color-fg-muted);
-		margin-left: auto;
-	}
+
+	/* Footer (DeckFooter): 40 high, pl 12, pr 4, gap 12, Chrome, top Line. */
 	.presentation-footer {
 		display: flex;
 		flex-wrap: wrap;
-		min-height: 38px;
-		gap: 14px;
+		min-height: 40px;
+		gap: 12px;
 		align-items: center;
-		padding: 3px 14px;
+		padding: 0 4px 0 12px;
 		font-size: 12px;
-		border-top: 1px solid var(--color-border);
-		background: var(--color-bg-1);
+		border-top: 1px solid var(--color-line);
+		background: var(--color-chrome);
 		flex: none;
 	}
 	.save-state {
-		color: var(--color-fg-muted);
+		color: var(--color-dim);
 		white-space: nowrap;
 	}
+	.presentation-footer > button:not(.present-icon):not(.present-exit) {
+		font-size: 12px;
+		border-color: var(--color-edge);
+		background: var(--color-raised);
+	}
 	.footer-hint {
-		color: var(--color-fg-muted);
+		flex: 1;
+		min-width: 0;
+		padding-left: 12px;
+		color: var(--color-dim);
 		overflow: hidden;
 		white-space: nowrap;
 		text-overflow: ellipsis;
@@ -2438,97 +2967,315 @@
 		flex: none;
 	}
 	.zoom-controls button {
-		min-height: 44px;
-		padding: 3px 7px;
+		color: var(--color-muted);
 	}
+	.zoom-controls button[data-testid='slide-fit'] {
+		padding: 0 12px;
+		color: var(--color-ink);
+	}
+
+	/* Source panel (SourcePanel): hint row, error strip, editor, actions. */
 	.source-panel {
 		display: flex;
 		flex-direction: column;
 		flex: 1 0 auto;
-		padding: 16px;
-		gap: 12px;
+		background: var(--color-page);
 	}
-	.source-panel p {
+	.source-hint {
 		display: flex;
 		align-items: center;
 		gap: 8px;
+		min-height: 44px;
+		padding: 0 16px;
+		border-bottom: 1px solid var(--color-line);
+		color: var(--color-dim);
+	}
+	.source-hint :global(svg) {
+		flex: none;
+	}
+	.source-hint p {
+		flex: 1;
+		min-width: 0;
+		margin: 0;
+		color: var(--color-muted);
+		font-size: 13px;
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+	}
+	.source-hint .present-hint {
+		flex: none;
+		color: var(--color-dim);
 		font-size: 12px;
-		color: var(--color-fg-muted);
+	}
+	/* A narrow editor wraps the hints: the Present hint must stay readable. */
+	@container (max-width: 720px) {
+		.source-hint {
+			flex-wrap: wrap;
+			padding-block: 6px;
+		}
+		.source-hint p {
+			white-space: normal;
+		}
+		.source-hint .present-hint {
+			flex: 1 1 100%;
+			padding-left: 24px;
+		}
+	}
+	.source-error {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		min-height: 44px;
+		margin: 0;
+		padding: 6px 16px;
+		border-bottom: 1px solid var(--color-line);
+		background: var(--color-danger-tint);
+		color: var(--color-danger);
+		font-weight: 500;
+	}
+	.source-error :global(svg) {
+		flex: none;
 	}
 	.source-panel textarea {
 		flex: 1;
 		min-height: 6em;
 		width: 100%;
-		padding: 16px;
-		border: 1px solid var(--color-border);
-		border-radius: 6px;
+		padding: 16px 16px 16px 24px;
+		border: 0;
+		border-radius: 0;
 		resize: none;
-		background: var(--color-bg-1);
-		color: var(--color-fg);
+		background: var(--color-page);
+		color: var(--color-ink);
 		font: 13px/1.6 var(--font-mono, monospace);
 	}
-	.message,
-	.error,
-	.overflow-warning {
-		padding: 8px 14px;
-		margin: 0;
-		font-size: 12px;
-		flex: none;
-		background: var(--color-bg-3);
-		color: var(--color-fg);
+	.source-panel textarea:focus-visible {
+		outline-offset: -2px;
 	}
-	.error {
-		color: var(--color-danger);
+	.source-actions {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		min-height: 56px;
+		padding: 0 16px;
+		position: sticky;
+		bottom: 0;
+		border-top: 1px solid var(--color-line);
+		background: var(--color-page);
 	}
-	.message button {
-		float: right;
-		min-height: 20px;
-		padding: 0 6px;
+	.source-actions .ui-btn--primary {
+		min-width: 88px;
 	}
-	.presenting .presentation-header {
+
+	/* Present mode (PresentView): header 48 and footer 48 on Chrome, canvas
+	   on Hover, position in mono 13. */
+	.present-header {
+		display: flex;
+		align-items: center;
+		justify-content: flex-end;
+		gap: 8px;
 		min-height: 48px;
+		padding: 0 8px;
+		border-bottom: 1px solid var(--color-line);
+		background: var(--color-chrome);
+		flex: none;
+	}
+	.present-header > button:not(.present-icon),
+	.present-exit {
+		padding: 0 12px;
+		border-color: var(--color-edge);
+		background: var(--color-raised);
+	}
+	.present-icon {
+		width: 32px;
+		padding: 0;
+		color: var(--color-muted);
+	}
+	.present-icon[aria-pressed='true'] {
+		color: var(--color-ink);
+	}
+	.present-header > button.on {
+		background: var(--color-selected);
 	}
 	.presenting .presentation-footer {
 		justify-content: center;
+		gap: 8px;
+		min-height: 48px;
+		padding: 0 8px;
 	}
-	.present-count {
-		flex: 1;
-		text-align: center;
+	.present-position {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		min-width: 56px;
+		height: 32px;
+		font-family: var(--font-mono);
+		font-size: 13px;
+		color: var(--color-ink);
 	}
 	.present-notes {
-		padding: 16px;
-		white-space: pre-wrap;
+		display: flex;
+		align-items: flex-start;
+		gap: 24px;
+		height: 156px;
 		max-height: 25dvh;
+		padding: 16px 32px;
 		overflow: auto;
+		border-top: 1px solid var(--color-line);
+		background: var(--color-page);
 		font-size: 14px;
+		line-height: 1.6;
+		flex: none;
+	}
+	.present-notes p {
+		flex: 1;
+		min-width: 0;
+		margin: 0;
+		white-space: pre-wrap;
+	}
+	.next-slide {
+		position: relative;
+		flex: none;
+		width: 160px;
+		aspect-ratio: 16 / 9;
+		overflow: hidden;
+		border: 1px solid var(--color-line);
+		border-radius: 4px;
+	}
+	/* Phone present bar (op/screens/phone/present.jsx): one 56 px Chrome bar,
+	   44 px controls, the letterbox on the Scrim token (decision D15). */
+	.presenting:has(.present-bar) .slide-viewport {
+		background: var(--color-scrim);
+	}
+	.presentation-footer.present-bar {
+		flex-wrap: nowrap;
+		justify-content: flex-start;
+		gap: 2px;
+		min-height: 56px;
+		padding: 0 8px calc(var(--mdsh-safe-bottom, 0px)) 8px;
+		border-top: 0;
+	}
+	.present-bar .present-icon {
+		width: 44px;
+		height: 44px;
+	}
+	.present-bar .present-position {
+		height: 44px;
+	}
+	.present-divider {
+		display: none;
+		width: 1px;
+		height: 24px;
+		margin: 0 4px;
+		background: var(--color-line);
+		flex: none;
+	}
+	.present-spacer {
+		flex: 1;
+		min-width: 0;
+	}
+	.present-bar .present-exit {
+		min-width: 44px;
+		min-height: 44px;
+		padding: 0 16px;
+		font-size: 15px;
+		overflow: hidden;
+	}
+	.present-exit-label {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	/* With the Fullscreen control a phone bar has no room for the exit text:
+	   it stays as the accessible name. */
+	@media (max-width: 459px) {
+		.present-bar:has([data-testid='slide-present-fullscreen']) .present-exit {
+			padding: 0;
+		}
+		.present-bar:has([data-testid='slide-present-fullscreen']) .present-exit-label {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+			white-space: nowrap;
+		}
+	}
+	/* Phone landscape (present-landscape.jsx): a floating Raised bar above
+	   the slide, centred, radius 8, 1 px Line. */
+	@media (max-height: 520px) and (min-width: 560px) {
+		.presentation-footer.present-bar {
+			position: absolute;
+			left: 50%;
+			bottom: calc(21px + var(--mdsh-safe-bottom, 0px));
+			z-index: var(--z-raised);
+			transform: translateX(-50%);
+			width: max-content;
+			max-width: calc(100% - 32px);
+			min-height: 52px;
+			padding: 0 4px;
+			border: 1px solid var(--color-line);
+			border-radius: var(--radius-surface, 8px);
+			background: var(--color-raised);
+		}
+		.present-divider {
+			display: block;
+		}
+		.present-spacer {
+			flex: none;
+			width: 8px;
+		}
+	}
+
+	/* Phone landscape (op/screens/phone/deck-landscape.jsx): a 128 px slide
+	   list with 96 px thumbnails and no numbers. */
+	@media (max-height: 500px) and (orientation: landscape) {
+		.slide-filmstrip {
+			width: 128px;
+		}
+		.filmstrip-actions {
+			padding: 0 8px;
+		}
+		.slide-number {
+			display: none;
+		}
+		.slide-thumbnail {
+			padding: 4px 16px;
+		}
+		.filmstrip-bottom {
+			flex-wrap: wrap;
+		}
+		/* The landscape frame keeps the canvas: the notes are one row. */
+		.notes {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			padding: 4px 16px;
+		}
+		.notes span {
+			flex: none;
+			margin: 0;
+			white-space: nowrap;
+		}
+		.notes textarea {
+			flex: 1;
+			min-width: 0;
+			min-height: 32px;
+			height: 32px;
+			padding: 4px 8px;
+		}
 	}
 	@media (max-width: 1100px) {
 		.footer-hint {
 			display: none;
 		}
 	}
-	@media (hover: hover) and (pointer: fine) {
-		.presentation-header button,
-		.presentation-header summary,
-		.presentation-tools button,
-		.selection-tools button,
-		.snap-control {
-			min-height: 34px;
-			min-width: 34px;
-		}
-		.presentation-tools,
-		.selection-tools {
-			padding-block: 3px;
-		}
-	}
-	@container (max-width: 910px) {
-		.compact-label {
+	@container insert (max-width: 560px) {
+		.presentation-tools .compact-label {
 			display: none;
 		}
-		.header-actions button:not(.primary),
-		.header-actions summary,
-		.presentation-tools button,
-		.selection-tools button {
+		.presentation-tools > button:not(.icon-button),
+		.properties-toggle {
 			padding-inline: 8px;
 		}
 	}
@@ -2550,13 +3297,31 @@
 	@media (pointer: coarse) {
 		.presentation-tools button,
 		.selection-tools button,
-		.snap-control {
+		.snap-control,
+		.filmstrip-bottom button,
+		.zoom-controls button,
+		.present-icon {
 			min-height: 44px;
 			min-width: 44px;
 		}
+		.presentation-tools,
+		.selection-tools {
+			min-height: 48px;
+		}
+		.presentation-tools :global(svg),
+		.selection-tools :global(svg) {
+			width: 20px;
+			height: 20px;
+		}
+		.add-slide {
+			min-height: 44px;
+		}
+		.notes textarea,
+		.source-panel textarea {
+			font-size: 16px;
+		}
 	}
 	@container (max-width: 260px) {
-		.header-actions,
 		.presentation-tools,
 		.selection-tools {
 			flex-wrap: wrap;
@@ -2590,43 +3355,23 @@
 			min-height: 0;
 		}
 	}
-
-	@media (max-height: 520px) and (min-width: 560px) {
-		.presenting .presentation-header,
-		.presenting .presentation-footer {
-			position: absolute;
-			left: 0;
-			right: 0;
-			z-index: var(--z-raised);
-			background: color-mix(in srgb, var(--color-bg-1) 82%, transparent);
-		}
-		.presenting .presentation-header {
-			top: 0;
-		}
-		.presenting .presentation-footer {
-			bottom: 0;
-		}
-		.presenting .presentation-footer > span {
-			display: none;
-		}
-	}
 	@container (max-width: 800px) {
 		/* Keep space for the canvas between the filmstrip and the notes. */
 		.slide-viewport {
 			min-height: 40px;
 		}
-	}
-	@container (max-width: 800px) {
 		.presentation-workspace {
 			flex-direction: column;
-			min-height: 360px;
+			/* 360 px for the slide list and the stage, plus the insert toolbar
+			   row that is now part of the stage column. */
+			min-height: 408px;
 		}
 		.slide-filmstrip {
 			width: 100%;
 			height: 96px;
 			flex-direction: row;
 			border-right: 0;
-			border-bottom: 1px solid var(--color-border);
+			border-bottom: 1px solid var(--color-line);
 		}
 		.filmstrip-actions {
 			display: flex;
@@ -2635,12 +3380,16 @@
 			padding: 5px;
 			border: 0;
 		}
-		.filmstrip-actions button {
+		.add-slide {
 			white-space: normal;
 			flex-direction: column;
+			gap: 4px;
 			font-size: 10px;
 			height: 76px;
 			padding: 4px;
+		}
+		.add-slide-label {
+			overflow-wrap: anywhere;
 		}
 		.thumbnails {
 			display: flex;
@@ -2652,7 +3401,8 @@
 		.slide-thumbnail {
 			width: 118px;
 			margin: 0;
-			padding: 5px 2px;
+			padding: 4px;
+			gap: 4px;
 			flex: none;
 		}
 		.slide-number {
@@ -2662,14 +3412,21 @@
 			display: grid;
 			grid-template-columns: repeat(2, 44px);
 			grid-template-rows: repeat(2, 44px);
+			gap: 0;
 			width: 96px;
 			flex: none;
 			padding: 3px;
 			border: 0;
 		}
 		.filmstrip-bottom button {
+			width: 44px;
 			min-height: 44px;
-			padding: 5px;
+		}
+		.filmstrip-bottom :global(.axis-v) {
+			display: none;
+		}
+		.filmstrip-bottom :global(.axis-h) {
+			display: block;
 		}
 		.notes {
 			padding: 6px 10px;
@@ -2677,11 +3434,11 @@
 		.notes textarea {
 			min-height: 24px;
 			height: 24px;
+			padding: 2px 8px;
 		}
 		.presentation-footer {
-			padding: 3px 7px;
+			padding: 0 7px;
 			gap: 8px;
-			font-size: 12px;
 		}
 		.text-tools {
 			flex-wrap: wrap;
@@ -2695,18 +3452,27 @@
 		}
 	}
 	@container (max-width: 600px) {
-		.presentation-header {
-			min-height: 44px;
-			padding-block: 0;
+		.add-slide-label {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+			white-space: nowrap;
 		}
+		/* Phone frame (op/screens/phone/deck-editor.jsx): the slide list sits
+		   under the stage. */
 		.slide-filmstrip {
+			order: 2;
 			height: 54px;
+			border-top: 1px solid var(--color-line);
+			border-bottom: 0;
 		}
 		.filmstrip-actions {
 			width: 52px;
 			padding: 2px 4px;
 		}
-		.filmstrip-actions button {
+		.add-slide {
 			height: 50px;
 			min-width: 44px;
 			padding: 3px;
@@ -2726,7 +3492,6 @@
 		}
 		.filmstrip-bottom button {
 			width: 44px;
-			padding: 4px;
 		}
 		.notes {
 			display: flex;
@@ -2748,18 +3513,14 @@
 			height: 26px;
 			padding: 2px 4px;
 		}
-		.presentation-tools,
-		.selection-tools {
-			padding-block: 1px;
-		}
 		.presentation-footer {
 			flex-wrap: nowrap;
 			gap: 4px;
-			padding: 3px 6px;
+			padding: 0 6px;
 		}
 		.zoom-controls button {
 			min-width: 34px;
-			padding: 3px 4px;
+			padding: 0 4px;
 		}
 	}
 </style>
