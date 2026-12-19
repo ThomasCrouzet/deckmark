@@ -408,6 +408,11 @@
 		.mdsh-status-read {
 			display: none;
 		}
+		/* On a tablet bar the backup label shortens, so the counts stay whole
+		   (op/screens/tablet/palette.jsx). */
+		.mdsh-backup-open {
+			max-width: 12ch;
+		}
 	}
 	.mdsh-statusbar button {
 		border: 0;
