@@ -1225,7 +1225,11 @@
 									}
 								}}
 								onmousedown={(event) => event.preventDefault()}
-								onmouseenter={() => (selected = i)}
+								onmousemove={() => {
+									// Only a moving pointer selects. A row that opens under a
+									// resting pointer must not take the keyboard selection.
+									if (selected !== i) selected = i;
+								}}
 							>
 								<cmd.icon class="palette-command-icon" aria-hidden="true" />
 								<span class="palette-command-text">
