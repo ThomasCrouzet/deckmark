@@ -23,15 +23,7 @@
 	import { tauriCheckPath } from '#lib/disk-tauri.js';
 	import { focusTrap } from '#lib/a11y/focusTrap.js';
 	import { isClosingEscape } from '#lib/ui/keyboard-escape.js';
-	import {
-		Link2,
-		Link2Off,
-		RefreshCw,
-		X,
-		CheckCircle2,
-		AlertTriangle,
-		XCircle
-	} from '@lucide/svelte';
+	import { CircleCheck, CircleDashed, CircleX, RefreshCw, TriangleAlert, X } from '@lucide/svelte';
 
 	interface Props {
 		open: boolean;
@@ -181,115 +173,235 @@
 		tabindex="-1"
 		use:focusTrap
 	>
-		<div
-			class="mdsh-dialog-panel flex w-full max-w-xl flex-col overflow-hidden rounded-lg border border-border
-			       bg-raised shadow-float animate-fade-in"
-		>
-			<header class="flex items-center gap-2 border-b border-border px-3 py-2">
-				<Link2 size={16} class="text-fg-dim" aria-hidden="true" />
-				<h2 id="disk-links-title" class="flex-1 text-sm font-medium text-fg">
+		<div class="mdsh-dialog-panel links-panel animate-fade-in">
+			<header class="links-head">
+				<h2 id="disk-links-title" class="links-title">
 					{t('diskLinks.title')}
 				</h2>
 				<button
-					class="rounded p-1 text-fg-dim transition hover:bg-hover hover:text-fg"
+					type="button"
+					class="ui-btn"
 					onclick={() => void refresh()}
-					title={t('diskLinks.refresh')}
 					aria-label={t('diskLinks.refreshList')}
 					disabled={loading}
 				>
-					<RefreshCw size={14} class={loading ? 'animate-spin' : ''} />
+					<RefreshCw class={loading ? 'animate-spin' : ''} aria-hidden="true" />
+					<span>{t('diskLinks.refresh')}</span>
 				</button>
 				<button
+					type="button"
 					bind:this={closeButton}
-					class="rounded p-1 text-fg-dim transition hover:bg-hover hover:text-fg"
+					class="ui-icon-btn"
 					onclick={onClose}
 					aria-label={t('diskLinks.close')}
 				>
-					<X size={14} />
+					<X aria-hidden="true" />
 				</button>
 			</header>
 
-			<div class="max-h-[60vh] overflow-y-auto">
+			<div class="links-body">
 				{#if !isDiskLinkingAvailable()}
-					<p class="px-4 py-6 text-center text-xs text-fg-dim">
-						{t('diskLinks.notSupported')}
-					</p>
+					<p class="links-empty">{t('diskLinks.notSupported')}</p>
 				{:else if loadError}
 					<LoadError onRetry={() => void refresh()} busy={loading} />
 				{:else if loading && entries.length === 0}
-					<p class="px-4 py-6 text-center text-xs text-fg-dim">{t('diskLinks.loading')}</p>
+					<p class="links-empty">{t('diskLinks.loading')}</p>
 				{:else if entries.length === 0}
-					<p class="px-4 py-6 text-center text-xs text-fg-dim">
+					<p class="links-empty">
 						{t('diskLinks.empty', { shortcut: keyboardStore.label('save') ?? '' })}
 					</p>
 				{:else}
-					<ul class="divide-y divide-border" aria-label={t('diskLinks.listLabel')}>
+					<ul class="links-list" aria-label={t('diskLinks.listLabel')}>
 						{#each entries as entry (entry.id)}
-							<li class="flex items-center gap-3 px-3 py-2.5">
-								<span
-									class="flex-shrink-0"
-									class:text-accent={entry.status === 'ok'}
-									class:text-warning={entry.status === 'permission-needed'}
-									class:text-danger={entry.status === 'broken'}
-									class:text-fg-dim={entry.status === 'unknown'}
-									aria-hidden="true"
-								>
+							<li class="links-row" data-status={entry.status}>
+								<span class="links-mark" aria-hidden="true">
 									{#if entry.status === 'ok'}
-										<CheckCircle2 size={14} />
+										<CircleCheck />
 									{:else if entry.status === 'permission-needed'}
-										<AlertTriangle size={14} />
+										<TriangleAlert />
 									{:else if entry.status === 'broken'}
-										<XCircle size={14} />
+										<CircleX />
 									{:else}
-										<Link2 size={14} />
+										<CircleDashed />
 									{/if}
 								</span>
-								<span class="sr-only">{statusLabel(entry.status)}</span>
-								<div class="min-w-0 flex-1">
-									<div class="truncate text-sm text-fg" title={entry.displayName}>
+								<div class="links-name">
+									<div class="truncate font-medium text-ink" title={entry.displayName}>
 										{entry.displayName}
 									</div>
 									{#if entry.orphan}
-										<div class="text-xs text-fg-dim">{t('diskLinks.orphan')}</div>
+										<div class="truncate text-xs text-dim">{t('diskLinks.orphan')}</div>
 									{/if}
 								</div>
-								<button
-									class="rounded border border-border px-2 py-1 text-xs text-fg-muted transition hover:bg-hover hover:text-fg"
-									onclick={() => void verify(entry)}
-									aria-label={t('diskLinks.verifyLink', { name: entry.displayName })}
-								>
-									{t('diskLinks.verify')}
-								</button>
-								<button
-									class="flex items-center gap-1 rounded border border-border px-2 py-1 text-xs text-fg-muted transition hover:bg-hover hover:text-danger"
-									onclick={() => void unlink(entry)}
-									aria-label={t('diskLinks.unlinkFile', { name: entry.displayName })}
-								>
-									<Link2Off size={12} aria-hidden="true" />
-									<span>{t('diskLinks.unlink')}</span>
-								</button>
+								<span class="links-status">{statusLabel(entry.status)}</span>
+								<div class="links-actions">
+									<button
+										type="button"
+										class="ui-btn links-action"
+										onclick={() => void verify(entry)}
+										aria-label={t('diskLinks.verifyLink', { name: entry.displayName })}
+									>
+										{t('diskLinks.verify')}
+									</button>
+									<button
+										type="button"
+										class="ui-btn links-action"
+										onclick={() => void unlink(entry)}
+										aria-label={t('diskLinks.unlinkFile', { name: entry.displayName })}
+									>
+										{t('diskLinks.unlink')}
+									</button>
+								</div>
 							</li>
 						{/each}
 					</ul>
 				{/if}
 			</div>
 
-			<footer class="border-t border-border px-3 py-2 text-xs text-fg-dim">
-				{t('diskLinks.count', { n: entries.length })} ·
-				<span class="inline-flex items-center gap-1">
-					<CheckCircle2 size={10} class="text-accent" aria-hidden="true" />{t('diskLinks.legendOk')}
+			<footer class="links-foot">
+				<span>{t('diskLinks.count', { n: entries.length })}</span>
+				<span class="links-legend">
+					<CircleCheck class="text-success" aria-hidden="true" />{t('diskLinks.legendOk')}
 				</span>
-				·
-				<span class="inline-flex items-center gap-1">
-					<AlertTriangle size={10} class="text-warning" aria-hidden="true" />{t(
-						'diskLinks.legendPermission'
-					)}
+				<span class="links-legend">
+					<TriangleAlert class="text-warning" aria-hidden="true" />{t('diskLinks.legendPermission')}
 				</span>
-				·
-				<span class="inline-flex items-center gap-1">
-					<XCircle size={10} class="text-danger" aria-hidden="true" />{t('diskLinks.legendBroken')}
+				<span class="links-legend">
+					<CircleX class="text-danger" aria-hidden="true" />{t('diskLinks.legendBroken')}
 				</span>
 			</footer>
 		</div>
 	</div>
 {/if}
+
+<style>
+	/* Decision 5: Disk links stays a dialog. Its content takes the disk-links
+	   frame (op/screens/desktop/disk-links.jsx): a 64 header, 48 rows with a
+	   visible status column, and a 40 Chrome footer with the legend. */
+	.links-panel {
+		display: flex;
+		flex-direction: column;
+		width: 100%;
+		max-width: 880px;
+		overflow: hidden;
+		background: var(--color-page);
+		color: var(--color-ink);
+	}
+	.links-head {
+		display: flex;
+		flex: none;
+		align-items: center;
+		gap: 12px;
+		min-height: 64px;
+		padding: 8px 12px 8px 24px;
+		border-bottom: 1px solid var(--color-line);
+	}
+	.links-title {
+		flex: 1 1 auto;
+		min-width: 0;
+		font-size: var(--text-title);
+		font-weight: 600;
+		line-height: 1.25;
+	}
+	.links-body {
+		max-height: 60vh;
+		overflow-y: auto;
+	}
+	.links-empty {
+		padding: 24px;
+		color: var(--color-dim);
+		font-size: var(--text-ui);
+		text-align: center;
+	}
+	.links-list {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	/* Decision 7: the rows touch with a Line between them, as in 3.1.0. */
+	.links-row {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		min-height: 48px;
+		padding: 6px 24px;
+		border-bottom: 1px solid var(--color-line);
+		font-size: var(--text-ui);
+	}
+	.links-mark {
+		display: inline-flex;
+		flex: none;
+		color: var(--color-dim);
+	}
+	.links-mark :global(svg),
+	.links-legend :global(svg) {
+		width: 16px;
+		height: 16px;
+	}
+	.links-row[data-status='ok'] .links-mark {
+		color: var(--color-success);
+	}
+	.links-row[data-status='permission-needed'] .links-mark {
+		color: var(--color-warning);
+	}
+	.links-row[data-status='broken'] .links-mark {
+		color: var(--color-danger);
+	}
+	.links-name {
+		flex: 1 1 auto;
+		min-width: 0;
+		line-height: 1.4;
+	}
+	.links-status {
+		flex: none;
+		width: 220px;
+		overflow: hidden;
+		color: var(--color-muted);
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.links-actions {
+		display: flex;
+		flex: none;
+		gap: 12px;
+	}
+	/* Frame width 62; French labels need more, so this is a minimum. */
+	.links-action {
+		min-width: 62px;
+		padding-inline: 8px;
+	}
+	.links-foot {
+		display: flex;
+		flex: none;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 4px 12px;
+		min-height: 40px;
+		padding: 8px 24px;
+		border-top: 1px solid var(--color-line);
+		background: var(--color-chrome);
+		color: var(--color-muted);
+		font-size: 12px;
+	}
+	.links-legend {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+	}
+	/* A narrow window puts the status and the actions under the name. */
+	@media (max-width: 639.98px) {
+		.links-row {
+			flex-wrap: wrap;
+			padding-inline: 16px;
+		}
+		.links-name {
+			flex-basis: calc(100% - 28px);
+		}
+		.links-status {
+			width: auto;
+			flex: 1 1 auto;
+			padding-left: 28px;
+			white-space: normal;
+		}
+	}
+</style>
