@@ -660,6 +660,18 @@
 	// compile-time flag removes this block from production.
 	if (import.meta.env.VITE_SOURCE_FIDELITY_METRICS === '1' && typeof window !== 'undefined') {
 		(window as unknown as { __mdshTest?: unknown }).__mdshTest = {
+			// Mounts the anchored menu harness (e2e/menu.spec.ts). The menu has
+			// no product consumer yet; later lots mount it in the shell.
+			async mountMenu(position: { x?: number; y?: number } = {}) {
+				const [{ mount }, { default: MenuTestHarness }] = await Promise.all([
+					import('svelte'),
+					import('#lib/components/MenuTestHarness.svelte')
+				]);
+				const target = document.createElement('div');
+				document.body.append(target);
+				mount(MenuTestHarness, { target, props: position });
+				return true;
+			},
 			forceNativeConflict(external: string, fileId?: string) {
 				const id = fileId ?? filesStore.active?.id;
 				if (!id) return false;
