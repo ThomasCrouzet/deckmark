@@ -8,13 +8,15 @@
 
 	interface Props {
 		filesOpen: boolean;
+		/** Settings is open over the shell: Settings is the current destination. */
+		settingsOpen?: boolean;
 		onFiles: () => void;
 		onSearch: () => void;
 		onNew: () => void;
 		onSettings: () => void;
 	}
 
-	let { filesOpen, onFiles, onSearch, onNew, onSettings }: Props = $props();
+	let { filesOpen, settingsOpen = false, onFiles, onSearch, onNew, onSettings }: Props = $props();
 </script>
 
 <nav
@@ -25,7 +27,8 @@
 >
 	<button
 		type="button"
-		class="dest is-current"
+		class="dest"
+		class:is-current={!settingsOpen}
 		onclick={onFiles}
 		aria-expanded={filesOpen}
 		aria-controls="files-panel"
@@ -41,7 +44,13 @@
 		<span class="pill"><FilePlus size={20} aria-hidden="true" /></span>
 		<span class="label">{t('sidebar.newFile')}</span>
 	</button>
-	<button type="button" class="dest" onclick={onSettings}>
+	<button
+		type="button"
+		class="dest"
+		class:is-current={settingsOpen}
+		aria-current={settingsOpen ? 'page' : undefined}
+		onclick={onSettings}
+	>
 		<span class="pill"><Settings size={20} aria-hidden="true" /></span>
 		<span class="label">{t('settings.title')}</span>
 	</button>

@@ -2808,3 +2808,22 @@ textarea.ui-field.set-mono {
 		background: var(--color-edge);
 	}
 }
+
+/* lot INT-A */
+/* ==========================================================================
+   Phone Settings (op/screens/phone/settings*.jsx): the bottom bar stays under
+   Settings, with Settings as the current destination. The bar goes above
+   the Settings view, and the view ends at the top of the bar. The bar
+   carries the bottom safe area, so the view does not add it again.
+   ========================================================================== */
+.mdsh-phone-nav-slot--settings {
+	z-index: calc(var(--z-dialog) + 1);
+}
+@media (max-width: 599.98px) {
+	.mdsh-settings[data-layout='phone'] {
+		bottom: var(--mdsh-phone-nav-h, calc(var(--bottombar-h) + var(--mdsh-safe-bottom, 0px)));
+	}
+	.mdsh-settings[data-layout='phone'] .mdsh-dialog-panel.set-panel {
+		padding-bottom: 0;
+	}
+}

@@ -928,6 +928,23 @@
 	});
 	// Phone bottom bar (decision O5): below 600 px, with no open document.
 	const phoneNav = $derived(layout === 'phone' && !filesStore.active);
+	// The phone Settings frames (op/screens/phone/settings*.jsx) keep the
+	// bottom bar under Settings, with Settings as the current destination.
+	const phoneSettingsNav = $derived(layout === 'phone' && modals.settingsOpen);
+	// Settings ends at the top of the bar. A French label can wrap, so the
+	// bar height comes from the bar itself.
+	let phoneNavHeight = $state(0);
+	$effect(() => {
+		const root = document.documentElement;
+		if (phoneSettingsNav && phoneNavHeight > 0)
+			root.style.setProperty('--mdsh-phone-nav-h', `${phoneNavHeight}px`);
+		else root.style.removeProperty('--mdsh-phone-nav-h');
+	});
+	// A destination of the bar closes Settings first.
+	const fromSettings = (action: () => void) => () => {
+		if (modals.settingsOpen) modals.settingsOpen = false;
+		action();
+	};
 	// Phone document bar: the mode switch, find and outline of a note.
 	const phoneDocumentBar = $derived(layout === 'phone' && !!filesStore.active && kind === 'note');
 
@@ -1155,21 +1172,30 @@
 			bind:this={inspectorSlot}
 		></div>
 	</div>
-	{#if phoneNav}
+	{#if phoneNav || phoneSettingsNav}
 		<div
 			class="mdsh-phone-nav-slot"
+			class:mdsh-phone-nav-slot--settings={phoneSettingsNav}
+			bind:offsetHeight={phoneNavHeight}
 			inert={!canInteract ||
-				(modals.anyOpen && !modals.presenting) ||
+				(modals.anyOpen && !modals.presenting && !phoneSettingsNav) ||
 				promptStore.open ||
 				projectsOpen ||
 				!!diskConflictStore.pending}
 		>
 			<PhoneNav
-				filesOpen={sidebarOpen}
-				onFiles={toggleSidebar}
-				onSearch={modals.openSearch}
-				onNew={handleNew}
-				onSettings={modals.openSettings}
+				filesOpen={sidebarOpen && !phoneSettingsNav}
+				settingsOpen={phoneSettingsNav}
+				onFiles={() => {
+					if (!modals.settingsOpen) return toggleSidebar();
+					modals.settingsOpen = false;
+					sidebarOpen = true;
+				}}
+				onSearch={fromSettings(modals.openSearch)}
+				onNew={fromSettings(handleNew)}
+				onSettings={() => {
+					if (!modals.settingsOpen) modals.openSettings();
+				}}
 			/>
 		</div>
 	{/if}
