@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { tick } from 'svelte';
+	import { X } from '@lucide/svelte';
 	import { focusTrap, visualViewportPanel } from '#lib/a11y/focusTrap.js';
 	import { isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import { t } from '#lib/i18n/index.js';
@@ -98,6 +99,16 @@
 			<span class="mdsh-sheet-grabber" aria-hidden="true"></span>
 			<header class="ui-dialog-head">
 				<h2 id="project-move-title" class="ui-dialog-title">{t('projects.moveTitle')}</h2>
+				<!-- The dialog header pattern of panels/move.jsx: an X at the title row end. -->
+				<button
+					type="button"
+					class="ui-icon-btn"
+					onclick={onClose}
+					disabled={busy}
+					aria-label={t('settings.close')}
+				>
+					<X size={16} aria-hidden="true" />
+				</button>
 			</header>
 			<div class="ui-dialog-body project-move-body">
 				<p class="project-move-note">{t('projects.moveSemantics')}</p>
