@@ -226,7 +226,9 @@ test.describe('Touch and small text targets', () => {
 			.locator('[role="dialog"]')
 			.filter({ has: page.locator('.search-input-row') });
 		await expect(search).toBeVisible();
-		const toggles = search.locator('.search-input-row button, .search-options button');
+		const toggles = search.locator(
+			'.search-input-row button, .search-options button, .search-scope .ui-chip'
+		);
 		const count = await toggles.count();
 		expect(count).toBeGreaterThanOrEqual(4);
 		for (let index = 0; index < count; index += 1) {

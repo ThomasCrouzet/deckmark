@@ -1169,7 +1169,8 @@
 		:global(:root[data-touch-capable='true']) .search-scope :global(.ui-chip) {
 			flex: 1;
 			justify-content: center;
-			min-height: 40px;
+			/* Review C1: a full touch target (44 px on a coarse pointer). */
+			min-height: var(--control-h);
 			padding: 0 14px;
 			border: 1px solid transparent;
 			background: transparent;
