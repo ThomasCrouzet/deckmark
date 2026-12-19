@@ -351,15 +351,17 @@
 	onMount(() => {
 		keyboardStore.load();
 		if (!browser) return;
+		let stopTouchWatch: (() => void) | undefined;
 		if (typeof window.matchMedia === 'function') {
 			const coarse = window.matchMedia(ANY_COARSE_QUERY);
 			const syncTouch = () => (touchCapable = coarse.matches);
 			syncTouch();
 			coarse.addEventListener('change', syncTouch);
+			stopTouchWatch = () => coarse.removeEventListener('change', syncTouch);
 		}
 		// The capture window has its own light surface and must not boot the
 		// workspace, the editor, or the desktop shell.
-		if (captureRequested) return;
+		if (captureRequested) return stopTouchWatch;
 		let disposeDesktop: (() => void) | undefined;
 		let disposed = false;
 
@@ -449,6 +451,7 @@
 		return () => {
 			disposed = true;
 			disposeDesktop?.();
+			stopTouchWatch?.();
 		};
 	});
 
