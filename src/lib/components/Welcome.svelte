@@ -349,15 +349,17 @@
 		.welcome-action-label {
 			flex: 0 1 auto;
 		}
+		/* No border, so the fill stays inside the box and adds no scroll width. */
 		.welcome-action-primary {
-			border-color: transparent;
+			border-width: 0;
+			padding-inline: 17px;
 			background: transparent;
 			color: var(--color-on-accent);
 		}
 		.welcome-action-primary::before {
 			content: '';
 			position: absolute;
-			inset: -1px;
+			inset: 0;
 			z-index: var(--z-behind);
 			border-radius: inherit;
 			background: var(--color-accent);
