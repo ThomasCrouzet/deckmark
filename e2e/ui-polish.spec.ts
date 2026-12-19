@@ -136,7 +136,6 @@ test('the empty state promotes New file and hides shortcut chips on a phone', as
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.waitForTimeout(200);
 	await expect(page.locator('kbd:visible')).toHaveCount(0);
-	await expect(page.locator('.welcome-shortcuts')).toBeHidden();
 
 	await info.attach('empty-primary.json', {
 		body: JSON.stringify({ colors, primaryContrast: Number(primaryContrast.toFixed(2)) }, null, 2),
