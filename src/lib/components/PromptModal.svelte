@@ -110,7 +110,7 @@
 
 {#if open}
 	<div
-		class="fixed inset-0 z-[var(--z-prompt)] flex items-start justify-center bg-black/60 px-4 pb-4 backdrop-blur-sm
+		class="fixed inset-0 z-[var(--z-prompt)] flex items-start justify-center bg-scrim px-4 pb-4
 			       pt-[max(env(safe-area-inset-top),18vh)]"
 		style:padding-left="max(env(safe-area-inset-left), 1rem)"
 		style:padding-right="max(env(safe-area-inset-right), 1rem)"
@@ -128,7 +128,7 @@
 	>
 		<div
 			class="mdsh-dialog-panel max-h-[75dvh] overflow-y-auto flex w-full max-w-md flex-col gap-4 rounded-lg border border-border bg-raised p-4
-			       shadow-2xl animate-fade-in"
+			       shadow-float animate-fade-in"
 		>
 			<header class="flex items-start justify-between gap-3">
 				<h2 id="prompt-modal-title" class="text-sm font-medium text-fg">{title}</h2>

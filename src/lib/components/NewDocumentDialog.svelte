@@ -168,7 +168,7 @@
 	}
 </script>
 
-<div class="backdrop bg-black/60 backdrop-blur-sm" use:visualViewportPanel={'.dialog'}>
+<div class="backdrop bg-scrim" use:visualViewportPanel={'.dialog'}>
 	<div
 		class="dialog mdsh-dialog-panel"
 		role="dialog"
@@ -553,7 +553,7 @@
 		color: var(--color-fg);
 	}
 	.code-form input[aria-invalid='true'] {
-		border-color: var(--color-danger, #d33);
+		border-color: var(--color-danger);
 	}
 	.code-hint,
 	.code-error {
@@ -562,7 +562,7 @@
 		font-size: 12px;
 	}
 	.code-error {
-		color: var(--color-danger, #d33);
+		color: var(--color-danger);
 	}
 	.code-actions {
 		grid-column: 1 / -1;

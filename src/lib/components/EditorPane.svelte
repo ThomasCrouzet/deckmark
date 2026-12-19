@@ -304,7 +304,7 @@
 		{#if dragOver}
 			<div
 				class="pointer-events-none absolute inset-3 z-[var(--z-menu)] flex items-center justify-center
-			       rounded-lg border-2 border-dashed border-accent bg-bg/80 backdrop-blur-sm"
+			       rounded-lg border-2 border-dashed border-accent bg-bg/80"
 			>
 				<div class="flex flex-col items-center gap-2 text-accent">
 					<Upload size={32} />

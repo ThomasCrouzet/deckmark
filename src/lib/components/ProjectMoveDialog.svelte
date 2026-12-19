@@ -73,7 +73,7 @@
 
 {#if open && selection}
 	<div
-		class="fixed inset-0 z-[var(--z-dialog-top)] flex items-center justify-center bg-black/50 p-3"
+		class="fixed inset-0 z-[var(--z-dialog-top)] flex items-center justify-center bg-scrim p-3"
 		role="presentation"
 		use:visualViewportPanel={'[role="dialog"]'}
 		onclick={(event) => {
@@ -81,7 +81,7 @@
 		}}
 	>
 		<div
-			class="w-full max-w-md rounded-lg border border-border bg-raised p-4 text-fg shadow-xl"
+			class="w-full max-w-md rounded-lg border border-border bg-raised p-4 text-fg shadow-float"
 			role="dialog"
 			aria-modal="true"
 			aria-labelledby="project-move-title"

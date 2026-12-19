@@ -215,7 +215,7 @@
 		display: grid;
 		place-items: center;
 		padding: 16px;
-		background: rgb(0 0 0 / 0.55);
+		background: var(--color-scrim);
 	}
 	.blocks-panel {
 		display: flex;
@@ -227,7 +227,7 @@
 		border-radius: var(--radius-lg);
 		background: var(--color-raised);
 		color: var(--color-fg);
-		box-shadow: var(--shadow-lg);
+		box-shadow: var(--shadow-float);
 	}
 	header {
 		display: flex;
@@ -294,7 +294,7 @@
 	.link[data-state='changed'],
 	.link[data-state='missing'],
 	.link[data-state='cycle'] {
-		border-color: var(--color-warning, #d19a66);
+		border-color: var(--color-warning);
 	}
 	.link header {
 		display: flex;

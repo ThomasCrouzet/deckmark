@@ -754,7 +754,7 @@
 		position: fixed;
 		inset: 0;
 		z-index: var(--z-dialog-top);
-		background: rgb(0 0 0 / 0.45);
+		background: var(--color-scrim);
 	}
 	.ai-panel {
 		position: absolute;
@@ -767,7 +767,7 @@
 		border-left: 1px solid var(--color-border);
 		background: var(--color-raised);
 		color: var(--color-fg);
-		box-shadow: var(--shadow-lg);
+		box-shadow: var(--shadow-float);
 	}
 	.ai-header {
 		display: flex;

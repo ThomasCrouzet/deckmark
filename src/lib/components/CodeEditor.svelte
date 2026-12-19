@@ -856,9 +856,9 @@
 	}
 	.code-highlight-status {
 		padding: 1px 6px;
-		border: 1px solid var(--color-warning, #d19a66);
+		border: 1px solid var(--color-warning);
 		border-radius: var(--radius-xs);
-		color: var(--color-warning, #d19a66);
+		color: var(--color-warning);
 	}
 	.json-separator {
 		width: 1px;
@@ -876,7 +876,7 @@
 		color: var(--color-danger);
 	}
 	.json-warning {
-		color: var(--color-warning, #d19a66);
+		color: var(--color-warning);
 	}
 	.code-eol {
 		padding: 1px 5px;

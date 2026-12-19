@@ -985,8 +985,8 @@
 	.mdsh-source-cm :global(.mdsh-long-line-status) {
 		padding: 0.35rem 0.65rem;
 		border-bottom: 1px solid var(--color-border);
-		background: color-mix(in oklab, var(--color-warning, #d19a66) 12%, transparent);
-		color: var(--color-warning, #d19a66);
+		background: color-mix(in oklab, var(--color-warning) 12%, transparent);
+		color: var(--color-warning);
 		font: 500 12px/1.4 var(--font-mono);
 	}
 	.mdsh-source-cm :global(.cm-editor) {

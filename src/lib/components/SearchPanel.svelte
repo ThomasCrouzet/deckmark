@@ -526,7 +526,7 @@
 
 {#if open}
 	<div
-		class="fixed inset-0 z-[var(--z-dialog)] flex items-start justify-center bg-black/60 px-4 pb-4 backdrop-blur-sm
+		class="fixed inset-0 z-[var(--z-dialog)] flex items-start justify-center bg-scrim px-4 pb-4
 		       pt-[max(env(safe-area-inset-top),10vh)]"
 		style:padding-left="max(env(safe-area-inset-left), 1rem)"
 		style:padding-right="max(env(safe-area-inset-right), 1rem)"
@@ -553,7 +553,7 @@
 	>
 		<div
 			class="mdsh-dialog-panel flex w-full max-w-2xl flex-col overflow-hidden rounded-lg border border-border
-			       bg-raised shadow-2xl animate-fade-in"
+			       bg-raised shadow-float animate-fade-in"
 		>
 			<h2 id="search-dialog-title" class="sr-only">{t('search.dialogLabel')}</h2>
 			<!-- §B1.5 - ARIA combobox + listbox pattern identical to CommandPalette. -->

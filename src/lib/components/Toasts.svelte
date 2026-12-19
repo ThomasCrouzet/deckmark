@@ -76,7 +76,7 @@
 		{#each notify.toasts as toast (toast.id)}
 			{@const Icon = icons[toast.level]}
 			<div
-				class="animate-fade-in pointer-events-none flex items-start gap-2.5 rounded-md border border-border bg-raised px-3 py-2.5 text-sm text-fg shadow-lg"
+				class="animate-fade-in pointer-events-none flex items-start gap-2.5 rounded-md border border-border bg-raised px-3 py-2.5 text-sm text-fg shadow-float"
 				class:border-danger={toast.level === 'error'}
 				class:mdsh-embedded-notice={embedded}
 				role={toast.level === 'error' ? 'alert' : 'status'}

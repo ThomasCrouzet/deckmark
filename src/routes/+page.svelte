@@ -1044,7 +1044,7 @@
 		<button
 			inert={modals.anyOpen || promptStore.open || projectsOpen || !!diskConflictStore.pending}
 			type="button"
-			class="mdsh-safe-fixed-top mdsh-safe-fixed-right fixed z-[var(--z-focus)] min-h-10 rounded border border-accent bg-raised px-3 text-xs font-medium text-accent shadow-lg"
+			class="mdsh-safe-fixed-top mdsh-safe-fixed-right fixed z-[var(--z-focus)] min-h-10 rounded border border-accent bg-raised px-3 text-xs font-medium text-accent shadow-float"
 			style:--mdsh-safe-gap-top="0.5rem"
 			style:--mdsh-safe-gap-right="0.5rem"
 			onclick={prefs.toggleFocusMode}

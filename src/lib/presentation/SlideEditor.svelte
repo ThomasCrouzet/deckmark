@@ -1972,7 +1972,7 @@
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-sm);
 		background: var(--color-bg-1);
-		box-shadow: var(--shadow-lg);
+		box-shadow: var(--shadow-float);
 	}
 	.source-actions {
 		display: flex;

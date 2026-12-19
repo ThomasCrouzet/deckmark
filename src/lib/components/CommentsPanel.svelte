@@ -347,7 +347,7 @@
 		display: grid;
 		place-items: center;
 		padding: 16px;
-		background: rgb(0 0 0 / 0.55);
+		background: var(--color-scrim);
 	}
 	.comments-panel {
 		display: flex;
@@ -359,7 +359,7 @@
 		border-radius: var(--radius-lg);
 		background: var(--color-raised);
 		color: var(--color-fg);
-		box-shadow: var(--shadow-lg);
+		box-shadow: var(--shadow-float);
 	}
 	header {
 		display: flex;
@@ -446,7 +446,7 @@
 	}
 	.comment[data-anchor='detached'],
 	.comment[data-anchor='ambiguous'] {
-		border-color: var(--color-warning, #d19a66);
+		border-color: var(--color-warning);
 	}
 	.comment-head {
 		display: flex;

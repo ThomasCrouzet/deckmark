@@ -21,7 +21,7 @@
 
 {#if request}
 	<div
-		class="fixed inset-0 z-[var(--z-dialog-top)] flex items-start justify-center bg-black/70 px-4 pb-4 backdrop-blur-sm pt-[max(env(safe-area-inset-top),5vh)]"
+		class="fixed inset-0 z-[var(--z-dialog-top)] flex items-start justify-center bg-scrim px-4 pb-4 pt-[max(env(safe-area-inset-top),5vh)]"
 		style:padding-left="max(env(safe-area-inset-left), 1rem)"
 		style:padding-right="max(env(safe-area-inset-right), 1rem)"
 		onkeydown={(event) => {
@@ -39,7 +39,7 @@
 		use:focusTrap
 	>
 		<div
-			class="mdsh-dialog-panel flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-lg border border-border bg-raised shadow-2xl animate-fade-in"
+			class="mdsh-dialog-panel flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-lg border border-border bg-raised shadow-float animate-fade-in"
 		>
 			<header class="flex items-start gap-3 border-b border-border px-4 py-3">
 				<div class="min-w-0 flex-1">

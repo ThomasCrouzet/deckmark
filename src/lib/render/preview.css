@@ -251,8 +251,8 @@
 .mdsh-preview .math-error,
 .mdsh-preview .math-error-display {
 	color: var(--color-danger);
-	background: rgba(255, 80, 80, 0.08);
-	border: 1px solid rgba(255, 80, 80, 0.25);
+	background: var(--color-danger-tint);
+	border: 1px solid var(--color-danger);
 	padding: 0.1em 0.4em;
 	border-radius: var(--radius-xs);
 	font-family: var(--font-mono);
@@ -271,8 +271,8 @@
 	height: auto;
 }
 .mdsh-preview .mermaid-error {
-	background: rgba(255, 80, 80, 0.08);
-	border: 1px solid rgba(255, 80, 80, 0.25);
+	background: var(--color-danger-tint);
+	border: 1px solid var(--color-danger);
 	color: var(--color-danger);
 	padding: 0.8em 1em;
 	border-radius: var(--radius-md);

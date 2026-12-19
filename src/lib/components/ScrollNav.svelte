@@ -290,8 +290,7 @@
 		border-radius: var(--radius-sm);
 		background: color-mix(in oklab, var(--color-bg-1) 88%, transparent);
 		color: var(--color-fg-muted);
-		box-shadow: 0 2px 6px rgb(0 0 0 / 0.18);
-		backdrop-filter: blur(4px);
+		box-shadow: var(--shadow-float);
 		cursor: pointer;
 	}
 	.mdsh-scroll-nav button:hover:not(:disabled) {

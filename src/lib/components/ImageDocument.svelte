@@ -546,7 +546,7 @@
 		margin: 0 auto;
 		touch-action: none;
 		cursor: crosshair;
-		box-shadow: var(--shadow-lg);
+		box-shadow: var(--shadow-float);
 	}
 	.image-status {
 		margin: 0 0 8px;

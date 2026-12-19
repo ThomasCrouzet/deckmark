@@ -529,7 +529,7 @@
 {#if open}
 	<button
 		type="button"
-		class="fixed inset-0 z-[var(--z-overlay)] bg-black/60 backdrop-blur-sm md:hidden"
+		class="fixed inset-0 z-[var(--z-overlay)] bg-scrim md:hidden"
 		onclick={onClose}
 		aria-label={t('sidebar.closePanel')}
 	></button>
@@ -1086,9 +1086,6 @@
 </aside>
 
 <style>
-	.mdsh-sidebar {
-		box-shadow: 16px 0 48px rgba(0, 0, 0, 0.12);
-	}
 	/* The mobile drawer is fixed to the viewport, so it does not inherit the
 	   shell padding. Keep it inside the same resolved safe-area box. */
 	@media (max-width: 767px) {

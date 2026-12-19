@@ -770,7 +770,7 @@
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-sm);
 		background: color-mix(in oklab, var(--color-bg-1) 92%, transparent);
-		box-shadow: var(--shadow-lg);
+		box-shadow: var(--shadow-float);
 	}
 	.annotation-bar button {
 		min-height: 30px;
@@ -860,8 +860,8 @@
 		margin: 2rem auto;
 		padding: 1rem 1.2rem;
 		color: var(--color-danger);
-		background: rgba(255, 80, 80, 0.08);
-		border: 1px solid rgba(255, 80, 80, 0.25);
+		background: var(--color-danger-tint);
+		border: 1px solid var(--color-danger);
 		border-radius: var(--radius-md);
 		font-family: var(--font-mono);
 		font-size: 13px;

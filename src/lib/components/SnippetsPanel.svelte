@@ -368,7 +368,7 @@
 
 {#if open}
 	<div
-		class="fixed inset-0 z-[var(--z-dialog)] flex items-stretch justify-center bg-black/60 p-2 sm:items-start sm:p-4 sm:pt-[max(env(safe-area-inset-top),6vh)]"
+		class="fixed inset-0 z-[var(--z-dialog)] flex items-stretch justify-center bg-scrim p-2 sm:items-start sm:p-4 sm:pt-[max(env(safe-area-inset-top),6vh)]"
 		style:padding-left="max(env(safe-area-inset-left), 0.5rem)"
 		style:padding-right="max(env(safe-area-inset-right), 0.5rem)"
 		role="dialog"
@@ -395,7 +395,7 @@
 		}}
 	>
 		<section
-			class="mdsh-dialog-panel flex h-full max-h-[96dvh] w-full max-w-5xl flex-col overflow-hidden border border-border bg-raised text-fg shadow-xl sm:h-auto sm:max-h-[86dvh] md:flex-row"
+			class="mdsh-dialog-panel flex h-full max-h-[96dvh] w-full max-w-5xl flex-col overflow-hidden border border-border bg-raised text-fg shadow-float sm:h-auto sm:max-h-[86dvh] md:flex-row"
 			aria-busy={loading}
 		>
 			<div class="flex min-h-0 min-w-0 flex-col md:w-[46%] md:border-r md:border-border">

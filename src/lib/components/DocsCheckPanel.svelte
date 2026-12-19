@@ -168,11 +168,11 @@
 </script>
 
 <div
-	class="fixed inset-0 z-[var(--z-dialog)] flex items-center justify-center bg-black/50 p-3"
+	class="fixed inset-0 z-[var(--z-dialog)] flex items-center justify-center bg-scrim p-3"
 	role="presentation"
 >
 	<div
-		class="flex max-h-[90dvh] w-full max-w-4xl flex-col overflow-hidden rounded-lg border border-border bg-raised text-fg shadow-xl"
+		class="flex max-h-[90dvh] w-full max-w-4xl flex-col overflow-hidden rounded-lg border border-border bg-raised text-fg shadow-float"
 		role="dialog"
 		aria-modal="true"
 		aria-labelledby="docs-check-title"

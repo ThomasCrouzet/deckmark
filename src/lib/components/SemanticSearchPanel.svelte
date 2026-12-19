@@ -499,7 +499,7 @@
 		display: grid;
 		place-items: center;
 		padding: 16px;
-		background: rgb(0 0 0 / 0.55);
+		background: var(--color-scrim);
 	}
 	.semantic-panel {
 		display: flex;
@@ -511,7 +511,7 @@
 		border-radius: var(--radius-lg);
 		background: var(--color-raised);
 		color: var(--color-fg);
-		box-shadow: var(--shadow-lg);
+		box-shadow: var(--shadow-float);
 	}
 	header {
 		display: flex;

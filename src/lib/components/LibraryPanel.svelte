@@ -102,7 +102,7 @@
 	}}
 />
 <div
-	class="fixed inset-0 z-[var(--z-dialog)] flex items-start justify-center bg-black/60 p-4 pt-[max(env(safe-area-inset-top),8vh)]"
+	class="fixed inset-0 z-[var(--z-dialog)] flex items-start justify-center bg-scrim p-4 pt-[max(env(safe-area-inset-top),8vh)]"
 	role="dialog"
 	aria-modal="true"
 	aria-label={t('library.title')}
@@ -121,7 +121,7 @@
 	}}
 >
 	<section
-		class="mdsh-dialog-panel max-h-[80dvh] w-full max-w-2xl overflow-y-auto border border-border bg-raised shadow-xl"
+		class="mdsh-dialog-panel max-h-[80dvh] w-full max-w-2xl overflow-y-auto border border-border bg-raised shadow-float"
 		aria-busy={filesStore.trashBusy}
 	>
 		<header class="flex items-center gap-3 border-b border-border px-4 py-3">

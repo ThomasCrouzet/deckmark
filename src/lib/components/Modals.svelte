@@ -138,7 +138,7 @@
 		     slow load must not hide the dialog after a click. Show the named
 		     dialog at once and fill it when the module arrives. -->
 		<div
-			class="fixed inset-0 z-[var(--z-dialog)] flex items-start justify-center bg-black/60 px-4 pb-4 backdrop-blur-sm
+			class="fixed inset-0 z-[var(--z-dialog)] flex items-start justify-center bg-scrim px-4 pb-4
 			       pt-[max(env(safe-area-inset-top),12vh)]"
 			style:padding-left="max(env(safe-area-inset-left), 1rem)"
 			style:padding-right="max(env(safe-area-inset-right), 1rem)"
@@ -151,7 +151,7 @@
 		>
 			<div
 				class="mdsh-dialog-panel flex w-full max-w-xl items-center rounded-lg border border-border
-				       bg-raised px-4 py-3 shadow-2xl"
+				       bg-raised px-4 py-3 shadow-float"
 			>
 				<h2 id="palette-pending-title" class="sr-only">
 					{t(modals.paletteView === 'actions' ? 'actions.title' : 'palette.dialogLabel')}
