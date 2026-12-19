@@ -44,7 +44,8 @@
 		Pencil,
 		Code2,
 		Braces,
-		FileOutput,
+		CodeXml,
+		Globe,
 		Files,
 		PanelLeft,
 		Printer,
@@ -74,7 +75,6 @@
 		Workflow,
 		Copy,
 		Save,
-		CopyPlus,
 		HardDriveDownload,
 		Archive,
 		Trash2,
@@ -436,7 +436,7 @@
 			label: t('palette.saveAs'),
 			keywords: t('palette.saveAsKeywords'),
 			kbd: formatKbd('⌘⇧S'),
-			icon: CopyPlus,
+			icon: Save,
 			enabled: () => filesStore.active !== null,
 			run: onSaveAs
 		},
@@ -490,7 +490,7 @@
 		{
 			id: 'export-html',
 			label: t('palette.exportHtml'),
-			icon: FileOutput,
+			icon: CodeXml,
 			run: onExportHtml
 		},
 
@@ -673,7 +673,7 @@
 			id: 'docs-site',
 			label: td('docsSite.command'),
 			hint: td('docsSite.commandHint'),
-			icon: FileOutput,
+			icon: Globe,
 			run: onOpenDocsSite
 		},
 		{
@@ -837,16 +837,9 @@
 			label: t('palette.reopenFile', { name: file.name }),
 			keywords: filesStore.documentTitle(file.id),
 			hint: t(documentKindLabelKey(documentKindForFile(file))),
-			icon:
-				documentKindForFile(file) === 'note'
-					? FileText
-					: documentKindForFile(file) === 'presentation'
-						? Presentation
-						: documentKindForFile(file) === 'code'
-							? Code2
-							: documentKindForFile(file) === 'image'
-								? ImageIcon
-								: FileText,
+			// A reopen row shows the history icon; the hint names the kind
+			// (op/screens/overlays/palette-documents.jsx).
+			icon: RotateCcw,
 			run: () => {
 				filesStore.openDocument(file.id);
 			}
