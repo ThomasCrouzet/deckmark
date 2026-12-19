@@ -281,6 +281,13 @@ milkdown-editor,
 	background: var(--color-chrome);
 	color: var(--color-ink);
 }
+/* The open language picker floats over the content below the block: the
+   block clips its corners only while the picker is closed. */
+.milkdown .milkdown-code-block:has(.list-wrapper) {
+	position: relative;
+	z-index: var(--z-float);
+	overflow: visible;
+}
 .milkdown .milkdown-code-block.selected {
 	outline: 2px solid var(--color-focus);
 	outline-offset: -2px;
@@ -1255,7 +1262,10 @@ milkdown-editor,
 
 /* Table cells never hyphenate words. On a phone with a coarse pointer a
    wide table scrolls inside its own wrapper (C19 wide content). */
-.milkdown .milkdown-table-block :is(th, td) {
+/* The paragraph rule of prose-base.css sets hyphens on each p, so the cell
+   paragraph needs the rule too. */
+.milkdown .milkdown-table-block :is(th, td),
+.milkdown .milkdown-table-block :is(th, td) p {
 	hyphens: manual;
 }
 @media (max-width: 599px) {
