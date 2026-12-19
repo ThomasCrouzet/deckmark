@@ -1924,11 +1924,11 @@ html[data-touch-capable='true'] .mdsh-scroll-nav button {
 }
 .mdsh-settings[data-layout='phone'] .set-row--stack-phone .ui-seg {
 	display: flex;
-	min-height: 44px;
 }
+/* Each option is a 44 px touch target. */
 .mdsh-settings[data-layout='phone'] .set-row--stack-phone .ui-seg > button {
 	flex: 1;
-	min-height: 40px;
+	min-height: 44px;
 	padding-inline: 14px;
 	font-size: 15px;
 }
