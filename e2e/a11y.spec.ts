@@ -228,9 +228,9 @@ test.describe('Touch and small text targets', () => {
 		}
 	});
 
-	test('the welcome shortcut legend wraps labels without clipping with a fine pointer', async ({
-		page
-	}) => {
+	// Decision O1 removed the shortcut legend. The start choices keep their
+	// shortcut hints and must not clip their labels.
+	test('the welcome start choices keep labels unclipped with a fine pointer', async ({ page }) => {
 		await page.setViewportSize({ width: 810, height: 1080 });
 		await page.getByTestId('welcome-new').click();
 		await page.getByTestId('create-note').click();
@@ -239,10 +239,10 @@ test.describe('Touch and small text targets', () => {
 		await waitForSaved(page);
 		await page.getByTestId('home-logo').click();
 		await expect(page.getByTestId('welcome-new')).toBeVisible();
-		const legend = page.locator('.welcome-shortcuts');
+		const legend = page.locator('.welcome-actions');
 		await expect(legend).toBeVisible();
 		await expect(legend.locator('kbd').first()).toBeVisible();
-		const spans = await legend.locator('span').evaluateAll((elements) =>
+		const spans = await legend.locator('.welcome-action-label').evaluateAll((elements) =>
 			elements.map((element) => ({
 				text: element.textContent?.trim(),
 				clientWidth: element.clientWidth,
