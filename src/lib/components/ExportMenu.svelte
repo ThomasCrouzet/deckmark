@@ -9,8 +9,14 @@
 	let {
 		open = $bindable(false),
 		anchor,
-		commands
-	}: { open?: boolean; anchor: HTMLElement | null; commands: ShellCommands } = $props();
+		commands,
+		initialFocus = 'first'
+	}: {
+		open?: boolean;
+		anchor: HTMLElement | null;
+		commands: ShellCommands;
+		initialFocus?: 'first' | 'last';
+	} = $props();
 
 	const items = $derived(open ? exportItems(commands) : []);
 </script>
@@ -19,6 +25,7 @@
 	bind:open
 	{anchor}
 	{items}
+	{initialFocus}
 	id="export-menu"
 	label={t('actions.export')}
 	placement="bottom-end"

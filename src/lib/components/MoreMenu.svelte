@@ -310,8 +310,14 @@
 	let {
 		open = $bindable(false),
 		anchor,
-		commands
-	}: { open?: boolean; anchor: HTMLElement | null; commands: ShellCommands } = $props();
+		commands,
+		initialFocus = 'first'
+	}: {
+		open?: boolean;
+		anchor: HTMLElement | null;
+		commands: ShellCommands;
+		initialFocus?: 'first' | 'last';
+	} = $props();
 
 	// Build the rows when the menu opens, so labels and states are current.
 	const items = $derived(open ? moreItems(commands) : []);
@@ -321,6 +327,7 @@
 	bind:open
 	{anchor}
 	{items}
+	{initialFocus}
 	id="more-menu"
 	label={t('actions.title')}
 	placement="bottom-end"

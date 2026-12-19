@@ -22,6 +22,7 @@
 	import ModeSwitch from './PhoneDocumentBar.svelte';
 	import MoreMenu, { type ShellCommands } from './MoreMenu.svelte';
 	import ExportMenu from './ExportMenu.svelte';
+	import { menuTriggerKey } from './Menu.svelte';
 
 	interface Props {
 		kind?: DocumentKind;
@@ -66,6 +67,10 @@
 
 	let moreOpen = $state(false);
 	let exportOpen = $state(false);
+	// ArrowDown or ArrowUp on a trigger opens its menu on the first or the
+	// last item (ARIA menu button pattern, as RowMenu does).
+	let moreFocus = $state<'first' | 'last'>('first');
+	let exportFocus = $state<'first' | 'last'>('first');
 	let moreButton = $state<HTMLButtonElement | null>(null);
 	let exportButton = $state<HTMLButtonElement | null>(null);
 
@@ -292,16 +297,31 @@
 			<button
 				bind:this={exportButton}
 				class="export-action toolbar-btn"
-				onclick={() => (exportOpen = !exportOpen)}
+				onclick={() => {
+					exportFocus = 'first';
+					exportOpen = !exportOpen;
+				}}
+				onkeydown={(event) => {
+					const where = menuTriggerKey(event);
+					if (!where) return;
+					event.preventDefault();
+					exportFocus = where;
+					exportOpen = true;
+				}}
 				disabled={!filesStore.active}
 				aria-haspopup="menu"
 				aria-expanded={exportOpen}
-				aria-controls="export-menu"
+				aria-controls={exportOpen ? 'export-menu' : undefined}
 				title={t('toolbar.export')}
 			>
 				<Download size={touch ? 20 : 16} /><span>{t('toolbar.export')}</span>
 			</button>
-			<ExportMenu bind:open={exportOpen} anchor={exportButton} {commands} />
+			<ExportMenu
+				bind:open={exportOpen}
+				anchor={exportButton}
+				{commands}
+				initialFocus={exportFocus}
+			/>
 		{/if}
 
 		<button
@@ -309,18 +329,26 @@
 			class="actions-trigger mdsh-icon-button ui-icon-btn"
 			onclick={(event) => {
 				event.currentTarget.focus({ preventScroll: true });
+				moreFocus = 'first';
 				moreOpen = !moreOpen;
+			}}
+			onkeydown={(event) => {
+				const where = menuTriggerKey(event);
+				if (!where) return;
+				event.preventDefault();
+				moreFocus = where;
+				moreOpen = true;
 			}}
 			data-actions-trigger
 			aria-haspopup="menu"
 			aria-expanded={moreOpen}
-			aria-controls="more-menu"
+			aria-controls={moreOpen ? 'more-menu' : undefined}
 			title={t('actions.title')}
 			aria-label={t('actions.title')}
 		>
 			<Ellipsis size={touch ? 20 : 16} />
 		</button>
-		<MoreMenu bind:open={moreOpen} anchor={moreButton} {commands} />
+		<MoreMenu bind:open={moreOpen} anchor={moreButton} {commands} initialFocus={moreFocus} />
 		<!-- Decision D4: the command palette keeps one visible control. -->
 		<button
 			class="palette-trigger mdsh-icon-button ui-icon-btn"
