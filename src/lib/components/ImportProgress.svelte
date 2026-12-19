@@ -98,7 +98,7 @@
 				<ul class="import-issues">
 					{#each report.issues as issue, index (index)}
 						<li class="break-words">
-							<span class="import-issue-name">{issue.name}</span>:
+							<span class="import-issue-name">{issue.name}</span><span class="sr-only">:</span>
 							<span class="import-issue-reason">{t(reasons[issue.reason] ?? 'import.read')}</span>
 						</li>
 					{/each}
@@ -203,11 +203,15 @@
 	.import-issues li + li {
 		margin-top: 4px;
 	}
+	/* Each issue: the mono file name on its own line, the reason below it
+	   in Muted (op/screens/panels/import-report.jsx). */
 	.import-issue-name {
+		display: block;
 		font-family: var(--font-mono);
 		font-size: 12px;
 	}
 	.import-issue-reason {
+		display: block;
 		color: var(--color-muted);
 		font-size: 12px;
 	}
