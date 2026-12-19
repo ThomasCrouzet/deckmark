@@ -53,9 +53,9 @@ for (const touch of [false, true]) {
 			await expect(rows.first()).toBeVisible();
 			const scroll = sidebar.locator('div.overflow-y-auto').first();
 			const firstHeight = await rows.first().evaluate((row) => row.getBoundingClientRect().height);
-			// Rows follow op/common.jsx Row: 48 on touch; a project row with its
-			// path line is 48 on a fine pointer too.
-			expect(firstHeight).toBeGreaterThanOrEqual(48);
+			// Rows follow op/common.jsx Row: 48 on touch, 32 on a fine pointer.
+			// Project documents are tree rows without a path line.
+			expect(firstHeight).toBeGreaterThanOrEqual(touch ? 48 : 32);
 			await expect
 				.poll(() => scroll.evaluate((element) => element.scrollHeight))
 				.toBeGreaterThanOrEqual(firstHeight * 120);

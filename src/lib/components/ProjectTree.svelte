@@ -690,4 +690,19 @@
 	:global(:root[data-touch-capable='true']) .mdsh-tree-row {
 		font-size: 16px;
 	}
+	/* Fine pointer: the document actions show over the end of the row on
+	   hover or focus, so the name uses the full row width (frame Row). A
+	   touch screen has no hover, so the actions keep their own space. */
+	:global(:root:not([data-touch-capable='true'])) .mdsh-project-document-actions {
+		position: absolute;
+		inset-block: 0;
+		right: 0;
+		gap: 2px;
+		padding: 0 4px;
+		border-radius: var(--radius-control);
+		background: var(--color-hover);
+	}
+	:global(:root:not([data-touch-capable='true'])) .mdsh-file-row:hover .mdsh-tree-document {
+		background: var(--color-hover);
+	}
 </style>
