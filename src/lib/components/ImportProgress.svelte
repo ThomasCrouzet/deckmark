@@ -4,6 +4,7 @@
 	import { formatStorageBytes } from '#lib/storage.js';
 	import { tick } from 'svelte';
 	import { ChevronRight, CircleAlert, CircleCheck, LoaderCircle } from '@lucide/svelte';
+	import { toastAnchor, watchToastAnchor } from './Toast.svelte';
 	let { blocked = false }: { blocked?: boolean } = $props();
 	let dismissed = $state(false);
 	let heading = $state<HTMLHeadingElement | null>(null);
@@ -29,6 +30,12 @@
 		focusedReport = completed;
 		void tick().then(() => heading?.focus({ preventScroll: true }));
 	});
+	// The card sits at the end of the work column, left of the Contents
+	// column (op/screens/panels/import-report.jsx), as the toasts do.
+	$effect(() => {
+		if (!report) return;
+		return watchToastAnchor();
+	});
 	const reasons: Record<string, MessageKey> = {
 		'file-size': 'import.fileSize',
 		'batch-size': 'import.batchSize',
@@ -46,7 +53,7 @@
 	<section
 		class="mdsh-safe-fixed-bottom mdsh-safe-fixed-right import-card fixed z-[var(--z-drawer)] max-h-[50dvh] w-[400px] max-w-[calc(100vw-1.5rem)] overflow-y-auto"
 		style:--mdsh-safe-gap-bottom="2rem"
-		style:--mdsh-safe-gap-right="0.75rem"
+		style:--mdsh-safe-gap-right={toastAnchor.right ? `${toastAnchor.right + 16}px` : '0.75rem'}
 		aria-label={t('import.title')}
 		inert={blocked}
 		aria-hidden={blocked ? 'true' : undefined}

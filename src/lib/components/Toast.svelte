@@ -9,6 +9,8 @@
 		bottom: 16,
 		/** Horizontal center of the work column, in px. 0 means the viewport center. */
 		center: 0,
+		/** Distance from the viewport right edge to the work column end, in px. */
+		right: 0,
 		/** Height of the visible undo stack, in px. 0 when it is empty. */
 		undoHeight: 0
 	});
@@ -44,7 +46,11 @@
 		if (main && main.width >= 320) {
 			const right = inspector && inspector.left > main.left ? inspector.left : main.right;
 			toastAnchor.center = main.left + (right - main.left) / 2;
-		} else toastAnchor.center = 0;
+			toastAnchor.right = Math.max(0, document.documentElement.clientWidth - right);
+		} else {
+			toastAnchor.center = 0;
+			toastAnchor.right = 0;
+		}
 	}
 
 	function startWatch(): () => void {
