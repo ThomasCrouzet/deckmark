@@ -589,8 +589,8 @@
 	}
 	/* A very narrow window (320 px at 200 percent zoom gives 160 CSS px): the
 	   menu, More and palette controls need 146 px. The title gives up its
-	   minimum width and the row wraps, so the top bar never scrolls the
-	   shell to the side. */
+	   minimum width, the brand name hides and the row can wrap, so the top
+	   bar never scrolls the shell to the side. */
 	@container (max-width: 239px) {
 		.toolbar-layout {
 			flex-wrap: wrap;
@@ -607,10 +607,9 @@
 			min-width: 0;
 			overflow: hidden;
 		}
+		/* 14 px is left for the title: the brand name does not fit. */
 		.document-brand {
-			overflow: hidden;
-			text-overflow: ellipsis;
-			white-space: nowrap;
+			display: none;
 		}
 	}
 	/* The save state words need about 120 px more. Below 960 px of top bar

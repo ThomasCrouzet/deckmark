@@ -114,4 +114,16 @@
 	.dest:focus-visible {
 		outline-offset: -2px;
 	}
+	/* Below 240 px (a 320 px phone at 200 percent zoom) a label does not fit
+	   its quarter. The icons stay; the label stays the accessible name. */
+	@media (max-width: 239.98px) {
+		.label {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+			white-space: nowrap;
+		}
+	}
 </style>
