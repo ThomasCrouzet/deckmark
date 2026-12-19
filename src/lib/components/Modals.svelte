@@ -154,32 +154,26 @@
 				class="mdsh-dialog-panel palette-pending-panel flex w-full max-w-[640px] flex-col bg-raised"
 			>
 				<h2 id="palette-pending-title" class="sr-only">
-					{t(modals.paletteView === 'actions' ? 'actions.title' : 'palette.dialogLabel')}
+					{t('palette.dialogLabel')}
 				</h2>
-				{#if modals.paletteView === 'actions'}
-					<p class="palette-pending-status" role="status" tabindex="-1" use:focusOnMount>
-						{t('palette.loading')}
-					</p>
-				{:else}
-					<div class="palette-pending-row">
-						<span class="palette-pending-field">
-							<Search class="palette-pending-icon" aria-hidden="true" />
-							<input
-								bind:value={pendingQuery}
-								use:focusOnMount
-								onkeydown={handlePendingKey}
-								type="text"
-								placeholder={t('palette.inputPlaceholder')}
-								class="palette-pending-input"
-								spellcheck="false"
-								autocapitalize="off"
-								autocomplete="off"
-								aria-label={t('palette.inputLabel')}
-							/>
-						</span>
-					</div>
-					<p class="palette-pending-status" role="status">{t('palette.loading')}</p>
-				{/if}
+				<div class="palette-pending-row">
+					<span class="palette-pending-field">
+						<Search class="palette-pending-icon" aria-hidden="true" />
+						<input
+							bind:value={pendingQuery}
+							use:focusOnMount
+							onkeydown={handlePendingKey}
+							type="text"
+							placeholder={t('palette.inputPlaceholder')}
+							class="palette-pending-input"
+							spellcheck="false"
+							autocapitalize="off"
+							autocomplete="off"
+							aria-label={t('palette.inputLabel')}
+						/>
+					</span>
+				</div>
+				<p class="palette-pending-status" role="status">{t('palette.loading')}</p>
 			</div>
 		</div>
 	{:then CommandPalette}
@@ -188,7 +182,6 @@
 			{mode}
 			{onCreate}
 			{onOpenOutline}
-			initialView={modals.paletteView}
 			initialQuery={pendingQuery}
 			initialSubmit={pendingSubmit}
 			onOpenLibrary={modals.openLibrary}

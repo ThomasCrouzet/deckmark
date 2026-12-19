@@ -102,7 +102,6 @@
 		mode: EditMode;
 		onCreate: (kind: DocumentKind) => Promise<void>;
 		onOpenOutline?: () => void;
-		initialView?: 'commands' | 'actions';
 		/** Text typed in the pending dialog while this module loaded. */
 		initialQuery?: string;
 		/** Runs the selected command on open (Enter pressed while loading). */
@@ -159,7 +158,6 @@
 		mode,
 		onCreate,
 		onOpenOutline,
-		initialView = 'commands',
 		initialQuery = '',
 		initialSubmit = false,
 		onOpenLibrary,
@@ -210,8 +208,6 @@
 	}: Props = $props();
 
 	let query = $state('');
-	let view = $derived(initialView);
-	let closeButton: HTMLButtonElement | null = $state(null);
 	let selected = $state(0);
 	let inputEl: HTMLInputElement | null = $state(null);
 
@@ -942,52 +938,6 @@
 		return [...filterCommands(all, query)];
 	});
 	const filtered: Command[] = $derived(matches.slice(0, visibleLimit));
-	const actionGroups = $derived(
-		[
-			{
-				label: t('actions.documents'),
-				ids: [
-					'new',
-					'import',
-					'open-local',
-					'edit-original',
-					'edit-copy',
-					'library',
-					'snippets',
-					'snippet-save-selection',
-					'snippet-save-file',
-					'search',
-					'search-in-file',
-					'outline',
-					'history'
-				]
-			},
-			{
-				label: t('actions.export'),
-				ids: [
-					'save',
-					'save-as',
-					'save-disk',
-					'export-md',
-					'export-pdf',
-					'export-html',
-					'export-all',
-					'backup'
-				]
-			},
-			{
-				label: t('actions.workspace'),
-				ids: ['workspaces-open', 'graph', 'focus', 'toc', 'settings']
-			}
-		].map((group) => ({
-			...group,
-			commands: group.ids.flatMap((id) => {
-				const command = filtered.find((entry) => entry.id === id);
-				return command ? [command] : [];
-			})
-		}))
-	);
-
 	let loadError = $state(false);
 	let loading = $state(false);
 	async function loadSavedCommands() {
@@ -1010,11 +960,10 @@
 			// Load workspaces + templates on first open so that
 			// the direct commands appear in the list.
 			void untrack(loadSavedCommands);
-			const submit = untrack(() => initialSubmit) && untrack(() => view) !== 'actions';
+			const submit = untrack(() => initialSubmit);
 			tick().then(() => {
 				const command = submit ? filtered[selected] : undefined;
 				if (command && isAvailable(command)) runCommand(command);
-				else if (view === 'actions') closeButton?.focus();
 				else inputEl?.focus();
 			});
 		}
@@ -1089,176 +1038,126 @@
 			{#if loadError}
 				<LoadError onRetry={() => void loadSavedCommands()} busy={loading} />
 			{/if}
-			{#if view === 'actions'}
-				<header class="ui-dialog-head palette-actions-head">
-					<h2 id="cmd-palette-title" class="ui-dialog-title">{t('actions.title')}</h2>
-					<button
-						bind:this={closeButton}
-						type="button"
-						class="ui-icon-btn"
-						onclick={onClose}
-						aria-label={t('palette.close')}
-					>
-						<X aria-hidden="true" />
-					</button>
-				</header>
-				<div class="palette-actions min-h-0 overflow-y-auto">
-					{#each actionGroups as group (group.label)}
-						<h3 class="ui-group-title">{group.label}</h3>
-						<div class="palette-actions-grid">
-							{#each group.commands as command (command.id)}
-								<button
-									type="button"
-									data-testid={`action-${command.id}`}
-									class="ui-row palette-action"
-									disabled={!isAvailable(command)}
-									onclick={() => runCommand(command)}
-								>
-									<command.icon aria-hidden="true" />
-									<span class="palette-action-label">{command.label}</span>
-								</button>
-							{/each}
-						</div>
-					{/each}
-					<button
-						type="button"
-						class="ui-row palette-all-commands"
-						onclick={() => {
-							view = 'commands';
-							void tick().then(() => inputEl?.focus());
-						}}
-					>
-						<Search aria-hidden="true" />
-						<span class="palette-action-label">{t('actions.allCommands')}</span>
-					</button>
-				</div>
-			{:else}
-				<h2 id="cmd-palette-title" class="sr-only">{t('palette.dialogLabel')}</h2>
-				<!-- §B1.5 - ARIA combobox + listbox pattern: the input drives the listbox
-			     via aria-activedescendant. Before: no role nor announcement of
-			     the highlighted item, the SR saw just a text field without context. -->
+			<h2 id="cmd-palette-title" class="sr-only">{t('palette.dialogLabel')}</h2>
+			<!-- §B1.5 - ARIA combobox + listbox pattern: the input drives the listbox
+		     via aria-activedescendant. Before: no role nor announcement of
+		     the highlighted item, the SR saw just a text field without context. -->
 
-				<div class="palette-input-row">
-					<span class="palette-field">
-						<Search class="palette-search-icon" aria-hidden="true" />
-						<input
-							bind:this={inputEl}
-							bind:value={query}
-							onkeydown={handleKey}
-							type="text"
-							placeholder={t('palette.inputPlaceholder')}
-							class="palette-input"
-							spellcheck="false"
-							autocapitalize="off"
-							autocomplete="off"
-							role="combobox"
-							aria-controls="cmd-palette-listbox"
-							aria-expanded={filtered.length > 0}
-							aria-autocomplete="list"
-							aria-activedescendant={filtered[selected]?.id != null
-								? `cmd-palette-opt-${filtered[selected]!.id}`
-								: undefined}
-							aria-label={t('palette.inputLabel')}
-						/>
-					</span>
-					<button
-						type="button"
-						class="ui-icon-btn"
-						onclick={onClose}
-						aria-label={t('palette.close')}
-					>
-						<X aria-hidden="true" />
-					</button>
-				</div>
-				<div class="palette-meta">
-					<span class="palette-meta-label">{t('palette.commandIndex')}</span>
-					<span class="palette-meta-count">
-						{t('palette.availableCount', { n: filtered.filter(isAvailable).length })}
-					</span>
-				</div>
+			<div class="palette-input-row">
+				<span class="palette-field">
+					<Search class="palette-search-icon" aria-hidden="true" />
+					<input
+						bind:this={inputEl}
+						bind:value={query}
+						onkeydown={handleKey}
+						type="text"
+						placeholder={t('palette.inputPlaceholder')}
+						class="palette-input"
+						spellcheck="false"
+						autocapitalize="off"
+						autocomplete="off"
+						role="combobox"
+						aria-controls="cmd-palette-listbox"
+						aria-expanded={filtered.length > 0}
+						aria-autocomplete="list"
+						aria-activedescendant={filtered[selected]?.id != null
+							? `cmd-palette-opt-${filtered[selected]!.id}`
+							: undefined}
+						aria-label={t('palette.inputLabel')}
+					/>
+				</span>
+				<button type="button" class="ui-icon-btn" onclick={onClose} aria-label={t('palette.close')}>
+					<X aria-hidden="true" />
+				</button>
+			</div>
+			<div class="palette-meta">
+				<span class="palette-meta-label">{t('palette.commandIndex')}</span>
+				<span class="palette-meta-count">
+					{t('palette.availableCount', { n: filtered.filter(isAvailable).length })}
+				</span>
+			</div>
 
-				<p id="cmd-palette-pagination-status" class="sr-only" role="status" aria-live="polite">
-					{paginationStatus}
-				</p>
-				<ul
-					id="cmd-palette-listbox"
-					role="listbox"
-					aria-label={t('palette.listboxLabel')}
-					class="palette-list"
-				>
-					{#if filtered.length === 0}
-						<li class="palette-empty" role="option" aria-disabled="true" aria-selected="false">
-							{t('palette.noCommand')}
-						</li>
-					{:else}
-						{#each filtered as cmd, i (cmd.id)}
-							{@const documentRow = cmd.id.startsWith('file-') || cmd.id.startsWith('reopen-')}
-							<li
-								role="option"
-								id={`cmd-palette-opt-${cmd.id}`}
-								aria-selected={i === selected}
-								aria-disabled={!isAvailable(cmd) ? 'true' : undefined}
-								title={!isAvailable(cmd)
-									? filesStore.active
-										? t('palette.unavailable')
-										: t('palette.requiresDocument')
-									: cmd.hint}
-								aria-label={cmd.kbd
-									? t('palette.commandWithShortcut', { label: cmd.label, kbd: cmd.kbd })
-									: cmd.label}
-								class="palette-command"
-								class:is-unavailable={!isAvailable(cmd)}
-								onclick={() => {
+			<p id="cmd-palette-pagination-status" class="sr-only" role="status" aria-live="polite">
+				{paginationStatus}
+			</p>
+			<ul
+				id="cmd-palette-listbox"
+				role="listbox"
+				aria-label={t('palette.listboxLabel')}
+				class="palette-list"
+			>
+				{#if filtered.length === 0}
+					<li class="palette-empty" role="option" aria-disabled="true" aria-selected="false">
+						{t('palette.noCommand')}
+					</li>
+				{:else}
+					{#each filtered as cmd, i (cmd.id)}
+						{@const documentRow = cmd.id.startsWith('file-') || cmd.id.startsWith('reopen-')}
+						<li
+							role="option"
+							id={`cmd-palette-opt-${cmd.id}`}
+							aria-selected={i === selected}
+							aria-disabled={!isAvailable(cmd) ? 'true' : undefined}
+							title={!isAvailable(cmd)
+								? filesStore.active
+									? t('palette.unavailable')
+									: t('palette.requiresDocument')
+								: cmd.hint}
+							aria-label={cmd.kbd
+								? t('palette.commandWithShortcut', { label: cmd.label, kbd: cmd.kbd })
+								: cmd.label}
+							class="palette-command"
+							class:is-unavailable={!isAvailable(cmd)}
+							onclick={() => {
+								runCommand(cmd);
+							}}
+							onkeydown={(event) => {
+								if (event.key === 'Enter' || event.key === ' ') {
+									event.preventDefault();
 									runCommand(cmd);
-								}}
-								onkeydown={(event) => {
-									if (event.key === 'Enter' || event.key === ' ') {
-										event.preventDefault();
-										runCommand(cmd);
-									}
-								}}
-								onmousedown={(event) => event.preventDefault()}
-								onmousemove={() => {
-									// Only a moving pointer selects. A row that opens under a
-									// resting pointer must not take the keyboard selection.
-									if (selected !== i) selected = i;
-								}}
-							>
-								<cmd.icon class="palette-command-icon" aria-hidden="true" />
-								<span class="palette-command-text">
-									<span class="palette-command-label">{cmd.label}</span>
-									{#if cmd.hint && !documentRow}
-										<span class="palette-command-sub" aria-hidden="true">{cmd.hint}</span>
-									{/if}
-								</span>
-								{#if cmd.hint && documentRow}
-									<span class="palette-command-note" aria-hidden="true">{cmd.hint}</span>
-								{/if}
-								{#if cmd.kbd}
-									<kbd
-										class="ui-kbd palette-command-kbd"
-										class:ui-kbd--plain={i !== selected}
-										aria-hidden="true"
-									>
-										{cmd.kbd}
-									</kbd>
-								{/if}
-							</li>
-						{/each}
-					{/if}
-				</ul>
-				{#if filtered.length > 0 && filtered.length < matches.length}
-					<div class="palette-more">
-						<button
-							type="button"
-							class="ui-btn ui-btn--ghost"
-							aria-controls="cmd-palette-listbox"
-							onclick={showMoreCommands}
+								}
+							}}
+							onmousedown={(event) => event.preventDefault()}
+							onmousemove={() => {
+								// Only a moving pointer selects. A row that opens under a
+								// resting pointer must not take the keyboard selection.
+								if (selected !== i) selected = i;
+							}}
 						>
-							{t('palette.showMore', { n: matches.length - filtered.length })}
-						</button>
-					</div>
+							<cmd.icon class="palette-command-icon" aria-hidden="true" />
+							<span class="palette-command-text">
+								<span class="palette-command-label">{cmd.label}</span>
+								{#if cmd.hint && !documentRow}
+									<span class="palette-command-sub" aria-hidden="true">{cmd.hint}</span>
+								{/if}
+							</span>
+							{#if cmd.hint && documentRow}
+								<span class="palette-command-note" aria-hidden="true">{cmd.hint}</span>
+							{/if}
+							{#if cmd.kbd}
+								<kbd
+									class="ui-kbd palette-command-kbd"
+									class:ui-kbd--plain={i !== selected}
+									aria-hidden="true"
+								>
+									{cmd.kbd}
+								</kbd>
+							{/if}
+						</li>
+					{/each}
 				{/if}
+			</ul>
+			{#if filtered.length > 0 && filtered.length < matches.length}
+				<div class="palette-more">
+					<button
+						type="button"
+						class="ui-btn ui-btn--ghost"
+						aria-controls="cmd-palette-listbox"
+						onclick={showMoreCommands}
+					>
+						{t('palette.showMore', { n: matches.length - filtered.length })}
+					</button>
+				</div>
 			{/if}
 		</div>
 	</div>
@@ -1266,7 +1165,7 @@
 
 <style>
 	/* DeckMark 4 palette (op/screens/overlays/_lib.jsx Palette and PRow):
-	   panel 640, input row 52, index row 32, rows 36 with radius 4. */
+   panel 640, input row 52, index row 32, rows 36 with radius 4. */
 	.palette-input-row {
 		display: flex;
 		flex: none;
@@ -1418,29 +1317,6 @@
 		border-top: 1px solid var(--color-line);
 	}
 
-	/* Actions view: the product action groups as menu rows. */
-	.palette-actions {
-		padding: 0 6px 6px;
-	}
-	.palette-actions-grid {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-		gap: 1px 4px;
-		margin-bottom: 8px;
-	}
-	.palette-action:disabled {
-		opacity: 0.6;
-	}
-	.palette-action-label {
-		flex: 1;
-		min-width: 0;
-	}
-	.palette-all-commands {
-		margin-top: 4px;
-		border-top: 1px solid var(--color-line);
-		border-radius: 0;
-	}
-
 	/* Touch, tablet and wider (op/screens/tablet/palette.jsx): input row 56,
 	   icon 20, text 17, index row 36, rows 48 with icon 20 and label 16. */
 	:global(:root[data-touch-capable='true']) .palette-input-row {
@@ -1481,9 +1357,6 @@
 		min-height: 56px;
 		padding: 0 16px 8px;
 		font-size: 15px;
-	}
-	:global(:root[data-touch-capable='true']) .palette-actions-grid {
-		gap: 0 4px;
 	}
 
 	/* Phone (below 600 px on a coarse pointer, op/screens/phone/palette.jsx):
@@ -1556,9 +1429,6 @@
 		}
 		:global(:root[data-touch-capable='true']) .palette-command-note {
 			font-family: var(--font-mono);
-		}
-		:global(:root[data-touch-capable='true']) .palette-actions-grid {
-			grid-template-columns: minmax(0, 1fr);
 		}
 	}
 </style>

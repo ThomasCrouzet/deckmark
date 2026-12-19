@@ -72,7 +72,6 @@ export interface ModalsOptions {
 export function createModals(opts: ModalsOptions) {
 	// §A1.1 - Open states of the modals
 	let paletteOpen = $state(false);
-	let paletteView = $state<'commands' | 'actions'>('commands');
 	let libraryOpen = $state(false);
 	let searchOpen = $state(false);
 	let diskLinksOpen = $state(false);
@@ -265,12 +264,6 @@ export function createModals(opts: ModalsOptions) {
 	// Open actions
 	function openPalette() {
 		closeAll();
-		paletteView = 'commands';
-		paletteOpen = true;
-	}
-	function openActions() {
-		closeAll();
-		paletteView = 'actions';
 		paletteOpen = true;
 	}
 	function openLibrary() {
@@ -387,9 +380,6 @@ export function createModals(opts: ModalsOptions) {
 	}
 
 	return {
-		get paletteView() {
-			return paletteView;
-		},
 		get libraryOpen() {
 			return libraryOpen;
 		},
@@ -399,7 +389,6 @@ export function createModals(opts: ModalsOptions) {
 		},
 		loadLibrary,
 		openLibrary,
-		openActions,
 		get anyOpen() {
 			return (
 				libraryOpen ||
