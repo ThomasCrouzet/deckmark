@@ -259,7 +259,7 @@ class AiStore {
 
 	assertUsable(requiresModel: boolean, requiresEnabled = true): void {
 		if (requiresEnabled && !this.settings.enabled)
-			throw new AiProviderError('disabled', 'AI is disabled. Enable it in Settings.');
+			throw new AiProviderError('disabled', t('ai.errorDisabled'));
 		if (this.settings.privacyMode === 'local')
 			throw new AiProviderError(
 				'disabled',
