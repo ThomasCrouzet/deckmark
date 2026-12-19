@@ -41,6 +41,20 @@ describe('shortcut customization', () => {
 		expect(isReservedShortcut({ key: 'k', shift: false }, true)).toBe(false);
 		expect(isReservedShortcut({ key: 'c', shift: false }, true)).toBe(true);
 	});
+	it('keeps a stored link chord at load and reserves it on set', () => {
+		const w = window as Window & { __TAURI_INTERNALS__?: unknown };
+		w.__TAURI_INTERNALS__ = {};
+		try {
+			const linkChord = { key: 'k', shift: true };
+			localStorage.setItem(keyboardStore.storageKey, JSON.stringify({ palette: linkChord }));
+			keyboardStore.load();
+			expect(keyboardStore.binding('palette')).toEqual(linkChord);
+			keyboardStore.overrides = {};
+			expect(keyboardStore.set('palette', linkChord)).toBe('reserved');
+		} finally {
+			delete w.__TAURI_INTERNALS__;
+		}
+	});
 	it('keeps the configuration after a storage failure', () => {
 		const setItem = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
 			throw new Error('quota');

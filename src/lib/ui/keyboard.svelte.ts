@@ -17,12 +17,16 @@ export function defaultCommandFor(binding: ShortcutBinding): string | undefined 
 	)?.id;
 }
 
+/** Mod+Shift+K inserts a link in Edit mode (LINK_SHORTCUT in editor-labels.ts). */
+function isLinkChord(binding: ShortcutBinding): boolean {
+	return binding.key === 'k' && binding.shift;
+}
+
 export function isReservedShortcut(binding: ShortcutBinding, desktop: boolean): boolean {
 	// Keep editing shortcuts in the active component.
 	if (['a', 'c', 'v', 'x', 'z', 'y', 'b', 'i', 'u', 'q', 'h', 'm'].includes(binding.key))
 		return true;
-	// Mod+Shift+K inserts a link in Edit mode (LINK_SHORTCUT in editor-labels.ts).
-	if (binding.key === 'k' && binding.shift) return true;
+	if (isLinkChord(binding)) return true;
 	if (desktop) return false;
 	// The web shell intercepts the default chords of its own commands, so a
 	// command, not the browser, owns them.
@@ -125,7 +129,16 @@ class KeyboardStore {
 			if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return;
 			for (const [id, value] of Object.entries(parsed)) {
 				if (value !== null && !isBinding(value)) continue;
-				if (this.validate(id, value) === null) this.overrides = { ...this.overrides, [id]: value };
+				const error = this.validate(id, value);
+				// The link chord reservation is newer than some stored bindings.
+				// It applies when a user sets a binding, so load keeps a stored
+				// Mod+Shift+K binding that the older rules accepted.
+				const keptLinkChord =
+					error === 'reserved' &&
+					value !== null &&
+					isLinkChord(value) &&
+					(isDesktop() || defaultCommandFor(value) !== undefined);
+				if (error === null || keptLinkChord) this.overrides = { ...this.overrides, [id]: value };
 			}
 		} catch {
 			/* Keep default shortcuts when stored preferences are invalid. */
