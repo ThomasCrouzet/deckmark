@@ -105,6 +105,8 @@
 	let subLeft = $state(0);
 	let sheet = $state(false);
 	let top = $state(0);
+	// Height cap of an anchored menu: the room on the side where it opens.
+	let maxHeight = $state<number | null>(null);
 	let left = $state(0);
 	let side = $state<'below' | 'above'>('below');
 	let typed = '';
@@ -207,7 +209,8 @@
 		if (!menu || !anchor || sheet) return;
 		const box = anchor.getBoundingClientRect();
 		const width = menu.offsetWidth;
-		const height = menu.offsetHeight;
+		// The natural height, before any cap of an earlier placement.
+		const height = menu.scrollHeight;
 		const viewWidth = document.documentElement.clientWidth;
 		const viewHeight = window.innerHeight;
 		let x = placement === 'bottom-end' ? box.right - width : box.left;
@@ -215,13 +218,18 @@
 		if (x < MARGIN) x = box.left;
 		left = Math.max(MARGIN, Math.min(x, viewWidth - MARGIN - width));
 		const below = box.bottom + GAP;
-		const above = box.top - GAP - height;
-		if (below + height <= viewHeight - MARGIN || above < MARGIN) {
+		const roomBelow = viewHeight - MARGIN - below;
+		const roomAbove = box.top - GAP - MARGIN;
+		if (height <= roomBelow || roomBelow >= roomAbove) {
+			// A menu taller than the room below keeps its place under the
+			// trigger and scrolls; it never covers the trigger or the top bar.
 			side = 'below';
-			top = Math.max(MARGIN, Math.min(below, viewHeight - MARGIN - height));
+			maxHeight = height > roomBelow ? Math.max(roomBelow, 0) : null;
+			top = below;
 		} else {
 			side = 'above';
-			top = above;
+			maxHeight = height > roomAbove ? Math.max(roomAbove, 0) : null;
+			top = box.top - GAP - Math.min(height, roomAbove);
 		}
 	}
 
@@ -368,8 +376,17 @@
 			data-testid={testid}
 			style:top={sheet ? null : `${top}px`}
 			style:left={sheet ? null : `${left}px`}
+			style:max-height={sheet || maxHeight === null ? null : `${maxHeight}px`}
 			{onkeydown}
 		>
+			{#if sheet}
+				<!-- Phone sheet head (op/screens/phone/more-sheet.jsx): grabber and
+				     title. Visual only: the menu name already carries the title. -->
+				<li aria-hidden="true" class="ui-menu-sheet-head">
+					<span class="ui-menu-grabber"></span>
+					{#if label}<span class="ui-menu-sheet-title">{label}</span>{/if}
+				</li>
+			{/if}
 			{#each entries as entry (entry.id)}
 				{#if entry.kind === 'separator'}
 					<li role="separator" class="ui-menu-sep"></li>
@@ -485,6 +502,30 @@
 		padding: 8px 8px calc(8px + var(--mdsh-safe-bottom, 0px));
 		border-bottom: 0;
 		border-radius: var(--radius-round) var(--radius-round) 0 0;
+	}
+	.ui-menu-sheet-head {
+		position: sticky;
+		top: -8px;
+		z-index: var(--z-raised);
+		display: flex;
+		flex-direction: column;
+		margin: -8px -8px 4px;
+		padding: 8px 16px 8px;
+		background: inherit;
+	}
+	.ui-menu-grabber {
+		align-self: center;
+		width: 36px;
+		height: 4px;
+		margin-bottom: 12px;
+		border-radius: 2px;
+		background: var(--color-edge);
+	}
+	.ui-menu-sheet-title {
+		color: var(--color-ink);
+		font-size: 16px;
+		font-weight: 600;
+		line-height: 24px;
 	}
 	@media (prefers-reduced-motion: no-preference) {
 		.ui-menu-pop {
