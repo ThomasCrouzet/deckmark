@@ -21,6 +21,8 @@ export function isReservedShortcut(binding: ShortcutBinding, desktop: boolean): 
 	// Keep editing shortcuts in the active component.
 	if (['a', 'c', 'v', 'x', 'z', 'y', 'b', 'i', 'u', 'q', 'h', 'm'].includes(binding.key))
 		return true;
+	// Mod+Shift+K inserts a link in Edit mode (LINK_SHORTCUT in editor-labels.ts).
+	if (binding.key === 'k' && binding.shift) return true;
 	if (desktop) return false;
 	// The web shell intercepts the default chords of its own commands, so a
 	// command, not the browser, owns them.

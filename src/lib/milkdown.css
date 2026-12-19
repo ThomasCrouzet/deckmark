@@ -11,23 +11,23 @@
 
 milkdown-editor,
 .milkdown {
-	--crepe-color-background: var(--color-bg);
-	--crepe-color-on-background: var(--color-fg);
-	--crepe-color-surface: var(--color-bg-1);
-	--crepe-color-surface-low: var(--color-bg);
-	--crepe-color-on-surface: var(--color-fg);
-	--crepe-color-on-surface-variant: var(--color-fg-muted);
-	--crepe-color-outline: var(--color-border);
+	--crepe-color-background: var(--color-page);
+	--crepe-color-on-background: var(--color-ink);
+	--crepe-color-surface: var(--color-raised);
+	--crepe-color-surface-low: var(--color-raised);
+	--crepe-color-on-surface: var(--color-ink);
+	--crepe-color-on-surface-variant: var(--color-muted);
+	--crepe-color-outline: var(--color-muted);
 	--crepe-color-primary: var(--color-accent);
-	--crepe-color-secondary: var(--color-bg-2);
-	--crepe-color-on-secondary: var(--color-fg);
-	--crepe-color-inverse: var(--color-fg);
-	--crepe-color-on-inverse: var(--color-bg);
-	--crepe-color-inline-code: var(--color-accent);
+	--crepe-color-secondary: var(--color-raised);
+	--crepe-color-on-secondary: var(--color-ink);
+	--crepe-color-inverse: var(--color-ink);
+	--crepe-color-on-inverse: var(--color-page);
+	--crepe-color-inline-code: var(--color-ink);
 	--crepe-color-error: var(--color-danger);
-	--crepe-color-hover: color-mix(in oklab, var(--color-fg) 8%, transparent);
-	--crepe-color-selected: color-mix(in oklab, var(--color-accent) 20%, transparent);
-	--crepe-color-inline-area: var(--color-bg-2);
+	--crepe-color-hover: var(--color-hover);
+	--crepe-color-selected: var(--color-selected);
+	--crepe-color-inline-area: var(--color-raised);
 
 	--crepe-font-title: var(--font-prose);
 	--crepe-font-default: var(--font-prose);
@@ -39,7 +39,7 @@ milkdown-editor,
 
 .milkdown {
 	background: transparent;
-	color: var(--color-fg);
+	color: var(--color-ink);
 	font-family: var(--font-prose);
 }
 
@@ -66,21 +66,93 @@ milkdown-editor,
 }
 
 .milkdown .ProseMirror {
-	padding: 3rem 5vw 15vh;
+	/* DeckMark 4 document column: 680 text measure at the default width,
+	   56 px from the top bar. */
+	padding: 56px 5vw 15vh;
 	max-width: var(--editor-max-width, 820px);
 	margin: 0 auto;
 	min-height: 100%;
 	outline: none;
-	/* Use 17 px for readable text and reasonable density, close to the 18 px recommended by Rello et al. 2016.
-	   Relative heading and code sizes preserve the hierarchy. */
-	font-size: 17px;
+	/* Body text 16 / 165 % on a fine pointer. Relative heading and code
+	   sizes preserve the hierarchy. */
+	font-size: 16px;
 	line-height: 1.65;
-	/* Use a weight below 400 because light text appears heavier on a dark surface. */
-	font-weight: 380;
+	font-weight: 400;
 	caret-color: var(--color-accent);
 	/* Isolate resize layout changes inside this container. This improves
 	   performance for long Milkdown and ProseMirror documents. */
 	contain: layout style;
+}
+
+/* Crepe reset values that the DeckMark 4 prose replaces: paragraph line
+   height and padding, the inline code box and the 4 px quote bar. */
+.milkdown .ProseMirror p {
+	padding: 0;
+	line-height: inherit;
+}
+.milkdown .ProseMirror > :first-child,
+.milkdown .ProseMirror > .prosemirror-virtual-cursor:first-child + * {
+	margin-top: 0;
+}
+.milkdown .ProseMirror code {
+	display: inline;
+	padding: 0;
+	border-radius: 0;
+	background: transparent;
+	color: inherit;
+	line-height: inherit;
+}
+.milkdown .ProseMirror blockquote {
+	padding-left: 16px;
+	border-left: none;
+}
+.milkdown .ProseMirror blockquote::before {
+	width: 2px;
+	top: 0;
+	bottom: 0;
+	background: var(--color-edge);
+}
+
+/* Task items: a 16 px box with radius 4 (Accent when done), done text Dim. */
+.milkdown .milkdown-list-item-block li .label-wrapper {
+	color: var(--color-dim);
+}
+.milkdown .milkdown-list-item-block li .label-wrapper :is(.checked, .unchecked) {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	width: 16px;
+	height: 16px;
+	overflow: hidden;
+	border: 1px solid var(--color-edge);
+	border-radius: var(--radius-control);
+	background: var(--color-raised);
+}
+.milkdown .milkdown-list-item-block li .label-wrapper .checked {
+	border-color: var(--color-accent);
+	background: var(--color-accent);
+}
+.milkdown .milkdown-list-item-block li .label-wrapper :is(.checked, .unchecked) svg {
+	display: none;
+}
+.milkdown .milkdown-list-item-block li .label-wrapper .checked::after {
+	content: '';
+	width: 7px;
+	height: 4px;
+	margin-top: -2px;
+	border-left: 1.6px solid var(--color-on-accent);
+	border-bottom: 1.6px solid var(--color-on-accent);
+	transform: rotate(-45deg);
+}
+.milkdown
+	.milkdown-list-item-block
+	> li:has(> .label-wrapper .checked)
+	> .children
+	> [data-content-dom]
+	> p {
+	color: var(--color-dim);
+	text-decoration: line-through;
 }
 
 /* Very large visual documents keep every block in the ProseMirror model, but
@@ -167,10 +239,16 @@ milkdown-editor,
 	object-fit: contain;
 }
 
-@media (max-width: 640px) {
+/* Touch frames (phone and tablet): 17 / 160 % body text, 32 px from the
+   top bar. Phone (below 600 px): 20 px side gutters. */
+:root[data-touch-capable='true'] .milkdown .ProseMirror {
+	padding-top: 32px;
+	font-size: 17px;
+	line-height: 1.6;
+}
+@media (max-width: 599px) {
 	.milkdown .ProseMirror {
-		padding: 1.5rem 1.25rem 30vh;
-		font-size: 17px;
+		padding: 20px 20px 30vh;
 	}
 	.milkdown .ProseMirror :is(h1, h2, h3, h4, h5, h6)::after {
 		inset-block-start: -1rem;
@@ -179,44 +257,598 @@ milkdown-editor,
 	}
 }
 
-/* Milkdown code blocks use CodeMirror. */
-.milkdown .cm-editor {
-	background: var(--color-bg-1);
-	border: 1px solid var(--color-border);
-	border-radius: var(--radius-sm);
+/* ==========================================================================
+   DeckMark 4 widgets. Crepe renders its widgets as classed `div` elements
+   (not custom elements), so every rule targets the Crepe class names. Each
+   rule restyles only: the Crepe DOM, its ARIA layer and its classes stay.
+   ========================================================================== */
+
+/* Icons. `editorIcon()` gives Lucide stroke icons with the `mdsh-icon`
+   class; the Crepe `fill` rules must not paint them. */
+.milkdown svg.mdsh-icon {
+	fill: none !important;
+	stroke: currentColor;
+}
+
+/* Code blocks: a rounded Chrome box with a 32 px header (language and
+   copy), then the code in mono 13 / 160 %. */
+.milkdown .milkdown-code-block {
+	margin: 12px 0;
+	padding: 0;
+	overflow: hidden;
+	border: 1px solid var(--color-line);
+	border-radius: var(--radius-surface);
+	background: var(--color-chrome);
+	color: var(--color-ink);
+}
+.milkdown .milkdown-code-block.selected {
+	outline: 2px solid var(--color-focus);
+	outline-offset: -2px;
+}
+.milkdown .milkdown-code-block .tools {
+	height: 32px;
+	padding: 0 4px 0 14px;
+	gap: 8px;
+}
+.milkdown .milkdown-code-block .tools .language-button {
+	gap: 4px;
+	margin: 0;
+	padding: 0;
+	opacity: 1;
+	background: transparent;
+	color: var(--color-dim);
+	font: 400 12px/1.4 var(--font-mono);
+	border-radius: var(--radius-control);
+}
+.milkdown .milkdown-code-block .tools .language-button:hover {
+	background: transparent;
+	color: var(--color-ink);
+}
+.milkdown .milkdown-code-block .tools .language-button .expand-icon,
+.milkdown .milkdown-code-block .tools .language-button .expand-icon svg {
+	width: 16px;
+	height: 16px;
+	color: var(--color-dim);
+}
+.milkdown .milkdown-code-block .tools .tools-button-group {
+	gap: 2px;
+}
+.milkdown .milkdown-code-block .tools .tools-button-group button {
+	min-width: 28px;
+	height: 28px;
+	padding: 0 6px;
+	opacity: 1;
+	border-radius: var(--radius-control) !important;
+	background: transparent;
+	color: var(--color-muted);
+	font: 500 12px/1 var(--font-sans);
+}
+.milkdown .milkdown-code-block .tools .tools-button-group button:hover {
+	background: var(--color-hover);
+	color: var(--color-ink);
+}
+.milkdown .milkdown-code-block .tools .tools-button-group button svg {
+	width: 16px;
+	height: 16px;
+	fill: currentColor;
+}
+/* The copy button keeps its text as the accessible name and shows the icon only. */
+.milkdown .milkdown-code-block .tools .tools-button-group .copy-button {
+	width: 28px;
+	padding: 0;
+	font-size: 0;
+}
+.milkdown .milkdown-code-block .tools .tools-button-group .copy-button .milkdown-icon {
+	display: inline-flex;
+}
+.milkdown .milkdown-code-block .cm-editor {
+	padding: 0 14px 12px;
+	border: none;
+	border-radius: 0;
+	background: transparent !important;
+	color: var(--color-ink);
 	font-family: var(--font-mono);
-	font-size: 0.9em;
+	font-size: 13px;
 }
-.milkdown .cm-editor.cm-focused {
+.milkdown .milkdown-code-block .cm-scroller {
+	font-family: var(--font-mono);
+	line-height: 1.6;
+}
+.milkdown .milkdown-code-block .cm-content {
+	padding: 0;
+	color: var(--color-ink);
+}
+.milkdown .milkdown-code-block .cm-line {
+	padding: 0;
+}
+.milkdown .milkdown-code-block .cm-gutters {
+	padding-right: 8px;
+	border: none !important;
+	background: transparent !important;
+	color: var(--color-dim);
+}
+.milkdown .milkdown-code-block .cm-activeLine,
+.milkdown .milkdown-code-block .cm-activeLineGutter {
+	background: transparent;
+}
+.milkdown .milkdown-code-block .cm-editor.cm-focused {
 	outline: none;
-	border-color: var(--color-border-strong);
+}
+.milkdown .milkdown-code-block .cm-selectionBackground,
+.milkdown .milkdown-code-block .cm-focused .cm-selectionBackground {
+	background: var(--color-text-sel) !important;
 }
 
-/* Placeholder */
-.milkdown .ProseMirror .is-empty::before {
-	content: attr(data-placeholder);
-	color: var(--color-fg-dim);
-	pointer-events: none;
-	position: absolute;
+/* Language picker: a floating surface with a search field and 32 px rows. */
+.milkdown .milkdown-code-block .language-picker {
+	padding-top: 4px;
 }
-
-/* Use the theme accent for selections. */
-.milkdown .ProseMirror ::selection {
-	background: color-mix(in oklab, var(--color-accent) 28%, transparent);
-}
-
-/* Soften toolbars, slash menus, and tooltips. */
-milkdown-slash-menu,
-milkdown-toolbar,
-milkdown-link-tooltip,
-milkdown-link-preview,
-milkdown-image-block {
-	border-radius: var(--radius-sm);
-	border: 1px solid var(--color-border);
-	background: var(--color-bg-1);
-	box-shadow: var(--crepe-shadow-2);
+.milkdown .milkdown-code-block .list-wrapper {
+	width: 240px;
+	padding: 4px;
+	border: 1px solid var(--color-line);
+	border-radius: var(--radius-surface);
+	background: var(--color-raised);
+	box-shadow: var(--shadow-float);
 	font-family: var(--font-sans);
-	clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+}
+.milkdown .milkdown-code-block .search-box {
+	position: relative;
+	height: 32px;
+	margin: 0 0 4px;
+	padding: 0 8px 0 10px;
+	gap: 8px;
+	outline: none;
+	border: 1px solid var(--color-edge);
+	border-radius: var(--radius-control);
+	background: var(--color-raised);
+}
+.milkdown .milkdown-code-block .search-box:has(input:focus) {
+	outline: none;
+	border-color: var(--color-focus);
+	box-shadow: inset 0 0 0 1px var(--color-focus);
+}
+.milkdown .milkdown-code-block .search-box .search-icon {
+	display: inline-flex;
+	color: var(--color-dim);
+}
+.milkdown .milkdown-code-block .search-box .search-icon svg,
+.milkdown .milkdown-code-block .search-box .clear-icon svg {
+	width: 16px;
+	height: 16px;
+	color: var(--color-dim);
+}
+.milkdown .milkdown-code-block .search-box .clear-icon {
+	display: inline-flex;
+	width: 16px;
+	height: 16px;
+}
+.milkdown .milkdown-code-block .search-box .clear-icon:hover {
+	background: transparent;
+}
+.milkdown .milkdown-code-block .search-box input {
+	min-width: 0;
+	color: var(--color-ink);
+	font: 400 13px/1.4 var(--font-sans);
+}
+.milkdown .milkdown-code-block .language-list {
+	height: auto;
+	max-height: 410px;
+}
+.milkdown .milkdown-code-block .language-list-item {
+	min-height: 32px;
+	padding: 0 8px;
+	gap: 8px;
+	border-radius: var(--radius-control);
+	color: var(--color-ink);
+	font: 400 13px/1.4 var(--font-sans);
+}
+.milkdown .milkdown-code-block .language-list-item:hover,
+.milkdown .milkdown-code-block .language-list-item:focus-visible {
+	background: var(--color-hover);
+}
+.milkdown .milkdown-code-block .language-list-item:focus-visible {
+	outline: 2px solid var(--color-focus);
+	outline-offset: -2px;
+}
+.milkdown .milkdown-code-block .language-list-item[aria-selected='true'] {
+	background: var(--color-selected);
+	font-weight: 500;
+}
+.milkdown .milkdown-code-block .language-list-item .leading,
+.milkdown .milkdown-code-block .language-list-item .leading svg {
+	width: 16px;
+	height: 16px;
+}
+.milkdown .milkdown-code-block .language-list-item.no-result {
+	color: var(--color-dim);
+	opacity: 1;
+}
+
+/* Rendered preview under a previewable block (Mermaid, LaTeX). */
+.milkdown .milkdown-code-block .preview-panel .preview-divider {
+	display: none;
+}
+.milkdown .milkdown-code-block .preview-panel .preview-label {
+	display: flex;
+	align-items: center;
+	height: 28px;
+	margin: 0;
+	padding: 0 14px;
+	border-top: 1px solid var(--color-line);
+	color: var(--color-dim);
+	font: 400 12px/1.4 var(--font-sans);
+	text-transform: none;
+}
+.milkdown .milkdown-code-block .preview-panel .preview {
+	padding: 12px 14px;
+	background: var(--color-page);
+}
+
+/* Placeholder of an empty document: Dim, at the body size. */
+.milkdown .crepe-placeholder::before {
+	color: var(--color-dim);
+}
+
+/* Text selection: the TextSel token. */
+.milkdown .ProseMirror ::selection {
+	background: var(--color-text-sel);
+}
+
+/* Slash menu: a 280 px floating surface with group tabs, group titles and
+   32 px rows. */
+.milkdown .milkdown-slash-menu {
+	width: 280px;
+	padding: 4px;
+	border: 1px solid var(--color-line);
+	border-radius: var(--radius-surface);
+	background: var(--color-raised);
+	box-shadow: var(--shadow-float);
+	color: var(--color-ink);
+	font-family: var(--font-sans);
+}
+.milkdown .milkdown-slash-menu ul li {
+	border-radius: var(--radius-control);
+}
+.milkdown .milkdown-slash-menu .tab-group {
+	padding: 0;
+	border-bottom: 1px solid var(--color-line);
+}
+.milkdown .milkdown-slash-menu .tab-group ul {
+	align-items: center;
+	height: 40px;
+	padding: 0 4px;
+	gap: 4px;
+}
+.milkdown .milkdown-slash-menu .tab-group ul li {
+	display: flex;
+	align-items: center;
+	height: 28px;
+	padding: 0 10px;
+	color: var(--color-muted);
+	font-size: 13px;
+	font-weight: 400;
+	line-height: 1.4;
+}
+.milkdown .milkdown-slash-menu .tab-group ul li:hover {
+	background: var(--color-hover);
+}
+.milkdown .milkdown-slash-menu .tab-group ul li.selected {
+	background: var(--color-selected);
+	color: var(--color-ink);
+	font-weight: 500;
+}
+.milkdown .milkdown-slash-menu .menu-groups {
+	max-height: min(572px, 60vh);
+	padding: 0;
+}
+.milkdown .milkdown-slash-menu .menu-groups .menu-group h6 {
+	display: flex;
+	align-items: center;
+	height: 28px;
+	padding: 0 8px;
+	color: var(--color-dim);
+	font-size: 12px;
+	font-weight: 500;
+	line-height: 1.4;
+	text-transform: none;
+}
+.milkdown .milkdown-slash-menu .menu-groups .menu-group li {
+	min-width: 0;
+	min-height: 32px;
+	padding: 0 8px;
+	gap: 8px;
+}
+.milkdown .milkdown-slash-menu .menu-groups .menu-group li.hover {
+	background: var(--color-selected);
+}
+.milkdown .milkdown-slash-menu .menu-groups .menu-group li.active {
+	background: var(--color-selected);
+}
+.milkdown .milkdown-slash-menu .menu-groups .menu-group li .milkdown-icon {
+	display: inline-flex;
+	color: var(--color-muted);
+}
+.milkdown .milkdown-slash-menu .menu-groups .menu-group li svg {
+	width: 16px;
+	height: 16px;
+	color: var(--color-muted);
+	fill: none;
+}
+.milkdown .milkdown-slash-menu .menu-groups .menu-group li > span {
+	overflow: hidden;
+	color: var(--color-ink);
+	font-size: 13px;
+	font-weight: 400;
+	line-height: 1.4;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.milkdown .milkdown-slash-menu .menu-groups .menu-group li.hover > span {
+	font-weight: 500;
+}
+.milkdown .milkdown-slash-menu .menu-groups .menu-group + .menu-group::before {
+	display: none;
+}
+
+/* Selection toolbar: a floating bar with 32 px tools and 16 px icons. */
+.milkdown .milkdown-toolbar {
+	align-items: center;
+	gap: 2px;
+	padding: 4px;
+	overflow: visible;
+	border: 1px solid var(--color-line);
+	border-radius: var(--radius-surface);
+	background: var(--color-raised);
+	box-shadow: var(--shadow-float);
+}
+.milkdown .milkdown-toolbar .divider {
+	width: 1px;
+	height: 20px;
+	margin: 0 4px;
+	background: var(--color-line);
+}
+.milkdown .milkdown-toolbar .toolbar-item {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 32px;
+	height: 32px;
+	margin: 0;
+	padding: 0;
+	border-radius: var(--radius-control);
+	color: var(--color-ink);
+}
+.milkdown .milkdown-toolbar .toolbar-item:hover {
+	background: var(--color-hover);
+}
+.milkdown .milkdown-toolbar .toolbar-item:active,
+.milkdown .milkdown-toolbar .toolbar-item.active {
+	background: var(--color-selected);
+}
+.milkdown .milkdown-toolbar .toolbar-item:focus-visible {
+	outline: 2px solid var(--color-focus);
+	outline-offset: -2px;
+}
+.milkdown .milkdown-toolbar .toolbar-item .milkdown-icon {
+	display: inline-flex;
+}
+.milkdown .milkdown-toolbar .toolbar-item svg,
+.milkdown .milkdown-toolbar .toolbar-item.active svg {
+	width: 16px;
+	height: 16px;
+	color: var(--color-ink);
+	fill: none;
+}
+
+/* Link tooltip, edit state: a 320 px surface with one field. The surface
+   keeps a solid Raised fill: the link contrast check reads it. */
+.milkdown .milkdown-link-edit > .link-edit {
+	position: relative;
+	align-items: center;
+	width: 320px;
+	height: auto;
+	padding: 4px;
+	gap: 4px;
+	border: 1px solid var(--color-line);
+	border-radius: var(--radius-surface);
+	background: var(--color-raised);
+	box-shadow: var(--shadow-float);
+	font-family: var(--font-sans);
+}
+.milkdown .milkdown-link-edit > .link-edit::before {
+	content: '';
+	position: absolute;
+	top: 50%;
+	left: 15px;
+	width: 16px;
+	height: 16px;
+	transform: translateY(-50%);
+	background: var(--color-dim);
+	-webkit-mask: var(--mdsh-link-icon) center / 16px 16px no-repeat;
+	mask: var(--mdsh-link-icon) center / 16px 16px no-repeat;
+	pointer-events: none;
+	--mdsh-link-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m11 6 1.5-1.5a5 5 0 0 1 8.415 3.51A5 5 0 0 1 19.5 11.5L18 13'/%3E%3Cpath d='m13 18-1.5 1.5a5 5 0 0 1-8.415-3.51A5 5 0 0 1 4.5 12.5L6 11'/%3E%3Cpath d='m9 15 6-6'/%3E%3C/svg%3E");
+}
+.milkdown .milkdown-link-edit > .link-edit > .input-area {
+	flex: 1;
+	width: auto;
+	min-width: 0;
+	height: 32px;
+	padding: 0 10px 0 34px;
+	border: 1px solid var(--color-edge);
+	border-radius: var(--radius-control);
+	background: var(--color-raised);
+	color: var(--color-ink);
+	font: 400 13px/1.4 var(--font-sans);
+}
+.milkdown .milkdown-link-edit > .link-edit > .input-area::placeholder {
+	color: var(--color-dim);
+}
+.milkdown .milkdown-link-edit > .link-edit > .input-area:focus {
+	border-color: var(--color-focus);
+	box-shadow: inset 0 0 0 1px var(--color-focus);
+}
+.milkdown .milkdown-link-edit > .link-edit > .button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 32px;
+	height: 32px;
+	padding: 0 8px;
+	border-radius: var(--radius-control);
+	color: var(--color-ink);
+	font: 500 13px/1 var(--font-sans);
+}
+.milkdown .milkdown-link-edit > .link-edit > .button.hidden {
+	display: none;
+}
+.milkdown .milkdown-link-edit > .link-edit > .button svg,
+.milkdown .milkdown-link-preview > .link-preview > .button svg,
+.milkdown .milkdown-link-preview > .link-preview > .link-icon > svg {
+	width: 16px;
+	height: 16px;
+	color: var(--color-muted);
+	fill: currentColor;
+}
+.milkdown .milkdown-link-preview > .link-preview {
+	align-items: center;
+	height: auto;
+	padding: 4px;
+	gap: 2px;
+	border: 1px solid var(--color-line);
+	border-radius: var(--radius-surface);
+	background: var(--color-raised);
+	box-shadow: var(--shadow-float);
+	font-family: var(--font-sans);
+}
+.milkdown .milkdown-link-preview > .link-preview > .link-display {
+	padding: 0 6px;
+	color: var(--color-accent);
+	font-size: 13px;
+}
+.milkdown .milkdown-link-preview > .link-preview > :is(.button, .link-icon) {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 32px;
+	height: 32px;
+	padding: 0;
+	border-radius: var(--radius-control);
+}
+.milkdown .milkdown-link-preview > .link-preview > :is(.button, .link-icon):hover {
+	background: var(--color-hover);
+}
+
+/* Wiki links in Edit mode read as links: Accent text with the dashed
+   underline of Read mode, so the two modes use one rule. */
+.milkdown .ProseMirror [data-mdsh-wiki-link] {
+	color: var(--color-accent);
+	text-decoration: underline dashed;
+	text-decoration-color: currentColor;
+	text-underline-offset: 3px;
+}
+
+/* Block handle: Add block and Drag block, 28 px icon buttons. */
+.milkdown .milkdown-block-handle {
+	gap: 0;
+}
+.milkdown .milkdown-block-handle .operation-item {
+	width: 28px;
+	height: 28px;
+	padding: 0;
+	border-radius: var(--radius-control);
+	color: var(--color-muted);
+}
+.milkdown .milkdown-block-handle .operation-item:hover {
+	background: var(--color-hover);
+	color: var(--color-ink);
+}
+.milkdown .milkdown-block-handle .operation-item.active {
+	background: var(--color-selected);
+}
+.milkdown .milkdown-block-handle .operation-item .milkdown-icon {
+	display: inline-flex;
+}
+.milkdown .milkdown-block-handle .operation-item svg {
+	width: 16px;
+	height: 16px;
+	fill: none;
+}
+
+/* Image block: a rounded box, a square caption toggle and a short resize bar. */
+.milkdown .milkdown-image-block > .image-wrapper {
+	overflow: hidden;
+	border: 1px solid var(--color-line);
+	border-radius: var(--radius-surface);
+	background: var(--color-chrome);
+}
+.milkdown .milkdown-image-block .image-wrapper .operation {
+	top: 8px;
+	right: 8px;
+	gap: 4px;
+}
+.milkdown .milkdown-image-block .image-wrapper .operation > .operation-item {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 32px;
+	height: 32px;
+	padding: 0;
+	border: 1px solid var(--color-line);
+	border-radius: var(--radius-control);
+	background: var(--color-raised);
+	color: var(--color-ink);
+	opacity: 1;
+}
+.milkdown .milkdown-image-block .image-wrapper .operation > .operation-item:hover {
+	background: var(--color-selected);
+}
+.milkdown .milkdown-image-block .image-wrapper .operation > .operation-item svg {
+	width: 16px;
+	height: 16px;
+}
+.milkdown .milkdown-image-block .image-wrapper .image-resize-handle {
+	bottom: 6px;
+	width: 64px;
+	height: 6px;
+	border-radius: 3px;
+	background: var(--color-edge);
+}
+.milkdown .milkdown-image-block .caption-input {
+	margin: 8px 0 0;
+	color: var(--color-muted);
+	font: 400 13px/1.4 var(--font-sans);
+	text-align: start;
+}
+.milkdown .milkdown-image-block .image-edit {
+	height: 48px;
+	padding: 0 12px;
+	gap: 8px;
+	border: 1px solid var(--color-line);
+	border-radius: var(--radius-surface);
+	background: var(--color-chrome);
+	font-family: var(--font-sans);
+	font-size: 13px;
+}
+.milkdown .milkdown-image-block .image-edit .image-icon svg {
+	width: 16px;
+	height: 16px;
+	fill: var(--color-muted);
+}
+.milkdown .milkdown-image-block .image-edit .confirm {
+	height: 32px;
+	padding: 0 12px;
+	border: 1px solid var(--color-edge);
+	border-radius: var(--radius-control);
+	background: var(--color-raised);
+	color: var(--color-ink);
+	font-size: 13px;
+	font-weight: 500;
+	line-height: 30px;
+}
+.milkdown .milkdown-image-block .image-edit .confirm:hover {
+	background: var(--color-hover);
 }
 
 /* ==========================================================================
@@ -292,4 +924,227 @@ milkdown-image-block {
 .milkdown .milkdown-table-block .handle:has(:focus-visible) {
 	opacity: 1 !important;
 	pointer-events: auto;
+}
+
+/* Tables: a rounded Line box, a Chrome header row, 36 px rows with row
+   dividers only. The cell keeps a 2 px Focus ring when it holds the node
+   selection. */
+.milkdown .milkdown-table-block table {
+	border-collapse: separate;
+	border-spacing: 0;
+	overflow: hidden;
+	border: 1px solid var(--color-line);
+	border-radius: var(--radius-surface);
+	font-size: 14px;
+	line-height: 1.4;
+}
+.milkdown .milkdown-table-block th,
+.milkdown .milkdown-table-block td {
+	height: 36px;
+	padding: 8px 12px;
+	border: none;
+	border-bottom: 1px solid var(--color-line);
+	vertical-align: middle;
+}
+.milkdown .milkdown-table-block tr:last-child > :is(th, td) {
+	border-bottom: none;
+}
+.milkdown .milkdown-table-block th {
+	background: var(--color-chrome);
+	color: var(--color-ink);
+	font-size: 13px;
+	font-weight: 600;
+}
+.milkdown .milkdown-table-block :is(th, td) p {
+	margin: 0;
+}
+.milkdown .milkdown-table-block th:has(.ProseMirror-selectednode),
+.milkdown .milkdown-table-block td:has(.ProseMirror-selectednode) {
+	outline: 2px solid var(--color-focus);
+	outline-offset: -2px;
+}
+.milkdown .milkdown-table-block .selectedCell::after {
+	background-color: var(--color-text-sel);
+	opacity: 0.6;
+}
+
+/* Column and row handles: a 6 px bar inside the 24 px hit area. */
+.milkdown .milkdown-table-block .cell-handle {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	border-radius: 3px;
+	background-color: transparent;
+	box-shadow: none;
+	color: var(--color-edge);
+}
+.milkdown .milkdown-table-block .cell-handle:hover,
+.milkdown .milkdown-table-block .cell-handle:has(.button-group:hover) {
+	background-color: transparent;
+}
+.milkdown .milkdown-table-block .cell-handle > .milkdown-icon {
+	display: none;
+}
+.milkdown .milkdown-table-block .cell-handle::before {
+	content: '';
+	display: block;
+	border-radius: 3px;
+	background: var(--color-edge);
+}
+.milkdown .milkdown-table-block .cell-handle[data-role='col-drag-handle'] {
+	width: 40px;
+	padding: 0;
+}
+.milkdown .milkdown-table-block .cell-handle[data-role='col-drag-handle']::before {
+	width: 100%;
+	height: 6px;
+}
+.milkdown .milkdown-table-block .cell-handle[data-role='row-drag-handle'] {
+	height: 36px;
+	padding: 0;
+}
+.milkdown .milkdown-table-block .cell-handle[data-role='row-drag-handle']::before {
+	width: 6px;
+	height: 100%;
+}
+.milkdown
+	.milkdown-table-block
+	.cell-handle:is(:hover, :focus-visible, :has(.button-group[data-show='true']))::before {
+	background: var(--color-accent);
+}
+
+/* Column and row controls: a floating bar of 32 px tools with 16 px icons. */
+.milkdown .milkdown-table-block .cell-handle .button-group {
+	top: -48px;
+	gap: 2px;
+	padding: 4px;
+	border: 1px solid var(--color-line);
+	border-radius: var(--radius-surface);
+	background-color: var(--color-raised);
+	box-shadow: var(--shadow-float);
+}
+.milkdown .milkdown-table-block .cell-handle .button-group button {
+	width: 32px;
+	height: 32px;
+	margin: 0;
+	padding: 0;
+	border-radius: var(--radius-control);
+	color: var(--color-ink);
+}
+.milkdown .milkdown-table-block .cell-handle .button-group button:hover {
+	border-radius: var(--radius-control);
+	background-color: var(--color-hover);
+}
+.milkdown .milkdown-table-block .cell-handle .button-group button:active {
+	background: var(--color-selected);
+}
+.milkdown .milkdown-table-block .cell-handle .button-group button svg {
+	width: 16px;
+	height: 16px;
+	color: var(--color-ink);
+}
+
+/* Add row and add column: a 2 px Accent line with a 24 px round button. */
+.milkdown .milkdown-table-block .line-handle {
+	background-color: var(--color-accent);
+}
+.milkdown .milkdown-table-block .line-handle[data-role='x-line-drag-handle'] {
+	height: 2px;
+}
+.milkdown .milkdown-table-block .line-handle[data-role='y-line-drag-handle'] {
+	width: 2px;
+}
+.milkdown
+	.milkdown-table-block
+	.line-handle:is([data-role='x-line-drag-handle'], [data-role='y-line-drag-handle'])
+	.add-button {
+	width: 24px;
+	height: 24px;
+	padding: 0;
+	border: 1px solid var(--color-accent);
+	border-radius: var(--radius-round);
+	background-color: var(--color-raised);
+	box-shadow: none;
+	color: var(--color-ink);
+}
+.milkdown .milkdown-table-block .line-handle .add-button:hover {
+	background-color: var(--color-hover);
+}
+.milkdown .milkdown-table-block .line-handle .add-button svg {
+	width: 16px;
+	height: 16px;
+	color: var(--color-ink);
+}
+
+/* Touch: 44 px targets for the widget controls (phone and tablet frames). */
+:root[data-touch-capable='true'] .milkdown .milkdown-toolbar {
+	padding: 4px;
+}
+:root[data-touch-capable='true'] .milkdown .milkdown-toolbar .toolbar-item {
+	width: 44px;
+	height: 44px;
+}
+:root[data-touch-capable='true'] .milkdown .milkdown-toolbar .toolbar-item svg {
+	width: 20px;
+	height: 20px;
+}
+:root[data-touch-capable='true'] .milkdown .milkdown-block-handle .operation-item,
+:root[data-touch-capable='true'] .milkdown .milkdown-table-block .cell-handle .button-group button {
+	width: 44px;
+	height: 44px;
+}
+:root[data-touch-capable='true']
+	.milkdown
+	.milkdown-table-block
+	.cell-handle[data-role='col-drag-handle'] {
+	width: 48px;
+	height: 44px;
+}
+:root[data-touch-capable='true']
+	.milkdown
+	.milkdown-table-block
+	.cell-handle[data-role='row-drag-handle'] {
+	width: 44px;
+	height: 48px;
+}
+:root[data-touch-capable='true'] .milkdown .milkdown-table-block .cell-handle::before {
+	min-width: 4px;
+	min-height: 4px;
+}
+:root[data-touch-capable='true']
+	.milkdown
+	.milkdown-table-block
+	.cell-handle[data-role='col-drag-handle']::before {
+	width: 32px;
+	height: 4px;
+}
+:root[data-touch-capable='true']
+	.milkdown
+	.milkdown-table-block
+	.cell-handle[data-role='row-drag-handle']::before {
+	width: 4px;
+	height: 24px;
+}
+:root[data-touch-capable='true'] .milkdown .milkdown-table-block :is(th, td) {
+	height: 48px;
+	font-size: 16px;
+}
+:root[data-touch-capable='true'] .milkdown .milkdown-slash-menu .menu-groups .menu-group li {
+	min-height: 48px;
+}
+:root[data-touch-capable='true'] .milkdown .milkdown-slash-menu .menu-groups .menu-group li > span {
+	font-size: 16px;
+}
+:root[data-touch-capable='true'] .milkdown .milkdown-slash-menu .menu-groups .menu-group li svg {
+	width: 20px;
+	height: 20px;
+}
+:root[data-touch-capable='true'] .milkdown .milkdown-slash-menu .tab-group ul li {
+	height: 36px;
+}
+
+@media (forced-colors: active) {
+	.milkdown .milkdown-table-block .cell-handle::before {
+		background: ButtonText;
+	}
 }
