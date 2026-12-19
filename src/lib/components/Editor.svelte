@@ -229,7 +229,9 @@
 				const parent = from.parent;
 				const empty = parent.type.name === 'paragraph' && parent.content.size === 0;
 				if (!empty) {
-					const pos = from.after(Math.max(1, from.depth));
+					// At depth 0 (a node or gap selection between blocks) there is
+					// no parent block to insert after, so insert at the selection.
+					const pos = from.depth === 0 ? from.pos : from.after(from.depth);
 					const tr = view.state.tr.insert(pos, view.state.schema.nodes.paragraph!.create());
 					tr.setSelection(TextSelection.near(tr.doc.resolve(pos + 1)));
 					view.dispatch(tr.scrollIntoView());
