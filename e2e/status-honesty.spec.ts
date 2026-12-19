@@ -88,7 +88,8 @@ test('shows the save time of the active document, not the last write', async ({
 	await writeSourceContent(page, '# Fresh\n\nEdited in this session.');
 	// The label refreshes on a 10 s tick, so wait for the age itself.
 	await expect(saveState).toHaveText(/il y a \d+s/, { timeout: 15_000 });
-	const freshAge = Number((await saveState.innerText()).match(/il y a (\d+)s/)?.[1] ?? '0');
+	// The status bar shows upper case text; read the text content.
+	const freshAge = Number((await saveState.textContent())?.match(/il y a (\d+)s/)?.[1] ?? '0');
 	expect(freshAge).toBeGreaterThanOrEqual(2);
 
 	await page.locator('aside button[data-file-id="aged-doc"]').click();

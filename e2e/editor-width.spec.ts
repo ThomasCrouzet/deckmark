@@ -85,7 +85,7 @@ async function textWidth(content: Locator) {
 async function expectPdfTextWidth(page: Page, locale: keyof typeof labels = 'fr') {
 	await expect(page.locator('.mdsh-shell[aria-busy="false"]:not([inert])')).toBeVisible();
 	// The shorter ready label moves the mode buttons. Wait before a pointer click.
-	await expect(page.locator('#app-toolbar .mdsh-local-indicator')).toHaveText(
+	await expect(page.locator('#app-statusbar .mdsh-local-indicator')).toHaveText(
 		labels[locale].offlineReady,
 		{ timeout: 20_000 }
 	);
