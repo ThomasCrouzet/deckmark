@@ -430,6 +430,15 @@
 			max-width: 12ch;
 		}
 	}
+	/* From 480 px (wider than any phone) the counts and the save state fit
+	   whole, so the end group gives up its width first and the backup label
+	   truncates. Below 480 px the phone rule above stays: the counts shrink
+	   first. */
+	@container statusbar (min-width: 480px) and (max-width: 899px) {
+		.mdsh-status-group:not(.mdsh-status-end) {
+			flex-shrink: 0;
+		}
+	}
 	.mdsh-statusbar button {
 		border: 0;
 		background: transparent;
