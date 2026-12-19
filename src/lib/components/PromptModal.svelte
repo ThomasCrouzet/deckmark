@@ -23,6 +23,7 @@
 	import { focusTrap, visualViewportPanel } from '#lib/a11y/focusTrap.js';
 	import { isComposingKey, isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import { t } from '#lib/i18n/index.js';
+	import { formatKbd } from '#lib/platform.js';
 	import { X } from '@lucide/svelte';
 	import Toasts from './Toasts.svelte';
 	import { promptStore } from '#lib/prompt.svelte.js';
@@ -199,7 +200,9 @@
 					onclick={handleCancel}
 				>
 					{cancelLabel ?? t('prompt.cancel')}
-					{#if !templatePrompt}<kbd class="ui-btn-kbd" aria-hidden="true">Esc</kbd>{/if}
+					{#if !templatePrompt}<kbd class="ui-btn-kbd" aria-hidden="true">
+							{formatKbd('Esc')}
+						</kbd>{/if}
 				</button>
 				{#if mode === 'choice' && alternateLabel}
 					<button type="button" class="ui-btn prompt-alternate" onclick={handleAlternate}>
