@@ -17,7 +17,12 @@
 	let { filesOpen, onFiles, onSearch, onNew, onSettings }: Props = $props();
 </script>
 
-<nav class="mdsh-phone-nav" aria-label={t('toolbar.toolbarLabel')} data-testid="phone-nav">
+<nav
+	class="mdsh-phone-nav"
+	aria-label={t('toolbar.toolbarLabel')}
+	data-testid="phone-nav"
+	data-bottom-bar
+>
 	<button
 		type="button"
 		class="dest is-current"

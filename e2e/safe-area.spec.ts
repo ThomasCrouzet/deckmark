@@ -303,8 +303,19 @@ test('undo toast stays inside simulated safe areas', async ({ page }, info) => {
 
 	await setInsets(page, ZERO);
 	const zeroEvidence = await expectInsideSafeBox(page, container, ZERO);
-	expect(zeroEvidence.viewport.height - (zeroEvidence.box.y + zeroEvidence.box.height)).toBeCloseTo(
-		16,
-		1
-	);
+	// DeckMark 4 stacks toasts above the status bar or the phone bottom bar
+	// (op/screens/overlays/toasts.jsx): 16 px above the status bar, 12 px above
+	// the bottom bar, or 16 px above the window edge without a bar.
+	const anchor = await page.evaluate(() => {
+		const visible = (selector: string) => {
+			const box = document.querySelector(selector)?.getBoundingClientRect();
+			return box && box.width > 0 && box.height > 0 ? box : null;
+		};
+		const bar = visible('[data-bottom-bar]');
+		if (bar) return { top: bar.top, gap: 12 };
+		const status = visible('#app-statusbar');
+		if (status) return { top: status.top, gap: 16 };
+		return { top: window.innerHeight, gap: 16 };
+	});
+	expect(anchor.top - (zeroEvidence.box.y + zeroEvidence.box.height)).toBeCloseTo(anchor.gap, 1);
 });

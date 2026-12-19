@@ -102,7 +102,7 @@
 {#if variant === 'toolbar'}
 	{@render modeSwitch()}
 {:else}
-	<div class="mdsh-document-bar" data-testid="phone-document-bar">
+	<div class="mdsh-document-bar" data-testid="phone-document-bar" data-bottom-bar>
 		{@render modeSwitch()}
 		<span class="grow"></span>
 		<button
