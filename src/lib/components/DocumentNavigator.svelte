@@ -13,7 +13,7 @@
 		type DocumentHeading,
 		type RenderedNavigationChange
 	} from '#lib/document-navigation.js';
-	import { X, ArrowUp, ArrowDown } from '@lucide/svelte';
+	import { X, ArrowUp, ArrowDown, Search } from '@lucide/svelte';
 	let {
 		kind,
 		content,
@@ -182,16 +182,17 @@
 
 <section
 	data-document-navigation
-	class="shrink-0 border-b border-border bg-bg-1 p-2"
+	class="doc-nav"
 	aria-label={t(kind === 'find' ? 'navigation.find' : 'navigation.outline')}
 >
-	<div class="flex items-center gap-2">
+	<div class="doc-nav-bar">
 		{#if kind === 'find'}
+			<Search class="doc-nav-search-icon" size={16} aria-hidden="true" />
 			<input
 				bind:this={input}
 				bind:value={query}
 				type="search"
-				class="min-w-0 flex-1 rounded border border-border bg-bg px-3 py-2 text-sm"
+				class="ui-field doc-nav-field"
 				aria-label={t('navigation.find')}
 				placeholder={t('navigation.find')}
 				onkeydown={(event) => {
@@ -209,11 +210,11 @@
 					}
 				}}
 			/>
-			<span class="shrink-0 text-xs text-fg-muted" role="status">
+			<span class="doc-nav-count" role="status">
 				{count ? current + 1 : 0}/{count}{count === 200 ? '+' : ''}
 			</span>
 			<button
-				class="p-2"
+				class="ui-icon-btn"
 				disabled={!count}
 				aria-label={t('navigation.previous')}
 				onclick={() => showMatch(current - 1)}
@@ -221,17 +222,17 @@
 				<ArrowUp size={16} />
 			</button>
 			<button
-				class="p-2"
+				class="ui-icon-btn"
 				disabled={!count}
 				aria-label={t('navigation.next')}
 				onclick={() => showMatch(current + 1)}
 			>
 				<ArrowDown size={16} />
 			</button>
-		{:else}<h2 class="flex-1 px-2 text-sm font-medium">{t('navigation.outline')}</h2>{/if}
+		{:else}<h2 class="flex-1 px-2 text-[13px] font-medium">{t('navigation.outline')}</h2>{/if}
 		<button
 			bind:this={closeButton}
-			class="p-2"
+			class="ui-icon-btn"
 			onclick={closeNavigation}
 			aria-label={t('navigation.close')}
 		>
@@ -241,24 +242,60 @@
 	{#if kind === 'outline'}
 		<nav class="max-h-[30dvh] overflow-y-auto" aria-label={t('navigation.outline')}>
 			{#each headings as heading, index (index)}<button
-					class="block min-h-10 w-full truncate rounded py-2 pr-3 text-left text-sm text-fg-muted hover:bg-hover"
+					class="block min-h-8 w-full truncate rounded py-1.5 pr-3 text-left text-[13px] text-muted hover:bg-hover"
 					style:padding-left={`${heading.level * 12}px`}
 					onclick={() => jump(heading, index)}
 				>
 					{heading.text || t('toolbar.untitled')}
 				</button>
-			{:else}<p class="p-3 text-xs text-fg-muted">{t('navigation.empty')}</p>{/each}
+			{:else}<p class="p-3 text-xs text-dim">{t('navigation.empty')}</p>{/each}
 		</nav>
 	{/if}
 </section>
 
 <style>
+	/* Find bar: a 48 px Chrome bar, a search field with its icon, a mono
+	   counter and 32 px icon buttons. */
+	.doc-nav {
+		flex-shrink: 0;
+		border-bottom: 1px solid var(--color-line);
+		background: var(--color-chrome);
+		padding: 0 12px;
+	}
+	.doc-nav-bar {
+		position: relative;
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		min-height: 48px;
+	}
+	.doc-nav :global(.doc-nav-search-icon) {
+		position: absolute;
+		left: 10px;
+		color: var(--color-dim);
+		pointer-events: none;
+	}
+	.doc-nav-field {
+		min-width: 0;
+		flex: 1;
+		padding-left: 34px;
+	}
+	.doc-nav-count {
+		flex-shrink: 0;
+		min-width: 40px;
+		color: var(--color-muted);
+		font: 400 12px/1.4 var(--font-mono);
+		text-align: center;
+	}
+	.doc-nav nav {
+		padding-bottom: 8px;
+	}
 	:global(::highlight(mdsh-find)) {
-		background-color: color-mix(in oklab, var(--color-accent) 30%, transparent);
-		color: var(--color-fg);
+		background-color: var(--color-accent-tint);
+		color: var(--color-ink);
 	}
 	:global(::highlight(mdsh-current)) {
-		background-color: var(--color-accent);
-		color: var(--color-bg);
+		background-color: var(--color-text-sel);
+		color: var(--color-ink);
 	}
 </style>

@@ -327,81 +327,182 @@ export class SourceText {
 
 /** Theme for the source editor. It stays in this lazy module so the boot
  * bundle does not carry CodeMirror theme data. */
+/**
+ * CodeMirror search panel in the DeckMark 4 look: a Chrome panel with a find
+ * row and a replace row, 32 px fields and buttons, 16 px check boxes. Source
+ * mode and code files share it. The CodeMirror panel DOM stays as it is.
+ */
+export const searchPanelTheme = {
+	'.cm-panels': {
+		backgroundColor: 'var(--color-chrome)',
+		color: 'var(--color-ink)',
+		borderTop: '1px solid var(--color-line)'
+	},
+	'.cm-panels.cm-panels-bottom': { borderTop: '1px solid var(--color-line)' },
+	'.cm-panels.cm-panels-top': {
+		borderTop: 'none',
+		borderBottom: '1px solid var(--color-line)'
+	},
+	'.cm-search': {
+		position: 'relative',
+		display: 'flex',
+		flexWrap: 'wrap',
+		alignItems: 'center',
+		// The empty line-break item sits between two row gaps: 4 + 4 = 8.
+		gap: '4px 8px',
+		padding: '8px 48px 8px 8px',
+		fontFamily: 'var(--font-sans)',
+		fontSize: '13px'
+	},
+	// Two rows without new markup: a full width flex item breaks the line and
+	// the replace controls come after it.
+	'.cm-search br': { display: 'none' },
+	'.cm-search::after': { content: '""', flexBasis: '100%', height: 0, order: 1 },
+	'.cm-search input[name=replace], .cm-search button[name=replace], .cm-search button[name=replaceAll]':
+		{ order: 2 },
+	'.cm-search input.cm-textfield': {
+		boxSizing: 'border-box',
+		width: '240px',
+		maxWidth: '100%',
+		height: '32px',
+		margin: 0,
+		padding: '0 10px',
+		backgroundColor: 'var(--color-raised)',
+		color: 'var(--color-ink)',
+		border: '1px solid var(--color-edge)',
+		borderRadius: 'var(--radius-control)',
+		fontFamily: 'var(--font-sans)',
+		fontSize: '13px'
+	},
+	'.cm-search input.cm-textfield::placeholder': { color: 'var(--color-dim)' },
+	'.cm-search input.cm-textfield:focus': {
+		outline: 'none',
+		borderColor: 'var(--color-focus)',
+		boxShadow: 'inset 0 0 0 1px var(--color-focus)'
+	},
+	'.cm-search button.cm-button': {
+		boxSizing: 'border-box',
+		height: '32px',
+		margin: 0,
+		padding: '0 12px',
+		backgroundColor: 'var(--color-raised)',
+		backgroundImage: 'none',
+		color: 'var(--color-ink)',
+		border: '1px solid var(--color-edge)',
+		borderRadius: 'var(--radius-control)',
+		fontFamily: 'var(--font-sans)',
+		fontSize: '13px',
+		fontWeight: '500',
+		cursor: 'pointer'
+	},
+	'.cm-search button.cm-button:hover': { backgroundColor: 'var(--color-hover)' },
+	'.cm-search button.cm-button:active': {
+		backgroundColor: 'var(--color-selected)',
+		backgroundImage: 'none'
+	},
+	'.cm-search label': {
+		display: 'inline-flex',
+		alignItems: 'center',
+		gap: '6px',
+		height: '32px',
+		margin: 0,
+		color: 'var(--color-ink)',
+		fontSize: '13px'
+	},
+	'.cm-search input[type=checkbox]': {
+		width: '16px',
+		height: '16px',
+		margin: '0 0 0 4px',
+		accentColor: 'var(--color-accent)'
+	},
+	'.cm-search button[name=close]': {
+		position: 'absolute',
+		top: '8px',
+		right: '8px',
+		width: '32px',
+		height: '32px',
+		padding: 0,
+		border: 'none',
+		borderRadius: 'var(--radius-control)',
+		backgroundColor: 'transparent',
+		color: 'var(--color-muted)',
+		fontSize: '20px',
+		lineHeight: '30px',
+		cursor: 'pointer'
+	},
+	'.cm-search button[name=close]:hover': {
+		backgroundColor: 'var(--color-hover)',
+		color: 'var(--color-ink)'
+	},
+	'.cm-searchMatch': {
+		backgroundColor: 'var(--color-accent-tint)',
+		outline: 'none'
+	},
+	'.cm-searchMatch.cm-searchMatch-selected': {
+		backgroundColor: 'var(--color-text-sel)',
+		color: 'var(--color-ink)'
+	}
+} as const;
+
+/**
+ * Source mode theme. Mono 13 in 22 px rows (16 on a coarse pointer), a 52 px
+ * gutter of Dim numbers, the active line on Hover across gutter and text, and
+ * the TextSel selection.
+ */
 export function sourceTheme(): Extension {
 	return EditorView.theme({
 		'&': {
 			height: '100%',
-			fontSize: 'var(--mdsh-source-font-size, 14.5px)',
+			fontSize: 'var(--mdsh-source-font-size, 13px)',
 			fontFamily: 'var(--font-mono)',
 			backgroundColor: 'transparent',
-			color: 'var(--color-fg)'
+			color: 'var(--color-ink)'
 		},
 		'.cm-scroller': {
 			fontFamily: 'var(--font-mono)',
-			lineHeight: '1.7',
+			lineHeight: 'var(--mdsh-source-line-height, 1.7)',
 			overflow: 'auto'
 		},
 		'.cm-content': {
-			padding: '2rem 5vw 15vh',
+			padding: '24px 5vw 15vh 0',
 			caretColor: 'var(--color-accent)'
 		},
-		'.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--color-accent)' },
+		'.cm-cursor, .cm-dropCursor': {
+			borderLeftColor: 'var(--color-accent)',
+			borderLeftWidth: '2px'
+		},
 		'.cm-gutters': {
 			backgroundColor: 'transparent',
-			color: 'var(--color-fg-dim)',
-			border: 'none'
+			color: 'var(--color-dim)',
+			border: 'none',
+			fontSize: '12px'
+		},
+		'.cm-gutter.cm-lineNumbers .cm-gutterElement': {
+			boxSizing: 'border-box',
+			minWidth: '52px',
+			padding: '0 16px 0 8px',
+			textAlign: 'right'
 		},
 		'.cm-activeLine': {
-			backgroundColor: 'color-mix(in oklab, var(--color-accent) 5%, transparent)',
-			boxShadow: 'inset 1px 0 var(--color-accent-dim)'
+			backgroundColor: 'var(--color-hover)'
 		},
-		'.cm-activeLineGutter': { backgroundColor: 'transparent', color: 'var(--color-fg)' },
+		'.cm-activeLineGutter': {
+			backgroundColor: 'var(--color-hover)',
+			color: 'var(--color-ink)'
+		},
 		'.mdsh-image-data': {
 			font: 'inherit',
-			color: 'var(--color-fg-muted)',
-			backgroundColor: 'var(--color-bg-2)',
-			border: '1px solid var(--color-border)',
-			borderRadius: '4px',
+			color: 'var(--color-muted)',
+			backgroundColor: 'var(--color-raised)',
+			border: '1px solid var(--color-line)',
+			borderRadius: 'var(--radius-control)',
 			padding: '0 0.4em',
 			cursor: 'pointer'
 		},
 		'.cm-selectionBackground, &.cm-focused .cm-selectionBackground, ::selection': {
-			backgroundColor: 'rgba(127,127,127,0.25)'
+			backgroundColor: 'var(--color-text-sel)'
 		},
-		'.cm-panels': {
-			backgroundColor: 'var(--color-bg-1)',
-			color: 'var(--color-fg)',
-			borderTop: '1px solid var(--color-border)'
-		},
-		'.cm-panels.cm-panels-bottom': { borderTop: '1px solid var(--color-border)' },
-		'.cm-panels.cm-panels-top': {
-			borderTop: 'none',
-			borderBottom: '1px solid var(--color-border)'
-		},
-		'.cm-search': { padding: '6px 8px' },
-		'.cm-search input': {
-			backgroundColor: 'var(--color-bg-2)',
-			color: 'var(--color-fg)',
-			border: '1px solid var(--color-border)',
-			borderRadius: '1px',
-			padding: '2px 6px'
-		},
-		'.cm-search input:focus': {
-			outline: 'none',
-			borderColor: 'var(--color-accent)'
-		},
-		'.cm-search button': {
-			backgroundColor: 'transparent',
-			color: 'var(--color-fg-muted)',
-			border: '1px solid var(--color-border)',
-			borderRadius: '1px',
-			padding: '2px 8px',
-			marginLeft: '4px',
-			cursor: 'pointer'
-		},
-		'.cm-search button:hover': { color: 'var(--color-fg)' },
-		'.cm-search label': { color: 'var(--color-fg-dim)', fontSize: '12px' },
-		'.cm-search br': { display: 'none' }
+		...searchPanelTheme
 	});
 }
 
