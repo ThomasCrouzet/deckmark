@@ -3,6 +3,7 @@
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import { formatStorageBytes } from '#lib/storage.js';
 	import { tick } from 'svelte';
+	import { ChevronRight, CircleAlert, CircleCheck, LoaderCircle } from '@lucide/svelte';
 	let { blocked = false }: { blocked?: boolean } = $props();
 	let dismissed = $state(false);
 	let heading = $state<HTMLHeadingElement | null>(null);
@@ -41,8 +42,9 @@
 </script>
 
 {#if report}
+	<!-- op/screens/panels/import.jsx and import-report.jsx: a 400 wide card. -->
 	<section
-		class="mdsh-safe-fixed-bottom mdsh-safe-fixed-right fixed z-[var(--z-drawer)] max-h-[50dvh] w-80 max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded border border-border bg-raised p-3 text-xs text-fg shadow-float"
+		class="mdsh-safe-fixed-bottom mdsh-safe-fixed-right import-card fixed z-[var(--z-drawer)] max-h-[50dvh] w-[400px] max-w-[calc(100vw-1.5rem)] overflow-y-auto"
 		style:--mdsh-safe-gap-bottom="2rem"
 		style:--mdsh-safe-gap-right="0.75rem"
 		aria-label={t('import.title')}
@@ -50,16 +52,25 @@
 		aria-hidden={blocked ? 'true' : undefined}
 	>
 		<div role="status" aria-live="polite">
-			<h2 id="import-report-heading" bind:this={heading} tabindex="-1" class="font-medium">
-				{t(
-					filesStore.importProgress
-						? 'import.running'
-						: report.cancelled
-							? 'import.cancelled'
-							: 'import.complete'
-				)}
-			</h2>
-			<p class="mt-1">
+			<div class="import-head">
+				{#if filesStore.importProgress}
+					<LoaderCircle size={16} class="import-icon import-icon--busy" aria-hidden="true" />
+				{:else if report.cancelled || report.failed > 0}
+					<CircleAlert size={16} class="import-icon import-icon--warn" aria-hidden="true" />
+				{:else}
+					<CircleCheck size={16} class="import-icon import-icon--ok" aria-hidden="true" />
+				{/if}
+				<h2 id="import-report-heading" bind:this={heading} tabindex="-1" class="import-title">
+					{t(
+						filesStore.importProgress
+							? 'import.running'
+							: report.cancelled
+								? 'import.cancelled'
+								: 'import.complete'
+					)}
+				</h2>
+			</div>
+			<p class="import-summary">
 				{t('import.summary', {
 					processed: report.processed,
 					imported: report.imported,
@@ -67,32 +78,138 @@
 					failed: report.failed
 				})}
 			</p>
-			<p class="mt-1 text-fg-muted">{formatStorageBytes(report.bytes)}</p>
+			<p class="import-size">{formatStorageBytes(report.bytes)}</p>
 		</div>
 		{#if report.issues.length > 0}
-			<details class="mt-2" open={report.issues.some((issue) => issue.reason === 'frontmatter')}>
-				<summary class="cursor-pointer">{t('import.details')}</summary>
-				<ul class="mt-1 space-y-1">
+			<details
+				class="import-details"
+				open={report.issues.some((issue) => issue.reason === 'frontmatter')}
+			>
+				<summary>
+					<ChevronRight size={14} class="import-chevron" aria-hidden="true" />{t('import.details')}
+				</summary>
+				<ul class="import-issues">
 					{#each report.issues as issue, index (index)}
-						<li class="break-words">{issue.name}: {t(reasons[issue.reason] ?? 'import.read')}</li>
+						<li class="break-words">
+							<span class="import-issue-name">{issue.name}</span>:
+							<span class="import-issue-reason">{t(reasons[issue.reason] ?? 'import.read')}</span>
+						</li>
 					{/each}
 				</ul>
 			</details>
 		{/if}
-		{#if filesStore.importProgress}
-			<button
-				class="mt-2 min-h-10 rounded border border-border px-3"
-				onclick={() => filesStore.cancelImport()}
-			>
-				{t('import.cancel')}
-			</button>
-		{:else}
-			<button
-				class="mt-2 min-h-10 rounded border border-border px-3"
-				onclick={() => (dismissed = true)}
-			>
-				{t('import.dismiss')}
-			</button>
-		{/if}
+		<div class="import-actions">
+			{#if filesStore.importProgress}
+				<button class="ui-btn" onclick={() => filesStore.cancelImport()}>
+					{t('import.cancel')}
+				</button>
+			{:else}
+				<button class="ui-btn" onclick={() => (dismissed = true)}>
+					{t('import.dismiss')}
+				</button>
+			{/if}
+		</div>
 	</section>
 {/if}
+
+<style>
+	.import-card {
+		padding: 16px;
+		border: 1px solid var(--color-edge);
+		border-radius: var(--radius-surface);
+		background: var(--color-raised);
+		box-shadow: var(--shadow-float);
+		color: var(--color-ink);
+		font-size: var(--text-ui);
+	}
+	.import-head {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+	.import-head :global(.import-icon) {
+		flex: none;
+		color: var(--color-muted);
+	}
+	.import-head :global(.import-icon--ok) {
+		color: var(--color-success);
+	}
+	.import-head :global(.import-icon--warn) {
+		color: var(--color-warning, var(--color-muted));
+	}
+	.import-head :global(.import-icon--busy) {
+		animation: import-spin 1s linear infinite;
+	}
+	@keyframes import-spin {
+		to {
+			transform: rotate(360deg);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.import-head :global(.import-icon--busy) {
+			animation: none;
+		}
+	}
+	.import-title {
+		margin: 0;
+		font-size: 16px;
+		font-weight: 600;
+	}
+	.import-summary {
+		margin: 8px 0 0;
+		color: var(--color-muted);
+	}
+	.import-size {
+		margin: 4px 0 0;
+		color: var(--color-dim);
+		font-family: var(--font-mono);
+		font-size: 12px;
+	}
+	.import-details {
+		margin-top: 12px;
+	}
+	.import-details summary {
+		display: flex;
+		align-items: center;
+		gap: 4px;
+		min-height: 28px;
+		cursor: pointer;
+		list-style: none;
+		font-weight: 500;
+	}
+	.import-details summary::-webkit-details-marker {
+		display: none;
+	}
+	.import-details :global(.import-chevron) {
+		flex: none;
+		color: var(--color-muted);
+		transition: transform 120ms ease;
+	}
+	.import-details[open] :global(.import-chevron) {
+		transform: rotate(90deg);
+	}
+	.import-issues {
+		margin: 4px 0 0;
+		padding: 0 0 0 18px;
+		list-style: none;
+	}
+	.import-issues li + li {
+		margin-top: 4px;
+	}
+	.import-issue-name {
+		font-family: var(--font-mono);
+		font-size: 12px;
+	}
+	.import-issue-reason {
+		color: var(--color-muted);
+		font-size: 12px;
+	}
+	.import-actions {
+		display: flex;
+		justify-content: flex-end;
+		margin-top: 12px;
+	}
+	:global(:root[data-touch-capable='true']) .import-details summary {
+		min-height: 44px;
+	}
+</style>

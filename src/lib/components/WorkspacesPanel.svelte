@@ -95,7 +95,7 @@
 
 {#if open}
 	<div
-		class="fixed inset-0 z-[var(--z-dialog)] flex items-start justify-center bg-scrim px-4 pb-4
+		class="mdsh-sheet-host fixed inset-0 z-[var(--z-dialog)] flex items-start justify-center bg-scrim px-4 pb-4
 		       pt-[max(env(safe-area-inset-top),12vh)]"
 		style:padding-left="max(env(safe-area-inset-left), 1rem)"
 		style:padding-right="max(env(safe-area-inset-right), 1rem)"
@@ -114,29 +114,26 @@
 		use:focusTrap
 	>
 		<div
-			class="mdsh-dialog-panel flex w-full max-w-xl flex-col overflow-hidden rounded-lg border border-border
-			       bg-raised shadow-float animate-fade-in"
+			class="mdsh-dialog-panel mdsh-sheet flex w-full max-w-xl flex-col overflow-hidden bg-raised text-ink animate-fade-in"
 		>
-			<header class="flex items-center gap-2 border-b border-border px-3 py-2">
-				<Layers size={16} class="text-fg-dim" aria-hidden="true" />
-				<h2 id="workspaces-title" class="flex-1 text-sm font-medium text-fg">
+			<span class="mdsh-sheet-grabber" aria-hidden="true"></span>
+			<!-- Dialog recipe of op/common.jsx (O6). The rows keep their spacing. -->
+			<header class="ui-dialog-head workspaces-head">
+				<Layers size={16} class="text-muted" aria-hidden="true" />
+				<h2 id="workspaces-title" class="ui-dialog-title flex-1">
 					{t('workspaces.title')}
 				</h2>
 				<button
 					bind:this={saveButton}
-					class="flex items-center gap-1 rounded border border-border px-2 py-1 text-xs text-fg-muted transition hover:bg-hover hover:text-fg"
+					class="ui-btn"
 					onclick={() => void handleSave()}
 					aria-label={t('workspaces.saveCurrentAria')}
 				>
-					<Plus size={12} aria-hidden="true" />
+					<Plus size={16} aria-hidden="true" />
 					<span>{t('workspaces.save')}</span>
 				</button>
-				<button
-					class="rounded p-1 text-fg-dim transition hover:bg-hover hover:text-fg"
-					onclick={onClose}
-					aria-label={t('workspaces.close')}
-				>
-					<X size={14} />
+				<button class="ui-icon-btn" onclick={onClose} aria-label={t('workspaces.close')}>
+					<X size={16} aria-hidden="true" />
 				</button>
 			</header>
 
@@ -144,53 +141,55 @@
 				{#if loadError}
 					<LoadError onRetry={() => void loadWorkspaces()} busy={loading} />
 				{:else if !workspaceStore.loaded}
-					<p class="px-4 py-6 text-center text-xs text-fg-dim">{t('workspaces.loading')}</p>
+					<p class="px-4 py-6 text-center text-[13px] text-muted">{t('workspaces.loading')}</p>
 				{:else if workspaceStore.workspaces.length === 0}
-					<p class="px-4 py-6 text-center text-xs text-fg-dim">
+					<p class="px-4 py-6 text-center text-[13px] text-muted">
 						{t('workspaces.empty')}
 					</p>
 				{:else}
-					<ul class="divide-y divide-border" aria-label={t('workspaces.listAria')}>
+					<ul class="divide-y divide-line" aria-label={t('workspaces.listAria')}>
 						{#each workspaceStore.workspaces as ws (ws.id)}
-							<li class="flex items-center gap-3 px-3 py-2.5">
+							<li class="workspaces-row flex items-center gap-3 px-3 py-2.5">
 								<div class="min-w-0 flex-1">
-									<div class="truncate text-sm text-fg" title={ws.name}>{ws.name}</div>
-									<div class="text-[10px] text-fg-dim">
+									<div class="truncate text-[13px] font-medium text-ink" title={ws.name}>
+										{ws.name}
+									</div>
+									<div class="text-xs text-dim">
 										{t('workspaces.fileCount', { n: ws.fileIds.length })}
 										· {formatSaveAge(ws.updatedAt)}
 									</div>
 								</div>
 								<button
-									class="flex items-center gap-1 rounded border border-border px-2 py-1 text-xs text-fg-muted transition hover:bg-hover hover:text-accent"
+									class="ui-btn"
 									onclick={() => void handleRestore(ws.id)}
 									aria-label={t('workspaces.restoreAria', { name: ws.name })}
 								>
-									<Play size={12} aria-hidden="true" />
+									<Play size={16} aria-hidden="true" />
 									<span>{t('workspaces.restore')}</span>
 								</button>
 								<button
-									class="rounded border border-border p-1.5 text-fg-muted transition hover:bg-hover hover:text-fg"
+									class="ui-icon-btn"
 									onclick={() => void handleUpdate(ws.id)}
 									title={t('workspaces.updateTitle')}
 									aria-label={t('workspaces.updateAria', { name: ws.name })}
 								>
-									<RefreshCw size={12} aria-hidden="true" />
+									<RefreshCw size={16} aria-hidden="true" />
 								</button>
 								<button
-									class="rounded border border-border p-1.5 text-fg-muted transition hover:bg-hover hover:text-fg"
+									class="ui-icon-btn"
 									onclick={() => void handleRename(ws.id, ws.name)}
 									title={t('workspaces.renameTitle')}
 									aria-label={t('workspaces.renameAria', { name: ws.name })}
 								>
-									<Pencil size={12} aria-hidden="true" />
+									<Pencil size={16} aria-hidden="true" />
 								</button>
 								<button
-									class="rounded border border-border p-1.5 text-fg-muted transition hover:bg-hover hover:text-danger"
+									class="ui-icon-btn workspaces-delete"
 									onclick={() => void handleDelete(ws.id, ws.name)}
 									title={t('workspaces.deleteTitle')}
 									aria-label={t('workspaces.deleteAria', { name: ws.name })}
 								>
-									<Trash2 size={12} aria-hidden="true" />
+									<Trash2 size={16} aria-hidden="true" />
 								</button>
 							</li>
 						{/each}
@@ -198,10 +197,23 @@
 				{/if}
 			</div>
 
-			<footer class="border-t border-border px-3 py-2 text-[11px] text-fg-dim">
+			<footer class="border-t border-line bg-chrome px-5 py-3 text-xs text-dim">
 				{t('workspaces.footerCount', { n: workspaceStore.workspaces.length })}
 				· {t('workspaces.footerHint')}
 			</footer>
 		</div>
 	</div>
 {/if}
+
+<style>
+	.workspaces-head {
+		padding-bottom: 12px;
+		border-bottom: 1px solid var(--color-line);
+	}
+	.workspaces-row:hover {
+		background: var(--color-hover);
+	}
+	.workspaces-delete:hover {
+		color: var(--color-danger);
+	}
+</style>

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { ChevronRight, CircleAlert, Download, X } from '@lucide/svelte';
 	import { db, type ProjectRow } from '#lib/db.js';
 	import { filesStore } from '#lib/files.svelte.js';
 	import { i18n } from '#lib/i18n/index.js';
@@ -208,12 +209,13 @@
 </script>
 
 <div
-	class="fixed inset-0 z-[var(--z-dialog)] flex items-center justify-center bg-scrim p-3"
+	class="mdsh-sheet-host fixed inset-0 z-[var(--z-dialog)] flex items-center justify-center bg-scrim p-3"
 	role="presentation"
 	use:visualViewportPanel={'[role="dialog"]'}
 >
+	<!-- op/screens/panels/docs-site.jsx inside the product dialog (O6). -->
 	<div
-		class="flex max-h-[90dvh] w-full max-w-4xl flex-col overflow-hidden rounded-lg border border-border bg-raised text-fg shadow-float"
+		class="mdsh-dialog-panel mdsh-sheet flex max-h-[90dvh] w-full max-w-4xl flex-col overflow-hidden bg-raised text-ink"
 		role="dialog"
 		aria-modal="true"
 		aria-labelledby="docs-site-title"
@@ -227,174 +229,412 @@
 			}
 		}}
 	>
-		<header class="flex items-center gap-3 border-b border-border p-4">
-			<h2 id="docs-site-title" class="flex-1 font-semibold">{td('docsSite.title')}</h2>
+		<span class="mdsh-sheet-grabber" aria-hidden="true"></span>
+		<header class="ui-dialog-head">
+			<h2 id="docs-site-title" class="ui-dialog-title">{td('docsSite.title')}</h2>
 			<button
 				bind:this={closeButton}
 				type="button"
+				class="ui-icon-btn"
 				onclick={close}
 				aria-label={td('docsSite.close')}
-				class="rounded border border-border px-3 py-1"
 			>
-				×
+				<X size={16} aria-hidden="true" />
 			</button>
 		</header>
 
-		<div class="flex flex-wrap items-end gap-3 border-b border-border p-3">
-			<label class="flex min-w-48 flex-1 flex-col gap-1 text-xs text-fg-muted">
-				{td('docsSite.project')}
+		<!-- Tab order follows the visual order: project, search index, report,
+		     export, cancel. -->
+		<div class="site-toolbar">
+			<label class="site-project">
+				<span class="site-project-label">{td('docsSite.project')}</span>
 				<select
 					data-testid="docs-site-project"
 					bind:value={selected}
 					onchange={resetReport}
 					disabled={busy}
-					class="min-w-0 rounded border border-border bg-bg px-2 py-2 text-sm text-fg"
+					class="ui-select"
 				>
 					{#each projects as project (project.id)}<option value={project.id}>
 							{project.name}
 						</option>{/each}
 				</select>
 			</label>
-			<label class="flex items-center gap-2 text-sm">
+			<label class="site-search">
 				<input
 					data-testid="docs-site-search-toggle"
 					type="checkbox"
+					class="ui-check"
 					checked={includeSearchIndex}
 					disabled={busy}
 					onchange={updateSearchIndex}
 				/>
-				{td('docsSite.searchIndex')}
+				<span>{td('docsSite.searchIndex')}</span>
 			</label>
-			<button
-				data-testid="docs-site-run"
-				type="button"
-				disabled={busy || !selected}
-				onclick={runExport}
-			>
-				{td('docsSite.export')}
-			</button>
-			{#if busy}
-				<button data-testid="docs-site-cancel" type="button" onclick={cancel}>
-					{td('docsSite.cancel')}
+			<div class="site-toolbar-actions">
+				<button
+					data-testid="docs-site-export-report"
+					type="button"
+					class="ui-btn"
+					disabled={busy || !report}
+					onclick={exportReport}
+				>
+					<Download size={16} aria-hidden="true" />
+					{td('docsSite.report')}
 				</button>
-			{/if}
-			<button
-				data-testid="docs-site-export-report"
-				type="button"
-				disabled={busy || !report}
-				onclick={exportReport}
-			>
-				{td('docsSite.report')}
-			</button>
+				<button
+					data-testid="docs-site-run"
+					type="button"
+					class="ui-btn ui-btn--primary site-run"
+					disabled={busy || !selected}
+					onclick={runExport}
+				>
+					{td('docsSite.export')}
+				</button>
+				{#if busy}
+					<button data-testid="docs-site-cancel" type="button" class="ui-btn" onclick={cancel}>
+						{td('docsSite.cancel')}
+					</button>
+				{/if}
+			</div>
 		</div>
 
-		<div class="min-h-0 flex-1 overflow-auto p-3">
+		<div class="site-scroll">
 			{#if error}
-				<p role="alert" class="text-sm text-danger">{td('docsSite.failed')}</p>
+				<p role="alert" class="site-message site-message--error">{td('docsSite.failed')}</p>
 			{/if}
 			{#if cancelled}
-				<p role="status" data-testid="docs-site-cancelled" class="text-sm text-fg-muted">
+				<p role="status" data-testid="docs-site-cancelled" class="site-message">
 					{td('docsSite.cancelled')}
 				</p>
 			{/if}
 			{#if !projects.length}
-				<p class="py-6 text-sm text-fg-muted">{td('docsSite.empty')}</p>
+				<p class="site-message">{td('docsSite.empty')}</p>
 			{:else if busy}
-				<p role="status" data-testid="docs-site-busy" class="py-6 text-sm text-fg-muted">
+				<p role="status" data-testid="docs-site-busy" class="site-message">
 					{progress > 0
 						? td('docsSite.exportingProgress', { percent: progress })
 						: td('docsSite.exporting')}
 				</p>
 			{:else if report}
-				<p data-testid="docs-site-report-origin" class="text-xs text-fg-muted">
-					{reportBinding?.projectName}
-				</p>
-				<p data-testid="docs-site-summary" class="text-sm text-fg-muted">
-					{td('docsSite.summary', {
-						pages: report.summary.pages,
-						assets: report.summary.assets,
-						errors: report.summary.errors,
-						warnings: report.summary.warnings
-					})}
-				</p>
-				<p class="text-xs text-fg-muted">
-					{report.summary.searchIndex
-						? td('docsSite.searchIncluded')
-						: td('docsSite.searchOmitted')}
-				</p>
+				<div class="site-summary">
+					<p data-testid="docs-site-report-origin" class="site-summary-origin">
+						{reportBinding?.projectName}
+					</p>
+					<p data-testid="docs-site-summary" class="site-summary-text">
+						{td('docsSite.summary', {
+							pages: report.summary.pages,
+							assets: report.summary.assets,
+							errors: report.summary.errors,
+							warnings: report.summary.warnings
+						})}
+					</p>
+					<p class="site-summary-search">
+						{report.summary.searchIndex
+							? td('docsSite.searchIncluded')
+							: td('docsSite.searchOmitted')}
+					</p>
+				</div>
 				{#if report.summary.errors}
-					<p role="alert" class="mt-2 text-sm text-danger">{td('docsSite.blocked')}</p>
+					<p role="alert" class="site-blocked">
+						<CircleAlert size={16} aria-hidden="true" />
+						<span>{td('docsSite.blocked')}</span>
+					</p>
 				{/if}
 				{#if report.issues.length}
-					<h3 class="mt-4 text-sm font-semibold">{td('docsSite.issues')}</h3>
-					<ul data-testid="docs-site-issues" class="mt-2 space-y-1">
+					<h3 class="site-group-title">{td('docsSite.issues')}</h3>
+					<ul data-testid="docs-site-issues" class="site-issues space-y-1">
 						{#each report.issues as issue, index (index)}
 							<li
 								data-docs-site-issue
 								data-code={issue.code}
 								data-path={issue.path}
-								class="rounded border border-border px-2 py-2 text-sm"
+								class="site-issue"
 							>
-								<span class="mr-2 font-mono text-xs text-fg-muted">{issue.path}</span>
-								<span class={issue.severity === 'error' ? 'text-danger' : 'text-fg-muted'}>
-									{td(
-										issue.severity === 'error'
-											? 'docsSite.severity.error'
-											: 'docsSite.severity.warning'
-									)}
+								<span class="site-issue-path">{issue.path}</span>
+								<span class="site-issue-severity">
+									<span
+										class="ui-badge"
+										class:ui-badge--danger={issue.severity === 'error'}
+										class:ui-badge--warning={issue.severity !== 'error'}
+									>
+										{td(
+											issue.severity === 'error'
+												? 'docsSite.severity.error'
+												: 'docsSite.severity.warning'
+										)}
+									</span>
 								</span>
-								<span class="ml-2 break-words">{issueMessage(issue)}</span>
+								<span class="site-issue-text">{issueMessage(issue)}</span>
 							</li>
 						{/each}
 					</ul>
 				{:else}
-					<p class="mt-2 text-sm text-fg-muted">{td('docsSite.noIssues')}</p>
+					<p class="site-message">{td('docsSite.noIssues')}</p>
 				{/if}
-				<details class="mt-4 text-sm">
-					<summary>{td('docsSite.pages')}</summary>
-					<ul class="mt-2 list-disc space-y-1 pl-5">
-						{#each report.pages as page (page.path)}
-							<li class="break-words">
-								<span class="font-mono text-xs">{page.path}</span>
-								{page.title}
-							</li>
-						{/each}
-					</ul>
-				</details>
-				<details class="mt-2 text-sm">
-					<summary>{td('docsSite.assets')}</summary>
-					<ul class="mt-2 list-disc space-y-1 pl-5">
-						{#each report.assets as asset (asset.path)}
-							<li class="break-words"><span class="font-mono text-xs">{asset.path}</span></li>
-						{/each}
-					</ul>
-				</details>
+				<div class="site-lists">
+					<details class="site-details">
+						<summary>
+							<ChevronRight size={16} class="site-chevron" aria-hidden="true" />{td(
+								'docsSite.pages'
+							)}
+						</summary>
+						<ul>
+							{#each report.pages as page (page.path)}
+								<li>
+									<span class="site-entry-path">{page.path}</span>
+									<span class="site-entry-title">{page.title}</span>
+								</li>
+							{/each}
+						</ul>
+					</details>
+					<details class="site-details">
+						<summary>
+							<ChevronRight size={16} class="site-chevron" aria-hidden="true" />{td(
+								'docsSite.assets'
+							)}
+						</summary>
+						<ul>
+							{#each report.assets as asset (asset.path)}
+								<li><span class="site-entry-path">{asset.path}</span></li>
+							{/each}
+						</ul>
+					</details>
+				</div>
 			{/if}
 		</div>
 
-		<footer class="border-t border-border p-3 text-xs text-fg-muted">
+		<footer class="site-foot">
 			<p>{td('docsSite.limits')}</p>
 		</footer>
 	</div>
 </div>
 
 <style>
-	button {
-		border: 1px solid var(--color-border);
-		border-radius: 4px;
-		padding: 0.5rem 0.75rem;
-		font-size: 0.8rem;
+	.site-toolbar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 12px;
+		min-height: 64px;
+		padding: 12px 24px;
+		border-top: 1px solid var(--color-line);
+		border-bottom: 1px solid var(--color-line);
 	}
-	button:hover:enabled {
-		background: var(--color-hover);
+	.site-project {
+		display: flex;
+		min-width: 0;
+		flex: 1 1 14rem;
+		align-items: center;
+		gap: 12px;
 	}
-	button:disabled {
-		opacity: 0.5;
+	.site-project-label {
+		flex: none;
+		color: var(--color-muted);
+		font-size: var(--text-ui);
 	}
-	button:focus-visible,
-	select:focus-visible,
-	input:focus-visible {
-		outline: 2px solid var(--color-focus);
-		outline-offset: 2px;
+	.site-project select {
+		min-width: 0;
+		max-width: 240px;
+		flex: 1;
+	}
+	.site-search {
+		display: flex;
+		min-width: 0;
+		flex: 0 1 auto;
+		align-items: center;
+		gap: 6px;
+		font-size: var(--text-ui);
+	}
+	.site-toolbar-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+	/* French labels are long: a button label can wrap before the row overflows. */
+	.site-toolbar-actions :global(.ui-btn) {
+		flex-shrink: 1;
+		height: auto;
+		white-space: normal;
+		text-align: center;
+	}
+	.site-run {
+		min-width: 112px;
+	}
+	.site-scroll {
+		min-height: 0;
+		flex: 1;
+		overflow: auto;
+	}
+	.site-message {
+		margin: 0;
+		padding: 16px 24px;
+		color: var(--color-muted);
+		font-size: var(--text-ui);
+	}
+	.site-message--error {
+		color: var(--color-danger);
+	}
+	.site-summary {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 4px 12px;
+		min-height: 48px;
+		padding: 8px 24px;
+		border-bottom: 1px solid var(--color-line);
+		background: var(--color-chrome);
+		font-size: var(--text-ui);
+	}
+	.site-summary p {
+		margin: 0;
+	}
+	.site-summary-origin {
+		font-weight: 500;
+	}
+	.site-summary-text {
+		color: var(--color-muted);
+	}
+	.site-summary-search {
+		margin-left: auto !important;
+		color: var(--color-muted);
+		font-size: 12px;
+	}
+	.site-blocked {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		min-height: 44px;
+		margin: 0;
+		padding: 8px 24px;
+		border-bottom: 1px solid var(--color-line);
+		background: var(--color-danger-tint);
+		color: var(--color-ink);
+		font-size: var(--text-ui);
+		font-weight: 500;
+	}
+	.site-blocked :global(svg) {
+		flex: none;
+		color: var(--color-danger);
+	}
+	.site-group-title {
+		display: flex;
+		align-items: center;
+		min-height: 40px;
+		margin: 0;
+		padding: 0 24px;
+		border-bottom: 1px solid var(--color-line);
+		color: var(--color-dim);
+		font-size: 12px;
+		font-weight: 500;
+	}
+	.site-issues {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.site-issue {
+		display: grid;
+		grid-template-columns: minmax(0, 260px) 72px minmax(0, 1fr);
+		align-items: center;
+		gap: 12px;
+		min-height: 44px;
+		padding: 6px 24px;
+		border-bottom: 1px solid var(--color-line);
+		font-size: var(--text-ui);
+	}
+	.site-issue-path {
+		overflow-wrap: anywhere;
+		color: var(--color-muted);
+		font-family: var(--font-mono);
+		font-size: 12px;
+	}
+	.site-issue-text {
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+	.site-lists {
+		display: flex;
+		flex-wrap: wrap;
+	}
+	.site-details {
+		min-width: min(100%, 18rem);
+		flex: 1 1 0;
+		padding: 12px 24px;
+		font-size: var(--text-ui);
+	}
+	.site-details summary {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		min-height: 28px;
+		cursor: pointer;
+		list-style: none;
+		font-weight: 500;
+	}
+	.site-details summary::-webkit-details-marker {
+		display: none;
+	}
+	.site-details :global(.site-chevron) {
+		flex: none;
+		color: var(--color-dim);
+		transition: transform 120ms ease;
+	}
+	.site-details[open] :global(.site-chevron) {
+		transform: rotate(90deg);
+	}
+	.site-details ul {
+		margin: 2px 0 0;
+		padding: 0;
+		list-style: none;
+	}
+	.site-details li {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 2px 12px;
+		min-height: 28px;
+		overflow-wrap: anywhere;
+	}
+	.site-entry-path {
+		font-family: var(--font-mono);
+		font-size: 12px;
+	}
+	.site-entry-title {
+		color: var(--color-muted);
+		font-size: 12px;
+	}
+	.site-foot {
+		flex: none;
+		padding: 12px 24px;
+		border-top: 1px solid var(--color-line);
+		color: var(--color-dim);
+		font-size: 12px;
+	}
+	.site-foot p {
+		margin: 0;
+	}
+	:global(:root[data-touch-capable='true']) .site-details summary,
+	:global(:root[data-touch-capable='true']) .site-search {
+		min-height: 44px;
+	}
+	@media (max-width: 640px) {
+		.site-toolbar,
+		.site-summary,
+		.site-blocked,
+		.site-group-title,
+		.site-details,
+		.site-foot {
+			padding-right: 16px;
+			padding-left: 16px;
+		}
+		.site-issue {
+			grid-template-columns: minmax(0, 1fr);
+			gap: 4px;
+			padding: 8px 16px;
+		}
+		.site-summary-search {
+			margin-left: 0 !important;
+		}
 	}
 </style>

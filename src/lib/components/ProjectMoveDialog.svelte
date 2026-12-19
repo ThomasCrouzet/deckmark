@@ -73,15 +73,16 @@
 
 {#if open && selection}
 	<div
-		class="fixed inset-0 z-[var(--z-dialog-top)] flex items-center justify-center bg-scrim p-3"
+		class="mdsh-sheet-host fixed inset-0 z-[var(--z-dialog-top)] flex items-center justify-center bg-scrim p-3"
 		role="presentation"
 		use:visualViewportPanel={'[role="dialog"]'}
 		onclick={(event) => {
 			if (event.target === event.currentTarget && !busy) onClose();
 		}}
 	>
+		<!-- op/screens/panels/move.jsx: the 480 wide Dialog recipe. -->
 		<div
-			class="w-full max-w-md rounded-lg border border-border bg-raised p-4 text-fg shadow-float"
+			class="mdsh-dialog-panel mdsh-sheet project-move flex w-full flex-col overflow-hidden bg-raised text-ink"
 			role="dialog"
 			aria-modal="true"
 			aria-labelledby="project-move-title"
@@ -94,16 +95,19 @@
 				}
 			}}
 		>
-			<h2 id="project-move-title" class="text-sm font-medium">{t('projects.moveTitle')}</h2>
-			<p class="mt-1 text-xs text-fg-muted">{t('projects.moveSemantics')}</p>
-			<div class="mt-4 space-y-3">
-				<label class="block text-xs text-fg-muted">
-					<span class="mb-1 block">{t('projects.moveTargetProject')}</span>
+			<span class="mdsh-sheet-grabber" aria-hidden="true"></span>
+			<header class="ui-dialog-head">
+				<h2 id="project-move-title" class="ui-dialog-title">{t('projects.moveTitle')}</h2>
+			</header>
+			<div class="ui-dialog-body project-move-body">
+				<p class="project-move-note">{t('projects.moveSemantics')}</p>
+				<label class="project-move-field">
+					<span class="project-move-label">{t('projects.moveTargetProject')}</span>
 					<select
 						bind:this={firstField}
 						bind:value={targetProjectId}
 						data-testid="project-move-project"
-						class="w-full rounded border border-border bg-bg px-2 py-2 text-sm text-fg"
+						class="ui-select"
 						disabled={busy}
 					>
 						{#each projects as project (project.id)}
@@ -111,34 +115,29 @@
 						{/each}
 					</select>
 				</label>
-				<label class="block text-xs text-fg-muted">
-					<span class="mb-1 block">{t('projects.moveTargetFolder')}</span>
+				<label class="project-move-field">
+					<span class="project-move-label">{t('projects.moveTargetFolder')}</span>
 					<input
 						bind:value={targetFolder}
 						data-testid="project-move-folder"
 						placeholder={t('projects.moveFolderPlaceholder')}
-						class="w-full rounded border border-border bg-bg px-2 py-2 text-sm text-fg"
+						class="ui-field"
 						spellcheck="false"
 						autocapitalize="off"
 						disabled={busy}
 					/>
 				</label>
+				{#if error}<p role="alert" class="ui-field-error">
+						{t('projects.transferFailed')}
+					</p>{/if}
 			</div>
-			{#if error}<p role="alert" class="mt-3 text-sm text-danger">
-					{t('projects.transferFailed')}
-				</p>{/if}
-			<div class="mt-4 flex flex-wrap justify-end gap-2">
-				<button
-					type="button"
-					class="rounded border border-border px-3 py-2 text-sm"
-					onclick={onClose}
-					disabled={busy}
-				>
+			<div class="ui-dialog-actions">
+				<button type="button" class="ui-btn ui-btn--ghost" onclick={onClose} disabled={busy}>
 					{t('projects.cancel')}
 				</button>
 				<button
 					type="button"
-					class="rounded border border-border px-3 py-2 text-sm"
+					class="ui-btn"
 					onclick={() => void run('copy')}
 					disabled={busy}
 					data-testid="project-move-copy"
@@ -147,7 +146,7 @@
 				</button>
 				<button
 					type="button"
-					class="rounded border border-accent bg-accent px-3 py-2 text-sm text-on-accent"
+					class="ui-btn ui-btn--primary project-move-submit"
 					onclick={() => void run('move')}
 					disabled={busy}
 					data-testid="project-move-submit"
@@ -158,3 +157,32 @@
 		</div>
 	</div>
 {/if}
+
+<style>
+	.project-move {
+		max-width: 480px;
+	}
+	.project-move-body {
+		display: flex;
+		flex-direction: column;
+		gap: 16px;
+	}
+	.project-move-note {
+		margin: 0;
+		color: var(--color-muted);
+		font-size: var(--text-ui);
+	}
+	.project-move-field {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+	}
+	.project-move-label {
+		color: var(--color-ink);
+		font-size: var(--text-ui);
+		font-weight: 500;
+	}
+	.project-move-submit {
+		min-width: 88px;
+	}
+</style>

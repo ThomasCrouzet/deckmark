@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { X } from '@lucide/svelte';
+	import { ArrowDownUp, FileText, Info, Search, X } from '@lucide/svelte';
 	import { focusTrap, visualViewportPanel } from '#lib/a11y/focusTrap.js';
 	import { isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import { filesStore } from '#lib/files.svelte.js';
@@ -21,7 +21,9 @@
 
 	let { open, onClose }: { open: boolean; onClose: () => void } = $props();
 
-	const ROW_HEIGHT = 30;
+	// Table rows are 40 high (op/screens/panels/_lib.jsx Tr). The windowing
+	// maths and e2e/collection-views.spec.ts use the same value.
+	const ROW_HEIGHT = 40;
 	const COLUMN_WIDTH = 140;
 	const TITLE_WIDTH = 220;
 	const ROW_OVERSCAN = 8;
@@ -305,9 +307,9 @@
 </script>
 
 {#if open}
-	<div class="collection-backdrop" use:visualViewportPanel={'.collection-panel'}>
+	<div class="collection-backdrop mdsh-sheet-host" use:visualViewportPanel={'.collection-panel'}>
 		<div
-			class="collection-panel"
+			class="collection-panel mdsh-sheet"
 			role="dialog"
 			aria-modal="true"
 			aria-labelledby="collection-title"
@@ -318,23 +320,37 @@
 			}}
 			data-testid="collection-panel"
 		>
-			<header>
-				<h2 id="collection-title">{t('collection.title')}</h2>
-				<button type="button" onclick={onClose} aria-label={t('settings.close')}>
-					<X size={16} />
+			<span class="mdsh-sheet-grabber" aria-hidden="true"></span>
+			<header class="ui-dialog-head collection-head">
+				<h2 id="collection-title" class="ui-dialog-title">{t('collection.title')}</h2>
+				<button
+					type="button"
+					class="ui-icon-btn"
+					onclick={onClose}
+					aria-label={t('settings.close')}
+				>
+					<X size={16} aria-hidden="true" />
 				</button>
 			</header>
 			<div class="collection-controls">
-				<input
-					type="search"
-					bind:value={query}
-					placeholder={t('collection.filter')}
-					aria-label={t('collection.filter')}
-					data-testid="collection-filter"
-				/>
-				<label>
+				<label class="collection-filter">
+					<Search size={16} aria-hidden="true" />
+					<input
+						type="search"
+						class="ui-field"
+						bind:value={query}
+						placeholder={t('collection.filter')}
+						aria-label={t('collection.filter')}
+						data-testid="collection-filter"
+					/>
+				</label>
+				<label class="collection-labelled">
 					<span>{t('collection.sort')}</span>
-					<select bind:value={sortKey} data-testid="collection-sort">
+					<select
+						class="ui-select collection-sort"
+						bind:value={sortKey}
+						data-testid="collection-sort"
+					>
 						<option value="title">{t('collection.titleColumn')}</option>
 						<option value="updatedAt">{t('collection.updated')}</option>
 						{#each columns as column (column)}<option value={column}>{column}</option>{/each}
@@ -342,19 +358,26 @@
 				</label>
 				<button
 					type="button"
+					class="ui-btn collection-direction"
 					onclick={() => (sortDirection = sortDirection === 'asc' ? 'desc' : 'asc')}
 					data-testid="collection-direction"
 				>
+					<ArrowDownUp size={16} aria-hidden="true" />
 					{sortDirection === 'asc' ? 'A-Z' : 'Z-A'}
 				</button>
-				<label>
+				<label class="collection-labelled">
 					<span>{t('collection.group')}</span>
-					<select bind:value={groupKey} data-testid="collection-group">
+					<select
+						class="ui-select collection-group"
+						bind:value={groupKey}
+						data-testid="collection-group"
+					>
 						<option value="">{t('collection.none')}</option>
 						{#each columns as column (column)}<option value={column}>{column}</option>{/each}
 					</select>
 				</label>
-				<div role="group" aria-label={t('collection.mode')}>
+				<span class="collection-grow" aria-hidden="true"></span>
+				<div class="ui-seg" role="group" aria-label={t('collection.mode')}>
 					<button type="button" aria-pressed={mode === 'table'} onclick={() => (mode = 'table')}>
 						{t('collection.table')}
 					</button>
@@ -365,6 +388,7 @@
 			</div>
 			<div class="collection-views">
 				<select
+					class="ui-select collection-view-select"
 					bind:value={selectedView}
 					aria-label={t('collection.savedViews')}
 					onchange={(event) => applyView(event.currentTarget.value)}
@@ -373,18 +397,24 @@
 					<option value="">{t('collection.savedViews')}</option>
 					{#each views as view (view.id)}<option value={view.id}>{view.name}</option>{/each}
 				</select>
+				<span class="collection-grow" aria-hidden="true"></span>
 				<label for="collection-view-name">{t('collection.viewName')}</label>
 				<input
 					id="collection-view-name"
 					type="text"
+					class="ui-field collection-view-name"
 					bind:value={viewName}
 					data-testid="collection-view-name"
 				/>
-				<button type="button" onclick={saveView} data-testid="collection-save-view">
+				<button type="button" class="ui-btn" onclick={saveView} data-testid="collection-save-view">
 					{t('collection.saveView')}
 				</button>
 				{#if selectedView}
-					<button type="button" onclick={() => deleteView(selectedView)}>
+					<button
+						type="button"
+						class="ui-btn ui-btn--danger-ghost"
+						onclick={() => deleteView(selectedView)}
+					>
 						{t('collection.deleteView')}
 					</button>
 				{/if}
@@ -409,7 +439,9 @@
 					<div class="collection-error" role="alert" data-testid="collection-error">
 						<p>{t('panels.loadFailed')}</p>
 						{#if error}<pre>{error}</pre>{/if}
-						<button type="button" onclick={() => void load()}>{t('source.retry')}</button>
+						<button type="button" class="ui-btn" onclick={() => void load()}>
+							{t('source.retry')}
+						</button>
 					</div>
 				{:else if sorted.length === 0}
 					<p>{t('collection.empty')}</p>
@@ -457,7 +489,9 @@
 								{#each rowWindow.rows as row, index (row.id)}
 									<tr style={`height:${ROW_HEIGHT}px`} aria-rowindex={rowWindow.first + index + 2}>
 										<th scope="row" aria-colindex="1" style={`width:${TITLE_WIDTH}px`}>
-											<button type="button" onclick={() => openRow(row)}>{row.title}</button>
+											<button type="button" onclick={() => openRow(row)}>
+												<FileText size={16} aria-hidden="true" />{row.title}
+											</button>
 										</th>
 										{#if columnWindow.left > 0}
 											<td class="spacer" style={`width:${columnWindow.left}px`} aria-hidden="true"
@@ -514,7 +548,7 @@
 					{#if hasMoreGroups}
 						<button
 							type="button"
-							class="collection-more"
+							class="ui-btn collection-more"
 							onclick={() => (boardGroupLimit += BOARD_GROUP_LIMIT)}
 						>
 							{t('library.loadMore', {
@@ -525,7 +559,7 @@
 					{#if hasMoreCards}
 						<button
 							type="button"
-							class="collection-more"
+							class="ui-btn collection-more"
 							onclick={() => (boardCardLimit += BOARD_CARD_LIMIT)}
 						>
 							{t('library.loadMore', {
@@ -540,12 +574,15 @@
 					{/if}
 				{/if}
 			</div>
-			<p class="collection-note">{t('collection.note')}</p>
+			<p class="collection-note"><Info size={16} aria-hidden="true" />{t('collection.note')}</p>
 		</div>
 	</div>
 {/if}
 
 <style>
+	/* op/screens/panels/collections.jsx inside the product dialog (O6):
+	   controls band h 56 px 24, saved views band h 56 Chrome, table header
+	   h 36 Chrome, rows h 40 with a bottom hairline, note band h 44. */
 	.collection-backdrop {
 		position: fixed;
 		inset: 0;
@@ -561,74 +598,77 @@
 		width: min(100%, 980px);
 		flex-direction: column;
 		overflow: hidden;
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-lg);
+		border: 1px solid var(--color-line);
+		border-radius: var(--radius-surface);
 		background: var(--color-raised);
-		color: var(--color-fg);
+		color: var(--color-ink);
 		box-shadow: var(--shadow-float);
 	}
-	header {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		padding: 12px 16px;
-		border-bottom: 1px solid var(--color-border);
-	}
-	h2 {
-		margin: 0;
-		font-size: 15px;
-	}
-	header button {
-		min-width: 36px;
-		min-height: 36px;
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-xs);
-		background: transparent;
-		color: var(--color-fg);
+	.collection-head {
+		padding-bottom: 12px;
+		border-bottom: 1px solid var(--color-line);
 	}
 	.collection-controls,
 	.collection-views {
 		display: flex;
+		flex: none;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 6px;
-		padding: 8px 16px;
-		border-bottom: 1px solid var(--color-border);
+		gap: 8px 12px;
+		min-height: 56px;
+		padding: 12px 24px;
+		border-bottom: 1px solid var(--color-line);
+		color: var(--color-muted);
+	}
+	.collection-views {
+		gap: 8px;
+		background: var(--color-chrome);
+	}
+	.collection-filter {
+		position: relative;
+		display: flex;
+		flex: 0 1 240px;
+		min-width: 160px;
+		align-items: center;
+		color: var(--color-dim);
+	}
+	.collection-filter :global(svg) {
+		position: absolute;
+		left: 10px;
+		pointer-events: none;
+	}
+	.collection-filter input {
+		padding-left: 32px;
+	}
+	.collection-labelled {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+	}
+	.collection-sort {
+		width: 132px;
+	}
+	.collection-group {
+		width: 148px;
+	}
+	.collection-view-select {
+		width: 200px;
+	}
+	.collection-view-name {
+		width: 200px;
+	}
+	.collection-direction {
+		font-family: var(--font-mono);
 		font-size: 12px;
-		color: var(--color-fg-muted);
 	}
-	.collection-controls input,
-	.collection-controls select,
-	.collection-views input,
-	.collection-views select {
-		min-height: 32px;
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-xs);
-		background: var(--color-bg-2);
-		color: var(--color-fg);
-		padding: 2px 6px;
-	}
-	.collection-controls input[type='search'] {
-		min-width: 180px;
+	.collection-grow {
 		flex: 1;
-	}
-	.collection-controls button,
-	.collection-views button {
-		min-height: 32px;
-		padding: 3px 9px;
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-xs);
-		background: var(--color-bg-2);
-		color: var(--color-fg);
-	}
-	.collection-controls button[aria-pressed='true'] {
-		border-color: var(--color-accent);
-		color: var(--color-accent);
 	}
 	.collection-views-error {
 		margin: 0;
-		padding: 6px 16px;
-		border-bottom: 1px solid var(--color-border);
+		padding: 8px 24px;
+		border-bottom: 1px solid var(--color-line);
+		background: var(--color-danger-tint);
 		font-size: 12px;
 		color: var(--color-danger);
 	}
@@ -636,28 +676,28 @@
 		min-height: 0;
 		flex: 1;
 		overflow: auto;
-		padding: 10px 16px;
+	}
+	.collection-body > p {
+		margin: 0;
+		padding: 12px 24px;
+		color: var(--color-muted);
 	}
 	.collection-error {
 		display: flex;
 		flex-direction: column;
 		align-items: flex-start;
 		gap: 8px;
+		padding: 12px 24px;
+		color: var(--color-danger);
 	}
-	.collection-error button,
-	.collection-more {
-		min-height: 32px;
-		padding: 3px 9px;
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-xs);
-		background: var(--color-bg-2);
-		color: var(--color-fg);
+	.collection-error p {
+		margin: 0;
 	}
-	.collection-warning {
-		margin: 0 0 8px;
-		padding: 6px 8px;
-		border: 1px solid var(--color-danger);
-		border-radius: var(--radius-xs);
+	.collection-body > .collection-warning {
+		margin: 8px 24px;
+		padding: 8px 12px;
+		border-radius: var(--radius-control);
+		background: var(--color-danger-tint);
 		font-size: 12px;
 		color: var(--color-danger);
 	}
@@ -669,7 +709,7 @@
 		width: max-content;
 		min-width: 100%;
 		border-collapse: collapse;
-		font-size: 12px;
+		font-size: var(--text-ui);
 	}
 	table td,
 	table th {
@@ -680,72 +720,116 @@
 		border: 0;
 		padding: 0;
 	}
-	.collection-range {
-		margin: 6px 0 0;
+	.collection-body > .collection-range {
+		padding: 8px 24px;
 		font-size: 12px;
-		color: var(--color-fg-muted);
+		color: var(--color-dim);
 	}
 	.collection-more {
-		display: block;
-		margin: 8px auto 0;
-		font-size: 12px;
-		color: var(--color-fg-muted);
+		display: flex;
+		margin: 8px auto;
 	}
 	th,
 	td {
-		padding: 5px 8px;
-		border-bottom: 1px solid var(--color-border);
+		padding: 0 12px;
+		border-bottom: 1px solid var(--color-line);
+		color: var(--color-muted);
+		font-weight: 400;
 		text-align: left;
 		white-space: nowrap;
+	}
+	th:first-child,
+	td:first-child {
+		padding-left: 24px;
+	}
+	tr > :last-child:not(.spacer) {
+		padding-right: 24px;
 	}
 	thead th {
 		position: sticky;
 		top: 0;
-		background: var(--color-bg-2);
+		height: 36px;
+		background: var(--color-chrome);
+		color: var(--color-muted);
+		font-size: 12px;
+		font-weight: 500;
+	}
+	tbody tr:hover {
+		background: var(--color-hover);
 	}
 	tbody th button {
+		display: inline-flex;
+		max-width: 100%;
+		align-items: center;
+		gap: 8px;
+		padding: 0;
 		border: 0;
 		background: transparent;
-		color: var(--color-accent);
+		color: var(--color-ink);
+		font-weight: 500;
 		text-align: left;
+	}
+	tbody th button :global(svg) {
+		flex: none;
+		color: var(--color-muted);
 	}
 	.board {
 		display: flex;
-		gap: 10px;
+		gap: 12px;
 		overflow-x: auto;
-		padding-bottom: 8px;
+		padding: 12px 24px;
 	}
 	.board-column {
 		min-width: 220px;
 		flex: 0 0 240px;
 	}
 	.board-column h3 {
-		margin: 0 0 6px;
+		display: flex;
+		align-items: center;
+		min-height: 28px;
+		margin: 0 0 4px;
+		color: var(--color-dim);
 		font-size: 12px;
+		font-weight: 500;
 	}
 	.board-card {
 		display: flex;
 		width: 100%;
 		flex-direction: column;
-		gap: 3px;
-		margin-bottom: 6px;
-		padding: 8px;
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-xs);
-		background: var(--color-bg-2);
-		color: var(--color-fg);
+		gap: 2px;
+		margin-bottom: 8px;
+		padding: 8px 12px;
+		border: 1px solid var(--color-line);
+		border-radius: var(--radius-control);
+		background: var(--color-raised);
+		color: var(--color-ink);
 		font-size: 12px;
 		text-align: left;
 	}
+	.board-card:hover {
+		background: var(--color-hover);
+	}
+	.board-card strong {
+		font-size: var(--text-ui);
+		font-weight: 500;
+	}
 	.board-card span {
-		color: var(--color-fg-muted);
+		color: var(--color-muted);
 	}
 	.collection-note {
+		display: flex;
+		flex: none;
+		align-items: center;
+		gap: 8px;
+		min-height: 44px;
 		margin: 0;
-		padding: 8px 16px;
-		border-top: 1px solid var(--color-border);
+		padding: 8px 24px;
+		border-top: 1px solid var(--color-line);
 		font-size: 12px;
-		color: var(--color-fg-muted);
+		color: var(--color-dim);
+	}
+	.collection-note :global(svg) {
+		flex: none;
 	}
 
 	@media (max-width: 480px), (max-height: 640px) {
@@ -754,6 +838,15 @@
 		}
 		.collection-body {
 			flex: 1 0 50dvh;
+		}
+	}
+	@media (max-width: 599.98px) {
+		.collection-controls,
+		.collection-views {
+			padding-inline: 16px;
+		}
+		.collection-filter {
+			flex: 1 1 100%;
 		}
 	}
 </style>

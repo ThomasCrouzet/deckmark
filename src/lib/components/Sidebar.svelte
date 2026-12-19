@@ -996,12 +996,8 @@
 		</div>
 	{/if}
 
-	{#if filesStore.trash.length > 0}
-		<TrashPanel onEmpty={() => (libraryButton ?? closeButton)?.focus()} />
-	{/if}
-
 	<!-- Footer (op/shell.jsx Sidebar): Document library, Manage projects
-	     (decision D5) and Settings (decision D6). -->
+	     (decision D5), Trash and Settings (decision D6). -->
 	<div class="mdsh-sidebar-foot">
 		{#if onOpenLibrary}
 			<button
@@ -1032,6 +1028,11 @@
 				<FolderCog size={touchCapable ? 20 : 16} aria-hidden="true" />
 				<span class="min-w-0 flex-1 truncate">{t('projects.manage')}</span>
 			</button>
+		{/if}
+		<!-- Trash is a footer row (op/shell.jsx Sidebar). It stays a disclosure
+		     with the "Trash (N)" summary text. -->
+		{#if filesStore.trash.length > 0}
+			<TrashPanel onEmpty={() => (libraryButton ?? closeButton)?.focus()} />
 		{/if}
 		{#if onOpenSettings}
 			<button

@@ -2763,3 +2763,38 @@ textarea.ui-field.set-mono {
 		font-weight: 500;
 	}
 }
+
+/* lot PANELS-B */
+/* ==========================================================================
+   Library and project panels (C16 to C18). On a phone (below 600 px) with a
+   coarse pointer, each panel dialog is a bottom sheet, as in the overlays lot
+   (op/screens/phone/confirm.jsx): full width, top corners only, a grabber,
+   and the bottom safe area. The host is the fixed overlay; the sheet is the
+   panel inside it.
+   ========================================================================== */
+.mdsh-sheet-grabber {
+	display: none;
+}
+@media (max-width: 599.98px) {
+	:root[data-touch-capable='true'] .mdsh-sheet-host {
+		align-items: flex-end !important;
+		padding: var(--mdsh-safe-top, 0px) 0 0 !important;
+	}
+	:root[data-touch-capable='true'] .mdsh-sheet {
+		width: 100% !important;
+		max-width: none !important;
+		max-height: 100% !important;
+		border-bottom-right-radius: 0 !important;
+		border-bottom-left-radius: 0 !important;
+		padding-bottom: var(--mdsh-safe-bottom, 0px);
+	}
+	:root[data-touch-capable='true'] .mdsh-sheet .mdsh-sheet-grabber {
+		display: block;
+		flex: none;
+		width: 36px;
+		height: 4px;
+		margin: 8px auto 0;
+		border-radius: 2px;
+		background: var(--color-edge);
+	}
+}

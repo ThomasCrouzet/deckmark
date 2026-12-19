@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { tick } from 'svelte';
-	import { X } from '@lucide/svelte';
+	import { RotateCcw, Trash2, X } from '@lucide/svelte';
 	import { filesStore, type TrashEntry } from '#lib/files.svelte.js';
 	import { promptStore } from '#lib/prompt.svelte.js';
 	import { t, i18n } from '#lib/i18n/index.js';
@@ -62,87 +62,220 @@
 	}
 </script>
 
-<details
-	class="max-h-72 overflow-y-auto border-t border-border px-3 py-2 text-xs"
-	aria-busy={filesStore.trashBusy}
->
-	<summary bind:this={summary} class="cursor-pointer text-fg">
-		{t('sidebar.trash')} ({filesStore.trash.length})
+<!-- Sidebar footer row (op/shell.jsx Sidebar) that opens the trash list
+     (op/screens/panels/trash.jsx rows and actions, in the sidebar column). -->
+<details class="trash-panel" aria-busy={filesStore.trashBusy}>
+	<summary bind:this={summary} class="ui-row trash-summary">
+		<!-- No text before the label: the summary text starts with "Trash". -->
+		<Trash2 size={16} aria-hidden="true" /><span class="trash-label">{t('sidebar.trash')}</span>
+		<span class="ui-row-meta">({filesStore.trash.length})</span>
 	</summary>
-	<div class="flex flex-col gap-2 py-2" role="group" aria-label={t('bulkDelete.trashActions')}>
-		<label class="flex min-h-10 cursor-pointer items-center gap-2">
-			<input
-				type="checkbox"
-				class="size-4 accent-accent"
-				checked={filesStore.trash.length > 0 && selectedEntries.length === filesStore.trash.length}
-				indeterminate={selectedEntries.length > 0 &&
-					selectedEntries.length < filesStore.trash.length}
-				disabled={filesStore.trashBusy}
-				onchange={(event) =>
-					(selectedIds = event.currentTarget.checked
-						? filesStore.trash.map((entry) => entry.file.id)
-						: [])}
-			/>
-			{t('bulkDelete.selectTrash')}
-		</label>
-		<span class="text-fg-muted" role="status" aria-live="polite" aria-atomic="true">
-			{t('bulkDelete.selectedCount', { n: selectedEntries.length })}
-		</span>
-		<div class="flex flex-wrap gap-2">
-			<button
-				class="rounded border border-border px-2 py-2 text-danger disabled:opacity-50"
-				disabled={filesStore.trashBusy || selectedEntries.length === 0}
-				onclick={() => void purge(selectedEntries.map((entry) => entry.file.id))}
-			>
-				{t('bulkDelete.deleteSelected')}
-			</button>
-			<button
-				class="rounded border border-border px-2 py-2 text-danger disabled:opacity-50"
-				disabled={filesStore.trashBusy}
-				onclick={() =>
-					void purge(
-						filesStore.trash.map((entry) => entry.file.id),
-						true
-					)}
-			>
-				{t('bulkDelete.emptyTrash')}
-			</button>
-		</div>
-	</div>
-	{#each filesStore.trash as entry (entry.file.id)}
-		<div class="flex items-center gap-1">
-			<label class="flex min-h-11 min-w-11 cursor-pointer items-center justify-center">
+	<div class="trash-body">
+		<div class="trash-actions" role="group" aria-label={t('bulkDelete.trashActions')}>
+			<label class="trash-check-all">
 				<input
 					type="checkbox"
-					class="size-4 accent-accent"
-					aria-label={t('bulkDelete.selectDocument', { name: entry.file.name })}
-					checked={selected.has(entry.file.id)}
+					class="ui-check"
+					checked={filesStore.trash.length > 0 &&
+						selectedEntries.length === filesStore.trash.length}
+					indeterminate={selectedEntries.length > 0 &&
+						selectedEntries.length < filesStore.trash.length}
 					disabled={filesStore.trashBusy}
-					onchange={(event) => {
-						selectedIds = event.currentTarget.checked
-							? [...selectedIds, entry.file.id]
-							: selectedIds.filter((id) => id !== entry.file.id);
-					}}
+					onchange={(event) =>
+						(selectedIds = event.currentTarget.checked
+							? filesStore.trash.map((entry) => entry.file.id)
+							: [])}
 				/>
+				{t('bulkDelete.selectTrash')}
 			</label>
-			<div class="flex min-w-0 flex-1 flex-col">
+			<span class="trash-status" role="status" aria-live="polite" aria-atomic="true">
+				{t('bulkDelete.selectedCount', { n: selectedEntries.length })}
+			</span>
+			<div class="trash-buttons">
 				<button
-					class="truncate py-2 text-left"
-					disabled={filesStore.trashBusy}
-					onclick={() => void restore(entry.file.id)}
+					type="button"
+					class="ui-btn ui-btn--danger-ghost"
+					disabled={filesStore.trashBusy || selectedEntries.length === 0}
+					onclick={() => void purge(selectedEntries.map((entry) => entry.file.id))}
 				>
-					{t('sidebar.restore', { name: entry.file.name })}
+					<Trash2 size={16} aria-hidden="true" />
+					{t('bulkDelete.deleteSelected')}
 				</button>
-				<span class="truncate text-fg-dim" data-testid="trash-purge-hint">{purgeLabel(entry)}</span>
+				<button
+					type="button"
+					class="ui-btn ui-btn--danger-line"
+					disabled={filesStore.trashBusy}
+					onclick={() =>
+						void purge(
+							filesStore.trash.map((entry) => entry.file.id),
+							true
+						)}
+				>
+					{t('bulkDelete.emptyTrash')}
+				</button>
 			</div>
-			<button
-				class="p-2 text-danger"
-				disabled={filesStore.trashBusy}
-				aria-label={t('sidebar.purge', { name: entry.file.name })}
-				onclick={() => void purge([entry.file.id], false, true)}
-			>
-				<X size={14} />
-			</button>
 		</div>
-	{/each}
+		{#each filesStore.trash as entry (entry.file.id)}
+			<div class="trash-row" class:is-checked={selected.has(entry.file.id)}>
+				<label class="trash-row-check">
+					<input
+						type="checkbox"
+						class="ui-check"
+						aria-label={t('bulkDelete.selectDocument', { name: entry.file.name })}
+						checked={selected.has(entry.file.id)}
+						disabled={filesStore.trashBusy}
+						onchange={(event) => {
+							selectedIds = event.currentTarget.checked
+								? [...selectedIds, entry.file.id]
+								: selectedIds.filter((id) => id !== entry.file.id);
+						}}
+					/>
+				</label>
+				<div class="trash-row-text">
+					<button
+						type="button"
+						class="trash-restore"
+						disabled={filesStore.trashBusy}
+						onclick={() => void restore(entry.file.id)}
+					>
+						<RotateCcw size={16} aria-hidden="true" />
+						<span class="truncate">{t('sidebar.restore', { name: entry.file.name })}</span>
+					</button>
+					<span class="trash-purge" data-testid="trash-purge-hint">{purgeLabel(entry)}</span>
+				</div>
+				<button
+					type="button"
+					class="ui-icon-btn trash-purge-button"
+					disabled={filesStore.trashBusy}
+					aria-label={t('sidebar.purge', { name: entry.file.name })}
+					onclick={() => void purge([entry.file.id], false, true)}
+				>
+					<X size={16} aria-hidden="true" />
+				</button>
+			</div>
+		{/each}
+	</div>
 </details>
+
+<style>
+	.trash-summary {
+		cursor: pointer;
+		list-style: none;
+	}
+	.trash-summary::-webkit-details-marker {
+		display: none;
+	}
+	.trash-summary :global(svg) {
+		color: var(--color-muted);
+	}
+	.trash-label {
+		min-width: 0;
+		flex: 1;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.trash-panel[open] > .trash-summary {
+		background: var(--color-selected);
+		font-weight: 500;
+	}
+	.trash-body {
+		max-height: 18rem;
+		overflow-y: auto;
+		padding: 4px 0 8px;
+		font-size: 12px;
+	}
+	.trash-actions {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		padding: 4px 4px 8px;
+		border-bottom: 1px solid var(--color-line);
+	}
+	.trash-check-all {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		min-height: 32px;
+		padding-left: 4px;
+		color: var(--color-ink);
+		font-size: var(--text-ui);
+		cursor: pointer;
+	}
+	.trash-check-all .ui-check {
+		margin: 4px;
+	}
+	.trash-status {
+		padding-left: 4px;
+		color: var(--color-muted);
+	}
+	.trash-buttons {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px 8px;
+	}
+	.trash-row {
+		display: flex;
+		align-items: center;
+		gap: 4px;
+		border-bottom: 1px solid var(--color-line);
+	}
+	.trash-row:hover {
+		background: var(--color-hover);
+	}
+	.trash-row.is-checked {
+		background: var(--color-selected);
+	}
+	.trash-row-check {
+		display: flex;
+		flex: none;
+		align-items: center;
+		justify-content: center;
+		min-width: 32px;
+		min-height: 48px;
+		cursor: pointer;
+	}
+	.trash-row-text {
+		display: flex;
+		min-width: 0;
+		flex: 1;
+		flex-direction: column;
+		padding: 4px 0;
+	}
+	.trash-restore {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		min-width: 0;
+		min-height: 28px;
+		padding: 0 6px;
+		border: 1px solid transparent;
+		border-radius: var(--radius-control);
+		background: transparent;
+		color: var(--color-ink);
+		font-size: var(--text-ui);
+		font-weight: 500;
+		text-align: left;
+	}
+	.trash-restore:hover:not(:disabled) {
+		border-color: var(--color-edge);
+		background: var(--color-raised);
+	}
+	.trash-restore :global(svg) {
+		flex: none;
+		color: var(--color-ink);
+	}
+	.trash-purge {
+		overflow: hidden;
+		padding-left: 30px;
+		color: var(--color-muted);
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.trash-purge-button {
+		color: var(--color-danger);
+	}
+	:global(:root[data-touch-capable='true']) .trash-row-check {
+		min-width: 44px;
+	}
+</style>
