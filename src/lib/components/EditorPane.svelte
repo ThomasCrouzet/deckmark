@@ -167,7 +167,9 @@
 		const anchor = node.nextSibling;
 		const place = (next: HTMLElement | null) => {
 			if (next) next.appendChild(node);
-			else if (home) home.insertBefore(node, anchor);
+			// The anchor can leave the home element while the column is away.
+			else if (home && anchor?.parentNode === home) home.insertBefore(node, anchor);
+			else home?.appendChild(node);
 		};
 		place(target);
 		return {
