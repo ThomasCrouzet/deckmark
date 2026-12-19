@@ -14,10 +14,11 @@ test('the desktop edition start page describes device storage only', async ({ pa
 	await page.goto('/');
 	await page.locator('.mdsh-shell[aria-busy="false"]:not([inert])').waitFor();
 
-	const features = page.locator('.welcome-features');
-	await expect(features).toContainText(
-		'No server and no tracking. Drafts are stored on this device. The desktop app works without a connection.'
-	);
-	await expect(features).not.toContainText('Install the app');
+	// Decision O1 replaced the feature cards with one start column and a facts
+	// list. The column must not name browser storage or an install step.
+	const start = page.locator('.welcome-console');
+	await expect(start.locator('.welcome-facts')).toBeVisible();
+	await expect(start).not.toContainText('Drafts stay in this browser');
+	await expect(start).not.toContainText('Install the app');
 	await expect(page.getByTestId('welcome-desktop-link')).toHaveCount(0);
 });
