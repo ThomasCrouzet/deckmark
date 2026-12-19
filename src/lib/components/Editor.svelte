@@ -252,9 +252,16 @@
 
 	$effect(() => {
 		readKeyboardBarState();
-		const onResize = () => requestAnimationFrame(readKeyboardBarState);
+		let frame = 0;
+		const onResize = () => {
+			cancelAnimationFrame(frame);
+			frame = requestAnimationFrame(readKeyboardBarState);
+		};
 		window.addEventListener('resize', onResize);
-		return () => window.removeEventListener('resize', onResize);
+		return () => {
+			cancelAnimationFrame(frame);
+			window.removeEventListener('resize', onResize);
+		};
 	});
 
 	// Follow the software keyboard only while a touch editor has focus. The
@@ -263,7 +270,11 @@
 	// when the root style changes, so a note holds no visual-viewport listener.
 	$effect(() => {
 		if (!barTouch || !barFocused) return;
-		const onInset = () => requestAnimationFrame(readKeyboardBarState);
+		let frame = 0;
+		const onInset = () => {
+			cancelAnimationFrame(frame);
+			frame = requestAnimationFrame(readKeyboardBarState);
+		};
 		const onSelection = () => void refreshKeyboardBarActive();
 		const insetObserver = new MutationObserver(onInset);
 		insetObserver.observe(document.documentElement, {
@@ -272,6 +283,7 @@
 		});
 		document.addEventListener('selectionchange', onSelection);
 		return () => {
+			cancelAnimationFrame(frame);
 			insetObserver.disconnect();
 			document.removeEventListener('selectionchange', onSelection);
 		};
