@@ -311,9 +311,10 @@
 		() => textEdit.finish(),
 		() => multiSelect
 	);
-	// The editor keeps a 24 px margin round the slide. Present fills the
-	// stage edge to edge (op/screens/phone/present.jsx, slides/present.jsx).
-	const stageMargin = $derived(presenting ? 0 : 48);
+	// The editor and the presenter view (Present with notes) keep a 24 px
+	// margin round the slide (slides/presenter.jsx). Present without notes
+	// fills the stage edge to edge (phone/present.jsx, slides/present.jsx).
+	const stageMargin = $derived(presenting && !showNotes ? 0 : 48);
 	const scale = $derived(
 		Math.max(
 			0.08,
@@ -2896,6 +2897,9 @@
 		padding: 0 12px;
 		border-color: var(--color-edge);
 		background: var(--color-raised);
+		/* Default buttons: Ink, medium (slides/deck-text-edit.jsx). */
+		color: var(--color-ink);
+		font-weight: 500;
 	}
 	.text-tools span {
 		flex: 1;
