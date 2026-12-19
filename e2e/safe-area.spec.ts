@@ -178,7 +178,7 @@ test('mobile drawer stays inside simulated safe areas', async ({ page }, testInf
 	expect(evidence.left).toBeGreaterThanOrEqual(INSETS.left - 0.5);
 });
 
-test('zero insets add no top or bottom gap', async ({ page }) => {
+test('zero insets add no top or bottom gap', async ({ page }, testInfo) => {
 	await resetAppState(page);
 	await createNote(page);
 	await setInsets(page, ZERO);
@@ -195,12 +195,14 @@ test('zero insets add no top or bottom gap', async ({ page }) => {
 	expect(evidence.toolbar.top).toBeLessThanOrEqual(0.5);
 	// On a phone the document bar (decision O5) is the lowest band, directly
 	// below the status bar.
-	const bar = page.getByTestId('phone-document-bar');
-	const documentBar = (await bar.count()) > 0 ? await bar.boundingBox() : null;
 	let bottom = evidence.statusBar.bottom;
-	if (documentBar) {
-		expect(documentBar.y).toBeGreaterThanOrEqual(evidence.statusBar.bottom - 0.5);
-		bottom = documentBar.y + documentBar.height;
+	if (testInfo.project.name.startsWith('mobile-')) {
+		const bar = page.getByTestId('phone-document-bar');
+		await expect(bar).toBeVisible();
+		const documentBar = await bar.boundingBox();
+		expect(documentBar).not.toBeNull();
+		expect(documentBar!.y).toBeGreaterThanOrEqual(evidence.statusBar.bottom - 0.5);
+		bottom = documentBar!.y + documentBar!.height;
 	}
 	expect(bottom).toBeGreaterThanOrEqual(evidence.innerHeight - 0.5);
 });
