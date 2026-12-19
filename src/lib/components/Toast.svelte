@@ -60,8 +60,15 @@
 			if (element) observer?.observe(element);
 		}
 		window.addEventListener('resize', schedule);
+		// A change of the --mdsh-safe-* insets on the root moves the bars but
+		// fires no resize. A mutation callback is a microtask, not a
+		// ResizeObserver delivery, so the anchor is measured at once.
+		const insets =
+			typeof MutationObserver === 'undefined' ? null : new MutationObserver(measureAnchor);
+		insets?.observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });
 		return () => {
 			observer?.disconnect();
+			insets?.disconnect();
 			window.removeEventListener('resize', schedule);
 			if (frame) cancelAnimationFrame(frame);
 		};
