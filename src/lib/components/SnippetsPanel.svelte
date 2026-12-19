@@ -871,12 +871,17 @@
 	.snippets-search input {
 		padding-left: 32px;
 	}
-	.snippets-selects select {
-		min-width: 0;
-		flex: 1 1 112px;
+	/* Each select is as wide as its longest choice, so no label is cut.
+	   On a narrow panel the row wraps. */
+	.snippets-selects {
+		flex-wrap: wrap;
 	}
-	.snippets-selects .snippets-sort {
-		flex-basis: 160px;
+	.snippets-selects select {
+		width: auto;
+		min-width: 0;
+		flex: 1 0 auto;
+		padding-inline: 8px 28px;
+		background-position: right 8px center;
 	}
 	.snippets-favorites[aria-pressed='true'] {
 		color: var(--color-accent);
