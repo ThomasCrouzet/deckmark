@@ -1877,6 +1877,10 @@ html[data-touch-capable='true'] .mdsh-scroll-nav button {
 	gap: 2px;
 	min-width: 0;
 }
+/* The offline retry button keeps its own width under the status text. */
+.set-retry {
+	align-self: flex-start;
+}
 .set-row-label {
 	color: var(--color-ink);
 	font-size: 14px;
