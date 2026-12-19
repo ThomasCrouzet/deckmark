@@ -546,7 +546,8 @@ milkdown-editor,
 	font-weight: 500;
 }
 .milkdown .milkdown-slash-menu .menu-groups {
-	max-height: min(572px, 60vh);
+	/* The whole list fits at 900 px high (editor/slash-menu.jsx). */
+	max-height: min(572px, 70vh);
 	padding: 0;
 }
 .milkdown .milkdown-slash-menu .menu-groups .menu-group h6 {
