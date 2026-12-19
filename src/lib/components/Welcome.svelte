@@ -196,6 +196,12 @@
 		font-weight: 600;
 		line-height: 1.25;
 	}
+	/* The title wraps inside its column at every width (200 percent zoom on
+	   a 320 px screen leaves a 160 px viewport). */
+	.welcome-title-text {
+		max-width: 100%;
+		overflow-wrap: anywhere;
+	}
 	.welcome-lead {
 		margin: 0;
 		color: var(--color-muted);
@@ -332,6 +338,16 @@
 			font-size: 15px;
 			font-weight: 500;
 			text-decoration: none;
+		}
+	}
+	/* At 200 percent zoom on a 320 px screen the title needs a narrow gutter
+	   and a smaller size to keep whole words on a line. */
+	@media (max-width: 239.98px) {
+		.welcome-shell {
+			padding-inline: 16px;
+		}
+		.welcome-title {
+			font-size: 20px;
 		}
 	}
 </style>
