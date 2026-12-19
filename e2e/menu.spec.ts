@@ -1,5 +1,5 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
-import { resetAppState } from './helpers';
+import { createFirstFile, openRowMenu, resetAppState } from './helpers';
 
 // The anchored menu (src/lib/components/Menu.svelte) has no product consumer
 // yet. The instrumented E2E build mounts a fixture through the test seam
@@ -143,6 +143,87 @@ test('the menu flips to stay in the viewport', async ({ page }) => {
 	expect(menuBox.x).toBeGreaterThanOrEqual(8);
 	expect(menuBox.x + menuBox.width).toBeLessThanOrEqual(1024 - 8);
 	expect(menuBox.y).toBeGreaterThanOrEqual(8);
+});
+
+// Product menus (op/screens/shell/*-menu.jsx): the Export and row menus show
+// their group title, and More has a Width submenu with the six width presets.
+// The app runs in French (resetAppState).
+test('the product menus show group titles and the Width submenu', async ({ page }) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await resetAppState(page);
+	await createFirstFile(page);
+
+	await page.locator('#app-toolbar .export-action').click();
+	const exportMenu = page.locator('#export-menu');
+	await expect(exportMenu).toBeVisible();
+	await expect(exportMenu.locator('.ui-menu-group')).toHaveText('Enregistrer et exporter');
+	// The group title is not a menu item and takes no focus.
+	await expect(exportMenu.locator('.ui-menu-group')).toHaveAttribute('aria-hidden', 'true');
+	await expect.poll(() => focusedLabel(page)).toBe('Enregistrer');
+	await page.keyboard.press('Escape');
+
+	const row = await openRowMenu(page);
+	await expect(row.locator('.ui-menu-group')).toHaveText('Actions du document');
+	await page.keyboard.press('Escape');
+
+	const trigger = page.locator('[data-actions-trigger]');
+	await trigger.click();
+	const more = page.getByRole('menu', { name: 'Actions', exact: true });
+	const width = more.locator('[data-menu-item="width"]');
+	await expect(width).toHaveAttribute('aria-haspopup', 'menu');
+	await expect(width).toHaveAttribute('aria-expanded', 'false');
+	// The default width is Medium (820 px).
+	await expect(width.locator('.ui-menu-meta')).toHaveText('Moyenne');
+
+	// Keyboard: ArrowRight opens the submenu on the current width.
+	await width.focus();
+	await page.keyboard.press('ArrowRight');
+	const sub = page.getByRole('menu', { name: 'Largeur', exact: true });
+	await expect(sub).toBeVisible();
+	await expect(width).toHaveAttribute('aria-expanded', 'true');
+	await expect(sub.getByRole('menuitemradio')).toHaveCount(6);
+	await expect(sub.getByRole('menuitemradio', { checked: true })).toHaveAttribute(
+		'data-menu-item',
+		'width-medium'
+	);
+	await expect.poll(() => focusedLabel(page)).toBe('Moyenne');
+	// The submenu stays in the viewport, at the start side of the menu.
+	const moreBox = (await more.boundingBox())!;
+	const subBox = (await sub.boundingBox())!;
+	expect(subBox.x + subBox.width).toBeLessThanOrEqual(moreBox.x);
+	expect(subBox.x).toBeGreaterThanOrEqual(8);
+
+	// ArrowLeft closes the submenu and returns focus to Width.
+	await page.keyboard.press('ArrowLeft');
+	await expect(sub).toBeHidden();
+	await expect.poll(() => focusedLabel(page)).toBe('Largeur');
+
+	// Enter on a width runs the existing width command and closes the menus.
+	await page.keyboard.press('Enter');
+	await expect(sub).toBeVisible();
+	await page.keyboard.press('ArrowDown');
+	await expect.poll(() => focusedLabel(page)).toBe('Large');
+	await page.keyboard.press('Enter');
+	await expect(more).toBeHidden();
+	await expect(sub).toBeHidden();
+	await expect(trigger).toBeFocused();
+	await expect
+		.poll(() => page.evaluate(() => localStorage.getItem('mdsh:editor-width')))
+		.toBe('1100');
+
+	// Pointer: hovering Width opens the submenu; the check follows the choice.
+	await trigger.click();
+	await more.locator('[data-menu-item="width"]').hover();
+	await expect(sub).toBeVisible();
+	await expect(sub.getByRole('menuitemradio', { checked: true })).toHaveAttribute(
+		'data-menu-item',
+		'width-wide'
+	);
+	await sub.locator('[data-menu-item="width-narrow"]').click();
+	await expect(more).toBeHidden();
+	await expect
+		.poll(() => page.evaluate(() => localStorage.getItem('mdsh:editor-width')))
+		.toBe('640');
 });
 
 test.describe('on a phone with a coarse pointer', () => {

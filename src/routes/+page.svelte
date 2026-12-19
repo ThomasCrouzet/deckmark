@@ -892,6 +892,8 @@
 		kind,
 		focusMode: prefs.focusMode,
 		tocVisible: prefs.tocVisible,
+		isActiveWidth: editorWidth.isActiveWidth,
+		onSetEditorWidth: editorWidth.setEditorWidth,
 		onNew: handleNew,
 		onImport: () => void handleImport(),
 		onEditOriginal: () => void handleEditOriginal(),

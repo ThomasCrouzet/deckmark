@@ -1,7 +1,10 @@
 <script lang="ts" module>
 	import type { Component } from 'svelte';
 
-	/** One command of the menu. `onSelect` runs after the menu closes. */
+	/**
+	 * One command of the menu. `onSelect` runs after the menu closes. An item
+	 * with `submenu` opens a second menu and has no `onSelect`.
+	 */
 	export type MenuItem = {
 		kind?: 'item';
 		id: string;
@@ -9,12 +12,20 @@
 		icon?: Component<{ size?: number | string }>;
 		/** Shortcut text from the product shortcut table, for example `keyboardStore.label(id)`. */
 		shortcut?: string;
+		/** Short value after the label, for example the current choice of a submenu. */
+		meta?: string;
 		danger?: boolean;
 		disabled?: boolean;
-		onSelect: () => void;
+		/** A choice of a set (role menuitemradio). `true` marks the current one. */
+		checked?: boolean;
+		onSelect?: () => void;
+		/** Items of the submenu. A submenu has one level only. */
+		submenu?: MenuItem[];
 	};
 	export type MenuSeparator = { kind: 'separator'; id: string };
-	export type MenuEntry = MenuItem | MenuSeparator;
+	/** Group title (op/common.jsx Group): a visual title, not a command. */
+	export type MenuGroup = { kind: 'group'; id: string; label: string };
+	export type MenuEntry = MenuItem | MenuSeparator | MenuGroup;
 
 	/**
 	 * Keyboard rule for the trigger button (ARIA menu button pattern). Call it
@@ -44,9 +55,15 @@
 	// The menu flips above the trigger and to the trigger end edge when it
 	// does not fit in the viewport. On a phone width with a coarse pointer
 	// (src/lib/ui/breakpoints.ts) it is a bottom sheet over a scrim.
+	// Submenu: ArrowRight, Enter, Space, a click or the pointer on the parent
+	// item opens it. ArrowLeft and Escape close it and return focus to the
+	// parent item. It opens at the end side of the menu, or at the start side
+	// when it does not fit. In the bottom sheet, its items show inline under
+	// a group title.
 	// The menu renders in <body>, so a container query, a transform or an
 	// `inert` region around the trigger does not clip or block it.
 	import { tick } from 'svelte';
+	import { Check, ChevronRight } from '@lucide/svelte';
 	import { isClosingEscape, isComposingKey } from '#lib/ui/keyboard-escape.js';
 	import { usesBottomSheet } from '#lib/ui/breakpoints.js';
 
@@ -81,6 +98,10 @@
 	const TYPEAHEAD_MS = 500;
 
 	let menu = $state<HTMLUListElement | null>(null);
+	let subMenu = $state<HTMLUListElement | null>(null);
+	let subParent = $state<MenuItem | null>(null);
+	let subTop = $state(0);
+	let subLeft = $state(0);
 	let sheet = $state(false);
 	let top = $state(0);
 	let left = $state(0);
@@ -97,15 +118,79 @@
 		};
 	}
 
-	function menuItems(): HTMLElement[] {
-		return menu ? [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]')] : [];
+	// In the bottom sheet, a submenu shows inline: its parent becomes a group
+	// title and its items follow.
+	const entries = $derived.by((): MenuEntry[] =>
+		sheet
+			? items.flatMap((entry): MenuEntry[] =>
+					entry.kind !== 'separator' && entry.kind !== 'group' && entry.submenu
+						? [{ kind: 'group', id: `${entry.id}-group`, label: entry.label }, ...entry.submenu]
+						: [entry]
+				)
+			: items
+	);
+	const subId = $derived(`${id ?? 'menu'}-sub`);
+
+	function commandOf(element: Element | null, list: MenuEntry[]): MenuItem | undefined {
+		const key = element instanceof HTMLElement ? element.dataset.menuItem : undefined;
+		if (!key) return undefined;
+		return list.find(
+			(entry): entry is MenuItem =>
+				entry.kind !== 'separator' && entry.kind !== 'group' && entry.id === key
+		);
 	}
 
-	function focusAt(index: number) {
-		const list = menuItems();
+	function itemsOf(root: HTMLElement | null): HTMLElement[] {
+		return root ? [...root.querySelectorAll<HTMLElement>(':scope > li > [data-menu-item]')] : [];
+	}
+
+	function menuItems(): HTMLElement[] {
+		return itemsOf(menu);
+	}
+
+	function focusIn(list: HTMLElement[], index: number) {
 		if (!list.length) return;
 		const next = ((index % list.length) + list.length) % list.length;
 		list[next]?.focus();
+	}
+
+	function focusAt(index: number) {
+		focusIn(menuItems(), index);
+	}
+
+	function placeSub() {
+		if (!subMenu || !menu || !subParent) return;
+		const row = menu
+			.querySelector<HTMLElement>(`[data-menu-item="${CSS.escape(subParent.id)}"]`)
+			?.getBoundingClientRect();
+		if (!row) return;
+		const box = menu.getBoundingClientRect();
+		const width = subMenu.offsetWidth;
+		const height = subMenu.offsetHeight;
+		const viewWidth = document.documentElement.clientWidth;
+		const viewHeight = window.innerHeight;
+		const end = box.right + GAP;
+		subLeft = end + width <= viewWidth - MARGIN ? end : Math.max(MARGIN, box.left - GAP - width);
+		subTop = Math.max(MARGIN, Math.min(row.top - 4, viewHeight - MARGIN - height));
+	}
+
+	function openSub(item: MenuItem, focus: 'checked' | 'none') {
+		if (item.disabled || !item.submenu) return;
+		subParent = item;
+		void tick().then(() => {
+			placeSub();
+			if (focus === 'none') return;
+			const list = itemsOf(subMenu);
+			const checked = item.submenu?.findIndex((entry) => entry.checked) ?? -1;
+			focusIn(list, Math.max(0, checked));
+		});
+	}
+
+	function closeSub(restoreFocus: boolean) {
+		const parent = subParent;
+		subParent = null;
+		if (restoreFocus && parent)
+			menu?.querySelector<HTMLElement>(`[data-menu-item="${CSS.escape(parent.id)}"]`)?.focus();
 	}
 
 	function place() {
@@ -132,6 +217,7 @@
 
 	function close(restoreFocus: boolean) {
 		if (!open) return;
+		subParent = null;
 		open = false;
 		onclose?.();
 		if (restoreFocus) anchor?.focus();
@@ -139,18 +225,22 @@
 
 	function run(item: MenuItem) {
 		if (item.disabled) return;
+		if (item.submenu) {
+			if (subParent?.id === item.id) closeSub(true);
+			else openSub(item, 'checked');
+			return;
+		}
 		close(true);
-		item.onSelect();
+		item.onSelect?.();
 	}
 
-	function typeahead(key: string, current: number) {
+	function typeahead(key: string, current: number, list: HTMLElement[]) {
 		const now = Date.now();
 		typed = now - typedAt > TYPEAHEAD_MS ? key : typed + key;
 		typedAt = now;
 		// The same letter again cycles through the items that start with it.
 		const repeat = [...typed].every((char) => char === typed[0]);
 		const text = (repeat ? key : typed).toLocaleLowerCase();
-		const list = menuItems();
 		const start = repeat ? current + 1 : Math.max(current, 0);
 		for (let step = 0; step < list.length; step++) {
 			const candidate = list[(start + step) % list.length];
@@ -164,21 +254,25 @@
 
 	function onkeydown(event: KeyboardEvent) {
 		if (isComposingKey(event)) return;
-		const list = menuItems();
+		const inSub = !!subMenu && subMenu.contains(document.activeElement);
+		const list = inSub ? itemsOf(subMenu) : menuItems();
 		const current = list.indexOf(document.activeElement as HTMLElement);
-		if (isClosingEscape(event) || event.key === 'Tab') {
+		const entry = commandOf(document.activeElement, inSub ? (subParent?.submenu ?? []) : entries);
+		if (inSub && (isClosingEscape(event) || event.key === 'ArrowLeft')) {
+			closeSub(true);
+		} else if (isClosingEscape(event) || event.key === 'Tab') {
 			close(true);
 		} else if (event.key === 'ArrowDown') {
-			focusAt(current + 1);
+			focusIn(list, current + 1);
 		} else if (event.key === 'ArrowUp') {
-			focusAt(current < 0 ? -1 : current - 1);
+			focusIn(list, current < 0 ? -1 : current - 1);
 		} else if (event.key === 'Home' || event.key === 'PageUp') {
-			focusAt(0);
+			focusIn(list, 0);
 		} else if (event.key === 'End' || event.key === 'PageDown') {
-			focusAt(-1);
+			focusIn(list, -1);
+		} else if (event.key === 'ArrowRight' && !inSub && entry?.submenu) {
+			openSub(entry, 'checked');
 		} else if (event.key === 'Enter' || event.key === ' ') {
-			const commands = items.filter((item): item is MenuItem => item.kind !== 'separator');
-			const entry = commands[current];
 			if (entry) run(entry);
 		} else if (
 			event.key.length === 1 &&
@@ -187,7 +281,7 @@
 			!event.altKey &&
 			event.key.trim()
 		) {
-			typeahead(event.key, current);
+			typeahead(event.key, current, list);
 		} else {
 			return;
 		}
@@ -195,9 +289,16 @@
 		event.stopPropagation();
 	}
 
-	function hover(event: PointerEvent) {
+	function hover(event: PointerEvent, entry: MenuItem, inSub: boolean) {
 		const target = event.currentTarget as HTMLElement;
-		if (event.pointerType !== 'touch' && document.activeElement !== target) target.focus();
+		if (event.pointerType === 'touch') return;
+		if (document.activeElement !== target) target.focus();
+		if (inSub || sheet) return;
+		if (entry.submenu) {
+			if (subParent?.id !== entry.id) openSub(entry, 'none');
+		} else if (subParent) {
+			subParent = null;
+		}
 	}
 
 	$effect(() => {
@@ -211,13 +312,21 @@
 		});
 		const outside = (event: PointerEvent) => {
 			const target = event.target as Node | null;
-			if (!target || menu?.contains(target) || anchor?.contains(target)) return;
+			if (
+				!target ||
+				menu?.contains(target) ||
+				subMenu?.contains(target) ||
+				anchor?.contains(target)
+			)
+				return;
 			if (target instanceof Element && target.closest('.ui-menu-scrim')) return;
 			close(false);
 		};
 		const relayout = () => {
 			sheet = usesBottomSheet();
+			if (sheet) subParent = null;
 			place();
+			placeSub();
 		};
 		document.addEventListener('pointerdown', outside, true);
 		window.addEventListener('resize', relayout);
@@ -251,37 +360,80 @@
 			style:left={sheet ? null : `${left}px`}
 			{onkeydown}
 		>
-			{#each items as entry (entry.id)}
+			{#each entries as entry (entry.id)}
 				{#if entry.kind === 'separator'}
 					<li role="separator" class="ui-menu-sep"></li>
+				{:else if entry.kind === 'group'}
+					<!-- The menu name carries the purpose; the title is visual only. -->
+					<li aria-hidden="true" class="ui-group-title ui-menu-group">
+						{entry.label}
+					</li>
 				{:else}
 					<li role="none">
-						<button
-							type="button"
-							role="menuitem"
-							tabindex="-1"
-							class="ui-menu-item"
-							class:ui-menu-item--danger={entry.danger}
-							aria-disabled={entry.disabled ? 'true' : undefined}
-							data-label={entry.label}
-							data-menu-item={entry.id}
-							onclick={() => run(entry)}
-							onpointermove={hover}
-						>
-							{#if entry.icon}
-								<entry.icon size={16} />
-							{/if}
-							<span class="ui-menu-label">{entry.label}</span>
-							{#if entry.shortcut}
-								<kbd class="ui-kbd ui-kbd--plain">{entry.shortcut}</kbd>
-							{/if}
-						</button>
+						{@render row(entry, false)}
 					</li>
 				{/if}
 			{/each}
 		</ul>
+		{#if subParent?.submenu && !sheet}
+			<ul
+				bind:this={subMenu}
+				id={subId}
+				role="menu"
+				aria-label={subParent.label}
+				tabindex="-1"
+				class="ui-menu ui-menu-pop ui-menu--sub"
+				data-testid={testid ? `${testid}-sub` : undefined}
+				style:top={`${subTop}px`}
+				style:left={`${subLeft}px`}
+				{onkeydown}
+			>
+				{#each subParent.submenu as entry (entry.id)}
+					<li role="none">
+						{@render row(entry, true)}
+					</li>
+				{/each}
+			</ul>
+		{/if}
 	</div>
 {/if}
+
+{#snippet row(entry: MenuItem, inSub: boolean)}
+	<button
+		type="button"
+		role={entry.checked === undefined ? 'menuitem' : 'menuitemradio'}
+		tabindex="-1"
+		class="ui-menu-item"
+		class:ui-menu-item--danger={entry.danger}
+		class:is-checked={entry.checked}
+		aria-checked={entry.checked === undefined ? undefined : entry.checked}
+		aria-disabled={entry.disabled ? 'true' : undefined}
+		aria-haspopup={entry.submenu ? 'menu' : undefined}
+		aria-expanded={entry.submenu ? subParent?.id === entry.id : undefined}
+		aria-controls={entry.submenu && subParent?.id === entry.id ? subId : undefined}
+		data-label={entry.label}
+		data-menu-item={entry.id}
+		onclick={() => run(entry)}
+		onpointermove={(event) => hover(event, entry, inSub)}
+	>
+		{#if entry.icon}
+			<entry.icon size={16} />
+		{/if}
+		<span class="ui-menu-label">{entry.label}</span>
+		{#if entry.meta}
+			<span class="ui-micro ui-menu-meta">{entry.meta}</span>
+		{/if}
+		{#if entry.shortcut}
+			<kbd class="ui-kbd ui-kbd--plain">{entry.shortcut}</kbd>
+		{/if}
+		{#if entry.checked}
+			<Check size={16} class="ui-menu-trail" aria-hidden="true" />
+		{/if}
+		{#if entry.submenu}
+			<ChevronRight size={16} class="ui-menu-trail" aria-hidden="true" />
+		{/if}
+	</button>
+{/snippet}
 
 <style>
 	.ui-menu-pop {
@@ -290,6 +442,22 @@
 		max-width: calc(100vw - 16px);
 		max-height: calc(100dvh - 16px);
 		overflow-y: auto;
+	}
+	/* Width submenu (op/screens/shell/more-menu.jsx): 200 wide. */
+	.ui-menu--sub {
+		min-width: 200px;
+	}
+	/* Current choice: Selected fill, medium label, check (Row state selected). */
+	.ui-menu-pop :global(.ui-menu-item.is-checked) {
+		background: var(--color-selected);
+		font-weight: 500;
+	}
+	.ui-menu-pop :global(.ui-menu-item .ui-menu-trail) {
+		flex: none;
+		color: var(--color-dim);
+	}
+	.ui-menu-pop :global(.ui-menu-item.is-checked .ui-menu-trail) {
+		color: var(--color-ink);
 	}
 	.ui-menu-scrim {
 		position: fixed;

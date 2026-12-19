@@ -43,6 +43,7 @@
 		const index = filesStore.files.findIndex((entry) => entry.id === file.id);
 		const close = keyboardStore.label('close-file');
 		return [
+			{ kind: 'group', id: 'group-document', label: t('sidebar.fileActions') },
 			{ id: 'rename', label: t('palette.renameFile'), icon: Pencil, onSelect: rename },
 			{
 				id: 'move-up',
