@@ -613,6 +613,16 @@
 			white-space: nowrap;
 		}
 	}
+	/* The save state words need about 120 px more. Below 960 px of top bar
+	   the origin stays and the dot marks the state again. */
+	@container (max-width: 959px) {
+		.document-meta :global(:is(.file-status-sep, .file-status-sync)) {
+			display: none;
+		}
+		.document-meta :global(.file-status.labelled .file-status-dot) {
+			display: block;
+		}
+	}
 	/* Find stays in Actions (search in this document) and on Ctrl+F. */
 	@container (max-width: 559px) {
 		.find-action {

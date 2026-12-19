@@ -380,7 +380,7 @@
 	.mdsh-split-toggle > :global(svg) {
 		display: none;
 	}
-	@container (max-width: 799px) {
+	@container (max-width: 1039px) {
 		.mdsh-split-toggle {
 			width: var(--control-h);
 			padding: 0;
