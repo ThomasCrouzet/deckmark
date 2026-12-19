@@ -1,5 +1,6 @@
 <script lang="ts" module>
 	import type { DocumentKind } from '#lib/document-kind.js';
+	import type { EditMode } from '#lib/types.js';
 	import type { EditorWidth } from '#lib/ui/editor-width.svelte.js';
 	import { EDITOR } from '#lib/config.js';
 	import type { MenuEntry, MenuItem } from './Menu.svelte';
@@ -44,6 +45,7 @@
 	 */
 	export type ShellCommands = {
 		kind: DocumentKind;
+		mode: EditMode;
 		focusMode: boolean;
 		tocVisible: boolean;
 		/** The width preset in use, or null for a width set with the drag handle. */
@@ -103,6 +105,17 @@
 		if (id === 'snippet-save-selection' || id === 'snippet-save-file')
 			return !active || (commands.kind !== 'note' && commands.kind !== 'code');
 		return false;
+	}
+
+	// The palette hides these commands for a document that is not a note
+	// (CommandPalette.svelte, `matches`). Focus mode is for notes in Read
+	// mode only, as in 3.1.0.
+	const NOTE_ONLY = new Set(['outline', 'search-in-file', 'graph', 'toc', 'focus', 'width']);
+
+	function available(entry: MenuEntry, commands: ShellCommands): boolean {
+		if (entry.kind === 'separator' || entry.kind === 'group') return true;
+		if (entry.id === 'focus') return commands.kind === 'note' && commands.mode === 'read';
+		return commands.kind === 'note' || !NOTE_ONLY.has(entry.id);
 	}
 
 	function item(
@@ -193,7 +206,7 @@
 	/** Every group of the Actions view, then the theme and the command list. */
 	export function moreItems(commands: ShellCommands): MenuEntry[] {
 		const dark = themeStore.effective === 'dark';
-		return [
+		const entries: MenuEntry[] = [
 			item(commands, 'new', t('documents.new'), FilePlus, commands.onNew, 'new'),
 			item(commands, 'import', t('palette.importMd'), Upload, commands.onImport, 'import'),
 			item(commands, 'open-local', t('palette.openLocalFile'), FolderOpen, commands.onImport),
@@ -287,6 +300,7 @@
 				'palette'
 			)
 		];
+		return entries.filter((entry) => available(entry, commands));
 	}
 </script>
 

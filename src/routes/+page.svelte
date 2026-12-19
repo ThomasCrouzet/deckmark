@@ -900,6 +900,7 @@
 	// handlers that the page passes to the command palette.
 	const shellCommands: ShellCommands = $derived({
 		kind,
+		mode,
 		focusMode: prefs.focusMode,
 		tocVisible: prefs.tocVisible,
 		isActiveWidth: editorWidth.isActiveWidth,
