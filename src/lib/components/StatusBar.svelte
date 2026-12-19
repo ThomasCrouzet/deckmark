@@ -367,6 +367,19 @@
 			{/if}
 		</div>
 	</footer>
+{:else}
+	<!-- Review A2: the status bar needs a document, so the start view keeps
+	     the offline state in a live region. The frames show no offline line
+	     on the start view. -->
+	<p class="sr-only" role="status" data-testid="offline-status">
+		{t(
+			offlineState.status === 'ready'
+				? 'pwa.ready'
+				: offlineState.status === 'preparing'
+					? 'pwa.preparing'
+					: 'pwa.unavailable'
+		)}
+	</p>
 {/if}
 
 <style>
