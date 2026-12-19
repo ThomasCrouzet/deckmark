@@ -105,9 +105,18 @@ test('unlinking one draft keeps the other draft linked to the same handle', asyn
 	await expect
 		.poll(() =>
 			page.evaluate(async () => {
-				const root = await navigator.storage.getDirectory();
-				const handle = await root.getFileHandle('shared-link.md');
-				return (await handle.getFile()).text();
+				// While the save writes the file, OPFS can report it as absent
+				// (NotFoundError) or busy (NotReadableError). expect.poll does not
+				// retry a callback that throws, so a transient error reads as null.
+				try {
+					const root = await navigator.storage.getDirectory();
+					const handle = await root.getFileHandle('shared-link.md');
+					return await (await handle.getFile()).text();
+				} catch (error) {
+					const name = (error as DOMException).name;
+					if (name === 'NotFoundError' || name === 'NotReadableError') return null;
+					throw error;
+				}
 			})
 		)
 		.toBe('# Shared\n\nStill linked');
