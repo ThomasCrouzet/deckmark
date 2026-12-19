@@ -735,17 +735,9 @@
 					</h3>
 					<div class="flex flex-wrap items-center justify-between gap-3">
 						<span class="text-sm text-fg-muted">{t('settings.theme')}</span>
-						<div
-							class="mdsh-segmented flex flex-wrap gap-1 rounded-md border border-border p-0.5"
-							role="group"
-							aria-label={t('settings.themeChoice')}
-						>
+						<div class="mdsh-segmented ui-seg" role="group" aria-label={t('settings.themeChoice')}>
 							{#each themeOptions as opt (opt.value)}
 								<button
-									class="rounded px-2.5 py-1 text-xs transition"
-									class:bg-bg-3={themeStore.pref === opt.value}
-									class:text-fg={themeStore.pref === opt.value}
-									class:text-fg-dim={themeStore.pref !== opt.value}
 									aria-pressed={themeStore.pref === opt.value}
 									onclick={() => themeStore.set(opt.value)}
 								>
@@ -756,20 +748,9 @@
 					</div>
 					<div class="mt-3 flex flex-wrap items-center justify-between gap-3">
 						<span class="text-sm text-fg-muted">{t('settings.language')}</span>
-						<div
-							class="mdsh-segmented flex flex-wrap gap-1 rounded-md border border-border p-0.5"
-							role="group"
-							aria-label={t('settings.language')}
-						>
+						<div class="mdsh-segmented ui-seg" role="group" aria-label={t('settings.language')}>
 							{#each LOCALES as loc (loc)}
-								<button
-									class="rounded px-2.5 py-1 text-xs transition"
-									class:bg-bg-3={i18n.locale === loc}
-									class:text-fg={i18n.locale === loc}
-									class:text-fg-dim={i18n.locale !== loc}
-									aria-pressed={i18n.locale === loc}
-									onclick={() => i18n.set(loc)}
-								>
+								<button aria-pressed={i18n.locale === loc} onclick={() => i18n.set(loc)}>
 									{LOCALE_LABELS[loc]}
 								</button>
 							{/each}
@@ -845,16 +826,12 @@
 					<div class="flex flex-wrap items-center justify-between gap-3">
 						<span class="text-sm text-fg-muted">{t('settings.width')}</span>
 						<div
-							class="mdsh-segmented flex flex-wrap justify-end gap-1 rounded-md border border-border p-0.5"
+							class="mdsh-segmented ui-seg justify-end"
 							role="group"
 							aria-label={t('settings.editorWidth')}
 						>
 							{#each widthPresets as preset (preset.key)}
 								<button
-									class="rounded px-2.5 py-1 text-xs transition"
-									class:bg-bg-3={editorWidth.isActiveWidth(preset.value)}
-									class:text-fg={editorWidth.isActiveWidth(preset.value)}
-									class:text-fg-dim={!editorWidth.isActiveWidth(preset.value)}
 									aria-pressed={editorWidth.isActiveWidth(preset.value)}
 									aria-describedby={preset.key === 'pdf' && editorWidth.isActiveWidth(preset.value)
 										? 'editor-width-pdf-help'

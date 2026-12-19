@@ -286,16 +286,13 @@
 	     Arrow / Home / End navigation per the ARIA Authoring Practices. -->
 		{#if kind === 'note'}<div
 				bind:this={modeGroup}
-				class="mdsh-mode-switch ml-auto flex items-center border border-border bg-bg-1 p-0.5 text-fg-muted min-[520px]:ml-1"
+				class="mdsh-mode-switch ui-seg ml-auto flex items-center min-[520px]:ml-1"
 				role="radiogroup"
 				aria-label={t('toolbar.editMode')}
 				tabindex="-1"
 				onkeydown={handleModeKey}
 			>
 				<button
-					class="flex items-center justify-center rounded px-2 py-1 transition"
-					class:bg-bg-3={mode === 'wysiwyg'}
-					class:text-fg={mode === 'wysiwyg'}
 					onclick={() => onSetMode('wysiwyg')}
 					title={`${t('toolbar.wysiwygEdit')} (${keyboardStore.label('mode-wysiwyg') ?? ''})`}
 					aria-label={t('toolbar.wysiwygMode')}
@@ -308,9 +305,6 @@
 					<Pencil size={14} /><span class="ml-1">{t('toolbar.modeEdit')}</span>
 				</button>
 				<button
-					class="flex items-center justify-center rounded px-2 py-1 transition"
-					class:bg-bg-3={mode === 'source'}
-					class:text-fg={mode === 'source'}
 					onclick={() => onSetMode('source')}
 					title={`${t('toolbar.sourceMarkdown')} (${keyboardStore.label('mode-source') ?? ''})`}
 					aria-label={t('toolbar.sourceMode')}
@@ -323,9 +317,6 @@
 					<Code2 size={14} /><span class="ml-1">{t('toolbar.modeSource')}</span>
 				</button>
 				<button
-					class="flex items-center justify-center rounded px-2 py-1 transition"
-					class:bg-bg-3={mode === 'read'}
-					class:text-fg={mode === 'read'}
 					onclick={() => onSetMode('read')}
 					title={`${t('toolbar.reading')} (${keyboardStore.label('mode-read') ?? ''})`}
 					aria-label={t('toolbar.readingMode')}
@@ -501,9 +492,10 @@
 		font-size: 12px;
 	}
 	#app-toolbar .mdsh-mode-switch button {
-		min-height: 32px;
-		height: 32px;
-		padding-inline: 10px;
+		min-height: 28px;
+		height: 28px;
+		padding-inline: 12px;
+		border-radius: var(--radius-control);
 	}
 	.type-badge {
 		flex: none;

@@ -96,15 +96,9 @@
 			data-testid="ai-enabled"
 		/>
 	</label>
-	<div
-		class="mdsh-segmented mt-3 flex flex-wrap items-center gap-1"
-		role="group"
-		aria-label={t('settings.aiPrivacy')}
-	>
+	<div class="mdsh-segmented ui-seg mt-3" role="group" aria-label={t('settings.aiPrivacy')}>
 		<button
 			type="button"
-			class="rounded border border-border px-2.5 py-1 text-xs"
-			class:bg-bg-3={aiStore.settings.privacyMode === 'direct'}
 			aria-pressed={aiStore.settings.privacyMode === 'direct'}
 			onclick={() => aiStore.update({ privacyMode: 'direct' })}
 			data-testid="ai-mode-direct"
@@ -113,8 +107,6 @@
 		</button>
 		<button
 			type="button"
-			class="rounded border border-border px-2.5 py-1 text-xs"
-			class:bg-bg-3={aiStore.settings.privacyMode === 'local'}
 			aria-pressed={aiStore.settings.privacyMode === 'local'}
 			onclick={() => aiStore.update({ privacyMode: 'local' })}
 			data-testid="ai-mode-local"
