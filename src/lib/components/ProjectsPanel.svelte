@@ -27,6 +27,7 @@
 		ListChecks,
 		Plus,
 		RefreshCw,
+		CircleAlert,
 		Save,
 		Unlink,
 		X
@@ -515,7 +516,11 @@
 							{td('docsSite.command')}
 						</button>
 					{/if}
-					{#if nativeAvailable && selectedProject?.nativeRootId && gitActionLabel()}
+				</div>
+				<!-- op/screens/desktop/projects-linked.jsx: the disk folder actions
+				     take their own row, Disconnect at its end. -->
+				{#if nativeAvailable && selectedProject?.nativeRootId && gitActionLabel()}
+					<div class="projects-actions projects-disk-actions">
 						<button class="ui-btn" disabled={busy} onclick={refreshNative}>
 							<RefreshCw size={16} aria-hidden="true" />
 							{t('projects.refresh')}
@@ -533,20 +538,29 @@
 							<GitBranch size={16} aria-hidden="true" />
 							{gitActionLabel()}
 						</button>
-						<button class="ui-btn" disabled={busy} onclick={unlinkNative}>
+						<button class="ui-btn projects-unlink" disabled={busy} onclick={unlinkNative}>
 							<Unlink size={16} aria-hidden="true" />
 							{t('projects.unlink')}
 						</button>
-					{/if}
-				</div>
+					</div>
+				{/if}
 				{#if issues}
-					<div data-project-link-report role="status" class="projects-link-report">
+					<div
+						data-project-link-report
+						role="status"
+						class="projects-link-report"
+						class:projects-link-issues={issues.length > 0}
+					>
 						{#if !issues.length}<Check size={16} class="projects-link-ok" aria-hidden="true" />{t(
 								'projects.noIssues'
 							)}{:else}
+							<!-- op/screens/desktop/projects-linked.jsx: one 36 px row per
+							     issue, Danger icon, document and destination, reason badge. -->
 							<ul>
-								{#each issues as issue, index (index)}<li class="break-words">
-										{issue.document}: {issue.destination} ({t(`projects.${issue.reason}`)})
+								{#each issues as issue, index (index)}<li class="projects-issue">
+										<CircleAlert size={16} class="projects-issue-icon" aria-hidden="true" />
+										<span class="projects-issue-text">{issue.document}: {issue.destination}</span>
+										<span class="ui-badge ui-badge--danger">{t(`projects.${issue.reason}`)}</span>
 									</li>{/each}
 							</ul>
 						{/if}
@@ -681,6 +695,45 @@
 		margin: 0;
 		padding: 0;
 		list-style: none;
+	}
+	.projects-disk-actions {
+		margin-top: -8px;
+		padding-bottom: 16px;
+		border-bottom: 1px solid var(--color-line);
+	}
+	.projects-unlink {
+		margin-inline-start: auto;
+	}
+	.projects-link-issues {
+		display: block;
+		padding: 0;
+		overflow: hidden;
+		color: var(--color-ink);
+	}
+	.projects-link-report ul {
+		width: 100%;
+	}
+	.projects-issue {
+		display: flex;
+		min-height: 36px;
+		align-items: center;
+		gap: 10px;
+		padding: 4px 12px;
+	}
+	.projects-issue + .projects-issue {
+		border-top: 1px solid var(--color-line);
+	}
+	.projects-issue :global(.projects-issue-icon) {
+		flex: none;
+		color: var(--color-danger);
+	}
+	.projects-issue-text {
+		min-width: 0;
+		flex: 1;
+		overflow-wrap: anywhere;
+	}
+	.projects-issue .ui-badge {
+		flex: none;
 	}
 	.projects-link-report :global(.projects-link-ok) {
 		flex: none;
