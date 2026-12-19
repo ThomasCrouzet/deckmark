@@ -513,6 +513,27 @@
 		padding: 8px 16px 8px;
 		background: inherit;
 	}
+	/* The more sheet keeps All commands pinned at its foot as an outlined
+	   full-width button above a divider (op/screens/phone/more-sheet.jsx). */
+	.ui-menu--sheet[data-testid='more-menu'] > li:last-child {
+		position: sticky;
+		bottom: calc(-8px - var(--mdsh-safe-bottom, 0px));
+		z-index: var(--z-raised);
+		margin: 4px -8px calc(-8px - var(--mdsh-safe-bottom, 0px));
+		padding: 8px 16px calc(8px + var(--mdsh-safe-bottom, 0px));
+		border-top: 1px solid var(--color-line);
+		background: inherit;
+	}
+	.ui-menu--sheet[data-testid='more-menu'] > li:last-child > :global([role='menuitem']) {
+		justify-content: center;
+		border: 1px solid var(--color-edge);
+		border-radius: var(--radius-control);
+		/* Touch button label: 15 px (op/common.jsx Btn). */
+		font-size: 15px;
+	}
+	.ui-menu--sheet[data-testid='more-menu'] > li.ui-menu-sep:nth-last-child(2) {
+		display: none;
+	}
 	.ui-menu-grabber {
 		align-self: center;
 		width: 36px;
