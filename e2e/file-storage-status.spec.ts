@@ -106,9 +106,12 @@ test('follows link, save, conflict and unlink transitions', async ({ page }, inf
 	await expect(toolbarStatus(page)).toHaveAttribute('data-origin', 'disk');
 	await expect(toolbarStatus(page)).toHaveAttribute('data-sync', 'saved');
 	await expect(toolbarStatus(page)).toHaveAttribute('aria-label', /Lié au disque/);
+	// op/shell.jsx SaveState: the origin, then the state in words when it is not saved.
+	await expect(toolbarStatus(page)).toHaveText('Lié au disque');
 
 	await writeSourceContent(page, 'Local change');
 	await expect(toolbarStatus(page)).toHaveAttribute('data-sync', 'pending');
+	await expect(toolbarStatus(page)).toHaveText('Lié au disque · Modifications en attente');
 	await page.evaluate(async () => {
 		const root = await navigator.storage.getDirectory();
 		const writer = await (await root.getFileHandle('status.md')).createWritable();
@@ -120,6 +123,7 @@ test('follows link, save, conflict and unlink transitions', async ({ page }, inf
 	await expect(conflict).toBeVisible();
 	await expect(toolbarStatus(page)).toHaveAttribute('data-sync', 'conflict');
 	await expect(toolbarStatus(page)).toHaveAttribute('aria-label', /Conflit disque/);
+	await expect(toolbarStatus(page)).toHaveText('Lié au disque · Conflit disque');
 	await page.keyboard.press('Escape');
 	await expect(conflict).toBeHidden();
 	await expect(toolbarStatus(page)).toHaveAttribute('data-sync', 'pending');

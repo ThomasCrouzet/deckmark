@@ -320,6 +320,14 @@ body {
 	outline: 2px solid var(--color-focus);
 	outline-offset: 2px;
 }
+/* A field primitive draws its focus as the 2 px Focus border (layered rule
+   in @layer components). This global ring is not in a layer, so it wins over
+   every layered rule. Remove it here, out of the layer, so a field has one
+   ring and the aria-invalid Danger border stays visible. The forced colors
+   rule below sets the Highlight outline again. */
+:is(.ui-field, .ui-select):focus-visible {
+	outline: none;
+}
 
 /* Show the skip link only when it has keyboard focus (WCAG 2.4.1).
    The link targets <main id="main"> in +page.svelte. */
@@ -1143,7 +1151,9 @@ body.typewriter-mode .mdsh-editor {
 		color: var(--color-ink);
 		font-size: 16px;
 		font-weight: 600;
-		line-height: 1.4;
+		/* A whole pixel line height: a fractional one (16 x 1.4) gives
+		   fractional offsets that can clip a wrapped title. */
+		line-height: 22px;
 	}
 	.ui-dialog-body {
 		display: flex;
@@ -2796,5 +2806,24 @@ textarea.ui-field.set-mono {
 		margin: 8px auto 0;
 		border-radius: 2px;
 		background: var(--color-edge);
+	}
+}
+
+/* lot INT-A */
+/* ==========================================================================
+   Phone Settings (op/screens/phone/settings*.jsx): the bottom bar stays under
+   Settings, with Settings as the current destination. The bar goes above
+   the Settings view, and the view ends at the top of the bar. The bar
+   carries the bottom safe area, so the view does not add it again.
+   ========================================================================== */
+.mdsh-phone-nav-slot--settings {
+	z-index: var(--z-dialog-raised);
+}
+@media (max-width: 599.98px) {
+	.mdsh-settings[data-layout='phone'] {
+		bottom: var(--mdsh-phone-nav-h, calc(var(--bottombar-h) + var(--mdsh-safe-bottom, 0px)));
+	}
+	.mdsh-settings[data-layout='phone'] .mdsh-dialog-panel.set-panel {
+		padding-bottom: 0;
 	}
 }

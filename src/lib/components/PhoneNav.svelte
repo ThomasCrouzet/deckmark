@@ -8,13 +8,15 @@
 
 	interface Props {
 		filesOpen: boolean;
+		/** Settings is open over the shell: Settings is the current destination. */
+		settingsOpen?: boolean;
 		onFiles: () => void;
 		onSearch: () => void;
 		onNew: () => void;
 		onSettings: () => void;
 	}
 
-	let { filesOpen, onFiles, onSearch, onNew, onSettings }: Props = $props();
+	let { filesOpen, settingsOpen = false, onFiles, onSearch, onNew, onSettings }: Props = $props();
 </script>
 
 <nav
@@ -25,7 +27,8 @@
 >
 	<button
 		type="button"
-		class="dest is-current"
+		class="dest"
+		class:is-current={!settingsOpen}
 		onclick={onFiles}
 		aria-expanded={filesOpen}
 		aria-controls="files-panel"
@@ -41,7 +44,13 @@
 		<span class="pill"><FilePlus size={20} aria-hidden="true" /></span>
 		<span class="label">{t('sidebar.newFile')}</span>
 	</button>
-	<button type="button" class="dest" onclick={onSettings}>
+	<button
+		type="button"
+		class="dest"
+		class:is-current={settingsOpen}
+		aria-current={settingsOpen ? 'page' : undefined}
+		onclick={onSettings}
+	>
 		<span class="pill"><Settings size={20} aria-hidden="true" /></span>
 		<span class="label">{t('settings.title')}</span>
 	</button>
@@ -104,5 +113,17 @@
 	}
 	.dest:focus-visible {
 		outline-offset: -2px;
+	}
+	/* Below 240 px (a 320 px phone at 200 percent zoom) a label does not fit
+	   its quarter. The icons stay; the label stays the accessible name. */
+	@media (max-width: 239.98px) {
+		.label {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+			white-space: nowrap;
+		}
 	}
 </style>

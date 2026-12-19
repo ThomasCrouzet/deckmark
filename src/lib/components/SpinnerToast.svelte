@@ -39,6 +39,12 @@
 		max-width: calc(100vw - 24px);
 		transform: translateX(-50%);
 	}
+	/* The deck editor shows the same export state in its message strip
+	   (op/screens/slides/export-progress.jsx). One state and one Cancel
+	   button: the toast hides while the strip shows. */
+	:global(body:has([data-testid='presentation-editor'] .message.busy)) .spinner-stack {
+		display: none;
+	}
 	.spinner-toast {
 		width: auto;
 		max-width: min(var(--toast-w), calc(100vw - 24px));

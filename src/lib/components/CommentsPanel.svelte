@@ -445,9 +445,6 @@
 	.comment-form .comment-text {
 		min-height: 56px;
 	}
-	.comment-form :is(textarea, input):focus-visible {
-		outline: none;
-	}
 	.comment-selection {
 		align-self: flex-start;
 		padding-inline: 8px;

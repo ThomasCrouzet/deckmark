@@ -583,6 +583,48 @@
 		.document-meta :global(.file-status-label) {
 			display: none;
 		}
+		.document-meta :global(.file-status.labelled .file-status-dot) {
+			display: block;
+		}
+	}
+	/* A very narrow window (320 px at 200 percent zoom gives 160 CSS px): the
+	   menu, More and palette controls need 146 px. The title gives up its
+	   minimum width, the brand name hides and the row can wrap, so the top
+	   bar never scrolls the shell to the side. */
+	@container (max-width: 239px) {
+		.toolbar-layout {
+			flex-wrap: wrap;
+			height: auto;
+			min-height: var(--topbar-h, 48px);
+		}
+		.is-touch .toolbar-layout,
+		.is-phone .toolbar-layout {
+			height: auto;
+			min-height: 52px;
+		}
+		.document-title {
+			flex-basis: 0;
+			min-width: 0;
+		}
+		/* An open document keeps a usable 64 px title; the More and palette
+		   controls then wrap to a second row. */
+		.document-title:has(.document-identity) {
+			min-width: 68px;
+		}
+		/* 14 px is left for the title: the brand name does not fit. */
+		.document-brand {
+			display: none;
+		}
+	}
+	/* The save state words need about 120 px more. Below 960 px of top bar
+	   the origin stays and the dot marks the state again. */
+	@container (max-width: 959px) {
+		.document-meta :global(:is(.file-status-sep, .file-status-sync)) {
+			display: none;
+		}
+		.document-meta :global(.file-status.labelled .file-status-dot) {
+			display: block;
+		}
 	}
 	/* Find stays in Actions (search in this document) and on Ctrl+F. */
 	@container (max-width: 559px) {
@@ -594,6 +636,9 @@
 		.document-meta :global(.file-status-label),
 		.focus-action span {
 			display: none;
+		}
+		.document-meta :global(.file-status.labelled .file-status-dot) {
+			display: block;
 		}
 		.export-action span {
 			display: none;

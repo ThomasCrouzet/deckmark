@@ -1,5 +1,7 @@
 <script lang="ts" module>
 	import type { DocumentKind } from '#lib/document-kind.js';
+	import type { EditorWidth } from '#lib/ui/editor-width.svelte.js';
+	import { EDITOR } from '#lib/config.js';
 	import type { MenuEntry, MenuItem } from './Menu.svelte';
 	import { filesStore } from '#lib/files.svelte.js';
 	import { spinnerStore } from '#lib/spinner.svelte.js';
@@ -25,6 +27,7 @@
 		Link2,
 		List,
 		Moon,
+		MoveHorizontal,
 		Printer,
 		Save,
 		Search,
@@ -43,6 +46,9 @@
 		kind: DocumentKind;
 		focusMode: boolean;
 		tocVisible: boolean;
+		/** The width preset in use, or null for a width set with the drag handle. */
+		isActiveWidth: (width: EditorWidth) => boolean;
+		onSetEditorWidth: (width: EditorWidth) => void;
 		onNew: () => void;
 		onImport: () => void;
 		onEditOriginal: () => void;
@@ -121,6 +127,7 @@
 	/** The "Save and export" group of the Actions view, in product order. */
 	export function exportItems(commands: ShellCommands): MenuEntry[] {
 		return [
+			{ kind: 'group', id: 'group-export', label: t('actions.export') },
 			item(commands, 'save', t('palette.save'), Save, commands.onSave, 'save'),
 			item(commands, 'save-as', t('palette.saveAs'), CopyPlus, commands.onSaveAs, 'save-as'),
 			...(isDiskLinkingAvailable()
@@ -149,6 +156,38 @@
 			item(commands, 'export-all', t('palette.exportAll'), Files, commands.onExportAll),
 			item(commands, 'backup', t('actions.backups'), Archive, commands.onOpenSettings)
 		];
+	}
+
+	// The width commands of the palette (`width-*`), in the order of the
+	// Settings width control and the More frame. The labels are the short
+	// Settings labels.
+	const WIDTHS = [
+		['narrow', 'settings.widthNarrow'],
+		['prose', 'settings.widthProse'],
+		['medium', 'settings.widthMedium'],
+		['wide', 'settings.widthWide'],
+		['pdf', 'settings.widthPdf'],
+		['full', 'settings.widthFull']
+	] as const;
+
+	function widthItem(commands: ShellCommands): MenuItem {
+		const submenu: MenuItem[] = WIDTHS.map(([key, label]) => {
+			const width = EDITOR.widthPresets[key];
+			return {
+				id: `width-${key}`,
+				label: t(label),
+				checked: commands.isActiveWidth(width),
+				onSelect: () => commands.onSetEditorWidth(width)
+			};
+		});
+		const current = submenu.find((entry) => entry.checked);
+		return {
+			id: 'width',
+			label: t('settings.width'),
+			icon: MoveHorizontal,
+			...(current ? { meta: current.label } : {}),
+			submenu
+		};
 	}
 
 	/** Every group of the Actions view, then the theme and the command list. */
@@ -195,7 +234,9 @@
 			item(commands, 'outline', t('navigation.outline'), List, commands.onOpenOutline),
 			item(commands, 'history', t('palette.versionHistory'), History, commands.onOpenHistory),
 			{ kind: 'separator', id: 'sep-more-export' },
-			...exportItems(commands).filter((entry) => entry.kind !== 'separator'),
+			...exportItems(commands).filter(
+				(entry) => entry.kind !== 'separator' && entry.kind !== 'group'
+			),
 			{ kind: 'separator', id: 'sep-more-workspace' },
 			item(
 				commands,
@@ -220,6 +261,7 @@
 				List,
 				commands.onToggleToc
 			),
+			widthItem(commands),
 			item(
 				commands,
 				'theme-toggle',

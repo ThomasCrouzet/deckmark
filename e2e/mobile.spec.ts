@@ -665,6 +665,35 @@ test.describe('Mobile touch text and controls', () => {
 		await expect(install).toHaveCount(0);
 	});
 
+	test('the bottom bar stays under Settings with Settings as the current destination', async ({
+		page
+	}) => {
+		// op/screens/phone/settings.jsx: the phone bottom bar stays under Settings.
+		const nav = page.getByTestId('phone-nav');
+		await expect(nav).toBeVisible();
+		await nav.getByRole('button', { name: 'Réglages', exact: true }).click();
+		const settings = page.locator('[role="dialog"][aria-labelledby="settings-title"]');
+		await expect(settings).toBeVisible();
+		await expect(nav).toBeVisible();
+		await expect(nav.getByRole('button', { name: 'Réglages', exact: true })).toHaveAttribute(
+			'aria-current',
+			'page'
+		);
+		// The Settings view ends at the top of the bar: nothing covers the bar.
+		const navBox = (await nav.boundingBox())!;
+		const settingsBox = (await settings.boundingBox())!;
+		expect(settingsBox.y + settingsBox.height).toBeLessThanOrEqual(navBox.y + 1);
+		const hit = await page.evaluate(
+			({ x, y }) => document.elementFromPoint(x, y)?.closest('[data-testid="phone-nav"]') !== null,
+			{ x: navBox.x + navBox.width / 8, y: navBox.y + navBox.height / 2 }
+		);
+		expect(hit).toBe(true);
+		// Another destination closes Settings and opens its surface.
+		await nav.getByRole('button', { name: 'Recherche', exact: true }).click();
+		await expect(settings).toBeHidden();
+		await expect(page.getByRole('dialog').first()).toBeVisible();
+	});
+
 	test('shows a dismissible Add to Home Screen hint on iOS Safari', async ({ page }) => {
 		await page.addInitScript(() => {
 			Object.defineProperty(navigator, 'userAgent', {

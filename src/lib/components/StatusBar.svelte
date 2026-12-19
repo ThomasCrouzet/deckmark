@@ -286,7 +286,7 @@
 					<span>{t('statusBar.words', { n: stats.words })}</span>
 					<span>{t('statusBar.chars', { n: stats.chars })}</span>
 					<span class="hidden sm:inline">{t('statusBar.lines', { n: stats.lines })}</span>
-					<span class="hidden md:inline">
+					<span class="mdsh-status-read hidden md:inline">
 						{t('statusBar.readMinutes', { n: stats.readMinutes })}
 					</span>
 				{:else}
@@ -298,7 +298,9 @@
 		<!-- §B3.2 - Ephemeral "saving" state during the debounce + IDB write.
 		     Without this, the "saved Xs ago" label only moves every 10 s
 		     (setInterval), with no feedback that typing has been saved. -->
-		<div class="mdsh-status-group ml-auto flex min-w-0 flex-nowrap items-center overflow-hidden">
+		<div
+			class="mdsh-status-group mdsh-status-end ml-auto flex flex-nowrap items-center overflow-hidden"
+		>
 			{#if backupDue && onOpenSettings && filesStore.library.some((file) => file.contentDeferred || file.content.trim())}
 				<span class="mdsh-backup-reminder">
 					<Archive size={16} aria-hidden="true" class="shrink-0 text-accent" />
@@ -333,7 +335,7 @@
 				)}
 			</span>
 			{#if filesStore.active?.linkedToDisk}<span
-					class="hidden min-w-0 truncate lg:inline"
+					class="hidden shrink-0 lg:inline"
 					title={t('statusBar.diskManual')}
 				>
 					{t('statusBar.diskManual')}
@@ -382,6 +384,26 @@
 		gap: 16px;
 		white-space: nowrap;
 	}
+	/* Priority on a narrow bar: the counts give way first. The disk and save
+	   states never truncate (op/screens/desktop/disk-save-failed.jsx), the
+	   backup reminder truncates its label, and the offline state hides. */
+	.mdsh-statusbar {
+		container: statusbar / inline-size;
+	}
+	.mdsh-status-end {
+		flex: 0 1 auto;
+		min-width: min-content;
+	}
+	@container statusbar (max-width: 1099px) {
+		.mdsh-local-indicator {
+			display: none;
+		}
+	}
+	@container statusbar (max-width: 899px) {
+		.mdsh-status-read {
+			display: none;
+		}
+	}
 	.mdsh-statusbar button {
 		border: 0;
 		background: transparent;
@@ -392,7 +414,7 @@
 	}
 	.mdsh-backup-reminder {
 		display: inline-flex;
-		flex: none;
+		flex: 0 1 auto;
 		min-width: 0;
 		align-items: center;
 		gap: 6px;

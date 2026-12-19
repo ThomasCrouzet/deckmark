@@ -14,7 +14,7 @@
 	import SourceEditor from '#lib/components/SourceEditor.svelte';
 	import Welcome from '#lib/components/Welcome.svelte';
 	import ScrollNav from '#lib/components/ScrollNav.svelte';
-	import { Upload } from '@lucide/svelte';
+	import { Columns2, Upload } from '@lucide/svelte';
 	import { onMount } from 'svelte';
 	import type { EditMode, FileItem } from '#lib/types.js';
 	import type { createEditorWidth } from '#lib/ui/editor-width.svelte.js';
@@ -147,6 +147,19 @@
 	$effect(() => {
 		onSourceEditorRef(sourceEditorEl);
 	});
+	// The Show or Hide preview toggle goes into the top bar slot, after the
+	// mode switch (op/shell.jsx TopBar `split`, op/screens/editor/split.jsx).
+	// The button stays a child of this component for its state. With no slot,
+	// it stays in place.
+	function toolbarSlot(node: HTMLElement) {
+		const slot = document.getElementById('app-toolbar-slot');
+		if (slot) slot.appendChild(node);
+		return {
+			destroy() {
+				node.remove();
+			}
+		};
+	}
 	// Move the Contents column into the shell slot at the window edge. The
 	// column stays a child of this component for its state and its props.
 	function inspector(node: HTMLElement, target: HTMLElement | null) {
@@ -226,18 +239,21 @@
 			{:else if mode === 'source'}
 				{#key activeFile.id}
 					<div class="mdsh-source-mode">
-						<div class="mdsh-split-controls">
-							<button
-								type="button"
-								class:active={splitView}
-								aria-pressed={splitView}
-								aria-controls={splitView ? 'mdsh-split-editor' : undefined}
-								data-testid="split-view-toggle"
-								onclick={toggleSplitView}
-							>
-								{t(splitView ? 'splitView.hide' : 'splitView.show')}
-							</button>
-						</div>
+						<button
+							type="button"
+							class="mdsh-split-toggle ui-btn"
+							class:ui-btn--ghost={!splitView}
+							use:toolbarSlot
+							aria-pressed={splitView}
+							aria-controls={splitView ? 'mdsh-split-editor' : undefined}
+							aria-label={t(splitView ? 'splitView.hide' : 'splitView.show')}
+							title={t(splitView ? 'splitView.hide' : 'splitView.show')}
+							data-testid="split-view-toggle"
+							onclick={toggleSplitView}
+						>
+							<Columns2 aria-hidden="true" />
+							<span>{t(splitView ? 'splitView.hide' : 'splitView.show')}</span>
+						</button>
 						<div id="mdsh-split-editor" class="mdsh-source-workspace">
 							{#if splitView}
 								{#await import('./SplitEditor.svelte') then module}
@@ -358,31 +374,31 @@
 		height: 100%;
 		min-height: 0;
 	}
-	.mdsh-split-controls {
-		display: flex;
-		flex: none;
-		justify-content: flex-end;
-		padding: 0.35rem 0.65rem;
-		border-bottom: 1px solid var(--color-border);
-		background: color-mix(in oklab, var(--color-bg-1) 78%, transparent);
+	/* Top bar button (op/common.jsx Btn): ghost when the preview is hidden,
+	   pressed (Selected, Edge) when it shows. The frame draws the label only;
+	   a narrow top bar keeps the icon (op/shell.jsx IconBtn columns-2). */
+	.mdsh-split-toggle > :global(svg) {
+		display: none;
 	}
-	.mdsh-split-controls button {
-		padding: 0.3rem 0.7rem;
-		border: 1px solid var(--color-border-strong);
-		border-radius: var(--radius-xs);
-		background: var(--color-bg-2);
-		color: var(--color-fg-muted);
-		font: 500 12px/1.4 var(--font-mono);
-		cursor: pointer;
+	/* Touch and phone top bars use 44 px controls (Toolbar.svelte). */
+	:global(#app-toolbar:is(.is-touch, .is-phone)) .mdsh-split-toggle {
+		min-width: 44px;
+		min-height: 44px;
 	}
-	.mdsh-split-controls button:hover,
-	.mdsh-split-controls button.active {
-		border-color: var(--color-accent);
-		color: var(--color-fg);
-	}
-	.mdsh-split-controls button:focus-visible {
-		outline: 2px solid var(--color-focus);
-		outline-offset: 2px;
+	@container (max-width: 1039px) {
+		.mdsh-split-toggle {
+			width: var(--control-h);
+			padding: 0;
+		}
+		:global(#app-toolbar:is(.is-touch, .is-phone)) .mdsh-split-toggle {
+			width: 44px;
+		}
+		.mdsh-split-toggle > :global(svg) {
+			display: block;
+		}
+		.mdsh-split-toggle > span {
+			display: none;
+		}
 	}
 	.mdsh-source-workspace {
 		min-width: 0;

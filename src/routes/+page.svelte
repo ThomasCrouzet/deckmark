@@ -185,6 +185,20 @@
 			contextTimer = null;
 		}, 2000);
 	}
+	// Decision D11 (op/screens/slides/deck-new.jsx): a new presentation shows
+	// "Presentation created." as a visible toast. The toast is a polite status,
+	// so it replaces the context announcement. Other kinds keep the announcement.
+	function announceCreated(kind: DocumentKind) {
+		const type =
+			kind === 'code'
+				? 'documents.code'
+				: kind === 'presentation'
+					? 'documents.presentation'
+					: 'documents.note';
+		const message = t('documents.created', { type: t(type) });
+		if (kind === 'presentation') notify.success(message);
+		else announceContext(message);
+	}
 	let sidebarOpen = $state(false);
 	let viewportWidth = $state(1280);
 	let viewportHeight = $state(800);
@@ -472,13 +486,7 @@
 			await filesStore.createDocument(kind, options);
 			modals.newDocumentOpen = false;
 			if (drawerNow()) sidebarOpen = false;
-			const type =
-				kind === 'code'
-					? 'documents.code'
-					: kind === 'presentation'
-						? 'documents.presentation'
-						: 'documents.note';
-			announceContext(t('documents.created', { type: t(type) }));
+			announceCreated(kind);
 		} catch (error) {
 			reportError('create document', error, { notifyUser: t('page.saveToDiskError') });
 		}
@@ -516,11 +524,7 @@
 		});
 		modals.newDocumentOpen = false;
 		if (drawerNow()) sidebarOpen = false;
-		announceContext(
-			t('documents.created', {
-				type: t(document.kind === 'presentation' ? 'documents.presentation' : 'documents.note')
-			})
-		);
+		announceCreated(document.kind === 'presentation' ? 'presentation' : 'note');
 	}
 
 	function handleDemo() {
@@ -695,6 +699,12 @@
 	// compile-time flag removes this block from production.
 	if (import.meta.env.VITE_SOURCE_FIDELITY_METRICS === '1' && typeof window !== 'undefined') {
 		(window as unknown as { __mdshTest?: unknown }).__mdshTest = {
+			// Opens the assistant drawer while AI is off. The product has no
+			// path to it in that state; the assistant-off frame capture uses it.
+			openAssistant() {
+				modals.openAi();
+				return true;
+			},
 			// Mounts the anchored menu harness (e2e/menu.spec.ts). The menu has
 			// no product consumer yet; later lots mount it in the shell.
 			async mountMenu(position: { x?: number; y?: number } = {}) {
@@ -892,6 +902,8 @@
 		kind,
 		focusMode: prefs.focusMode,
 		tocVisible: prefs.tocVisible,
+		isActiveWidth: editorWidth.isActiveWidth,
+		onSetEditorWidth: editorWidth.setEditorWidth,
 		onNew: handleNew,
 		onImport: () => void handleImport(),
 		onEditOriginal: () => void handleEditOriginal(),
@@ -926,6 +938,23 @@
 	});
 	// Phone bottom bar (decision O5): below 600 px, with no open document.
 	const phoneNav = $derived(layout === 'phone' && !filesStore.active);
+	// The phone Settings frames (op/screens/phone/settings*.jsx) keep the
+	// bottom bar under Settings, with Settings as the current destination.
+	const phoneSettingsNav = $derived(layout === 'phone' && modals.settingsOpen);
+	// Settings ends at the top of the bar. A French label can wrap, so the
+	// bar height comes from the bar itself.
+	let phoneNavHeight = $state(0);
+	$effect(() => {
+		const root = document.documentElement;
+		if (phoneSettingsNav && phoneNavHeight > 0)
+			root.style.setProperty('--mdsh-phone-nav-h', `${phoneNavHeight}px`);
+		else root.style.removeProperty('--mdsh-phone-nav-h');
+	});
+	// A destination of the bar closes Settings first.
+	const fromSettings = (action: () => void) => () => {
+		if (modals.settingsOpen) modals.settingsOpen = false;
+		action();
+	};
 	// Phone document bar: the mode switch, find and outline of a note.
 	const phoneDocumentBar = $derived(layout === 'phone' && !!filesStore.active && kind === 'note');
 
@@ -1153,21 +1182,30 @@
 			bind:this={inspectorSlot}
 		></div>
 	</div>
-	{#if phoneNav}
+	{#if phoneNav || phoneSettingsNav}
 		<div
 			class="mdsh-phone-nav-slot"
+			class:mdsh-phone-nav-slot--settings={phoneSettingsNav}
+			bind:offsetHeight={phoneNavHeight}
 			inert={!canInteract ||
-				(modals.anyOpen && !modals.presenting) ||
+				(modals.anyOpen && !modals.presenting && !phoneSettingsNav) ||
 				promptStore.open ||
 				projectsOpen ||
 				!!diskConflictStore.pending}
 		>
 			<PhoneNav
-				filesOpen={sidebarOpen}
-				onFiles={toggleSidebar}
-				onSearch={modals.openSearch}
-				onNew={handleNew}
-				onSettings={modals.openSettings}
+				filesOpen={sidebarOpen && !phoneSettingsNav}
+				settingsOpen={phoneSettingsNav}
+				onFiles={() => {
+					if (!modals.settingsOpen) return toggleSidebar();
+					modals.settingsOpen = false;
+					sidebarOpen = true;
+				}}
+				onSearch={fromSettings(modals.openSearch)}
+				onNew={fromSettings(handleNew)}
+				onSettings={() => {
+					if (!modals.settingsOpen) modals.openSettings();
+				}}
 			/>
 		</div>
 	{/if}

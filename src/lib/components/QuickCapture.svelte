@@ -466,12 +466,6 @@
 		line-height: 1.5;
 		resize: none;
 	}
-	/* The unlayered global :focus-visible outline wins over the layered field
-	   primitive. A field shows its focus as the 2 px Focus border only. */
-	.ui-field:focus-visible,
-	.ui-select:focus-visible {
-		outline: none;
-	}
 	/* The frame draws the error border even while the field has focus. */
 	.capture-note[aria-invalid='true'] {
 		border-color: var(--color-danger);

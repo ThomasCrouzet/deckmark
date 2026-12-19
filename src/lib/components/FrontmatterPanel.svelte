@@ -424,10 +424,6 @@
 	.fm-value {
 		border-color: var(--color-line);
 	}
-	.fm-value:focus-visible,
-	.fm-add .ui-field:focus-visible {
-		outline: none;
-	}
 	.fm-mono {
 		font-family: var(--font-mono);
 	}
