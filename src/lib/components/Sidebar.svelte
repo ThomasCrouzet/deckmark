@@ -1344,6 +1344,17 @@
 		flex-wrap: wrap;
 		gap: 8px;
 	}
+	/* Pointer layout (op/screens/shell/multi-select.jsx): the three actions
+	   share one row in the 264 px sidebar, Deselect as a text button. */
+	.mdsh-bulk > .mdsh-bulk-actions {
+		gap: 4px;
+	}
+	.mdsh-bulk > .mdsh-bulk-actions :global(.ui-btn) {
+		padding-inline: 8px;
+	}
+	.mdsh-bulk > .mdsh-bulk-actions :global(.ui-btn--ghost) {
+		padding-inline: 4px;
+	}
 
 	/* Footer: p 8, hairline top. */
 	.mdsh-sidebar-foot {
