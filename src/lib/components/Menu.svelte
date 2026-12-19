@@ -57,8 +57,9 @@
 	// (src/lib/ui/breakpoints.ts) it is a bottom sheet over a scrim.
 	// Submenu: ArrowRight, Enter, Space, a click or the pointer on the parent
 	// item opens it. ArrowLeft and Escape close it and return focus to the
-	// parent item. It opens at the end side of the menu, or at the start side
-	// when it does not fit. In the bottom sheet, its items show inline under
+	// parent item. It opens at the start side of a menu anchored at its end
+	// (placement bottom-end), else at the end side. It flips when it does not
+	// fit. In the bottom sheet, its items show inline under
 	// a group title.
 	// The menu renders in <body>, so a container query, a transform or an
 	// `inert` region around the trigger does not clip or block it.
@@ -169,8 +170,17 @@
 		const height = subMenu.offsetHeight;
 		const viewWidth = document.documentElement.clientWidth;
 		const viewHeight = window.innerHeight;
+		// A menu anchored at its end (More, Export) opens the submenu at its
+		// start side, as the More frame shows. Each side falls back to the
+		// other one when it does not fit.
 		const end = box.right + GAP;
-		subLeft = end + width <= viewWidth - MARGIN ? end : Math.max(MARGIN, box.left - GAP - width);
+		const start = box.left - GAP - width;
+		const endFits = end + width <= viewWidth - MARGIN;
+		const startFits = start >= MARGIN;
+		if (placement === 'bottom-end' && startFits) subLeft = start;
+		else if (endFits) subLeft = end;
+		else if (startFits) subLeft = start;
+		else subLeft = Math.max(MARGIN, viewWidth - MARGIN - width);
 		subTop = Math.max(MARGIN, Math.min(row.top - 4, viewHeight - MARGIN - height));
 	}
 
