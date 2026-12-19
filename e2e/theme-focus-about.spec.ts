@@ -126,3 +126,30 @@ test('shows the author and GitHub profile in About', async ({ page }, info: Test
 	});
 	await info.attach('about-credits.png', { body: await page.screenshot() });
 });
+
+// Decision O1 moved the desktop download link from the start view to Settings,
+// About. The Web edition shows it there; the desktop edition does not.
+test('About keeps the desktop download and source links', async ({ page }) => {
+	const desktopEdition =
+		(globalThis as { process?: { env?: Record<string, string> } }).process?.env?.E2E_EDITION ===
+		'desktop';
+	await openSettings(page);
+	const settings = page.getByRole('dialog', { name: 'Réglages' });
+	await settings.locator('[data-settings-section="about"]').click();
+	const source = settings.locator('[data-testid="about-source"]:visible');
+	await expect(source).toHaveAttribute('href', 'https://github.com/ThomasCrouzet/deckmark');
+	await expect(source).toHaveAttribute('target', '_blank');
+	await expect(source).toHaveAttribute('rel', 'noopener noreferrer');
+	const desktop = settings.getByTestId('about-desktop-link');
+	if (desktopEdition) {
+		await expect(desktop).toHaveCount(0);
+		return;
+	}
+	await expect(desktop).toBeVisible();
+	await expect(desktop).toHaveAttribute(
+		'href',
+		'https://github.com/ThomasCrouzet/deckmark/releases/latest'
+	);
+	await expect(desktop).toHaveAttribute('target', '_blank');
+	await expect(desktop).toHaveAttribute('rel', 'noopener noreferrer');
+});
