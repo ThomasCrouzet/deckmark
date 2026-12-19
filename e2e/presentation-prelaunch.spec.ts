@@ -131,6 +131,7 @@ test('keeps saving after a backup restore recreates the file objects', async ({
 	await page.keyboard.press('ControlOrMeta+,');
 	await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
 	const pending = page.waitForEvent('download');
+	await page.locator('[data-settings-section="data"]').click();
 	await page.getByRole('button', { name: 'Export a backup', exact: true }).click();
 	const backup = await downloadBytes(await pending);
 

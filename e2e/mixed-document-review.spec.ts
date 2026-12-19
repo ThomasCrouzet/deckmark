@@ -58,6 +58,7 @@ async function retainDownload(download: Download, info: TestInfo, name: string, 
 async function backup(page: Page, info: TestInfo, name: string) {
 	const dialog = await settings(page);
 	const pending = page.waitForEvent('download');
+	await dialog.locator('[data-settings-section="data"]').click();
 	await dialog.getByRole('button', { name: 'Export a backup', exact: true }).click();
 	const bytes = await retainDownload(await pending, info, `${name}.json`, 'application/json');
 	await page.keyboard.press('Escape');

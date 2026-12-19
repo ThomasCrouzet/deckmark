@@ -647,6 +647,8 @@ test.describe('Mobile touch text and controls', () => {
 		await palette.getByRole('option').first().click();
 		const settings = page.locator('[role="dialog"][aria-labelledby="settings-title"]');
 		await expect(settings).toBeVisible();
+		// The phone shows the section list first. Install is on the About page.
+		await settings.locator('[data-settings-section="about"]').click();
 		const install = settings.getByTestId('install-app');
 		await expect(install).toBeVisible();
 		await install.click();
@@ -953,7 +955,22 @@ test.describe('Mobile touch text and controls', () => {
 		}
 
 		await runPalette('paramètres');
-		expect(await offenders('[role="dialog"][aria-labelledby="settings-title"]')).toEqual([]);
+		// The phone shows the section list, then one section page. Check the
+		// list and every section page.
+		const settingsDialog = '[role="dialog"][aria-labelledby="settings-title"]';
+		expect(await offenders(settingsDialog)).toEqual([]);
+		const sections = await page
+			.locator(`${settingsDialog} [data-settings-section]`)
+			.evaluateAll((rows) => rows.map((row) => row.getAttribute('data-settings-section')));
+		expect(sections.length).toBeGreaterThan(8);
+		for (const section of sections) {
+			await page.locator(`${settingsDialog} [data-settings-section="${section}"]`).click();
+			expect(await offenders(settingsDialog), `section ${section}`).toEqual([]);
+			await page
+				.locator(settingsDialog)
+				.getByRole('button', { name: 'Réglages', exact: true })
+				.click();
+		}
 		await page.keyboard.press('Escape');
 		await expect(page.locator('[role="dialog"][aria-labelledby="settings-title"]')).toBeHidden();
 

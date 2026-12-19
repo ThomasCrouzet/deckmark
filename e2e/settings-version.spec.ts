@@ -16,6 +16,7 @@ test('Settings shows the installed version without an update check', async ({ pa
 	const settings = page.getByRole('dialog', { name: 'Réglages', exact: true });
 	await expect(settings).toBeVisible();
 
+	await settings.locator('[data-settings-section="about"]').click();
 	const version = settings.getByTestId('about-version');
 	await expect(version).toBeVisible();
 	await expect(version).toContainText(/\d+\.\d+\.\d+/);

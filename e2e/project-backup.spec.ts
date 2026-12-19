@@ -52,8 +52,10 @@ async function exportBackup(page: Page, passphrase?: string): Promise<Buffer> {
 	await openSettings(page);
 	const downloadPromise = page.waitForEvent('download');
 	if (passphrase === undefined) {
+		await page.locator('[data-settings-section="data"]').click();
 		await page.getByRole('button', { name: 'Exporter une sauvegarde', exact: true }).click();
 	} else {
+		await page.locator('[data-settings-section="data"]').click();
 		await page.getByRole('button', { name: 'Exporter (chiffré)…', exact: true }).click();
 		let prompt = page.getByRole('dialog', { name: 'Chiffrer la sauvegarde' });
 		await prompt.locator('input[type=password]').fill(passphrase);

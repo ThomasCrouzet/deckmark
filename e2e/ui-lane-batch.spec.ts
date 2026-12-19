@@ -102,6 +102,7 @@ test('focus and table of contents persist while another tab switches mode', asyn
 
 	await openSettings(page);
 	const settings = page.getByRole('dialog', { name: 'Réglages' });
+	await settings.locator('[data-settings-section="display"]').click();
 	const tocToggle = settings.getByRole('button', { name: 'Table des matières' });
 	await expect(tocToggle).toHaveAttribute('aria-pressed', 'true');
 	await tocToggle.click();
@@ -387,6 +388,7 @@ test('a rejected install prompt removes the entry without an unhandled rejection
 	});
 	await openSettings(page);
 	const settings = page.getByRole('dialog', { name: 'Réglages' });
+	await settings.locator('[data-settings-section="about"]').click();
 	const install = settings.getByTestId('install-app');
 	await expect(install).toBeVisible();
 	await install.click();

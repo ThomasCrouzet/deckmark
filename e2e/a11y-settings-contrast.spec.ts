@@ -86,7 +86,9 @@ test('Settings segmented controls show a 3:1 pressed indicator in both themes', 
 		await page.keyboard.press('Control+,');
 		const settings = page.getByRole('dialog', { name: 'Réglages', exact: true });
 		await expect(settings).toBeVisible();
-		await settings.locator('[data-testid="ai-settings"] summary').click();
+		// Each section is a page. Hidden sections keep their computed style, but
+		// open the AI section as a user does before the measure.
+		await settings.locator('[data-settings-section="ai"]').click();
 		results[theme] = await measureSegments(page);
 		await page.keyboard.press('Escape');
 		await expect(settings).toBeHidden();

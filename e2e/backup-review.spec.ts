@@ -103,6 +103,7 @@ async function exportBackup(page: Page, encrypted = false) {
 	await settings(page);
 	const pending = page.waitForEvent('download', { timeout: 15000 });
 	if (encrypted) {
+		await page.locator('[data-settings-section="data"]').click();
 		await page.getByRole('button', { name: 'Exporter (chiffré)…', exact: true }).click();
 		for (const name of ['Chiffrer la sauvegarde', 'Confirmer la phrase secrète']) {
 			const prompt = page.getByRole('dialog', { name, exact: true });
@@ -110,6 +111,7 @@ async function exportBackup(page: Page, encrypted = false) {
 			await prompt.getByRole('button', { name: 'OK', exact: true }).click();
 		}
 	} else {
+		await page.locator('[data-settings-section="data"]').click();
 		await page.getByRole('button', { name: 'Exporter une sauvegarde', exact: true }).click();
 	}
 	const result = await bytes(await pending);

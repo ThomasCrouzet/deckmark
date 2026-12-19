@@ -70,7 +70,7 @@ test('customizes the command palette shortcut locally', async ({ page }) => {
 	await openPalette(page);
 	await page.getByRole('combobox').fill('parametres');
 	await page.getByRole('option').first().click();
-	await page.getByText('Raccourcis clavier', { exact: true }).click();
+	await page.locator('[data-settings-section="shortcuts"]').click();
 	const binding = page.getByRole('textbox', { name: 'Raccourci pour Commandes', exact: true });
 	await binding.focus();
 	await page.keyboard.press('ControlOrMeta+;');
@@ -160,6 +160,7 @@ test('Escape cancels restore without a merge or replacement', async ({ page }) =
 test('keeps the passphrase dialog visible and traps focus until cancellation', async ({ page }) => {
 	await createFirstFile(page);
 	await openSettings(page);
+	await page.locator('[data-settings-section="data"]').click();
 	const trigger = page.getByRole('button', { name: /exporter.*chiffré/i });
 	await trigger.click();
 	const prompt = page.getByRole('dialog', { name: 'Chiffrer la sauvegarde' });

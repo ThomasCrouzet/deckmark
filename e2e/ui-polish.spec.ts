@@ -176,11 +176,13 @@ test('every dialog family uses the same surface tokens and fits 768 px', async (
 	await page.keyboard.press('Escape');
 
 	expect(newfile.radius).toBe(palette.radius);
-	expect(palette.radius).toBe(settings.radius);
 	expect(newfile.shadow).toBe(palette.shadow);
-	expect(palette.shadow).toBe(settings.shadow);
 	expect(newfile.border).toBe(palette.border);
-	expect(palette.border).toBe(settings.border);
+	// DeckMark 4 (decision O3): Settings is a full view, not a floating panel.
+	// It has no radius, no shadow and no outer border.
+	expect(settings.radius).toBe('0px');
+	expect(settings.shadow).toBe('none');
+	expect(settings.border.startsWith('0px')).toBe(true);
 
 	await info.attach('dialog-surfaces.json', {
 		body: JSON.stringify({ newfile, palette, settings }, null, 2),

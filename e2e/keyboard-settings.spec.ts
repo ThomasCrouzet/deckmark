@@ -71,7 +71,7 @@ test('lists supported writing shortcuts with localized mode and platform labels'
 	page
 }, testInfo) => {
 	const dialog = await openSettings(page);
-	await dialog.getByText('Raccourcis clavier', { exact: true }).click();
+	await dialog.locator('[data-settings-section="shortcuts"]').click();
 
 	const writing = dialog.getByRole('region', { name: 'Raccourcis d’écriture' });
 	await expect(writing).toContainText('mode Éditer');
@@ -142,8 +142,12 @@ test('lists supported writing shortcuts with localized mode and platform labels'
 	await expect(writing.locator('[data-writing-shortcut="undo"] kbd')).toHaveText(expected.undo);
 	await expect(writing.locator('[data-writing-shortcut="redo"] kbd')).toHaveText(expected.redo);
 
+	// The language control is on the Appearance page. Go back to the
+	// Shortcuts page after the change.
+	await dialog.locator('[data-settings-section="appearance"]').click();
 	await dialog.getByRole('button', { name: 'English', exact: true }).click();
 	const englishDialog = page.getByRole('dialog', { name: 'Settings', exact: true });
+	await englishDialog.locator('[data-settings-section="shortcuts"]').click();
 	const englishWriting = englishDialog.getByRole('region', { name: 'Writing shortcuts' });
 	await expect(englishWriting).toContainText('Edit mode');
 	await expect(englishWriting).toContainText('Source mode');
@@ -347,10 +351,8 @@ test('reports the real owner of a shortcut conflict and accepts the default Save
 	page
 }, testInfo) => {
 	const dialog = await openSettings(page);
-	await dialog.getByText('Raccourcis clavier', { exact: true }).click();
-	const shortcuts = dialog
-		.locator('details')
-		.filter({ has: page.locator('summary', { hasText: 'Raccourcis clavier' }) });
+	await dialog.locator('[data-settings-section="shortcuts"]').click();
+	const shortcuts = dialog.getByTestId('shortcut-settings');
 	const save = dialog.getByRole('textbox', {
 		name: 'Raccourci pour Enregistrer',
 		exact: true
@@ -404,7 +406,7 @@ test('persists a customized shortcut and executes it once after reload', async (
 	page
 }, testInfo) => {
 	let dialog = await openSettings(page);
-	await dialog.getByText('Raccourcis clavier', { exact: true }).click();
+	await dialog.locator('[data-settings-section="shortcuts"]').click();
 	const binding = dialog.getByRole('textbox', {
 		name: 'Raccourci pour Nouveau fichier',
 		exact: true
@@ -429,7 +431,7 @@ test('persists a customized shortcut and executes it once after reload', async (
 	await page.getByRole('button', { name: 'Palette de commandes', exact: true }).focus();
 	await page.keyboard.press('ControlOrMeta+,');
 	await expect(dialog).toBeVisible();
-	await dialog.getByText('Raccourcis clavier', { exact: true }).click();
+	await dialog.locator('[data-settings-section="shortcuts"]').click();
 	await expect(
 		dialog.getByRole('textbox', { name: 'Raccourci pour Nouveau fichier', exact: true })
 	).toHaveValue(expectedShortcut);

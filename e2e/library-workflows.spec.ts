@@ -411,6 +411,7 @@ test('backup verification reports its contents without changing the library', as
 	await seedFiles(page, [{ name: 'keep', content: 'Keep my work' }]);
 	await page.keyboard.press('ControlOrMeta+,');
 	const settings = page.getByRole('dialog', { name: 'Réglages', exact: true });
+	await settings.locator('[data-settings-section="data"]').click();
 	const chooser = page.waitForEvent('filechooser');
 	await settings.getByRole('button', { name: 'Vérifier une sauvegarde...' }).click();
 	await (
@@ -452,7 +453,7 @@ test('custom templates can be edited and reused from Settings', async ({ page })
 	await expect(prompt).toHaveCount(0);
 	await page.keyboard.press('ControlOrMeta+,');
 	const settings = page.getByRole('dialog', { name: 'Réglages', exact: true });
-	await settings.getByText('Gérer les modèles', { exact: true }).click();
+	await settings.locator('[data-settings-section="templates"]').click();
 	await settings.getByRole('button', { name: 'Modifier', exact: true }).click();
 	await settings.getByRole('textbox', { name: 'Nom du modèle' }).fill('Revised');
 	await settings
