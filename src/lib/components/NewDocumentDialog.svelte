@@ -375,7 +375,7 @@
 		padding: 24px;
 		border: var(--mdsh-dialog-border);
 		border-radius: var(--mdsh-dialog-radius);
-		background: var(--color-bg-1);
+		background: var(--color-raised);
 		color: var(--color-fg);
 		box-shadow: var(--mdsh-dialog-shadow);
 	}
