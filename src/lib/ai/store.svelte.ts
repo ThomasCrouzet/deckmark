@@ -261,10 +261,7 @@ class AiStore {
 		if (requiresEnabled && !this.settings.enabled)
 			throw new AiProviderError('disabled', t('ai.errorDisabled'));
 		if (this.settings.privacyMode === 'local')
-			throw new AiProviderError(
-				'disabled',
-				'Local inference is not available in this build. Use a local provider base URL with the direct mode.'
-			);
+			throw new AiProviderError('disabled', t('settings.aiLocalUnavailable'));
 		if (!this.settings.baseUrl.trim())
 			throw new AiProviderError('invalid-response', 'Set a provider base URL.');
 		if (requiresModel && !this.settings.model.trim())
