@@ -179,6 +179,7 @@
 <div class="backdrop bg-scrim" use:visualViewportPanel={'.dialog'}>
 	<div
 		class="dialog mdsh-dialog-panel"
+		class:dialog--wide={expanded}
 		role="dialog"
 		aria-modal="true"
 		aria-labelledby="new-document-title"
@@ -685,6 +686,40 @@
 		}
 		.dialog {
 			max-height: calc(100dvh - 16px);
+		}
+	}
+
+	/* Expanded template list (op/screens/panels/templates.jsx): an 800 px
+	   dialog with two columns, the 300 px type rows (56 px high) on the left
+	   and the templates on the right, 20 px apart. A narrow window keeps one
+	   column. */
+	@media (min-width: 848px) {
+		.dialog--wide {
+			width: min(100%, 800px);
+		}
+		.dialog--wide .dialog-body {
+			display: grid;
+			grid-template-columns: 300px minmax(0, 1fr);
+			align-items: start;
+			column-gap: 20px;
+			row-gap: 16px;
+		}
+		.dialog--wide .cards,
+		.dialog--wide .code-form {
+			grid-column: 1;
+		}
+		.dialog--wide .code-form {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.dialog--wide .templates {
+			grid-column: 2;
+			grid-row: 1 / span 2;
+		}
+		.dialog--wide .cards button {
+			min-height: 56px;
+		}
+		.dialog--wide .actions .ui-btn-kbd {
+			display: none;
 		}
 	}
 

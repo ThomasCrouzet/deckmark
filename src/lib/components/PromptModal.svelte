@@ -59,6 +59,10 @@
 	}: Props = $props();
 
 	let value = $state('');
+	// The template name prompt (op/screens/panels/template-save.jsx) uses a
+	// quiet Cancel without the key hint and a 132 px primary button. Every
+	// other prompt keeps the C08 dialog design.
+	const templatePrompt = $derived(mode === 'prompt' && title === t('palette.templateNamePrompt'));
 	// A blank line splits the message into paragraphs (the restore summary,
 	// then its explanation).
 	const paragraphs = $derived((message ?? '').split(/\n\s*\n/));
@@ -132,6 +136,7 @@
 		<div
 			class="mdsh-dialog-panel prompt-panel flex max-h-[85dvh] w-full flex-col overflow-hidden bg-raised animate-fade-in"
 			class:prompt-panel--wide={mode === 'choice'}
+			class:prompt-panel--template={templatePrompt}
 		>
 			<span class="prompt-grabber" aria-hidden="true"></span>
 			<header class="ui-dialog-head prompt-head">
@@ -176,10 +181,11 @@
 					bind:this={cancelEl}
 					type="button"
 					class="ui-btn prompt-cancel"
+					class:ui-btn--ghost={templatePrompt}
 					onclick={handleCancel}
 				>
 					{cancelLabel ?? t('prompt.cancel')}
-					<kbd class="ui-btn-kbd" aria-hidden="true">Esc</kbd>
+					{#if !templatePrompt}<kbd class="ui-btn-kbd" aria-hidden="true">Esc</kbd>{/if}
 				</button>
 				{#if mode === 'choice' && alternateLabel}
 					<button type="button" class="ui-btn prompt-alternate" onclick={handleAlternate}>
@@ -237,6 +243,12 @@
 	.prompt-actions {
 		flex: none;
 	}
+	.prompt-panel--template .prompt-confirm {
+		min-width: 132px;
+	}
+	.prompt-panel--template .prompt-input:focus-visible {
+		outline: none;
+	}
 
 	/* Phone (below 600 px on a coarse pointer, op/screens/phone/confirm.jsx):
 	   a bottom sheet with a grabber, a 17 px title, 16 px text, and full width
@@ -283,6 +295,10 @@
 		}
 		:global(:root[data-touch-capable='true']) .prompt-actions :global(.ui-btn) {
 			width: 100%;
+		}
+		:global(:root[data-touch-capable='true']) .prompt-panel--template .prompt-cancel {
+			border-color: var(--color-edge);
+			background: var(--color-raised);
 		}
 	}
 </style>
