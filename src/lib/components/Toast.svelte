@@ -42,7 +42,9 @@
 		else if (statusBar) toastAnchor.bottom = height - statusBar.top + GAP_ABOVE_STATUS_BAR;
 		else toastAnchor.bottom = safeBottom + GAP_WITHOUT_BAR;
 		const main = visibleBox('#main');
-		const inspector = visibleBox('#main .mdsh-toc-col');
+		// The Contents column or the slide properties column ends the work column.
+		const inspector =
+			visibleBox('#main .mdsh-toc-col') ?? visibleBox('#main [data-testid="slide-inspector"]');
 		if (main && main.width >= 320) {
 			const right = inspector && inspector.left > main.left ? inspector.left : main.right;
 			toastAnchor.center = main.left + (right - main.left) / 2;
