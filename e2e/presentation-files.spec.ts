@@ -127,8 +127,8 @@ test('keeps creation and editing reachable at 200 percent zoom', async ({ page }
 	await expect(page.getByTestId('create-presentation')).toBeVisible();
 	await page.getByTestId('create-presentation').click();
 	const editor = page.getByTestId('presentation-editor');
-	await editor.getByTestId('slide-present').scrollIntoViewIfNeeded();
-	await expect(editor.getByTestId('slide-present')).toBeInViewport();
+	await editor.page().getByTestId('slide-present').scrollIntoViewIfNeeded();
+	await expect(editor.page().getByTestId('slide-present')).toBeInViewport();
 	const width = await page.evaluate(() => ({
 		scroll: document.documentElement.scrollWidth,
 		viewport: document.documentElement.clientWidth
@@ -390,7 +390,7 @@ for (const locale of ['en', 'fr']) {
 		for (const width of [320, 360, 390, 768, 1024, 1280, 1440]) {
 			for (const height of [900, 390]) {
 				await page.setViewportSize({ width, height });
-				await expect(editor.getByTestId('slide-present')).toBeVisible();
+				await expect(editor.page().getByTestId('slide-present')).toBeVisible();
 				await editor.getByTestId('slide-canvas').scrollIntoViewIfNeeded();
 				await expect(editor.getByTestId('slide-canvas')).toBeInViewport();
 				const geometry = await page.evaluate(() => ({
@@ -431,8 +431,8 @@ test('creates separate document types and rejects source conversion', async ({ p
 	await expect(editor).toHaveAttribute('role', 'region');
 	await expect(page.getByTestId('slides-open')).toHaveCount(0);
 	await expect(page.getByTestId('document-kind')).toHaveText('Presentation');
-	await editor.getByTestId('slide-advanced').click();
-	await editor.getByTestId('slide-source').click();
+	await editor.page().getByTestId('slide-advanced').click();
+	await editor.page().getByTestId('slide-source').click();
 	const source = editor.getByTestId('slide-source-editor');
 	const initial = await source.inputValue();
 	expect(initial).toContain('<!-- mdsh-presentation');
@@ -446,11 +446,11 @@ test('creates separate document types and rejects source conversion', async ({ p
 	await expect(editor.locator('.save-state')).toHaveText('saved');
 	await page.reload();
 	await expect(editor.getByTestId('slide-thumbnail')).toHaveCount(2);
-	await editor.getByTestId('slide-present').click();
+	await editor.page().getByTestId('slide-present').click();
 	await expect(editor).toHaveAttribute('aria-modal', 'true');
 	await page.keyboard.press('Escape');
 	await expect(editor).toHaveAttribute('role', 'region');
-	await expect(editor.getByTestId('slide-present')).toBeFocused();
+	await expect(editor.page().getByTestId('slide-present')).toBeFocused();
 	await info.attach('presentation-files.png', {
 		body: await page.screenshot({ fullPage: true }),
 		contentType: 'image/png'

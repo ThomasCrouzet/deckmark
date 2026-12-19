@@ -206,8 +206,8 @@ test('keeps pending text, selection and history across idle and immediate bounda
 	await editor.getByTestId('slide-thumbnail').first().dispatchEvent('click');
 	await expect(editor.getByTestId('slide-notes')).toHaveValue('Immediate notes');
 	const pendingDownload = page.waitForEvent('download');
-	await editor.getByTestId('slide-export').dispatchEvent('click');
-	await editor.getByTestId('slide-export-md').dispatchEvent('click');
+	await editor.page().getByTestId('slide-export').dispatchEvent('click');
+	await editor.page().getByTestId('slide-export-md').dispatchEvent('click');
 	const download = await pendingDownload;
 	const path = info.outputPath('immediate.md');
 	await download.saveAs(path);
@@ -1268,7 +1268,7 @@ test('plays the deck with the keyboard and has no blocking accessibility violati
 	await expect(editor.getByRole('link', { name: 'Documentation' })).toHaveCount(1);
 
 	await editor.getByTestId('slide-thumbnail').first().click();
-	await editor.getByTestId('slide-present').click();
+	await editor.page().getByTestId('slide-present').click();
 	await expect(page.getByText('Opening slide', { exact: true }).last()).toBeVisible();
 	const presentationLink = page.getByRole('link', { name: 'Documentation' });
 	await expect(presentationLink).toHaveCount(1);
@@ -1304,7 +1304,7 @@ test('announces selection changes and restores focus after Present', async ({ pa
 	await expect(editor.getByTestId('slide-selection-status')).toContainText('2 object(s) selected');
 	await expect(rectangle).toHaveAttribute('aria-pressed', 'true');
 
-	const trigger = editor.getByTestId('slide-present');
+	const trigger = editor.page().getByTestId('slide-present');
 	await trigger.click();
 	await page.keyboard.press('Escape');
 	await expect(editor.getByTestId('slide-canvas')).toBeVisible();

@@ -45,14 +45,15 @@ async function workflow(page: Page, info: TestInfo, locale: Locale, touch: boole
 			.click();
 	}
 	const activate = async (id: string) => {
-		const control = editor.getByTestId(id);
+		// Decision D11: the deck header controls live in the app top bar.
+		const control = page.getByTestId(id);
 		await reachable(control);
 		if (touch) await control.tap();
 		else await control.click();
 	};
 	const geometry = await editor.evaluate((root) => {
-		const measure = (selector: string) => {
-			const row = root.querySelector(selector)!;
+		const measure = (target: string | Element) => {
+			const row = typeof target === 'string' ? root.querySelector(target)! : target;
 			return {
 				box: row.getBoundingClientRect().toJSON(),
 				clientWidth: row.clientWidth,
@@ -66,8 +67,8 @@ async function workflow(page: Page, info: TestInfo, locale: Locale, touch: boole
 			};
 		};
 		return {
-			header: measure('.header-actions'),
-			headerBox: root.querySelector('.presentation-header')!.getBoundingClientRect().toJSON(),
+			header: measure(document.querySelector('.presentation-header .header-actions')!),
+			headerBox: document.querySelector('.presentation-header')!.getBoundingClientRect().toJSON(),
 			insert: measure('.presentation-tools'),
 			selection: measure('.selection-tools'),
 			viewport: { width: innerWidth, height: innerHeight, dpr: devicePixelRatio },
@@ -93,8 +94,8 @@ async function workflow(page: Page, info: TestInfo, locale: Locale, touch: boole
 	}
 	expect.soft(geometry.pageWidth).toBeLessThanOrEqual(geometry.viewport.width);
 	for (const id of ['slide-advanced', 'slide-export', 'slide-notes-toggle', 'slide-present']) {
-		await expect(editor.getByTestId(id)).toHaveAccessibleName(/\S/);
-		await reachable(editor.getByTestId(id));
+		await expect(page.getByTestId(id)).toHaveAccessibleName(/\S/);
+		await reachable(page.getByTestId(id));
 	}
 	if ((await page.evaluate(() => innerWidth)) >= 1024)
 		await expect(editor.getByTestId('slide-properties')).toBeInViewport({ ratio: 1 });
@@ -135,14 +136,14 @@ async function workflow(page: Page, info: TestInfo, locale: Locale, touch: boole
 	await editor.getByTestId('slide-source-editor').fill('# Invalid replacement');
 	await activate('slide-source-apply');
 	await expect(editor.getByRole('alert')).toBeVisible();
-	await expect(editor.getByTestId('slide-present')).toBeDisabled();
-	await expect(editor.getByTestId('slide-present')).toHaveAccessibleDescription(/\S/);
+	await expect(editor.page().getByTestId('slide-present')).toBeDisabled();
+	await expect(editor.page().getByTestId('slide-present')).toHaveAccessibleDescription(/\S/);
 	await editor.getByTestId('slide-source-editor').fill(fixture);
 	await activate('slide-source-apply');
 	await expect(editor.getByTestId('slide-canvas')).toContainText('Compact deck');
 	await activate('slide-export');
 	for (const kind of ['md', 'html', 'pdf'])
-		await reachable(editor.getByTestId(`slide-export-${kind}`));
+		await reachable(editor.page().getByTestId(`slide-export-${kind}`));
 	const download = page.waitForEvent('download');
 	await activate('slide-export-md');
 	const exported = await download;
@@ -156,8 +157,8 @@ async function workflow(page: Page, info: TestInfo, locale: Locale, touch: boole
 	await expect(editor.getByTestId('slide-canvas')).toBeInViewport();
 	await info.attach('present.png', { body: await page.screenshot(), contentType: 'image/png' });
 	await activate('slide-present-exit');
-	await expect(editor.getByTestId('slide-present')).toBeFocused();
-	await expect(editor.getByTestId('slide-present')).toHaveText(
+	await expect(editor.page().getByTestId('slide-present')).toBeFocused();
+	await expect(editor.page().getByTestId('slide-present')).toHaveText(
 		locale === 'en' ? 'Present' : 'Présenter'
 	);
 }

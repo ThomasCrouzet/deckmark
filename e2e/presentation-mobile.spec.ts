@@ -158,7 +158,7 @@ test('edits and presents a deck with touch input on a mobile viewport', async ({
 	).toEqual([]);
 
 	await editor.getByTestId('slide-thumbnail').first().tap();
-	await editor.getByTestId('slide-present').tap();
+	await editor.page().getByTestId('slide-present').tap();
 	await expect(page.getByText('Mobile editing', { exact: true }).last()).toBeVisible();
 	await page.getByTestId('slide-present-next').tap();
 	await expect(page.getByText('Touch slide two', { exact: true }).last()).toBeVisible();
@@ -224,7 +224,7 @@ test('present mode holds a screen wake lock while visible', async ({ page }, tes
 	await editor.getByTestId('slide-edit-text').tap();
 	await editor.getByTestId('slide-text-editor').fill('## Awake slide');
 	await editor.getByTestId('slide-text-done').tap();
-	await editor.getByTestId('slide-present').tap();
+	await editor.page().getByTestId('slide-present').tap();
 	await expect(page.getByTestId('slide-present-exit')).toBeVisible();
 
 	const read = () =>
@@ -267,7 +267,7 @@ test('present mode navigates with swipe and edge tap', async ({ page }, testInfo
 		await addSlideWithText(text);
 	}
 	await editor.getByTestId('slide-thumbnail').first().tap();
-	await editor.getByTestId('slide-present').tap();
+	await editor.page().getByTestId('slide-present').tap();
 	await expect(page.getByTestId('slide-present-exit')).toBeVisible();
 	const viewport = editor.locator('.slide-viewport');
 	const gesture = async (type: 'swipe' | 'tap', direction: 1 | -1) => {
@@ -335,7 +335,7 @@ test('an edge tap on a slide link activates the link without changing slide', as
 	await editor.getByTestId('slide-add').tap();
 	await addSlideWithText('## Slide three');
 	await editor.getByTestId('slide-thumbnail').nth(1).tap();
-	await editor.getByTestId('slide-present').tap();
+	await editor.page().getByTestId('slide-present').tap();
 	await expect(page.getByTestId('slide-present-exit')).toBeVisible();
 	await expect(page.getByText('Slide two', { exact: true }).last()).toBeVisible();
 	await page.evaluate(() => {
@@ -382,7 +382,7 @@ test('present mode fills a landscape phone screen', async ({ page }, testInfo) =
 	await editor.getByTestId('slide-edit-text').tap();
 	await editor.getByTestId('slide-text-editor').fill('## Landscape');
 	await editor.getByTestId('slide-text-done').tap();
-	await editor.getByTestId('slide-present').tap();
+	await editor.page().getByTestId('slide-present').tap();
 	await expect(page.getByTestId('slide-present-exit')).toBeVisible();
 	const slideCanvas = page.getByTestId('slide-canvas');
 	const measure = () =>
@@ -398,7 +398,10 @@ test('present mode fills a landscape phone screen', async ({ page }, testInfo) =
 	expect(canvas.height).toBeGreaterThan(280);
 	expect(canvas.width).toBeGreaterThan(500);
 	expect(canvas.top).toBeLessThan(60);
-	await expect(page.locator('.presentation-footer > span')).toBeHidden();
+	// DeckMark 4 phone landscape frame: one floating bar over the slide keeps
+	// the position, so the canvas keeps its height and the count stays visible.
+	await expect(page.locator('.presentation-footer .present-position')).toBeVisible();
+	await expect(page.locator('.presentation-footer')).toBeInViewport({ ratio: 1 });
 });
 
 test('phone slide editor fits object actions and uses readable chrome', async ({ page }, info) => {
@@ -459,7 +462,7 @@ test('phone slide editor fits object actions and uses readable chrome', async ({
 		body: await page.screenshot(),
 		contentType: 'image/png'
 	});
-	await editor.getByTestId('slide-present').tap();
+	await editor.page().getByTestId('slide-present').tap();
 	await expect(editor).toHaveClass(/presenting/);
 	const presentFont = await editor
 		.locator('.presentation-footer')
