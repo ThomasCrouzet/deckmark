@@ -390,16 +390,31 @@ test('the first-visit column is centred in the home area on a desktop window', a
 		const shell = document.querySelector('.welcome-shell')!.getBoundingClientRect();
 		const column = document.querySelector('.welcome-console')!.getBoundingClientRect();
 		const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+		// The column takes the free height above the footer with equal auto
+		// margins: measure from the shell top padding to the footer margin.
+		const shellStyle = getComputedStyle(document.querySelector('.welcome-shell')!);
+		const footerElement = document.querySelector('.welcome-footer');
+		const footer = footerElement?.getBoundingClientRect();
+		const footerGap = footerElement ? parseFloat(getComputedStyle(footerElement).marginTop) : 0;
+		const areaTop = shell.top + parseFloat(shellStyle.paddingTop);
+		const areaBottom = footer
+			? footer.top - footerGap
+			: shell.bottom - parseFloat(shellStyle.paddingBottom);
 		return {
 			width: column.width,
 			left: column.left - shell.left,
 			right: shell.right - column.right,
+			top: column.top - areaTop,
+			bottom: areaBottom - column.bottom,
 			title: box('.welcome-title-text').top,
 			primary: box('[data-testid="welcome-new"]').top
 		};
 	});
-	expect(offsets.width).toBeLessThanOrEqual(480);
+	// The frame sets the column to 480 px (shell/welcome-first-run.jsx).
+	expect(offsets.width).toBe(480);
 	expect(Math.abs(offsets.left - offsets.right)).toBeLessThanOrEqual(2);
+	expect(offsets.top).toBeGreaterThan(0);
+	expect(Math.abs(offsets.top - offsets.bottom)).toBeLessThanOrEqual(2);
 	expect(offsets.title).toBeLessThan(offsets.primary);
 });
 
