@@ -2,7 +2,9 @@ import { expect, test, type Page } from '@playwright/test';
 import {
 	createFirstFile,
 	openPalette,
+	openRowMenu,
 	resetAppState,
+	runAction,
 	seedFiles,
 	writeSourceContent
 } from './helpers';
@@ -39,7 +41,7 @@ test('settings changed in one tab reach another open tab', async ({ page, contex
 	await waitReady(other);
 	await expect(other.locator('html')).toHaveAttribute('data-theme', 'dark');
 
-	await page.getByTestId('theme-toggle').click();
+	await runAction(page, 'theme-toggle');
 	await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 	await expect(other.locator('html')).toHaveAttribute('data-theme', 'light');
 
@@ -260,11 +262,10 @@ test('the trash toast action is labelled Undo in English', async ({ page }) => {
 	await page.evaluate(() => localStorage.setItem('mdsh:locale', 'en'));
 	await page.reload();
 	await waitReady(page);
-	const summary = page.locator('aside summary').filter({ hasText: 'Document actions' });
-	await summary.click();
-	await page
-		.locator('aside')
-		.getByRole('button', { name: 'Move document to trash', exact: true })
+	await (
+		await openRowMenu(page)
+	)
+		.getByRole('menuitem', { name: 'Move document to trash', exact: true })
 		.click();
 	const confirm = page.getByRole('dialog', { name: 'Move this document to trash?' });
 	await confirm.getByRole('button', { name: 'Confirm', exact: true }).click();

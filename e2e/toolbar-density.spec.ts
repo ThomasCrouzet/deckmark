@@ -18,8 +18,10 @@ for (const locale of ['en', 'fr'] as const) {
 			await title.press('Enter');
 			await expect(title).toHaveValue('A clear plan for the next release');
 			const observations = [];
+			// Below 600 px the mode switch is in the phone document bar (decision O5).
+			const modes = width < 600 ? page.getByTestId('phone-document-bar') : toolbar;
 			for (const mode of ['source', 'read', 'wysiwyg']) {
-				const button = toolbar.locator(`button[data-mode="${mode}"]`);
+				const button = modes.locator(`button[data-mode="${mode}"]`);
 				await expect(button.locator('span')).toBeVisible();
 				await button.click();
 				await expect(button).toHaveAttribute('aria-checked', 'true');
@@ -61,7 +63,7 @@ for (const locale of ['en', 'fr'] as const) {
 			});
 			await info.attach('toolbar.png', { body: await page.screenshot(), contentType: 'image/png' });
 			await toolbar.locator('[data-actions-trigger]').click();
-			const actions = page.getByRole('dialog', { name: 'Actions', exact: true });
+			const actions = page.getByRole('menu', { name: 'Actions', exact: true });
 			await expect(actions).toBeVisible();
 			await page.keyboard.press('Escape');
 			await expect(toolbar.locator('[data-actions-trigger]')).toBeFocused();

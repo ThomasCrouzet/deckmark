@@ -125,9 +125,11 @@ test('the empty state promotes New file and hides shortcut chips on a phone', as
 		parseRgb(colors.newFile.color),
 		parseRgb(colors.newFile.background)
 	);
-	expect(colors.newFile.background).toBe('rgb(199, 154, 85)');
+	// Decision O1 (op/screens/shell/welcome-first-run.jsx): the first choice is
+	// a Raised row with an Edge border; the other choices have no fill.
 	expect(colors.newFile.background).not.toBe(colors.importMd.background);
-	expect(colors.importMd.borderWidth).toBe('1px');
+	expect(colors.newFile.borderWidth).toBe('1px');
+	expect(colors.importMd.background).toBe('rgba(0, 0, 0, 0)');
 	expect(primaryContrast).toBeGreaterThanOrEqual(4.5);
 	await page.screenshot({ path: 'test-results/ui-polish-empty-1920.png' });
 

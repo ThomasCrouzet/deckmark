@@ -69,10 +69,12 @@ async function projectState(page: Page): Promise<ProjectState> {
 }
 
 async function trashActiveDocument(page: Page): Promise<void> {
-	await page.locator('aside summary').filter({ hasText: 'Actions du document' }).click();
+	// The project tree holds the delete action of a project document. The
+	// former "Document actions" disclosure is gone (decision D6).
+	const active = await page.locator('#app-toolbar input').inputValue();
 	await page
 		.locator('aside')
-		.getByRole('button', { name: 'Déplacer le document dans la corbeille', exact: true })
+		.getByRole('button', { name: new RegExp(`^Déplacer ${active}\\.\\w+ dans la corbeille$`) })
 		.click();
 	await page
 		.getByRole('dialog', { name: 'Déplacer ce document dans la corbeille ?', exact: true })

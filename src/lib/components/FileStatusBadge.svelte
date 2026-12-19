@@ -76,7 +76,7 @@
 	data-sync={status.sync}
 	data-testid={`storage-status-${file.id}`}
 >
-	<Icon size={showLabel ? 12 : 10} aria-hidden="true" />
+	<Icon size={showLabel ? 16 : 12} aria-hidden="true" />
 	{#if showLabel}<span class="file-status-label">{t(originKey)}</span>{/if}
 	{#if status.sync !== 'saved'}
 		<span class="file-status-dot" aria-hidden="true"></span>
@@ -89,7 +89,7 @@
 		flex-shrink: 0;
 		align-items: center;
 		gap: 3px;
-		color: var(--color-fg-dim);
+		color: var(--color-dim);
 	}
 	.file-status.active {
 		color: var(--color-accent);
@@ -97,13 +97,13 @@
 	.file-status.alarming {
 		color: var(--color-danger);
 	}
+	/* Save state of the top bar (op/shell.jsx SaveState): icon 16, then the
+	   origin in 12 Dim. */
 	.file-status.labelled {
-		gap: 4px;
-		padding: 1px 5px;
-		border: 1px solid currentColor;
-		border-radius: var(--radius-xs);
-		font-size: 10px;
-		line-height: 1.6;
+		gap: 6px;
+		font-size: 12px;
+		line-height: 1.4;
+		white-space: nowrap;
 	}
 	.file-status-dot {
 		width: 5px;

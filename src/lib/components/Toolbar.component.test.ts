@@ -1,24 +1,17 @@
 import { render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import Toolbar from './Toolbar.svelte';
+// The top bar renders the mode switch of PhoneDocumentBar.svelte (variant
+// 'toolbar'). The phone document bar renders the same control.
+import ModeSwitch from './PhoneDocumentBar.svelte';
 import { filesStore } from '#lib/files.svelte.js';
 import type { EditMode } from '#lib/types.js';
 
 function defaultProps(mode: EditMode = 'wysiwyg') {
 	return {
 		mode,
-		sidebarOpen: true,
-		onToggleSidebar: vi.fn(),
-		onSetMode: vi.fn(),
-		onExport: vi.fn(),
-		onExportPDF: vi.fn(),
-		onOpenPalette: vi.fn(),
-		onSave: vi.fn(),
-		onSaveAs: vi.fn(),
-		onEditCopy: vi.fn(),
-		onEditOriginal: vi.fn(),
-		onSaveToDisk: vi.fn()
+		variant: 'toolbar' as const,
+		onSetMode: vi.fn()
 	};
 }
 
@@ -31,7 +24,7 @@ describe('Toolbar - radio group keyboard navigation', () => {
 	it('calls onSetMode with source after ArrowRight from wysiwyg', async () => {
 		const user = userEvent.setup();
 		const props = defaultProps('wysiwyg');
-		render(Toolbar, { props });
+		render(ModeSwitch, { props });
 
 		const radioGroup = screen.getByRole('radiogroup', { name: /mode d'édition/i });
 		radioGroup.focus();
@@ -43,7 +36,7 @@ describe('Toolbar - radio group keyboard navigation', () => {
 	it('wraps to read mode after ArrowLeft from wysiwyg', async () => {
 		const user = userEvent.setup();
 		const props = defaultProps('wysiwyg');
-		render(Toolbar, { props });
+		render(ModeSwitch, { props });
 
 		const radioGroup = screen.getByRole('radiogroup', { name: /mode d'édition/i });
 		radioGroup.focus();

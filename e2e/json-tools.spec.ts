@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
-import { resetAppState } from './helpers';
+import { exportFromToolbar, resetAppState } from './helpers';
 import { createPwaUpdateServer } from './pwa-update-server';
 import {
 	holdReplies,
@@ -550,7 +550,7 @@ test('preserves duplicate keys and CRLF output', async ({ page }, info: TestInfo
 	await expect.poll(() => savedContent(page)).toBe('{\r\n  "a": 1,\r\n  "b": 2\r\n}');
 
 	const downloadPromise = page.waitForEvent('download');
-	await page.getByRole('button', { name: 'Exporter', exact: true }).click();
+	await exportFromToolbar(page);
 	const download = await downloadPromise;
 	expect(download.suggestedFilename()).toBe('crlf.json');
 	const exported = await readFile((await download.path())!, 'utf8');

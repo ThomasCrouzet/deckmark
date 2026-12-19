@@ -1580,3 +1580,99 @@ html[data-touch-capable='true'] .mdsh-scroll-nav button {
 	--mdsh-source-font-size: 16px;
 	--mdsh-source-line-height: 24px;
 }
+
+/* lot SHELL */
+/* ==========================================================================
+   Shell frame (op/shell.jsx): Chrome sidebar, Page top bar and editor,
+   Chrome status bar, inspector at the window edge. Layout classes come from
+   src/lib/ui/breakpoints.ts (decision D19).
+   ========================================================================== */
+.mdsh-workspace {
+	background: var(--color-page);
+}
+.mdsh-toolbar {
+	background: var(--color-page);
+}
+/* The sidebar sets its own width per layout. The 3.1.0 tablet width rule
+   does not apply. */
+@media (min-width: 768px) and (max-width: 1023px) {
+	#files-panel.mdsh-sidebar {
+		width: var(--sidebar-w);
+	}
+	#files-panel.mdsh-sidebar.is-touch {
+		width: 300px;
+	}
+}
+/* Inspector slot: the Contents column is a direct item of the shell row. */
+.mdsh-inspector-slot > .mdsh-toc-col {
+	height: 100%;
+}
+@media (max-width: 1023.98px) {
+	.mdsh-inspector-slot > .mdsh-toc-col {
+		display: none;
+	}
+}
+:root[data-touch-capable='true'] .mdsh-toc-col button {
+	min-height: 48px;
+}
+
+/* Load error (op/screens/shell/load-error.jsx): no chrome, one centred
+   column 520, gap 16. */
+.mdsh-shell--error {
+	visibility: hidden;
+}
+.mdsh-load-error {
+	position: fixed;
+	inset: 0;
+	z-index: var(--z-overlay);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: calc(var(--mdsh-safe-top, 0px) + 24px) calc(var(--mdsh-safe-right, 0px) + 16px)
+		calc(var(--mdsh-safe-bottom, 0px) + 24px) calc(var(--mdsh-safe-left, 0px) + 16px);
+	background: var(--color-page);
+}
+.mdsh-load-error-message {
+	display: flex;
+	width: 100%;
+	max-width: 520px;
+	flex-direction: column;
+	gap: 16px;
+}
+.mdsh-load-error-message p {
+	margin: 0;
+	color: var(--color-ink);
+	font-size: 20px;
+	font-weight: 600;
+	line-height: 1.35;
+}
+.mdsh-load-error-retry {
+	min-width: 184px;
+}
+
+/* Focus mode (op/screens/shell/focus-mode.jsx): the default button at the
+   top end, 8 from the edges. */
+.mdsh-focus-exit {
+	--mdsh-safe-gap-top: 8px;
+	--mdsh-safe-gap-right: 8px;
+	box-shadow: var(--shadow-float);
+}
+
+/* Phone bottom bar (decision O5): fixed to the bottom safe edge. */
+.mdsh-phone-nav-slot {
+	position: fixed;
+	right: var(--mdsh-safe-right, 0px);
+	bottom: 0;
+	left: var(--mdsh-safe-left, 0px);
+	z-index: var(--z-drawer);
+	padding-bottom: var(--mdsh-safe-bottom, 0px);
+	background: var(--color-chrome);
+}
+.mdsh-shell--phone-nav {
+	padding-bottom: calc(var(--mdsh-safe-bottom, 0px) + var(--bottombar-h));
+}
+/* Touch targets of the phone document bar match the top bar. */
+:root[data-touch-capable='true'] .mdsh-document-bar .mdsh-mode-switch button {
+	min-height: 44px;
+	min-width: 44px;
+}

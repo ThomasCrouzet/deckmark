@@ -1,7 +1,14 @@
 import { test, expect, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
-import { resetAppState, runAction, seedFiles, openPalette, writeSourceContent } from './helpers';
+import {
+	exportFromToolbar,
+	openPalette,
+	resetAppState,
+	runAction,
+	seedFiles,
+	writeSourceContent
+} from './helpers';
 
 /** Type the HTML export command and wait until it is the selected option. */
 async function chooseHtmlExport(page: Page) {
@@ -22,7 +29,7 @@ test.describe('Exports MD / HTML / PDF', () => {
 	test('exports Markdown from the toolbar', async ({ page }) => {
 		await seedFiles(page, [{ name: 'demo', content: '# Demo\n\nContenu.\n' }]);
 		const downloadPromise = page.waitForEvent('download');
-		await page.getByRole('button', { name: 'Exporter' }).first().click();
+		await exportFromToolbar(page);
 		const download = await downloadPromise;
 		expect(download.suggestedFilename()).toMatch(/\.md$/);
 	});

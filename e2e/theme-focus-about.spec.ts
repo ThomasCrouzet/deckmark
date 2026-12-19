@@ -1,5 +1,5 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
-import { createFirstFile, openPalette, resetAppState } from './helpers';
+import { actionsMenu, createFirstFile, openActions, openPalette, resetAppState } from './helpers';
 
 test.use({ locale: 'en-US', reducedMotion: 'reduce' });
 
@@ -15,17 +15,26 @@ async function openSettings(page: Page) {
 	await expect(page.getByRole('dialog', { name: 'Réglages' })).toBeVisible();
 }
 
-test('switches light and dark from the toolbar and keeps System in Settings', async ({
+// Decision D4: the theme toggle moved from the top bar to the Actions menu.
+// The item label names the theme that the next selection applies.
+async function themeItem(page: Page) {
+	await openActions(page);
+	return actionsMenu(page).locator('[data-menu-item="theme-toggle"]');
+}
+
+test('switches light and dark from the Actions menu and keeps System in Settings', async ({
 	page
 }, info: TestInfo) => {
 	const root = page.locator('html');
-	const toggle = page.getByTestId('theme-toggle');
 	await expect(root).toHaveAttribute('data-theme', 'dark');
-	await expect(toggle).toHaveAttribute('aria-label', 'Passer au thème clair');
+	let toggle = await themeItem(page);
+	await expect(toggle).toHaveAttribute('data-label', 'Passer au thème clair');
 
 	await toggle.click();
 	await expect(root).toHaveAttribute('data-theme', 'light');
-	await expect(toggle).toHaveAttribute('aria-label', 'Passer au thème sombre');
+	toggle = await themeItem(page);
+	await expect(toggle).toHaveAttribute('data-label', 'Passer au thème sombre');
+	await page.keyboard.press('Escape');
 	await expect.poll(() => page.evaluate(() => localStorage.getItem('mdsh:theme'))).toBe('light');
 	const lightBackground = await page.evaluate(() =>
 		getComputedStyle(document.documentElement).getPropertyValue('--color-bg').trim()
@@ -35,7 +44,7 @@ test('switches light and dark from the toolbar and keeps System in Settings', as
 	await page.locator('.mdsh-shell[aria-busy="false"]:not([inert])').waitFor();
 	await expect(root).toHaveAttribute('data-theme', 'light');
 
-	await toggle.click();
+	await (await themeItem(page)).click();
 	await expect(root).toHaveAttribute('data-theme', 'dark');
 	await expect.poll(() => page.evaluate(() => localStorage.getItem('mdsh:theme'))).toBe('dark');
 

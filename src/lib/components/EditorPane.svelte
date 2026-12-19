@@ -46,6 +46,8 @@
 		tocEmpty: boolean;
 		tocVisible: boolean;
 		focusMode: boolean;
+		/** Shell slot at the window edge for the Contents column (decision D8). */
+		inspectorTarget?: HTMLElement | null;
 		/** Reference to the `<article>` rendered by ReadView, for the TOC scrollspy. */
 		articleRef: HTMLElement | null;
 		// Callbacks to surface the refs up to +page.svelte
@@ -81,6 +83,7 @@
 		tocEmpty,
 		tocVisible,
 		focusMode,
+		inspectorTarget = null,
 		onSourceEditorRef,
 		onCodeEditorRef = () => {},
 		onArticleRef,
@@ -144,6 +147,23 @@
 	$effect(() => {
 		onSourceEditorRef(sourceEditorEl);
 	});
+	// Move the Contents column into the shell slot at the window edge. The
+	// column stays a child of this component for its state and its props.
+	function inspector(node: HTMLElement, target: HTMLElement | null) {
+		const home = node.parentElement;
+		const anchor = node.nextSibling;
+		const place = (next: HTMLElement | null) => {
+			if (next) next.appendChild(node);
+			else if (home) home.insertBefore(node, anchor);
+		};
+		place(target);
+		return {
+			update: place,
+			destroy() {
+				node.remove();
+			}
+		};
+	}
 	$effect(() => {
 		onCodeEditorRef(codeEditorEl);
 	});
@@ -317,7 +337,7 @@
 
 <!-- Keep one lazy TOC instance while headings appear or disappear. -->
 {#if kind === 'note' && tocVisible && activeFile && !focusMode}
-	<aside class="mdsh-toc-col" class:toc-empty={tocEmpty}>
+	<aside class="mdsh-toc-col" class:toc-empty={tocEmpty} use:inspector={inspectorTarget}>
 		{#await modals.loadToc() then Toc}
 			<Toc
 				container={contentRoot}
@@ -429,12 +449,17 @@
 	   Table of contents - fixed right column in all modes (desktop >= 1024 px).
 	   On mobile, collapse the column and give all available width to the text.
 	   ============================================================================ */
+	/* Inspector (op/shell.jsx Inspector): 320, Chrome, hairline left. */
 	.mdsh-toc-col {
-		flex: 0 0 220px;
+		display: flex;
+		flex: 0 0 var(--inspector-w, 320px);
+		flex-direction: column;
+		width: var(--inspector-w, 320px);
 		min-width: 0;
 		min-height: 0;
 		overflow: hidden;
-		background: color-mix(in oklab, var(--color-bg-1) 56%, transparent);
+		border-left: 1px solid var(--color-line);
+		background: var(--color-chrome);
 	}
 	.mdsh-toc-col.toc-empty {
 		display: none;

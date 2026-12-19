@@ -1,5 +1,11 @@
 import { expect, test } from '@playwright/test';
-import { createFirstFile, openPalette, resetAppState, writeSourceContent } from './helpers';
+import {
+	createFirstFile,
+	exportFromToolbar,
+	openPalette,
+	resetAppState,
+	writeSourceContent
+} from './helpers';
 import { readFile } from 'node:fs/promises';
 
 const FIXTURE =
@@ -58,7 +64,7 @@ test('shows each heading level on hover and at the caret without exporting the i
 	});
 
 	const markdownDownloadPromise = page.waitForEvent('download');
-	await page.getByRole('button', { name: 'Exporter' }).first().click();
+	await exportFromToolbar(page);
 	const markdownDownload = await markdownDownloadPromise;
 	const markdownPath = await markdownDownload.path();
 	if (!markdownPath) throw new Error('The Markdown export is not available.');

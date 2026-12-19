@@ -1,71 +1,74 @@
 <script lang="ts">
 	import { filesStore } from '#lib/files.svelte.js';
 	import {
-		Menu,
+		Menu as MenuIcon,
+		ChevronRight,
 		Download,
-		Eye,
-		Pencil,
-		Code2,
 		Keyboard,
 		Ellipsis,
 		Focus,
-		Moon,
-		Sun,
-		Save,
-		Copy,
-		Link2
+		PanelLeft,
+		PanelRight,
+		Search
 	} from '@lucide/svelte';
 	import type { EditMode } from '#lib/types.js';
 	import type { DocumentKind } from '#lib/document-kind.js';
-	import { isDiskLinkingAvailable } from '#lib/disk-linking.js';
+	import type { LayoutClass } from '#lib/ui/breakpoints.js';
 	import { keyboardStore } from '#lib/ui/keyboard.svelte.js';
 	import { isClosingEscape } from '#lib/ui/keyboard-escape.js';
-	import { themeStore } from '#lib/ui/theme.svelte.js';
 	import { t } from '#lib/i18n/index.js';
-	import { offlineState } from '#lib/ui/offline.svelte.js';
+	import { projectExplorer } from '#lib/project-explorer.svelte.js';
 	import FileStatusBadge from './FileStatusBadge.svelte';
+	import ModeSwitch from './PhoneDocumentBar.svelte';
+	import MoreMenu, { type ShellCommands } from './MoreMenu.svelte';
+	import ExportMenu from './ExportMenu.svelte';
 
 	interface Props {
 		kind?: DocumentKind;
 		mode: EditMode;
 		sidebarOpen: boolean;
+		/** Layout class of the window (src/lib/ui/breakpoints.ts). */
+		layout?: LayoutClass;
+		/** The sidebar is an overlay drawer, not a docked column. */
+		drawer?: boolean;
+		/** Touch sizes (any coarse pointer). */
+		touch?: boolean;
 		onToggleSidebar: () => void;
 		onSetMode: (mode: EditMode) => void;
-		onExport: () => void;
-		// Save As, Save to disk and Export PDF live in the labeled Actions menu
-		// (issue #721). The page still passes these handlers there, so keep the
-		// prop shape.
-		onExportPDF: () => void;
 		onOpenPalette: () => void;
-		onSave: () => void;
-		onSaveAs: () => void;
-		onEditCopy: () => void;
-		onEditOriginal: () => void;
-		onSaveToDisk: () => void;
-		onOpenActions?: () => void;
+		commands: ShellCommands;
 		focusMode?: boolean;
 		onToggleFocus?: () => void;
+		tocVisible?: boolean;
+		onToggleToc?: () => void;
 	}
 
 	let {
 		kind = 'note',
 		mode,
 		sidebarOpen,
+		layout = 'desktop',
+		drawer = false,
+		touch = false,
 		onToggleSidebar,
 		onSetMode,
-		onExport,
 		onOpenPalette,
-		onSave,
-		onEditCopy,
-		onEditOriginal,
-		onOpenActions,
+		commands,
 		focusMode = false,
-		onToggleFocus
+		onToggleFocus,
+		tocVisible = true,
+		onToggleToc
 	}: Props = $props();
 
-	let nameInput = $state<HTMLInputElement | null>(null);
-	let modeGroup = $state<HTMLDivElement | null>(null);
-	const diskLinkingAvailable = isDiskLinkingAvailable();
+	const phone = $derived(layout === 'phone');
+	// The tablet portrait frame has a compact top bar: no Export button.
+	const compact = $derived(layout === 'tablet' && drawer);
+
+	let moreOpen = $state(false);
+	let exportOpen = $state(false);
+	let moreButton = $state<HTMLButtonElement | null>(null);
+	let exportButton = $state<HTMLButtonElement | null>(null);
+
 	const editModeKey = $derived(
 		filesStore.active?.linkedToDisk
 			? 'editing.original'
@@ -80,6 +83,14 @@
 				? 'copy'
 				: 'draft'
 	);
+	// Breadcrumb: the project of the document, then its folder.
+	const crumb = $derived.by(() => {
+		const active = filesStore.active;
+		if (!active?.projectId) return '';
+		const folder = active.relativePath?.split('/').slice(0, -1).at(-1);
+		if (folder) return folder;
+		return projectExplorer.projects.find((project) => project.id === active.projectId)?.name ?? '';
+	});
 
 	// §B1.7 / B1.8 / B3.5 - Rename input:
 	//   - `renameDraft` allows canceling with Esc by reverting to the pre-edit state.
@@ -136,83 +147,69 @@
 		}
 	}
 
-	// Arrow keyboard navigation within the mode radiogroup (ARIA Authoring
-	// Practices: Tab enters/exits, Arrow moves within the group).
-	const MODE_ORDER: readonly EditMode[] = ['wysiwyg', 'source', 'read'];
-
-	function handleModeKey(e: KeyboardEvent) {
-		const idx = MODE_ORDER.indexOf(mode);
-		let next: number;
-		if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
-			next = (idx + 1) % MODE_ORDER.length;
-		} else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
-			next = (idx - 1 + MODE_ORDER.length) % MODE_ORDER.length;
-		} else if (e.key === 'Home') {
-			next = 0;
-		} else if (e.key === 'End') {
-			next = MODE_ORDER.length - 1;
-		} else {
-			return;
-		}
-		e.preventDefault();
-		// invariant: next is computed via modulo on MODE_ORDER.length → always within bounds.
-		const nextMode = MODE_ORDER[next]!;
-		onSetMode(nextMode);
-		// Move focus to the activated radio (ARIA radiogroup pattern).
-		const btn = modeGroup?.querySelector<HTMLButtonElement>(`button[data-mode="${nextMode}"]`);
-		btn?.focus();
-	}
+	const saveText = $derived(
+		!filesStore.active
+			? ''
+			: filesStore.saveErrorIds.includes(filesStore.active.id)
+				? t('statusBar.saveFailed')
+				: filesStore.hasPendingSave
+					? t('statusBar.saving')
+					: t('stats.saved')
+	);
 </script>
 
 <header
 	id="app-toolbar"
-	class="mdsh-toolbar flex-shrink-0 border-b border-border bg-bg"
+	class="mdsh-toolbar flex-shrink-0"
+	class:is-touch={touch}
+	class:is-phone={phone}
 	data-kind={kind}
+	data-layout={layout}
 	aria-label={t('toolbar.toolbarLabel')}
 >
 	<div class="toolbar-layout">
-		<button
-			class="mdsh-icon-button flex items-center justify-center rounded p-2.5 sm:p-2 text-fg-muted md:hidden"
-			onclick={onToggleSidebar}
-			aria-label={t('toolbar.menu')}
-			aria-expanded={sidebarOpen}
-			aria-controls="files-panel"
-		>
-			<Menu size={18} />
-			<span class="sidebar-label ml-1 text-xs">{t('documents.files')}</span>
-		</button>
-
-		<button
-			class="mdsh-icon-button hidden items-center justify-center rounded p-2 text-fg-muted md:flex"
-			onclick={onToggleSidebar}
-			aria-label={t('toolbar.togglePanel')}
-			aria-keyshortcuts={keyboardStore.aria('sidebar')}
-			aria-expanded={sidebarOpen}
-			aria-controls="files-panel"
-			title={`${t('toolbar.panel')} (${keyboardStore.label('sidebar') ?? ''})`}
-		>
-			<Menu size={16} />
-			<span class="sidebar-label ml-1 text-xs">{t('documents.files')}</span>
-		</button>
+		{#if phone || drawer}
+			<button
+				class="mdsh-icon-button ui-icon-btn"
+				onclick={onToggleSidebar}
+				aria-label={t('toolbar.menu')}
+				aria-expanded={sidebarOpen}
+				aria-controls="files-panel"
+			>
+				{#if phone}<MenuIcon size={20} />{:else}<PanelLeft size={20} />{/if}
+			</button>
+		{:else}
+			<button
+				class="mdsh-icon-button ui-icon-btn"
+				onclick={onToggleSidebar}
+				aria-label={t('toolbar.togglePanel')}
+				aria-keyshortcuts={keyboardStore.aria('sidebar')}
+				aria-expanded={sidebarOpen}
+				aria-controls="files-panel"
+				title={`${t('toolbar.panel')} (${keyboardStore.label('sidebar') ?? ''})`}
+			>
+				<PanelLeft size={touch ? 20 : 16} />
+			</button>
+		{/if}
 
 		<!-- File name -->
-		<div class="document-title flex min-w-0 flex-1 items-center gap-1">
+		<div class="document-title">
 			{#if filesStore.active}
+				{#if crumb && !touch && !phone}
+					<span class="document-crumb" aria-hidden="true">{crumb}</span>
+					<ChevronRight size={16} class="document-crumb-chevron" aria-hidden="true" />
+				{/if}
 				<div class="document-identity">
 					<!-- §B1.7 - Visible focus border to signal that the input is editable.
-			     §B3.5 - Accent success flash 800 ms after blur if rename was effective. -->
+					     §B3.5 - Accent success flash 800 ms after blur if rename was effective. -->
 					<input
-						bind:this={nameInput}
 						type="text"
 						value={stripExt(filesStore.active.name)}
 						disabled={renameBusy}
 						onfocus={handleRenameFocus}
 						onblur={handleRenameBlur}
 						onkeydown={handleNameKey}
-						class="w-full min-w-0 text-ellipsis rounded border border-transparent bg-transparent px-2 py-1 text-sm
-				       font-medium text-fg outline-none transition-colors focus:border-border focus:bg-raised
-				       hover:border-border focus:text-clip"
-						class:border-accent={renameSuccess}
+						class:renamed={renameSuccess}
 						placeholder={t('toolbar.untitled')}
 						title={stripExt(filesStore.active.name)}
 						spellcheck="false"
@@ -234,13 +231,7 @@
 						</span>
 						<!-- §754 - Decorative save text. StatusBar owns the save
 						     announcement; a second live region duplicated it. -->
-						<span class="title-save">
-							{filesStore.saveErrorIds.includes(filesStore.active.id)
-								? t('statusBar.saveFailed')
-								: filesStore.hasPendingSave
-									? t('statusBar.saving')
-									: t('stats.saved')}
-						</span>
+						<span class="title-save">{saveText}</span>
 						<span
 							class="edit-mode-label"
 							data-testid="disk-edit-mode"
@@ -253,177 +244,86 @@
 						<FileStatusBadge file={filesStore.active} showLabel />
 					</div>
 				</div>
-				<button
-					class="secondary-action mdsh-icon-button flex items-center justify-center rounded p-2 text-fg-muted
-				       hover:bg-hover hover:text-fg disabled:hover:bg-transparent disabled:hover:text-fg-muted"
-					onclick={onEditCopy}
-					disabled={!filesStore.active}
-					title={t('palette.editCopy')}
-					aria-label={t('palette.editCopy')}
-					data-testid="edit-copy"
-				>
-					<Copy size={16} />
-				</button>
-				{#if diskLinkingAvailable || filesStore.active.sourceFileId}
-					<button
-						class="secondary-action mdsh-icon-button flex items-center justify-center rounded p-2 text-fg-muted
-					       hover:bg-hover hover:text-fg disabled:hover:bg-transparent disabled:hover:text-fg-muted"
-						onclick={onEditOriginal}
-						disabled={!filesStore.active}
-						title={t('palette.editOriginal')}
-						aria-label={t('palette.editOriginal')}
-						data-testid="edit-original"
-					>
-						<Link2 size={16} />
-					</button>
-				{/if}
-			{:else}
-				<span class="hidden px-2 text-sm text-fg-dim sm:inline">{t('toolbar.noFileOpen')}</span>
+			{:else if phone}
+				<span class="document-brand">{t('brand.name')}</span>
 			{/if}
 		</div>
 
-		<!-- Mode toggle - radiogroup semantics (3 exclusive modes) with
-	     Arrow / Home / End navigation per the ARIA Authoring Practices. -->
-		{#if kind === 'note'}<div
-				bind:this={modeGroup}
-				class="mdsh-mode-switch ui-seg ml-auto flex items-center min-[520px]:ml-1"
-				role="radiogroup"
-				aria-label={t('toolbar.editMode')}
-				tabindex="-1"
-				onkeydown={handleModeKey}
+		<!-- The switch also sets the mode of the next document on the start view. -->
+		{#if kind === 'note' && !phone}
+			<ModeSwitch {mode} {onSetMode} variant="toolbar" />
+		{/if}
+
+		{#if !phone && !touch && filesStore.active}
+			<span class="toolbar-divider" aria-hidden="true"></span>
+		{/if}
+
+		<!-- Decision D11: the presentation editor puts its header controls
+		     (Advanced, Export, Presenter notes, Present) in this slot. -->
+		<div id="app-toolbar-slot" class="toolbar-slot"></div>
+
+		{#if touch && !phone && kind === 'note' && filesStore.active}
+			<button
+				class="mdsh-icon-button ui-icon-btn find-action"
+				onclick={commands.onOpenInFileSearch}
+				aria-label={t('navigation.find')}
+				title={t('navigation.find')}
+				aria-keyshortcuts={keyboardStore.aria('search-in-file')}
 			>
-				<button
-					onclick={() => onSetMode('wysiwyg')}
-					title={`${t('toolbar.wysiwygEdit')} (${keyboardStore.label('mode-wysiwyg') ?? ''})`}
-					aria-label={t('toolbar.wysiwygMode')}
-					aria-keyshortcuts={keyboardStore.aria('mode-wysiwyg')}
-					role="radio"
-					aria-checked={mode === 'wysiwyg'}
-					tabindex={mode === 'wysiwyg' ? 0 : -1}
-					data-mode="wysiwyg"
-				>
-					<Pencil size={14} /><span class="ml-1">{t('toolbar.modeEdit')}</span>
-				</button>
-				<button
-					onclick={() => onSetMode('source')}
-					title={`${t('toolbar.sourceMarkdown')} (${keyboardStore.label('mode-source') ?? ''})`}
-					aria-label={t('toolbar.sourceMode')}
-					aria-keyshortcuts={keyboardStore.aria('mode-source')}
-					role="radio"
-					aria-checked={mode === 'source'}
-					tabindex={mode === 'source' ? 0 : -1}
-					data-mode="source"
-				>
-					<Code2 size={14} /><span class="ml-1">{t('toolbar.modeSource')}</span>
-				</button>
-				<button
-					onclick={() => onSetMode('read')}
-					title={`${t('toolbar.reading')} (${keyboardStore.label('mode-read') ?? ''})`}
-					aria-label={t('toolbar.readingMode')}
-					aria-keyshortcuts={keyboardStore.aria('mode-read')}
-					role="radio"
-					aria-checked={mode === 'read'}
-					tabindex={mode === 'read' ? 0 : -1}
-					data-mode="read"
-				>
-					<Eye size={14} /><span class="ml-1">{t('toolbar.modeRead')}</span>
-				</button>
-			</div>{/if}
+				<Search size={20} />
+			</button>
+		{/if}
 
 		<!-- Focus is a reading action: the control exists only while Read is active. -->
-		{#if kind === 'note' && mode === 'read' && onToggleFocus}
+		{#if kind === 'note' && mode === 'read' && onToggleFocus && !phone}
 			<button
-				class="focus-action mdsh-icon-button flex items-center justify-center rounded p-2"
-				class:text-accent={focusMode}
-				class:text-fg-muted={!focusMode}
+				class="focus-action toolbar-btn toolbar-btn--ghost"
 				onclick={onToggleFocus}
 				title={focusMode ? t('palette.disableFocusMode') : t('palette.enableFocusMode')}
 				aria-label={focusMode ? t('palette.disableFocusMode') : t('palette.enableFocusMode')}
 				aria-pressed={focusMode}
 				data-testid="focus-toggle"
 			>
-				<Focus size={16} /><span class="ml-1 hidden text-xs sm:inline">{t('toolbar.focus')}</span>
+				<Focus size={touch ? 20 : 16} /><span>{t('toolbar.focus')}</span>
 			</button>
 		{/if}
 
-		<!-- Direct theme action. Settings keeps the full system/light/dark choice;
-	     this button stores an explicit light or dark override. -->
-		<button
-			class="theme-action mdsh-icon-button flex items-center justify-center rounded p-2 text-fg-muted
-		       hover:bg-hover hover:text-fg"
-			onclick={() => themeStore.set(themeStore.effective === 'dark' ? 'light' : 'dark')}
-			title={themeStore.effective === 'dark'
-				? t('toolbar.switchToLight')
-				: t('toolbar.switchToDark')}
-			aria-label={themeStore.effective === 'dark'
-				? t('toolbar.switchToLight')
-				: t('toolbar.switchToDark')}
-			data-testid="theme-toggle"
-		>
-			{#if themeStore.effective === 'dark'}
-				<Sun size={16} />
-			{:else}
-				<Moon size={16} />
-			{/if}
-		</button>
-
-		<span class="mdsh-local-indicator" role="status">
-			<span class="offline-label">
-				{t(
-					offlineState.status === 'ready'
-						? 'pwa.ready'
-						: offlineState.status === 'preparing'
-							? 'pwa.preparing'
-							: 'pwa.unavailable'
-				)}
-			</span>
-		</span>
-
-		<button
-			class="save-action mdsh-icon-button ml-1 hidden items-center justify-center rounded p-2 text-fg-muted sm:flex
-		       hover:bg-hover hover:text-fg disabled:hover:bg-transparent disabled:hover:text-fg-muted"
-			onclick={onSave}
-			disabled={!filesStore.active}
-			title={`${t('toolbar.save')} (${keyboardStore.label('save') ?? ''})`}
-			aria-label={t('toolbar.save')}
-			aria-keyshortcuts={keyboardStore.aria('save')}
-			data-testid="save-document"
-		>
-			<Save size={16} />
-		</button>
-
-		<!-- §B2.3 - `aria-keyshortcuts` announces the shortcuts to SRs (the `title=`
-	     is for the sighted eye). ARIA format: "Control+B Meta+B" - Meta
-	     covers macOS, Control the rest. -->
-		{#if kind !== 'presentation'}<button
-				class="secondary-action mdsh-icon-button hidden items-center justify-center rounded p-2.5 sm:flex sm:p-2 text-fg-muted
-		       hover:bg-hover hover:text-fg disabled:hover:bg-transparent disabled:hover:text-fg-muted"
-				onclick={onExport}
-				disabled={!filesStore.active}
-				title={`${t('toolbar.export')} (${keyboardStore.label('export-md') ?? ''})`}
-				aria-label={t('toolbar.export')}
-				aria-keyshortcuts={keyboardStore.aria('export-md')}
-			>
-				<Download size={16} />
-			</button>
-		{/if}
-
-		{#if onOpenActions}
+		{#if kind !== 'presentation' && !phone && !compact && filesStore.active}
 			<button
-				class="actions-trigger mdsh-icon-button flex items-center justify-center gap-1.5 rounded px-2 text-fg-muted"
-				onclick={(event) => {
-					event.currentTarget.focus({ preventScroll: true });
-					onOpenActions?.();
-				}}
-				data-actions-trigger
-				title={t('actions.title')}
-				aria-label={t('actions.title')}
+				bind:this={exportButton}
+				class="export-action toolbar-btn"
+				onclick={() => (exportOpen = !exportOpen)}
+				disabled={!filesStore.active}
+				aria-haspopup="menu"
+				aria-expanded={exportOpen}
+				aria-controls="export-menu"
+				title={t('toolbar.export')}
 			>
-				<Ellipsis size={18} /><span class="text-xs font-medium">{t('actions.title')}</span>
+				<Download size={touch ? 20 : 16} /><span>{t('toolbar.export')}</span>
 			</button>
+			<ExportMenu bind:open={exportOpen} anchor={exportButton} {commands} />
 		{/if}
+
 		<button
-			class="palette-trigger mdsh-icon-button flex items-center justify-center gap-1.5 rounded px-2 text-fg-muted"
+			bind:this={moreButton}
+			class="actions-trigger mdsh-icon-button ui-icon-btn"
+			onclick={(event) => {
+				event.currentTarget.focus({ preventScroll: true });
+				moreOpen = !moreOpen;
+			}}
+			data-actions-trigger
+			aria-haspopup="menu"
+			aria-expanded={moreOpen}
+			aria-controls="more-menu"
+			title={t('actions.title')}
+			aria-label={t('actions.title')}
+		>
+			<Ellipsis size={touch ? 20 : 16} />
+		</button>
+		<MoreMenu bind:open={moreOpen} anchor={moreButton} {commands} />
+		<!-- Decision D4: the command palette keeps one visible control. -->
+		<button
+			class="palette-trigger mdsh-icon-button ui-icon-btn"
 			onclick={(event) => {
 				event.currentTarget.focus({ preventScroll: true });
 				onOpenPalette();
@@ -432,254 +332,278 @@
 			aria-label={t('toolbar.commandPalette')}
 			aria-keyshortcuts={keyboardStore.aria('palette')}
 		>
-			<Keyboard size={18} />
-			<span class="hidden xl:inline text-xs font-medium">{t('actions.commands')}</span>
+			<Keyboard size={touch ? 20 : 16} />
 		</button>
+		{#if kind === 'note' && filesStore.active && !phone && onToggleToc}
+			<!-- Decision D6: the inspector toggle shows or hides the Contents column. -->
+			<button
+				class="inspector-toggle mdsh-icon-button ui-icon-btn"
+				onclick={onToggleToc}
+				aria-pressed={tocVisible}
+				aria-label={tocVisible ? t('palette.hideToc') : t('palette.showToc')}
+				title={tocVisible ? t('palette.hideToc') : t('palette.showToc')}
+			>
+				<PanelRight size={touch ? 20 : 16} />
+			</button>
+		{/if}
 	</div>
 </header>
 
 <style>
+	/* Top bar (op/shell.jsx TopBar): 48 high, Page, hairline bottom, pl 8 pr 8,
+	   gap 8. Touch (op/screens/tablet/_lib.jsx TTop, phone PTop): 52 high,
+	   px 4, gap 2, 44 px controls. */
 	#app-toolbar {
 		container-type: inline-size;
+		background: var(--color-page);
+		border-bottom: 1px solid var(--color-line);
 	}
 	.toolbar-layout {
 		display: flex;
 		align-items: center;
-		gap: 4px;
-		min-height: 51px;
-		padding: 4px 8px;
+		gap: 8px;
+		height: var(--topbar-h, 48px);
+		padding: 0 8px;
+	}
+	.is-touch .toolbar-layout,
+	.is-phone .toolbar-layout {
+		height: 52px;
+		gap: 2px;
+		padding: 0 4px;
 	}
 	.document-title {
-		flex: 1 1 12rem;
-		min-width: 10rem;
-	}
-	.document-identity {
-		position: relative;
-		flex: 1;
-		min-width: 160px;
-	}
-	.document-title input {
-		display: block;
-		width: 100%;
-		height: 24px;
-		padding: 0 6px;
-		font-size: 13px;
-		line-height: 22px;
-	}
-	.document-meta {
 		display: flex;
+		flex: 1 1 auto;
+		min-width: 72px;
 		align-items: center;
 		gap: 6px;
-		height: 16px;
-		padding-inline: 7px;
+		padding-left: 4px;
+	}
+	.document-crumb {
+		flex: none;
+		max-width: 12rem;
+		overflow: hidden;
+		color: var(--color-dim);
+		font-size: 13px;
+		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
-	#app-toolbar button {
-		min-width: 36px;
-		min-height: 36px;
-		height: 36px;
-		padding: 6px;
-		border-radius: 6px;
-		flex-shrink: 0;
-	}
-	#app-toolbar .mdsh-icon-button > span,
-	.edit-mode-label {
-		display: none;
-	}
-	.mdsh-mode-switch {
-		flex-shrink: 0;
-		margin: 0 6px;
-		font-size: 12px;
-	}
-	#app-toolbar .mdsh-mode-switch button {
-		min-height: 28px;
-		height: 28px;
-		padding-inline: 12px;
-		border-radius: var(--radius-control);
-	}
-	.type-badge {
+	.document-title :global(.document-crumb-chevron) {
 		flex: none;
-		font-size: 12px;
-		color: var(--color-fg-dim);
+		color: var(--color-dim);
 	}
-	.title-save {
-		flex: none;
-		font-size: 12px;
-		color: var(--color-fg-muted);
+	.document-brand {
+		padding-left: 8px;
+		font-size: 16px;
+		font-weight: 600;
+		color: var(--color-ink);
 	}
-	.document-meta :global(.file-status) {
-		border: 0;
-		padding: 0;
-		font-size: 12px;
-	}
-	.mdsh-local-indicator {
-		display: none;
-		flex: 0 0 7.5rem;
+	.document-identity {
+		display: flex;
 		min-width: 0;
 		align-items: center;
 		gap: 6px;
-		color: var(--color-fg-dim);
-		padding-inline: 8px;
-		font-family: inherit;
-		font-size: 12px;
-		letter-spacing: 0;
+	}
+	.document-title input {
+		display: block;
+		field-sizing: content;
+		min-width: min(10rem, 100%);
+		max-width: 28rem;
+		height: 28px;
+		padding: 0 4px;
+		margin-left: -4px;
+		border: 1px solid transparent;
+		border-radius: var(--radius-control);
+		background: transparent;
+		color: var(--color-ink);
+		font-size: 13px;
+		font-weight: 500;
+		line-height: 26px;
+		text-overflow: ellipsis;
+		outline: none;
+	}
+	.document-title input:hover {
+		border-color: var(--color-line);
+	}
+	.document-title input:focus {
+		border-color: var(--color-focus);
+		box-shadow: inset 0 0 0 1px var(--color-focus);
+		background: var(--color-raised);
+		text-overflow: clip;
+	}
+	.document-title input.renamed {
+		border-color: var(--color-accent);
+	}
+	.document-meta {
+		display: flex;
+		flex: none;
+		align-items: center;
+		gap: 6px;
+		padding-left: 8px;
 		white-space: nowrap;
 	}
-	.offline-label {
+	.type-badge,
+	.title-save,
+	.edit-mode-label {
+		position: absolute;
+		width: 1px;
+		height: 1px;
 		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+	.type-badge,
+	.title-save {
+		font-size: 12px;
+	}
+	/* Touch title (TTop, PTop): title 16 semibold, then the save state 12 Dim. */
+	.is-touch .document-identity,
+	.is-phone .document-identity {
+		flex-direction: column;
+		align-items: stretch;
+		gap: 0;
+		width: 100%;
+		max-width: 220px;
+		padding-left: 6px;
+	}
+	.is-phone .document-identity {
+		max-width: none;
+		padding-left: 0;
+	}
+	.is-touch .document-title input,
+	.is-phone .document-title input {
+		width: 100%;
+		max-width: none;
+		height: 24px;
+		font-size: 16px;
+		font-weight: 600;
+		line-height: 22px;
+	}
+	.is-touch .document-meta,
+	.is-phone .document-meta {
+		padding-left: 0;
+	}
+	/* The save line sits inside the lower part of the 44 px title target.
+	   It is decorative, so a tap there reaches the title. */
+	.is-touch .document-meta,
+	.is-phone .document-meta {
+		pointer-events: none;
+	}
+	.is-touch .title-save,
+	.is-phone .title-save {
+		position: static;
+		width: auto;
+		height: auto;
+		overflow: hidden;
+		clip-path: none;
+		color: var(--color-dim);
 		text-overflow: ellipsis;
 	}
-	@container (min-width: 1000px) {
-		.mdsh-local-indicator {
-			display: flex;
-		}
+	.is-touch .document-meta :global(.file-status),
+	.is-phone .document-meta :global(.file-status) {
+		display: none;
 	}
-	@container (max-width: 999px) {
-		#app-toolbar .secondary-action {
+	.toolbar-divider {
+		flex: none;
+		width: 1px;
+		height: 20px;
+		margin: 0 4px;
+		background: var(--color-line);
+	}
+	.toolbar-slot {
+		display: contents;
+	}
+	#app-toolbar .ui-icon-btn {
+		flex: none;
+	}
+	/* Phone and tablet frames use touch sizes for every pointer
+	   (op/screens/tablet/pointer.jsx). */
+	.is-touch .ui-icon-btn,
+	.is-phone .ui-icon-btn {
+		width: 44px;
+		height: 44px;
+	}
+	/* The touch title keeps its 44 px target. The save state below it moves
+	   up into the free space of that target (op/screens/phone/_lib.jsx PTop). */
+	.is-touch .document-title input,
+	.is-phone .document-title input {
+		min-height: 44px;
+		margin-bottom: -12px;
+	}
+	/* Default button (op/common.jsx Btn): 32 high, px 12, r 4, Raised, Edge,
+	   13 medium. Ghost: no fill and no border. Touch: 44 high, px 16, 15. */
+	.toolbar-btn {
+		display: inline-flex;
+		flex: none;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
+		height: var(--control-h, 32px);
+		padding: 0 12px;
+		border: 1px solid var(--color-edge);
+		border-radius: var(--radius-control);
+		background: var(--color-raised);
+		color: var(--color-ink);
+		font-size: 13px;
+		font-weight: 500;
+		white-space: nowrap;
+	}
+	.toolbar-btn:hover:not(:disabled) {
+		background: var(--color-hover);
+	}
+	.toolbar-btn[aria-expanded='true'],
+	.toolbar-btn[aria-pressed='true'] {
+		background: var(--color-selected);
+	}
+	.toolbar-btn--ghost {
+		border-color: transparent;
+		background: transparent;
+	}
+	.is-touch .toolbar-btn {
+		height: 44px;
+		padding: 0 16px;
+		font-size: 15px;
+	}
+	/* The Contents column shows from 1024 px only, so its toggle does too. */
+	@media (max-width: 1023.98px) {
+		.inspector-toggle {
 			display: none;
 		}
 	}
-	@container (max-width: 719px) {
-		.toolbar-layout {
-			display: grid;
-			grid-template-columns: 44px minmax(0, 1fr) 44px 44px;
-			gap: 2px 4px;
-			padding: 3px 6px;
+	/* A narrow top bar gives the title the width of the fixed 246 switch. */
+	@container (max-width: 699px) {
+		#app-toolbar.is-touch .toolbar-layout :global(.mdsh-mode-switch) {
+			width: auto;
+			margin-inline: 0;
 		}
-		.document-title {
-			grid-column: 2;
-			grid-row: 1;
-			min-width: 0;
-		}
-		.document-identity {
-			min-width: 0;
-		}
-		.document-title input {
-			height: 44px;
-			padding-right: 24px;
-			font-size: 14px;
-		}
-		.document-meta {
-			position: absolute;
-			right: 4px;
-			top: 14px;
-			padding: 0;
-		}
-		.document-meta > span {
-			position: absolute;
-			width: 1px;
-			height: 1px;
-			overflow: hidden;
-			clip-path: inset(50%);
-		}
+	}
+	@container (max-width: 639px) {
+		.document-crumb,
+		.document-title :global(.document-crumb-chevron),
 		.document-meta :global(.file-status-label) {
 			display: none;
 		}
-		#app-toolbar button,
-		#app-toolbar .mdsh-mode-switch button {
-			min-width: 44px;
-			min-height: 44px;
-			height: 44px;
-		}
-		.actions-trigger {
-			grid-column: 3;
-			grid-row: 1;
-		}
-		.palette-trigger {
-			grid-column: 4;
-			grid-row: 1;
-		}
-		.mdsh-mode-switch {
-			grid-column: 1 / 4;
-			grid-row: 2;
-			margin: 0;
-			padding: 0;
-		}
-		#app-toolbar .mdsh-mode-switch button {
-			flex: 1;
-			padding-inline: 5px;
-		}
-		.mdsh-mode-switch :global(svg) {
-			display: none;
-		}
-		#app-toolbar .mdsh-mode-switch span {
-			margin: 0;
-		}
-		.toolbar-layout:has(.focus-action) .mdsh-mode-switch {
-			grid-column-end: 3;
-		}
-		.focus-action {
-			grid-column: 3;
-			grid-row: 2;
-		}
-		.theme-action {
-			grid-column: 4;
-			grid-row: 2;
-		}
-		#app-toolbar .save-action,
-		#app-toolbar:not([data-kind='note']) .theme-action {
+	}
+	/* Find stays in Actions (search in this document) and on Ctrl+F. */
+	@container (max-width: 559px) {
+		.find-action {
 			display: none;
 		}
 	}
-	@media (pointer: coarse) {
-		.mdsh-mode-switch {
-			padding: 0;
-		}
-		@container (max-width: 1199px) {
-			.mdsh-local-indicator {
-				display: none;
-			}
-		}
-		#app-toolbar button,
-		#app-toolbar .mdsh-mode-switch button,
-		.document-title input {
-			min-height: 44px;
-			height: 44px;
-			min-width: 44px;
-		}
-		.document-meta {
-			position: absolute;
-			right: 4px;
-			top: 14px;
-			padding: 0;
-		}
-		.document-meta > span {
-			position: absolute;
-			width: 1px;
-			height: 1px;
-			overflow: hidden;
-			clip-path: inset(50%);
-		}
-		.document-meta :global(.file-status-label) {
+	@container (max-width: 799px) {
+		.document-meta :global(.file-status-label),
+		.focus-action span {
 			display: none;
 		}
-		.document-title input {
-			padding-right: 24px;
-			font-size: 16px;
-		}
-	}
-	@container (max-width: 239px) {
-		.toolbar-layout {
-			grid-template-columns: 44px minmax(64px, 1fr);
-		}
-		.actions-trigger,
-		.palette-trigger {
-			grid-row: 2;
-		}
-		.actions-trigger {
-			grid-column: 1;
-		}
-		.palette-trigger {
-			grid-column: 2;
-		}
-		.mdsh-mode-switch,
-		.toolbar-layout:has(.focus-action) .mdsh-mode-switch {
-			grid-row: 3;
-			grid-column: 1 / -1;
-		}
-		#app-toolbar .theme-action,
-		#app-toolbar .focus-action {
+		.export-action span {
 			display: none;
+		}
+		.export-action {
+			padding: 0;
+			width: var(--control-h, 32px);
+		}
+		.is-touch .export-action {
+			width: 44px;
 		}
 	}
 </style>

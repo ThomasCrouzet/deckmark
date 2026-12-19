@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { createHash } from 'node:crypto';
-import { seedFiles, resetAppState } from './helpers';
+import { resetAppState, runAction, seedFiles } from './helpers';
 import { importSource } from './source-fidelity-harness';
 
 const STORAGE_KEY = 'mdsh:editor-view-state';
@@ -315,7 +315,7 @@ test('keeps the live read position through a same-file theme rerender', async ({
 	const before = await page.evaluate(() => document.documentElement.getAttribute('data-theme'));
 	const live = await setReadScroll(page, 2200);
 
-	await page.getByTestId('theme-toggle').click();
+	await runAction(page, 'theme-toggle');
 	await expect
 		.poll(() => page.evaluate(() => document.documentElement.getAttribute('data-theme')))
 		.not.toBe(before);

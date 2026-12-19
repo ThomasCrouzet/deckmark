@@ -19,6 +19,11 @@
 	import PromptModal from '#lib/components/PromptModal.svelte';
 	import Modals from '#lib/components/Modals.svelte';
 	import EditorPane from '#lib/components/EditorPane.svelte';
+	import PhoneNav from '#lib/components/PhoneNav.svelte';
+	import PhoneDocumentBar from '#lib/components/PhoneDocumentBar.svelte';
+	import type { ShellCommands } from '#lib/components/MoreMenu.svelte';
+	import { FileExclamationPoint as FileWarning } from '@lucide/svelte';
+	import { ANY_COARSE_QUERY, layoutClass } from '#lib/ui/breakpoints.js';
 	import { promptStore } from '#lib/prompt.svelte.js';
 	import { notify } from '#lib/notify.svelte.js';
 	import { reportError } from '#lib/report.js';
@@ -181,20 +186,44 @@
 		}, 2000);
 	}
 	let sidebarOpen = $state(false);
-	let viewportWidth = $state(1024);
-	let previousMobile = false;
+	let viewportWidth = $state(1280);
+	let viewportHeight = $state(800);
+	// Decision D19: the layout classes of src/lib/ui/breakpoints.ts. The
+	// sidebar is an overlay drawer on a phone and on a touch tablet in
+	// portrait (op/screens/tablet/workspace-portrait.jsx). Elsewhere it is a
+	// docked column.
+	let touchCapable = $state(false);
+	const layout = $derived(layoutClass(viewportWidth));
+	function isDrawerLayout(width: number, height: number, touch: boolean): boolean {
+		const layoutOfWidth = layoutClass(width);
+		// Below 768 px the docked sidebar leaves too little room for the editor,
+		// so a narrow window keeps the drawer as before (RESPONSIVE.md).
+		if (layoutOfWidth === 'phone' || width < 768) return true;
+		return layoutOfWidth === 'tablet' && touch && height > width;
+	}
+	const drawer = $derived(isDrawerLayout(viewportWidth, viewportHeight, touchCapable));
+	/** Drawer layout of the current window, read at call time. */
+	function drawerNow(): boolean {
+		return isDrawerLayout(
+			window.innerWidth,
+			window.innerHeight,
+			typeof window.matchMedia === 'function' && window.matchMedia(ANY_COARSE_QUERY).matches
+		);
+	}
+	let previousDrawer = false;
 	let restoreSidebarOnWide = false;
 	$effect(() => {
-		const mobile = viewportWidth < 768;
-		if (mobile && !previousMobile) {
+		const mobile = drawer;
+		if (mobile && !previousDrawer) {
 			restoreSidebarOnWide = sidebarOpen;
 			sidebarOpen = false;
-		} else if (!mobile && previousMobile) {
+		} else if (!mobile && previousDrawer) {
 			if (restoreSidebarOnWide) sidebarOpen = true;
 			restoreSidebarOnWide = false;
 		}
-		previousMobile = mobile;
+		previousDrawer = mobile;
 	});
+	let inspectorSlot = $state<HTMLElement | null>(null);
 	let dragOver = $state(false);
 	let fileInput: HTMLInputElement | null = $state(null);
 	let hydrated = $state(false);
@@ -308,6 +337,12 @@
 	onMount(() => {
 		keyboardStore.load();
 		if (!browser) return;
+		if (typeof window.matchMedia === 'function') {
+			const coarse = window.matchMedia(ANY_COARSE_QUERY);
+			const syncTouch = () => (touchCapable = coarse.matches);
+			syncTouch();
+			coarse.addEventListener('change', syncTouch);
+		}
 		// The capture window has its own light surface and must not boot the
 		// workspace, the editor, or the desktop shell.
 		if (captureRequested) return;
@@ -325,7 +360,7 @@
 			themeStore.load();
 			aiStore.load();
 			const saved = readPreference('mdsh:sidebar');
-			sidebarOpen = window.innerWidth >= 768 && saved !== 'closed';
+			sidebarOpen = !drawerNow() && saved !== 'closed';
 			const savedMode = readPreference('mdsh:mode') as EditMode | null;
 			if (savedMode === 'wysiwyg' || savedMode === 'source' || savedMode === 'read') {
 				mode = savedMode;
@@ -436,7 +471,7 @@
 		try {
 			await filesStore.createDocument(kind, options);
 			modals.newDocumentOpen = false;
-			if (window.innerWidth < 768) sidebarOpen = false;
+			if (drawerNow()) sidebarOpen = false;
 			const type =
 				kind === 'code'
 					? 'documents.code'
@@ -480,7 +515,7 @@
 			origin: 'template'
 		});
 		modals.newDocumentOpen = false;
-		if (window.innerWidth < 768) sidebarOpen = false;
+		if (drawerNow()) sidebarOpen = false;
 		announceContext(
 			t('documents.created', {
 				type: t(document.kind === 'presentation' ? 'documents.presentation' : 'documents.note')
@@ -509,7 +544,7 @@
 			try {
 				const created = await filesStore.openFromDisk();
 				createdCount = created.length;
-				if (createdCount > 0 && window.innerWidth < 768) sidebarOpen = false;
+				if (createdCount > 0 && drawerNow()) sidebarOpen = false;
 			} catch (err) {
 				// User cancellation (AbortError) is already absorbed in fsa/disk-tauri;
 				// here it is a real failure (permission, security, read).
@@ -596,7 +631,7 @@
 		}
 		if (!input.files || input.files.length === 0) return;
 		const { created, skipped, failed } = await filesStore.importFiles(input.files);
-		if (created.length > 0 && window.innerWidth < 768) sidebarOpen = false;
+		if (created.length > 0 && drawerNow()) sidebarOpen = false;
 		// §#6 - User feedback on the import result: an unreadable file (read
 		// rejected) is reported as an error, and the total absence of recognized
 		// markdown (only .pdf/.docx/binaries) is notified so it does not look like
@@ -851,6 +886,49 @@
 		setDragOver: (v) => (dragOver = v)
 	});
 
+	// Handlers of the More and Export menus (decision O2). They are the
+	// handlers that the page passes to the command palette.
+	const shellCommands: ShellCommands = $derived({
+		kind,
+		focusMode: prefs.focusMode,
+		tocVisible: prefs.tocVisible,
+		onNew: handleNew,
+		onImport: () => void handleImport(),
+		onEditOriginal: () => void handleEditOriginal(),
+		onEditCopy: handleEditCopy,
+		onOpenLibrary: modals.openLibrary,
+		onOpenSnippets: () => openSnippetPanel(),
+		onSaveSnippetSelection: () => {
+			const capture = snippetCapture('selection');
+			if (capture) openSnippetPanel(capture);
+		},
+		onSaveSnippetFile: () => {
+			const capture = snippetCapture('file');
+			if (capture) openSnippetPanel(capture);
+		},
+		onOpenSearch: modals.openSearch,
+		onOpenInFileSearch: openInFileSearch,
+		onOpenOutline: openOutline,
+		onOpenHistory: modals.openHistory,
+		onSave: () => void handleSave(),
+		onSaveAs: () => void handleSaveAs(),
+		onSaveToDisk: () => void handleSaveToDisk(),
+		onExport: handleExport,
+		onExportPDF: () => void handleExportPDF(),
+		onExportHTML: () => void handleExportHTML(),
+		onExportAll: () => void handleExportAll(),
+		onOpenSettings: modals.openSettings,
+		onOpenWorkspaces: modals.openWorkspaces,
+		onOpenGraph: modals.openGraph,
+		onToggleFocus: prefs.toggleFocusMode,
+		onToggleToc: prefs.toggleToc,
+		onOpenPalette: modals.openPalette
+	});
+	// Phone bottom bar (decision O5): below 600 px, with no open document.
+	const phoneNav = $derived(layout === 'phone' && !filesStore.active);
+	// Phone document bar: the mode switch, find and outline of a note.
+	const phoneDocumentBar = $derived(layout === 'phone' && !!filesStore.active && kind === 'note');
+
 	function handleWindowKeydown(event: KeyboardEvent) {
 		if (captureRequested) return;
 		if (modals.anyOpen || promptStore.open || projectsOpen || diskConflictStore.pending) return;
@@ -888,6 +966,7 @@
 
 <svelte:window
 	bind:innerWidth={viewportWidth}
+	bind:innerHeight={viewportHeight}
 	onkeydown={handleWindowKeydown}
 	ondropcapture={() => {
 		// A project row stops the drop event before it reaches the window, and
@@ -923,21 +1002,23 @@
 	 storage disabled). Without it, the app would show a misleading "no file"
 	 screen, suggesting data loss. -->
 	{#if filesStore.loadError}
-		<div
-			class="mdsh-safe-fixed-top fixed inset-x-0 z-[var(--z-dialog-top)] flex items-center justify-center border-b border-danger bg-raised px-4 py-2 text-center text-sm text-danger"
-			style:padding-left="max(1rem, var(--mdsh-safe-left, 0px))"
-			style:padding-right="max(1rem, var(--mdsh-safe-right, 0px))"
-			role="alert"
-		>
-			<span>{filesStore.loadError}</span>
-			<button
-				type="button"
-				class="ml-3 underline"
-				data-testid="retry-storage"
-				onclick={() => filesStore.retryLoad()}
-			>
-				{t('files.retryLoad')}
-			</button>
+		<!-- Load error (op/screens/shell/load-error.jsx): one centred message on the
+		     Page surface. The shell under it stays inert and hidden. -->
+		<div class="mdsh-load-error">
+			<div class="mdsh-load-error-message" role="alert">
+				<FileWarning size={20} aria-hidden="true" class="text-danger" />
+				<p>{filesStore.loadError}</p>
+				<div>
+					<button
+						type="button"
+						class="ui-btn ui-btn--primary mdsh-load-error-retry"
+						data-testid="retry-storage"
+						onclick={() => filesStore.retryLoad()}
+					>
+						{t('files.retryLoad')}
+					</button>
+				</div>
+			</div>
 		</div>
 	{/if}
 
@@ -949,42 +1030,46 @@
 			!!diskConflictStore.pending}
 		aria-busy={!hydrated}
 		class="mdsh-shell flex h-[100dvh] w-full overflow-hidden bg-bg text-fg"
+		class:mdsh-shell--error={!!filesStore.loadError}
+		data-layout={layout}
+		class:mdsh-shell--drawer={drawer}
+		class:mdsh-shell--phone-nav={phoneNav}
 	>
 		<div class="contents" inert={modals.presenting}>
 			<Sidebar
 				open={sidebarOpen}
+				{drawer}
+				{layout}
+				pageMode={phoneNav}
 				focusMode={prefs.focusMode && kind === 'note'}
 				onClose={() => (sidebarOpen = false)}
 				onNew={handleNew}
 				onImport={handleImport}
 				onOpenLibrary={modals.openLibrary}
 				onOpenProjects={() => (projectsOpen = true)}
+				onOpenSearch={modals.openSearch}
+				onOpenSettings={modals.openSettings}
 				onHome={() => filesStore.showHome()}
 			/>
 		</div>
 
-		<div
-			inert={sidebarOpen && viewportWidth < 768}
-			class="mdsh-workspace flex min-w-0 flex-1 flex-col"
-		>
+		<div inert={sidebarOpen && drawer} class="mdsh-workspace flex min-w-0 flex-1 flex-col">
 			<div class="contents" inert={modals.presenting}>
 				<Toolbar
 					{kind}
 					{mode}
 					{sidebarOpen}
+					{layout}
+					{drawer}
+					touch={touchCapable || layout !== 'desktop'}
 					onToggleSidebar={toggleSidebar}
 					onSetMode={(m) => void requestMode(m)}
-					onExport={handleExport}
-					onExportPDF={handleExportPDF}
 					onOpenPalette={modals.openPalette}
-					onOpenActions={modals.openActions}
-					onSave={handleSave}
-					onSaveAs={handleSaveAs}
-					onEditCopy={handleEditCopy}
-					onEditOriginal={handleEditOriginal}
-					onSaveToDisk={handleSaveToDisk}
+					commands={shellCommands}
 					focusMode={prefs.focusMode}
 					onToggleFocus={prefs.toggleFocusMode}
+					tocVisible={prefs.tocVisible}
+					onToggleToc={prefs.toggleToc}
 				/>
 			</div>
 
@@ -1012,6 +1097,7 @@
 					{tocEmpty}
 					tocVisible={prefs.tocVisible}
 					focusMode={prefs.focusMode}
+					inspectorTarget={inspectorSlot}
 					{articleRef}
 					onSourceEditorRef={(ref) => (sourceEditorRef = ref)}
 					onCodeEditorRef={(ref) => (codeEditorRef = ref)}
@@ -1048,15 +1134,49 @@
 					</div>
 				{/if}
 				<StatusBar {kind} onOpenSettings={modals.openSettings} />
+				{#if phoneDocumentBar}
+					<PhoneDocumentBar
+						{mode}
+						onSetMode={(m) => void requestMode(m)}
+						onFind={openInFileSearch}
+						onOutline={openOutline}
+					/>
+				{/if}
 			</div>
 		</div>
+		<!-- Inspector column at the window edge (decision D8). EditorPane moves its
+		     Contents column into this slot, so it spans from the top bar to the
+		     status bar. -->
+		<div
+			class="mdsh-inspector-slot contents"
+			inert={modals.presenting}
+			bind:this={inspectorSlot}
+		></div>
 	</div>
+	{#if phoneNav}
+		<div
+			class="mdsh-phone-nav-slot"
+			inert={!canInteract ||
+				(modals.anyOpen && !modals.presenting) ||
+				promptStore.open ||
+				projectsOpen ||
+				!!diskConflictStore.pending}
+		>
+			<PhoneNav
+				filesOpen={sidebarOpen}
+				onFiles={toggleSidebar}
+				onSearch={modals.openSearch}
+				onNew={handleNew}
+				onSettings={modals.openSettings}
+			/>
+		</div>
+	{/if}
 
 	{#if prefs.focusMode && kind === 'note'}
 		<button
 			inert={modals.anyOpen || promptStore.open || projectsOpen || !!diskConflictStore.pending}
 			type="button"
-			class="mdsh-safe-fixed-top mdsh-safe-fixed-right fixed z-[var(--z-focus)] min-h-10 rounded border border-accent bg-raised px-3 text-xs font-medium text-accent shadow-float"
+			class="ui-btn mdsh-focus-exit mdsh-safe-fixed-top mdsh-safe-fixed-right fixed z-[var(--z-focus)]"
 			style:--mdsh-safe-gap-top="0.5rem"
 			style:--mdsh-safe-gap-right="0.5rem"
 			onclick={prefs.toggleFocusMode}

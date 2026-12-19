@@ -191,7 +191,8 @@ async function rowAtTop(page: Page): Promise<{ id: string | null; offset: number
 function expectAligned(rows: RenderedRow[], coarse: boolean): void {
 	expect(rows.length).toBeGreaterThan(0);
 	for (const row of rows) {
-		const expected = coarse || row.hasPath ? 52 : 36;
+		// Rows follow op/common.jsx Row: 32 (48 touch). A project path adds a line.
+		const expected = coarse ? (row.hasPath ? 56 : 48) : row.hasPath ? 48 : 32;
 		expect(Math.abs(row.height - expected)).toBeLessThanOrEqual(1);
 	}
 	for (let index = 1; index < rows.length; index += 1) {
@@ -369,7 +370,7 @@ test('hybrid pointer keeps touch targets and virtual rows in agreement', async (
 		.poll(async () => {
 			const rows = await renderedRows(page);
 			return (
-				rows.length > 0 && rows.every((row) => Math.abs(row.height - (row.hasPath ? 52 : 36)) <= 1)
+				rows.length > 0 && rows.every((row) => Math.abs(row.height - (row.hasPath ? 48 : 32)) <= 1)
 			);
 		})
 		.toBe(true);
@@ -398,7 +399,7 @@ test('hybrid pointer keeps touch targets and virtual rows in agreement', async (
 	await setPointerCapability(page, HYBRID_POINTER);
 	await expect(page.locator('html')).toHaveAttribute('data-touch-capable', 'true');
 	await expect
-		.poll(async () => (await renderedRows(page)).every((row) => row.height >= 51))
+		.poll(async () => (await renderedRows(page)).every((row) => row.height >= 47))
 		.toBe(true);
 	expectAligned(await renderedRows(page), true);
 	await expect(toggle).toHaveAttribute('aria-pressed', 'false');
@@ -552,7 +553,7 @@ test('coarse-only pointer switches to hybrid and fine without losing state', asy
 		.poll(async () => {
 			const rows = await renderedRows(page);
 			return (
-				rows.length > 0 && rows.every((row) => Math.abs(row.height - (row.hasPath ? 52 : 36)) <= 1)
+				rows.length > 0 && rows.every((row) => Math.abs(row.height - (row.hasPath ? 48 : 32)) <= 1)
 			);
 		})
 		.toBe(true);

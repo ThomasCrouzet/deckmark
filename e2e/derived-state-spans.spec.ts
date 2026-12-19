@@ -272,7 +272,8 @@ async function waitForStatsFresh(
 					if (options.chars !== undefined && expected.chars !== options.chars) return false;
 					if (options.changedFrom !== undefined && expected.chars === options.changedFrom)
 						return false;
-					const text = await status.innerText();
+					// The status bar shows upper case text; read the text content.
+					const text = (await status.textContent()) ?? '';
 					return (
 						text.includes(`${expected.words} mots`) &&
 						text.includes(`${expected.chars} car.`) &&
