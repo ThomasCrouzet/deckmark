@@ -17,6 +17,21 @@
 	import { normalizeImportedProject, type MigrationReport } from '#lib/import-vault.js';
 	import ProjectTree from './ProjectTree.svelte';
 	import {
+		Archive,
+		Check,
+		FilePlus,
+		FolderOpen,
+		GitBranch,
+		Globe,
+		Link,
+		ListChecks,
+		Plus,
+		RefreshCw,
+		Save,
+		Unlink,
+		X
+	} from '@lucide/svelte';
+	import {
 		importProject,
 		createProject,
 		createProjectDocument,
@@ -269,12 +284,13 @@
 </script>
 
 <div
-	class="fixed inset-0 z-[var(--z-dialog)] flex items-center justify-center bg-scrim p-3"
+	class="mdsh-sheet-host fixed inset-0 z-[var(--z-dialog)] flex items-center justify-center bg-scrim p-3"
 	role="presentation"
 	use:visualViewportPanel={'[role="dialog"]'}
 >
+	<!-- op/screens/panels/projects.jsx inside the product dialog (O6). -->
 	<div
-		class="flex max-h-[90dvh] w-full max-w-4xl flex-col overflow-hidden rounded-lg border border-border bg-raised text-fg shadow-float"
+		class="mdsh-dialog-panel mdsh-sheet projects-panel flex max-h-[90dvh] w-full max-w-4xl flex-col overflow-hidden bg-raised text-ink"
 		role="dialog"
 		aria-modal="true"
 		aria-labelledby="projects-title"
@@ -288,27 +304,35 @@
 			}
 		}}
 	>
-		<header class="flex items-center gap-3 border-b border-border p-4">
-			<h2 id="projects-title" class="flex-1 font-semibold">{t('projects.title')}</h2>
+		<span class="mdsh-sheet-grabber" aria-hidden="true"></span>
+		<header class="ui-dialog-head projects-head">
+			<h2 id="projects-title" class="ui-dialog-title">{t('projects.title')}</h2>
+			<div class="projects-tools">
+				<button class="ui-btn" disabled={busy} onclick={() => zipInput.click()}>
+					{t('projects.importZip')}
+				</button>
+				<button class="ui-btn" disabled={busy} onclick={() => folderInput.click()}>
+					{t('projects.importFolder')}
+				</button>
+				{#if nativeAvailable}<button class="ui-btn" disabled={busy} onclick={openNativeFolder}>
+						<FolderOpen size={16} aria-hidden="true" />
+						{t('projects.nativeOpen')}
+					</button>{/if}
+				<button class="ui-btn ui-btn--primary projects-new" disabled={busy} onclick={newProject}>
+					<Plus size={16} aria-hidden="true" />
+					{t('projects.create')}
+				</button>
+			</div>
 			<button
 				bind:this={closeButton}
+				type="button"
+				class="ui-icon-btn"
 				onclick={onClose}
 				disabled={busy}
 				aria-label={t('projects.close')}
-				class="rounded border border-border px-3 py-1"
 			>
-				×
+				<X size={16} aria-hidden="true" />
 			</button>
-		</header>
-		<div class="flex flex-wrap gap-2 border-b border-border p-3">
-			<button disabled={busy} onclick={newProject}>{t('projects.create')}</button>
-			<button disabled={busy} onclick={() => zipInput.click()}>{t('projects.importZip')}</button>
-			<button disabled={busy} onclick={() => folderInput.click()}>
-				{t('projects.importFolder')}
-			</button>
-			{#if nativeAvailable}<button disabled={busy} onclick={openNativeFolder}>
-					{t('projects.nativeOpen')}
-				</button>{/if}
 			<input
 				bind:this={zipInput}
 				type="file"
@@ -325,10 +349,10 @@
 				class="hidden"
 				aria-label={t('projects.importFolder')}
 			/>
-		</div>
+		</header>
 		{#if migration}
 			<section
-				class="migration-report"
+				class="migration-report projects-box"
 				aria-label={t('vault.report')}
 				data-testid="migration-report"
 			>
@@ -361,11 +385,11 @@
 				{/if}
 			</section>
 		{/if}
-		{#if error}<p role="alert" class="p-3 text-sm text-danger">
+		{#if error}<p role="alert" class="projects-alert">
 				{errorDetail || t('projects.operationFailed')}
 			</p>{/if}
 		{#if nativeFailures.length}
-			<ul data-native-project-failures role="alert" class="px-3 pb-3 text-sm text-danger">
+			<ul data-native-project-failures role="alert" class="projects-alert">
 				{#each nativeFailures as failure (failure)}
 					<li class="break-words" data-native-failure-detail={failure.detail}>
 						{failure.path}: {nativeFailureMessage(failure)}
@@ -378,10 +402,10 @@
 				data-native-project-missing
 				role="status"
 				aria-label={t('projects.missingOnDiskTitle')}
-				class="mx-3 my-3 rounded border border-border p-3 text-sm"
+				class="projects-box"
 			>
 				<strong>{t('projects.missingOnDiskTitle')}</strong>
-				<p class="text-fg-muted">{t('projects.missingOnDiskMessage', { n: missing.length })}</p>
+				<p class="text-muted">{t('projects.missingOnDiskMessage', { n: missing.length })}</p>
 				<ul class="mt-2 space-y-2">
 					{#each missing as entry (entry.path)}
 						<li
@@ -390,15 +414,23 @@
 						>
 							<span class="min-w-0 flex-1">{entry.path}</span>
 							{#if entry.localOnly}
-								<span data-native-missing-local-only class="text-fg-muted">
+								<span data-native-missing-local-only class="text-muted">
 									{t('projects.localOnly')}
 								</span>
 							{/if}
-							<button disabled={busy} onclick={() => resolveMissing(entry.path, 'recreate')}>
+							<button
+								class="ui-btn"
+								disabled={busy}
+								onclick={() => resolveMissing(entry.path, 'recreate')}
+							>
 								{t('projects.recreateOnDisk')}
 							</button>
 							{#if !entry.localOnly}
-								<button disabled={busy} onclick={() => resolveMissing(entry.path, 'retain')}>
+								<button
+									class="ui-btn"
+									disabled={busy}
+									onclick={() => resolveMissing(entry.path, 'retain')}
+								>
 									{t('projects.keepLocalCopy')}
 								</button>
 							{/if}
@@ -407,13 +439,13 @@
 				</ul>
 			</section>
 		{/if}
-		{#if busy}<p role="status" data-testid="projects-busy" class="p-3 text-sm text-fg-muted">
+		{#if busy}<p role="status" data-testid="projects-busy" class="projects-busy">
 				{t('projects.busy')}
 			</p>{/if}
-		<div class="min-h-0 flex-1 overflow-auto p-3">
+		<div class="projects-body">
 			{#if projects.length}
-				<label class="flex items-center gap-2 text-sm">
-					{t('projects.name')}
+				<label class="projects-name">
+					<span class="ui-field-label">{t('projects.name')}</span>
 					<select
 						bind:value={selected}
 						onchange={() => {
@@ -421,37 +453,43 @@
 							gitOpen = false;
 						}}
 						disabled={busy}
-						class="min-w-0 rounded border border-border bg-bg px-2 py-2"
+						class="ui-select"
 					>
 						{#each projects as project (project.id)}<option value={project.id}>
 								{project.name}
 							</option>{/each}
 					</select>
 				</label>
-				<div class="my-3 flex flex-wrap gap-2">
-					<button disabled={busy || !selected} onclick={newDocument}>
+				<div class="projects-actions">
+					<button class="ui-btn" disabled={busy || !selected} onclick={newDocument}>
+						<FilePlus size={16} aria-hidden="true" />
 						{t('projects.newDocument')}
 					</button>
 					<button
+						class="ui-btn"
 						disabled={busy || !selected}
 						onclick={() =>
 							run(async () => {
 								if (selected) await exportProject(selected);
 							})}
 					>
+						<Archive size={16} aria-hidden="true" />
 						{t('projects.export')}
 					</button>
 					<button
+						class="ui-btn"
 						disabled={busy || !selected}
 						onclick={() =>
 							run(async () => {
 								if (selected) issues = await checkProjectLinks(selected);
 							})}
 					>
+						<Link size={16} aria-hidden="true" />
 						{t('projects.checkLinks')}
 					</button>
 					{#if onOpenDocsCheck}
 						<button
+							class="ui-btn"
 							disabled={busy || !selected}
 							onclick={() => {
 								if (!selected) return;
@@ -459,11 +497,13 @@
 								onClose();
 							}}
 						>
+							<ListChecks size={16} aria-hidden="true" />
 							{t('docsCheck.command')}
 						</button>
 					{/if}
 					{#if onOpenDocsSite}
 						<button
+							class="ui-btn"
 							disabled={busy || !selected}
 							onclick={() => {
 								if (!selected) return;
@@ -471,25 +511,39 @@
 								onClose();
 							}}
 						>
+							<Globe size={16} aria-hidden="true" />
 							{td('docsSite.command')}
 						</button>
 					{/if}
 					{#if nativeAvailable && selectedProject?.nativeRootId && gitActionLabel()}
-						<button disabled={busy} onclick={refreshNative}>{t('projects.refresh')}</button>
-						<button disabled={busy} onclick={saveNative}>{t('projects.save')}</button>
-						<button disabled={busy} onclick={() => (gitOpen = true)} data-testid="project-git">
+						<button class="ui-btn" disabled={busy} onclick={refreshNative}>
+							<RefreshCw size={16} aria-hidden="true" />
+							{t('projects.refresh')}
+						</button>
+						<button class="ui-btn" disabled={busy} onclick={saveNative}>
+							<Save size={16} aria-hidden="true" />
+							{t('projects.save')}
+						</button>
+						<button
+							class="ui-btn"
+							disabled={busy}
+							onclick={() => (gitOpen = true)}
+							data-testid="project-git"
+						>
+							<GitBranch size={16} aria-hidden="true" />
 							{gitActionLabel()}
 						</button>
-						<button disabled={busy} onclick={unlinkNative}>{t('projects.unlink')}</button>
+						<button class="ui-btn" disabled={busy} onclick={unlinkNative}>
+							<Unlink size={16} aria-hidden="true" />
+							{t('projects.unlink')}
+						</button>
 					{/if}
 				</div>
 				{#if issues}
-					<div
-						data-project-link-report
-						role="status"
-						class="my-3 rounded border border-border p-3 text-sm"
-					>
-						{#if !issues.length}{t('projects.noIssues')}{:else}
+					<div data-project-link-report role="status" class="projects-link-report">
+						{#if !issues.length}<Check size={16} class="projects-link-ok" aria-hidden="true" />{t(
+								'projects.noIssues'
+							)}{:else}
 							<ul>
 								{#each issues as issue, index (index)}<li class="break-words">
 										{issue.document}: {issue.destination} ({t(`projects.${issue.reason}`)})
@@ -504,9 +558,9 @@
 					{busy}
 					onOpen={openDocument}
 				/>
-			{:else}<p class="py-6 text-sm text-fg-muted">{t('projects.empty')}</p>{/if}
+			{:else}<p class="projects-empty">{t('projects.empty')}</p>{/if}
 		</div>
-		<footer class="space-y-1 border-t border-border p-3 text-xs text-fg-muted">
+		<footer class="projects-foot">
 			<p>{t('projects.local')}</p>
 			<p>{t('projects.limits')}</p>
 		</footer>
@@ -521,28 +575,132 @@
 		{:catch _error}
 			<div role="alert" class="fixed inset-0 z-[var(--z-dialog-raised)] bg-bg p-6 text-fg">
 				{t('projects.operationFailed')}
-				<button onclick={() => (gitOpen = false)}>{t('projects.close')}</button>
+				<button class="ui-btn" onclick={() => (gitOpen = false)}>{t('projects.close')}</button>
 			</div>
 		{/await}
 	{/if}
 </div>
 
 <style>
-	button {
-		border: 1px solid var(--color-border);
-		border-radius: 4px;
-		padding: 0.5rem 0.75rem;
-		font-size: 0.8rem;
+	.projects-head {
+		flex-wrap: wrap;
+		padding-bottom: 12px;
+		border-bottom: 1px solid var(--color-line);
 	}
-	button:hover:enabled {
-		background: var(--color-hover);
+	.projects-head .ui-dialog-title {
+		flex-basis: 10rem;
 	}
-	button:disabled {
-		opacity: 0.5;
+	.projects-tools {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px;
 	}
-	button:focus-visible,
-	select:focus-visible {
-		outline: 2px solid var(--color-focus);
-		outline-offset: 2px;
+	.projects-new {
+		min-width: 136px;
+	}
+	/* On a phone the title and Close share the first line. The tools wrap on
+	   the lines below. The tab order stays: tools, then Close. */
+	@media (max-width: 599.98px) {
+		.projects-head {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) auto;
+			align-items: center;
+		}
+		.projects-head .ui-dialog-title {
+			grid-row: 1;
+			grid-column: 1;
+		}
+		.projects-head > :global(.ui-icon-btn) {
+			grid-row: 1;
+			grid-column: 2;
+		}
+		.projects-tools {
+			grid-row: 2;
+			grid-column: 1 / -1;
+		}
+	}
+	.projects-box {
+		margin: 12px 24px 0;
+		padding: 12px;
+		border: 1px solid var(--color-line);
+		border-radius: var(--radius-surface);
+		background: var(--color-chrome);
+		font-size: var(--text-ui);
+	}
+	.projects-box p {
+		margin: 4px 0 0;
+	}
+	.projects-alert {
+		margin: 12px 24px 0;
+		padding: 8px 12px;
+		border-radius: var(--radius-control);
+		background: var(--color-danger-tint);
+		color: var(--color-danger);
+	}
+	.projects-busy {
+		margin: 12px 24px 0;
+		color: var(--color-muted);
+	}
+	.projects-body {
+		display: flex;
+		min-height: 0;
+		flex: 1;
+		flex-direction: column;
+		gap: 16px;
+		overflow: auto;
+		padding: 24px;
+	}
+	.projects-name {
+		display: flex;
+		flex-direction: column;
+	}
+	.projects-name .ui-field-label {
+		margin-bottom: 6px;
+	}
+	.projects-name select {
+		max-width: 280px;
+	}
+	.projects-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+	.projects-link-report {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		min-height: 40px;
+		padding: 8px 12px;
+		border: 1px solid var(--color-line);
+		border-radius: var(--radius-surface);
+		background: var(--color-chrome);
+		color: var(--color-muted);
+	}
+	.projects-link-report ul {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.projects-link-report :global(.projects-link-ok) {
+		flex: none;
+		color: var(--color-success);
+	}
+	.projects-empty {
+		margin: 0;
+		padding: 24px 0;
+		color: var(--color-muted);
+	}
+	.projects-foot {
+		flex: none;
+		padding: 12px 24px 16px;
+		color: var(--color-dim);
+		font-size: 12px;
+	}
+	.projects-foot p {
+		margin: 0;
+	}
+	.projects-foot p + p {
+		margin-top: 8px;
 	}
 </style>

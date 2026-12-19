@@ -175,7 +175,8 @@ test('closing a dialog opened from a visible control restores that control', asy
 	await trigger.click();
 	const dialog = page.getByRole('dialog', { name: 'Projets Markdown' });
 	await expect(dialog).toBeVisible();
-	await expect(dialog.locator('header button').first()).toBeFocused();
+	// The header holds the import and create buttons before Close (panels lot).
+	await expect(dialog.getByRole('button', { name: 'Fermer les projets' })).toBeFocused();
 
 	await page.keyboard.press('Escape');
 	await expect(dialog).toHaveCount(0);
