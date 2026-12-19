@@ -605,7 +605,11 @@
 		.document-title {
 			flex-basis: 0;
 			min-width: 0;
-			overflow: hidden;
+		}
+		/* An open document keeps a usable 64 px title; the More and palette
+		   controls then wrap to a second row. */
+		.document-title:has(.document-identity) {
+			min-width: 68px;
 		}
 		/* 14 px is left for the title: the brand name does not fit. */
 		.document-brand {
