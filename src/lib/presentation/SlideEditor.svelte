@@ -3245,6 +3245,25 @@
 		.filmstrip-bottom {
 			flex-wrap: wrap;
 		}
+		/* The landscape frame keeps the canvas: the notes are one row. */
+		.notes {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			padding: 4px 16px;
+		}
+		.notes span {
+			flex: none;
+			margin: 0;
+			white-space: nowrap;
+		}
+		.notes textarea {
+			flex: 1;
+			min-width: 0;
+			min-height: 32px;
+			height: 32px;
+			padding: 4px 8px;
+		}
 	}
 	@media (max-width: 1100px) {
 		.footer-hint {
