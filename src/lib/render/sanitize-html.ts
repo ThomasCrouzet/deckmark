@@ -2,6 +2,7 @@ import { t } from '#lib/i18n/index.js';
 import { abortable, checkAborted } from '../abort';
 import { recordEditorCounter } from '../editor-perf';
 import { warmOfflineExtras } from '../ui/offline-extras';
+import { mermaidThemeOptions } from '../theme';
 
 // Shared DOMPurify helpers for markdown HTML (reading / export / print)
 // and the WYSIWYG Mermaid preview. Both paths must neutralize remote
@@ -405,7 +406,8 @@ export function renderMermaidSvg(
 				mermaid.initialize({
 					startOnLoad: false,
 					securityLevel: 'strict',
-					theme,
+					// The app themes map to the Mermaid base theme with the app tokens.
+					...mermaidThemeOptions(theme),
 					// Keep the offline-supported Dagre layout and the classic appearance.
 					// Secure layout and flowchart so document settings cannot load ELK.
 					layout: 'dagre',
