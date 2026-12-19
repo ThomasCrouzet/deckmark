@@ -1580,3 +1580,44 @@ html[data-touch-capable='true'] .mdsh-scroll-nav button {
 	--mdsh-source-font-size: 16px;
 	--mdsh-source-line-height: 24px;
 }
+
+/* lot PANELS-A */
+/* Phone sheet for the document panels (O6, op/screens/phone/_lib.jsx Sheet).
+   Below 600 px on a coarse pointer, a centered panel dialog docks at the
+   bottom: full width, top corners 8, a 36 x 4 grabber in a 20 px area. The
+   host is the fixed backdrop, the sheet is the dialog panel. */
+.panel-grabber {
+	display: none;
+}
+@media (max-width: 599.98px) {
+	:root[data-touch-capable='true'] .panel-sheet-host {
+		align-items: end;
+		justify-items: stretch;
+		padding: var(--mdsh-safe-top) 0 0;
+	}
+	:root[data-touch-capable='true'] .panel-sheet {
+		width: 100%;
+		max-width: none;
+		max-height: 100%;
+		border-bottom: 0;
+		border-bottom-right-radius: 0;
+		border-bottom-left-radius: 0;
+	}
+	:root[data-touch-capable='true'] .panel-sheet .panel-grabber {
+		display: block;
+		flex: none;
+		width: 36px;
+		height: 4px;
+		margin: 8px auto;
+		border-radius: 2px;
+		background: var(--color-edge);
+	}
+	:root[data-touch-capable='true'] .panel-sheet > .ui-dialog-head {
+		min-height: 48px;
+		padding: 0 4px 0 16px;
+	}
+	:root[data-touch-capable='true'] .panel-sheet > .ui-dialog-head .ui-dialog-title {
+		font-size: 17px;
+		font-weight: 500;
+	}
+}
