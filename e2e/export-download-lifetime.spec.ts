@@ -332,6 +332,8 @@ test('revokes the object URL after a failed click', async ({ page }) => {
 async function openSettings(page: Page): Promise<void> {
 	await page.keyboard.press('ControlOrMeta+,');
 	await expect(page.getByRole('dialog', { name: 'Réglages' })).toBeVisible();
+	// The backup controls are on the Data page of Settings.
+	await page.locator('[data-settings-section="data"]').click();
 }
 
 // Review finding ARCH-01: the backup download revoked its object URL in the

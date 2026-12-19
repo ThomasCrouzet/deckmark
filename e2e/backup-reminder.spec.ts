@@ -99,6 +99,7 @@ test('a successful Settings export clears the overdue reminder in the same tab',
 
 	await openSettings(page);
 	const pending = page.waitForEvent('download', { timeout: 15_000 });
+	await page.locator('[data-settings-section="data"]').click();
 	await page.getByRole('button', { name: 'Exporter une sauvegarde', exact: true }).click();
 	const download = await pending;
 	const bytes = await downloadBytes(download);
@@ -164,6 +165,7 @@ test('a failed export preserves the overdue reminder across close and reload', a
 				downloaded = true;
 			})
 			.catch(() => {});
+		await page.locator('[data-settings-section="data"]').click();
 		await page.getByRole('button', { name: 'Exporter une sauvegarde', exact: true }).click();
 		await expect(
 			page
@@ -271,6 +273,7 @@ test('a cancelled Settings export preserves the overdue reminder', async ({ page
 		downloaded = true;
 	});
 	const pending = page.waitForEvent('download', { timeout: 3000 }).catch(() => null);
+	await page.locator('[data-settings-section="data"]').click();
 	await page.getByRole('button', { name: 'Exporter une sauvegarde', exact: true }).click();
 	await expect(page.getByRole('button', { name: 'Annuler l’export' })).toBeVisible({
 		timeout: 5000
@@ -391,6 +394,7 @@ test('unavailable reminder timestamps do not crash export or clear the reminder'
 	try {
 		await openSettings(page);
 		const pending = page.waitForEvent('download', { timeout: 15_000 });
+		await page.locator('[data-settings-section="data"]').click();
 		await page.getByRole('button', { name: 'Exporter une sauvegarde', exact: true }).click();
 		const download = await pending;
 		const bytes = await downloadBytes(download);

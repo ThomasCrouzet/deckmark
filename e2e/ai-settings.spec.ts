@@ -7,8 +7,9 @@ async function openAiSettings(page: Page) {
 	await page.keyboard.press('ControlOrMeta+,');
 	const settings = page.getByRole('dialog', { name: 'Réglages', exact: true });
 	await expect(settings).toBeVisible();
+	await settings.locator('[data-settings-section="ai"]').click();
 	const ai = settings.getByTestId('ai-settings');
-	if (!(await ai.getAttribute('open'))) await ai.locator('summary').click();
+	await expect(ai).toBeVisible();
 	return { settings, ai };
 }
 

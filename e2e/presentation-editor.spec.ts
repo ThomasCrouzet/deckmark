@@ -235,6 +235,7 @@ test('flushes the next keystroke to its outgoing file on close and backup', asyn
 	await page.clock.resume();
 	await page.keyboard.press('ControlOrMeta+,');
 	const pendingDownload = page.waitForEvent('download');
+	await page.locator('[data-settings-section="data"]').click();
 	await page.getByRole('button', { name: 'Export a backup', exact: true }).click();
 	const download = await pendingDownload;
 	const path = info.outputPath('outgoing-backup.json');
@@ -282,6 +283,7 @@ test('retains input and rejects a stale backup when presentation serialization f
 	const downloads: string[] = [];
 	page.on('download', (download) => downloads.push(download.suggestedFilename()));
 	await page.keyboard.press('ControlOrMeta+,');
+	await page.locator('[data-settings-section="data"]').click();
 	await page.getByRole('button', { name: 'Export a backup', exact: true }).click();
 	await expect(page.getByRole('alert').last()).toBeVisible();
 	expect(downloads).toEqual([]);
@@ -308,6 +310,7 @@ test('does not apply an advanced-source draft during a backup flush', async ({ p
 	await editor.getByTestId('slide-source-editor').fill(draft);
 	await page.keyboard.press('ControlOrMeta+,');
 	const pending = page.waitForEvent('download');
+	await page.locator('[data-settings-section="data"]').click();
 	await page.getByRole('button', { name: 'Export a backup', exact: true }).click();
 	const download = await pending;
 	const path = info.outputPath('unapplied-source-backup.json');

@@ -3,6 +3,7 @@
 	// only in the desktop edition, so the Web build never imports the scheduler.
 
 	import { onMount } from 'svelte';
+	import { Folder, RefreshCw } from '@lucide/svelte';
 	import { t, i18n } from '#lib/i18n/index.js';
 	import type { MessageKey } from '#lib/i18n/index.js';
 	import { parseBackupWithReport } from '#lib/services/backup.js';
@@ -292,37 +293,33 @@
 </script>
 
 <section
-	class="rounded-md border border-border bg-bg px-3 py-3"
+	class="set-desktop-backup"
 	aria-labelledby="desktop-backup-title"
 	data-testid="desktop-backup-panel"
 >
-	<h3
-		id="desktop-backup-title"
-		class="mb-2 text-xs font-semibold uppercase tracking-wide text-fg-dim"
-	>
+	<h3 id="desktop-backup-title" class="set-group-title">
 		{t('settings.desktopBackupTitle')}
 	</h3>
-	<p class="mb-3 text-xs text-fg-muted">{t('settings.desktopBackupScope')}</p>
+	<p class="set-hint set-desktop-backup-scope">{t('settings.desktopBackupScope')}</p>
 
-	<div class="mb-3 flex flex-wrap gap-2">
+	<div class="set-actions set-desktop-backup-actions">
 		<button
-			class="rounded border border-border px-3 py-1.5 text-xs"
-			class:bg-bg-3={backupState.enabled}
+			type="button"
+			class="ui-btn"
 			aria-pressed={backupState.enabled}
 			disabled={busy}
 			onclick={() => void toggleSchedule()}
 		>
 			{backupState.enabled ? t('settings.desktopBackupDisable') : t('settings.desktopBackupEnable')}
 		</button>
-		<button
-			class="rounded border border-border px-3 py-1.5 text-xs"
-			disabled={busy}
-			onclick={() => void chooseFolder()}
-		>
-			{t('settings.desktopBackupChooseFolder')}
+		<button type="button" class="ui-btn" disabled={busy} onclick={() => void chooseFolder()}>
+			<Folder aria-hidden="true" />
+			<span>{t('settings.desktopBackupChooseFolder')}</span>
 		</button>
+		<span class="set-grow" aria-hidden="true"></span>
 		<button
-			class="rounded border border-border px-3 py-1.5 text-xs"
+			type="button"
+			class="ui-btn ui-btn--primary"
 			disabled={busy || !backupState.root}
 			onclick={() => void backupNow()}
 		>
@@ -330,24 +327,24 @@
 		</button>
 	</div>
 
-	<dl class="mb-3 space-y-1 text-xs">
-		<div class="flex flex-wrap gap-2">
-			<dt class="font-medium text-fg">{t('settings.desktopBackupFolder')}</dt>
-			<dd class="min-w-0 break-all text-fg-muted">
+	<dl class="set-dl">
+		<div>
+			<dt>{t('settings.desktopBackupFolder')}</dt>
+			<dd class="set-mono">
 				{backupState.root ?? t('settings.desktopBackupNoFolder')}
 			</dd>
 		</div>
-		<div class="flex flex-wrap gap-2">
-			<dt class="font-medium text-fg">{t('settings.desktopBackupLast')}</dt>
-			<dd class="text-fg-muted">
+		<div>
+			<dt>{t('settings.desktopBackupLast')}</dt>
+			<dd class="set-mono">
 				{backupState.lastSuccessAt
 					? formatDate(backupState.lastSuccessAt)
 					: t('settings.desktopBackupNever')}
 			</dd>
 		</div>
-		<div class="flex flex-wrap gap-2">
-			<dt class="font-medium text-fg">{t('settings.desktopBackupNext')}</dt>
-			<dd class="text-fg-muted">
+		<div>
+			<dt>{t('settings.desktopBackupNext')}</dt>
+			<dd class="set-mono">
 				{#if backupState.enabled && backupState.nextRunAt}
 					{formatDate(backupState.nextRunAt)}
 				{:else}
@@ -357,48 +354,50 @@
 		</div>
 	</dl>
 
-	<div class="mb-3 flex flex-wrap gap-4">
-		<label class="text-xs text-fg-muted">
-			<span class="block font-medium text-fg">{t('settings.desktopBackupInterval')}</span>
+	<div class="set-numbers set-desktop-backup-schedule">
+		<label>
+			<span class="ui-field-label">{t('settings.desktopBackupInterval')}</span>
 			<input
 				type="number"
 				min="1"
 				max="168"
 				step="1"
-				class="mt-1 w-24 rounded border border-border bg-bg-2 px-2 py-1 text-sm text-fg"
+				class="ui-field"
 				value={backupState.intervalHours}
 				disabled={busy}
 				onchange={changeInterval}
 			/>
 		</label>
-		<label class="text-xs text-fg-muted">
-			<span class="block font-medium text-fg">{t('settings.desktopBackupRetention')}</span>
+		<label>
+			<span class="ui-field-label">{t('settings.desktopBackupRetention')}</span>
 			<input
 				type="number"
 				min="1"
 				max="50"
 				step="1"
-				class="mt-1 w-24 rounded border border-border bg-bg-2 px-2 py-1 text-sm text-fg"
+				class="ui-field"
 				value={backupState.retention}
 				disabled={busy}
 				onchange={changeRetention}
 			/>
 		</label>
 	</div>
-	<p class="mb-1 text-xs text-fg-muted">{t('settings.desktopBackupKeepHint')}</p>
-	<p class="mb-3 text-xs text-fg-muted">{t('settings.desktopBackupFolderHint')}</p>
+	<div class="set-desktop-backup-hints">
+		<p class="set-hint">{t('settings.desktopBackupKeepHint')}</p>
+		<p class="set-hint">{t('settings.desktopBackupFolderHint')}</p>
+	</div>
 
 	{#if errorText}
-		<p class="mb-3 break-words text-xs text-danger" role="alert">{errorText}</p>
+		<p class="set-status text-danger" role="alert">{errorText}</p>
 	{/if}
 
 	{#if retentionWarning}
 		<div
-			class="mb-3 rounded border border-border bg-bg-2 px-3 py-2 text-xs"
+			class="set-note set-note--warning set-note--stack"
 			role="status"
 			data-testid="desktop-backup-retention-warning"
 		>
-			<p class="break-words text-fg-muted">
+			<p class="break-words">
 				{t('settings.desktopBackupRetentionWarning', {
 					path: retentionWarning.path,
 					size: formatStorageBytes(retentionWarning.size),
@@ -407,40 +406,39 @@
 					error: retentionWarning.error
 				})}
 			</p>
-			<button
-				class="mt-2 rounded border border-border px-2 py-1 text-xs"
-				disabled={busy}
-				onclick={() => void retryCleanup()}
-			>
+			<button type="button" class="ui-btn" disabled={busy} onclick={() => void retryCleanup()}>
 				{t('settings.desktopBackupRetryCleanup')}
 			</button>
 		</div>
 	{/if}
 
-	<div class="border-t border-border pt-3">
-		<div class="mb-2 flex items-center justify-between gap-2">
-			<h4 class="text-xs font-semibold text-fg">{t('settings.desktopBackupList')}</h4>
+	<div class="set-snapshots">
+		<div class="set-snapshots-head">
+			<h4>{t('settings.desktopBackupList')}</h4>
 			<button
-				class="rounded border border-border px-2 py-1 text-xs"
+				type="button"
+				class="ui-btn ui-btn--ghost"
 				disabled={listBusy || busy || !backupState.root}
 				onclick={() => void refreshSnapshots()}
 			>
-				{t('settings.desktopBackupRefresh')}
+				<RefreshCw aria-hidden="true" />
+				<span>{t('settings.desktopBackupRefresh')}</span>
 			</button>
 		</div>
 		{#if listBusy}
-			<p class="text-xs text-fg-muted">{t('settings.desktopBackupLoading')}</p>
+			<p class="set-hint">{t('settings.desktopBackupLoading')}</p>
 		{:else if snapshots.length === 0}
-			<p class="text-xs text-fg-muted">{t('settings.desktopBackupEmpty')}</p>
+			<p class="set-hint">{t('settings.desktopBackupEmpty')}</p>
 		{:else}
-			<ul class="space-y-1 text-xs">
+			<ul class="set-snapshot-list">
 				{#each snapshots as entry (`${entry.rootId}:${entry.path}`)}
-					<li class="flex flex-wrap items-center gap-2 border-t border-border py-1.5">
-						<span class="min-w-0 flex-1 break-all font-mono text-fg">{entry.fileName}</span>
-						<span class="text-fg-dim">{formatStorageBytes(entry.size)}</span>
-						<span class="text-fg-dim">{formatDate(entry.modifiedMs)}</span>
+					<li>
+						<span class="set-snapshot-file set-mono">{entry.fileName}</span>
+						<span class="set-snapshot-meta">{formatStorageBytes(entry.size)}</span>
+						<span class="set-snapshot-meta">{formatDate(entry.modifiedMs)}</span>
 						<button
-							class="rounded border border-border px-2 py-1"
+							type="button"
+							class="ui-btn ui-btn--ghost"
 							disabled={busy || entry.rootId !== backupState.rootId}
 							onclick={() => void previewSnapshot(entry)}
 						>
@@ -453,13 +451,9 @@
 	</div>
 
 	{#if preview}
-		<div
-			class="mt-3 rounded border border-border bg-bg-2 px-3 py-2"
-			aria-live="polite"
-			data-testid="desktop-backup-preview"
-		>
-			<p class="mb-1 break-all text-xs font-medium text-fg">{preview.fileName}</p>
-			<p class="mb-1 text-xs text-fg-muted">
+		<div class="set-card set-flow" aria-live="polite" data-testid="desktop-backup-preview">
+			<p class="set-mono break-all">{preview.fileName}</p>
+			<p class="set-body-text set-body-text--muted">
 				{t('settings.desktopBackupPreviewSummary', {
 					date: formatDate(preview.backup.exportedAt),
 					drafts: preview.backup.drafts.length,
@@ -470,23 +464,12 @@
 					assets: preview.backup.projectAssets?.length ?? 0
 				})}
 			</p>
-			<p class="mb-2 text-xs text-fg-dim">{t('settings.desktopBackupPreviewHint')}</p>
-			<button
-				class="rounded border border-border px-3 py-1.5 text-xs"
-				disabled={busy}
-				onclick={() => void restorePreview()}
-			>
-				{t('settings.desktopBackupRestore')}
-			</button>
+			<p class="set-hint">{t('settings.desktopBackupPreviewHint')}</p>
+			<div class="set-actions">
+				<button type="button" class="ui-btn" disabled={busy} onclick={() => void restorePreview()}>
+					{t('settings.desktopBackupRestore')}
+				</button>
+			</div>
 		</div>
 	{/if}
 </section>
-
-<style>
-	@media (max-width: 639px), (pointer: coarse) {
-		button {
-			min-width: 44px;
-			min-height: 44px;
-		}
-	}
-</style>

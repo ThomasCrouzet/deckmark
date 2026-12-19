@@ -199,7 +199,7 @@ test('keeps Settings open for composing Escape', async ({ page }, info) => {
 	await expect(settings).toBeVisible();
 	const field = settings.getByTestId('ai-model');
 	await expect(settings.getByRole('button', { name: 'Fermer' })).toBeFocused();
-	await settings.getByTestId('ai-settings').locator('summary').click();
+	await settings.locator('[data-settings-section="ai"]').click();
 	await field.click();
 	await expect(field).toBeFocused();
 

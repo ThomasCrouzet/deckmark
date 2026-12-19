@@ -135,6 +135,7 @@ async function exportBackup(page: Page, encrypted = false): Promise<Buffer> {
 	await openSettings(page);
 	const pending = page.waitForEvent('download', { timeout: 20_000 });
 	if (encrypted) {
+		await page.locator('[data-settings-section="data"]').click();
 		await page.getByRole('button', { name: 'Exporter (chiffré)…', exact: true }).click();
 		for (const name of ['Chiffrer la sauvegarde', 'Confirmer la phrase secrète']) {
 			const prompt = page.getByRole('dialog', { name, exact: true });
@@ -142,6 +143,7 @@ async function exportBackup(page: Page, encrypted = false): Promise<Buffer> {
 			await prompt.getByRole('button', { name: 'OK', exact: true }).click();
 		}
 	} else {
+		await page.locator('[data-settings-section="data"]').click();
 		await page.getByRole('button', { name: 'Exporter une sauvegarde', exact: true }).click();
 	}
 	const bytes = await downloadBytes(await pending);
@@ -151,6 +153,7 @@ async function exportBackup(page: Page, encrypted = false): Promise<Buffer> {
 
 async function exportBackupError(page: Page): Promise<string> {
 	await openSettings(page);
+	await page.locator('[data-settings-section="data"]').click();
 	await page.getByRole('button', { name: 'Exporter une sauvegarde', exact: true }).click();
 	const alert = page.getByRole('alert').filter({ hasText: 'échoué' });
 	await expect(alert.first()).toBeVisible({ timeout: 60_000 });
@@ -330,6 +333,7 @@ test('a stored NUL names the document in the backup error, in French and English
 	expect(french).toContain('NUL');
 	await setLocale(page, 'en');
 	await openSettings(page);
+	await page.locator('[data-settings-section="data"]').click();
 	await page.getByRole('button', { name: 'Export a backup', exact: true }).click();
 	const alert = page.getByRole('alert').filter({ hasText: 'Backup export failed.' });
 	await expect(alert.first()).toBeVisible({ timeout: 30_000 });

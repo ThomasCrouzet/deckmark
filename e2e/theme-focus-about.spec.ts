@@ -106,6 +106,7 @@ test('offers Focus only in Read and exits it with the mode', async ({ page }, in
 test('shows the author and GitHub profile in About', async ({ page }, info: TestInfo) => {
 	await openSettings(page);
 	const settings = page.getByRole('dialog', { name: 'Réglages' });
+	await settings.locator('[data-settings-section="about"]').click();
 	await expect(settings.getByTestId('about-author')).toHaveText('Créé par Thomas CROUZET');
 	const link = settings.getByTestId('about-github');
 	await expect(link).toHaveText('Profil GitHub');

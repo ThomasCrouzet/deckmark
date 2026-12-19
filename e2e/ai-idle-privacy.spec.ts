@@ -28,8 +28,9 @@ async function configureEnabledProvider(page: Page): Promise<{ requests: () => n
 	await page.keyboard.press('ControlOrMeta+,');
 	const dialog = page.getByRole('dialog');
 	await expect(dialog).toBeVisible();
+	await dialog.locator('[data-settings-section="ai"]').click();
 	const ai = dialog.getByTestId('ai-settings');
-	if (!(await ai.getAttribute('open'))) await ai.locator('summary').click();
+	await expect(ai).toBeVisible();
 	await ai.getByTestId('ai-base-url').fill('https://mock.local/v1');
 	await ai.getByTestId('ai-base-url').blur();
 	await ai.getByTestId('ai-allow-key').check();
