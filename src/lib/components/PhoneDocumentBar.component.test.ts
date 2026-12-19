@@ -20,7 +20,7 @@ beforeEach(() => {
 	filesStore.activeId = null;
 });
 
-describe('Toolbar - radio group keyboard navigation', () => {
+describe('PhoneDocumentBar - mode radio group keyboard navigation', () => {
 	it('calls onSetMode with source after ArrowRight from wysiwyg', async () => {
 		const user = userEvent.setup();
 		const props = defaultProps('wysiwyg');
