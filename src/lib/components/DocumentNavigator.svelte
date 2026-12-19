@@ -280,6 +280,11 @@
 		flex: 1;
 		padding-left: 34px;
 	}
+	/* `.ui-field` draws the Focus border. The global ring would add a second
+	   ring around it. */
+	.doc-nav-field:focus-visible {
+		outline: none;
+	}
 	.doc-nav-count {
 		flex-shrink: 0;
 		min-width: 40px;

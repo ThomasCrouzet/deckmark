@@ -239,15 +239,22 @@
 
 	$effect(() => {
 		readKeyboardBarState();
+		const onResize = () => requestAnimationFrame(readKeyboardBarState);
+		window.addEventListener('resize', onResize);
+		return () => window.removeEventListener('resize', onResize);
+	});
+
+	// Follow the software keyboard only while a touch editor has focus. A note
+	// on a fine pointer holds no visual-viewport or selection listener.
+	$effect(() => {
+		if (!barTouch || !barFocused) return;
 		const onViewport = () => requestAnimationFrame(readKeyboardBarState);
 		const onSelection = () => void refreshKeyboardBarActive();
 		const viewport = window.visualViewport;
 		viewport?.addEventListener('resize', onViewport);
-		window.addEventListener('resize', onViewport);
 		document.addEventListener('selectionchange', onSelection);
 		return () => {
 			viewport?.removeEventListener('resize', onViewport);
-			window.removeEventListener('resize', onViewport);
 			document.removeEventListener('selectionchange', onSelection);
 		};
 	});
