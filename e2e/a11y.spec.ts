@@ -56,6 +56,9 @@ test.describe('Accessibility - skip link and focus trap', () => {
 	});
 
 	test('GraphPanel - includes native details summaries in the Tab loop', async ({ page }) => {
+		// D13: below 1200 px the text view is a disclosure. At 1200 px and wider
+		// it is an always visible column (checked at the end).
+		await page.setViewportSize({ width: 1100, height: 720 });
 		await createFirstFile(page);
 		await openPalette(page);
 		await page.getByRole('combobox').fill('Graphe des liens');
@@ -90,6 +93,11 @@ test.describe('Accessibility - skip link and focus trap', () => {
 		await expect(firstAction).toBeFocused();
 		await page.keyboard.press('Tab');
 		await expect(close).toBeFocused();
+
+		await page.setViewportSize({ width: 1280, height: 720 });
+		await expect(dialog.getByRole('heading', { name: 'Documents et liens' })).toBeVisible();
+		await expect(dialog.locator('details')).toHaveCount(0);
+		await expect(dialog.locator('li button').first()).toBeVisible();
 	});
 });
 
