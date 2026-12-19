@@ -438,7 +438,7 @@
 		overflow: hidden;
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-lg);
-		background: var(--color-bg-1);
+		background: var(--color-raised);
 		color: var(--color-fg);
 		box-shadow: var(--shadow-lg);
 	}
@@ -477,7 +477,7 @@
 		border-radius: var(--radius-xs);
 	}
 	.profile-list:focus-visible {
-		outline: 2px solid var(--color-accent);
+		outline: 2px solid var(--color-focus);
 		outline-offset: 2px;
 	}
 	.profile-list button {

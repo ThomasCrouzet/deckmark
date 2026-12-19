@@ -39,7 +39,7 @@
 		use:focusTrap
 	>
 		<div
-			class="mdsh-dialog-panel flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-lg border border-border bg-bg-1 shadow-2xl animate-fade-in"
+			class="mdsh-dialog-panel flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-lg border border-border bg-raised shadow-2xl animate-fade-in"
 		>
 			<header class="flex items-start gap-3 border-b border-border px-4 py-3">
 				<div class="min-w-0 flex-1">
@@ -52,7 +52,7 @@
 				</div>
 				<button
 					bind:this={cancelButton}
-					class="rounded p-1 text-fg-dim transition hover:bg-bg-2 hover:text-fg"
+					class="rounded p-1 text-fg-dim transition hover:bg-hover hover:text-fg"
 					onclick={() => diskConflictStore.choose('cancel')}
 					aria-label={message('diskConflict.cancel')}
 				>
@@ -71,13 +71,13 @@
 			</div>
 			<footer class="flex flex-wrap justify-end gap-2 border-t border-border px-4 py-3">
 				<button
-					class="rounded-md border border-border px-3 py-2 text-xs text-fg-muted transition hover:bg-bg-2 hover:text-fg"
+					class="rounded-md border border-border px-3 py-2 text-xs text-fg-muted transition hover:bg-hover hover:text-fg"
 					onclick={() => diskConflictStore.choose('cancel')}
 				>
 					{message('diskConflict.cancel')}
 				</button>
 				<button
-					class="flex items-center gap-1.5 rounded-md border border-border px-3 py-2 text-xs text-fg-muted transition hover:bg-bg-2 hover:text-fg"
+					class="flex items-center gap-1.5 rounded-md border border-border px-3 py-2 text-xs text-fg-muted transition hover:bg-hover hover:text-fg"
 					onclick={() => diskConflictStore.choose('reload')}
 				>
 					<Download size={14} aria-hidden="true" />

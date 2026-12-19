@@ -274,7 +274,7 @@
 	use:visualViewportPanel={'[role="dialog"]'}
 >
 	<div
-		class="flex max-h-[90dvh] w-full max-w-4xl flex-col overflow-hidden rounded-lg border border-border bg-bg-1 text-fg shadow-xl"
+		class="flex max-h-[90dvh] w-full max-w-4xl flex-col overflow-hidden rounded-lg border border-border bg-raised text-fg shadow-xl"
 		role="dialog"
 		aria-modal="true"
 		aria-labelledby="projects-title"
@@ -535,14 +535,14 @@
 		font-size: 0.8rem;
 	}
 	button:hover:enabled {
-		background: var(--color-bg-2);
+		background: var(--color-hover);
 	}
 	button:disabled {
 		opacity: 0.5;
 	}
 	button:focus-visible,
 	select:focus-visible {
-		outline: 2px solid var(--color-accent);
+		outline: 2px solid var(--color-focus);
 		outline-offset: 2px;
 	}
 </style>

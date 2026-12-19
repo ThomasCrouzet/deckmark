@@ -121,7 +121,7 @@
 	}}
 >
 	<section
-		class="mdsh-dialog-panel max-h-[80dvh] w-full max-w-2xl overflow-y-auto border border-border bg-bg-1 shadow-xl"
+		class="mdsh-dialog-panel max-h-[80dvh] w-full max-w-2xl overflow-y-auto border border-border bg-raised shadow-xl"
 		aria-busy={filesStore.trashBusy}
 	>
 		<header class="flex items-center gap-3 border-b border-border px-4 py-3">
@@ -269,7 +269,7 @@
 						aria-describedby={`library-type-${file.id}`}
 					></button>
 					<div
-						class="pointer-events-none relative flex min-w-0 flex-1 flex-col gap-1 p-3 text-left group-hover:bg-bg-2"
+						class="pointer-events-none relative flex min-w-0 flex-1 flex-col gap-1 p-3 text-left group-hover:bg-hover"
 					>
 						<span class="flex max-w-full items-center gap-2 text-sm font-medium">
 							<TypeIcon size={14} class="shrink-0" aria-hidden="true" />

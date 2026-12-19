@@ -127,14 +127,14 @@
 		use:visualViewportPanel
 	>
 		<div
-			class="mdsh-dialog-panel max-h-[75dvh] overflow-y-auto flex w-full max-w-md flex-col gap-4 rounded-lg border border-border bg-bg-1 p-4
+			class="mdsh-dialog-panel max-h-[75dvh] overflow-y-auto flex w-full max-w-md flex-col gap-4 rounded-lg border border-border bg-raised p-4
 			       shadow-2xl animate-fade-in"
 		>
 			<header class="flex items-start justify-between gap-3">
 				<h2 id="prompt-modal-title" class="text-sm font-medium text-fg">{title}</h2>
 				<button
 					type="button"
-					class="-m-1 rounded p-1 text-fg-dim transition hover:bg-bg-2 hover:text-fg"
+					class="-m-1 rounded p-1 text-fg-dim transition hover:bg-hover hover:text-fg"
 					onclick={handleCancel}
 					aria-label={t('prompt.close')}
 				>
@@ -166,7 +166,7 @@
 				{#if mode === 'choice' && alternateLabel}
 					<button
 						type="button"
-						class="rounded border border-border bg-transparent px-3 py-1.5 text-sm text-fg-muted transition hover:bg-bg-2 hover:text-fg"
+						class="rounded border border-border bg-transparent px-3 py-1.5 text-sm text-fg-muted transition hover:bg-hover hover:text-fg"
 						onclick={handleAlternate}
 					>
 						{alternateLabel}
@@ -176,7 +176,7 @@
 					bind:this={cancelEl}
 					type="button"
 					class="rounded border border-border bg-transparent px-3 py-1.5 text-sm text-fg-muted
-					       transition hover:bg-bg-2 hover:text-fg"
+					       transition hover:bg-hover hover:text-fg"
 					onclick={handleCancel}
 				>
 					{cancelLabel ?? t('prompt.cancel')}

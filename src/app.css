@@ -26,27 +26,75 @@
 	}
 }
 
-/* Relay uses warm text and a single amber accent. */
-@theme {
-	--color-bg: #0b0c0d;
-	--color-bg-1: #131619;
-	--color-bg-2: #1a1d20;
-	--color-bg-3: #25282b;
-	--color-border: #3f4141;
-	--color-border-strong: #8a8275;
-	--color-fg: #eee8dd;
-	--color-fg-muted: #cbc2b5;
-	--color-fg-subtle: #b8afa0;
-	--color-fg-dim: #aba294;
+/* ==========================================================================
+   DeckMark 4 design tokens (source: design kit `common.jsx`).
+   Graphite (dark) is the default theme. `:root[data-theme='light']` below
+   sets the Paper (light) values of the same role tokens.
+
+   Role colors. Each Tailwind utility follows the role name:
+   bg-page, bg-chrome, bg-raised, bg-hover, bg-selected, border-line,
+   border-edge, text-ink, text-muted, text-dim, bg-accent-tint, text-brand,
+   bg-danger-tint, bg-warning-tint, bg-scrim, shadow-float.
+     Page      editor, top bar, settings content
+     Chrome    sidebar, status bar, inspector, dialog action row
+     Raised    floating surfaces (dialog, menu, toast) and control fills
+     Hover     hover fill, segmented control track
+     Selected  current row, pressed control, active icon button
+     Line      hairline between regions, surface border
+     Edge      control border (button, field, checkbox)
+
+   Old names stay as aliases, so existing markup keeps working. Each alias
+   has one role in both themes:
+     bg = Chrome, bg-1 = Hover, bg-2 = Raised, bg-3 = Selected,
+     border = Line, border-strong = Edge, fg = Ink, fg-muted = Muted,
+     fg-subtle = Dim, fg-dim = Dim, accent-dim = Accent, selection = TextSel.
+   Exception: Paper accent-dim stays #7b5520, so accent text on Selected
+   keeps 4.5:1 (the slide editor pressed buttons use it).
+   In 3.1.0, bg-1 was Hover in light and Page in dark. Use the role names in
+   new code.
+   ========================================================================== */
+@theme static {
+	--color-page: #131619;
+	--color-chrome: #0b0c0d;
+	--color-raised: #1a1d20;
+	--color-hover: #1a1d20;
+	--color-selected: #25282b;
+	--color-line: #363a3d;
+	--color-edge: #8a8275;
+	--color-ink: #eee8dd;
+	--color-muted: #cbc2b5;
+	--color-dim: #aba294;
 	--color-accent: #c79a55;
-	--color-accent-dim: #af8a50;
-	--color-focus: #f3c982;
 	--color-on-accent: #15130f;
-	--color-on-danger: #15130f;
+	--color-accent-tint: #2e2617;
+	--color-brand: #c79a55;
+	--color-focus: #f3c982;
 	--color-danger: #ffa69b;
-	--color-warning: #edc078;
+	--color-on-danger: #15130f;
+	--color-danger-tint: #3a1f1c;
 	--color-success: #9ad7ad;
-	--color-selection: #514027;
+	--color-warning: #edc078;
+	--color-warning-tint: #33290f;
+	--color-text-sel: #65502d;
+	--color-scrim: rgb(0 0 0 / 0.6);
+
+	--color-bg: var(--color-chrome);
+	--color-bg-1: var(--color-hover);
+	--color-bg-2: var(--color-raised);
+	--color-bg-3: var(--color-selected);
+	--color-border: var(--color-line);
+	--color-border-strong: var(--color-edge);
+	--color-fg: var(--color-ink);
+	--color-fg-muted: var(--color-muted);
+	--color-fg-subtle: var(--color-dim);
+	--color-fg-dim: var(--color-dim);
+	--color-accent-dim: var(--color-accent);
+	--color-selection: var(--color-text-sel);
+
+	/* One soft elevation, for floating surfaces only. The color is a
+	   separate variable because Tailwind copies the shadow value into the
+	   `shadow-float` utility. */
+	--shadow-float: 0 12px 32px var(--shadow-float-color);
 
 	--font-sans: system-ui, -apple-system, 'Segoe UI', sans-serif;
 	--font-prose:
@@ -55,12 +103,77 @@
 	--font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
 	--font-serif: 'Iowan Old Style', 'Apple Garamond', Baskerville, 'Times New Roman', serif;
 
+	/* Type scale: 12, 13, 14, 16, 20, 28. Utilities: text-xs (12),
+	   text-ui (13), text-sm (14), text-base (16), text-title (20),
+	   text-display (28). Prose is 17 / 28. Never under 12. The 12, 14 and 16
+	   steps are the Tailwind defaults. */
+	--text-ui: 13px;
+	--text-ui--line-height: 1.4;
+	--text-title: 20px;
+	--text-title--line-height: 1.25;
+	--text-display: 28px;
+	--text-display--line-height: 1.25;
+	--text-prose: 17px;
+	--text-prose--line-height: 28px;
+
+	/* Radius: control 4, segmented track 6, surface 8, switch and sheet 12.
+	   The xs, sm and md steps are 3.1.0 values. New code uses the role names. */
 	--radius-xs: 1px;
 	--radius-sm: 2px;
 	--radius-md: 3px;
 	--radius-lg: 4px;
+	--radius-control: 4px;
+	--radius-seg: 6px;
+	--radius-surface: 8px;
+	--radius-round: 12px;
 
 	--animate-fade-in: fade-in 0.15s ease-out;
+}
+
+/* Spacing, sizes and motion. The spacing scale is 4, 8, 12, 16, 24, 32, 48:
+   the Tailwind steps 1, 2, 3, 4, 6, 8 and 12. Sizes are for a fine pointer;
+   `data-touch-capable` gives the coarse values. */
+:root {
+	--shadow-float-color: rgb(0 0 0 / 0.5);
+
+	--space-1: 4px;
+	--space-2: 8px;
+	--space-3: 12px;
+	--space-4: 16px;
+	--space-6: 24px;
+	--space-8: 32px;
+	--space-12: 48px;
+
+	--control-h: 32px;
+	--row-h: 32px;
+	--icon-btn: 32px;
+	--icon-size: 16px;
+	--topbar-h: 48px;
+	--statusbar-h: 28px;
+	--bottombar-h: 56px;
+	--sidebar-w: 264px;
+	--inspector-w: 320px;
+	--dialog-w: 440px;
+	--toast-w: 460px;
+	--chamfer: 10px;
+
+	--dur-press: 120ms;
+	--dur-hover: 150ms;
+	--dur-popover: 150ms;
+	--dur-menu: 180ms;
+	--dur-dialog-in: 220ms;
+	--dur-dialog-out: 160ms;
+	--dur-sheet-in: 320ms;
+	--dur-sheet-out: 220ms;
+	--ease-default: cubic-bezier(0.23, 1, 0.32, 1);
+	--ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+:root[data-touch-capable='true'] {
+	--control-h: 44px;
+	--row-h: 48px;
+	--icon-btn: 44px;
+	--icon-size: 20px;
 }
 
 /* z-index scale, listed from back to front. Use var(--z-...) in CSS and
@@ -108,27 +221,33 @@
 :root[data-theme='light'] {
 	color-scheme: light;
 
-	--color-bg: #f4f0e8;
-	--color-bg-1: #ece6da;
-	--color-bg-2: #fffcf6;
-	--color-bg-3: #e2dacd;
-	--color-border: #c2b8a9;
-	--color-border-strong: #786d5f;
-	--color-fg: #241f1b;
-	--color-fg-muted: #514b42;
-	--color-fg-subtle: #5c554a;
-	--color-fg-dim: #60594f;
-	/* Keep the amber hue in the light theme. #8a5f22 keeps 4.9:1 on the page
-	   background and 4.5:1 on the raised surface, so it stays AA. */
+	--color-page: #fffcf6;
+	--color-chrome: #f4f0e8;
+	--color-raised: #fffcf6;
+	--color-hover: #ece6da;
+	--color-selected: #e2dacd;
+	--color-line: #d2c9ba;
+	--color-edge: #786d5f;
+	--color-ink: #241f1b;
+	--color-muted: #514b42;
+	--color-dim: #60594f;
+	/* Keep the amber hue in the light theme. #8a5f22 keeps 4.9:1 on Chrome
+	   and 4.5:1 on Page and Raised, so it stays AA. */
 	--color-accent: #8a5f22;
-	--color-accent-dim: #7b5520;
-	--color-focus: #654212;
 	--color-on-accent: #fffcf6;
-	--color-on-danger: #fffcf6;
+	--color-accent-tint: #efe3cb;
+	--color-brand: #735019;
+	--color-focus: #654212;
 	--color-danger: #8c3028;
-	--color-warning: #684706;
+	--color-on-danger: #fffcf6;
+	--color-danger-tint: #f3ddd6;
 	--color-success: #265d3d;
-	--color-selection: #e6d0aa;
+	--color-warning: #684706;
+	--color-warning-tint: #f1e4c4;
+	--color-text-sel: #e6d0aa;
+	--color-scrim: rgb(36 31 27 / 0.32);
+	--color-accent-dim: #7b5520;
+	--shadow-float-color: rgb(36 31 27 / 0.16);
 }
 
 :root[data-theme='dark'] {
@@ -145,10 +264,13 @@ body {
 	overscroll-behavior: none;
 }
 
+/* UI text is 13 / 140 % (design default). Components set larger sizes where
+   the design asks for them; touch primitives set their own 15 and 16 sizes. */
 body {
 	font-family: var(--font-sans);
-	font-size: 15px;
-	line-height: 1.55;
+	font-size: var(--text-ui);
+	line-height: var(--text-ui--line-height);
+	color: var(--color-ink);
 	-webkit-font-smoothing: antialiased;
 	-moz-osx-font-smoothing: grayscale;
 	text-rendering: optimizeLegibility;
@@ -188,14 +310,15 @@ body {
 	border: 2px solid transparent;
 }
 
-/* Focus visible */
+/* Focus ring: 2 px in the Focus color with a 2 px gap in the color under the
+   control. Focus has 7:1 or more on Page and Chrome in both themes. Do not
+   draw a focus ring in the accent color. */
 :focus {
 	outline: none;
 }
 :focus-visible {
-	outline: 3px solid var(--color-focus);
+	outline: 2px solid var(--color-focus);
 	outline-offset: 2px;
-	border-radius: var(--radius-xs);
 }
 
 /* Show the skip link only when it has keyboard focus (WCAG 2.4.1).
@@ -230,7 +353,7 @@ button {
 
 button:disabled {
 	cursor: not-allowed;
-	opacity: 0.4;
+	opacity: 0.55;
 }
 
 /* ==========================================================================
@@ -320,8 +443,8 @@ body.typewriter-mode .mdsh-editor {
 
 /* ==========================================================================
    mdsh interface
-   A faint grid structures the app surfaces. It does not cover the document,
-   and it is hidden in the light theme.
+   The design has no glow, no gradient, no blur and no decorative stroke.
+   One soft shadow (--shadow-float) marks floating surfaces only.
    ========================================================================== */
 .mdsh-shell {
 	position: relative;
@@ -333,41 +456,13 @@ body.typewriter-mode .mdsh-editor {
 	padding-left: var(--mdsh-safe-left);
 }
 
-:root:not([data-theme='light']) .mdsh-shell::before {
-	content: '';
-	position: fixed;
-	inset: 0;
-	z-index: var(--z-behind);
-	pointer-events: none;
-	background-image:
-		linear-gradient(color-mix(in oklab, var(--color-fg) 2.2%, transparent) 1px, transparent 1px),
-		linear-gradient(
-			90deg,
-			color-mix(in oklab, var(--color-fg) 2.2%, transparent) 1px,
-			transparent 1px
-		);
-	background-size: 48px 48px;
-	mask-image: linear-gradient(to bottom, black, transparent 72%);
-}
-
 .mdsh-workspace {
-	background: color-mix(in oklab, var(--color-bg) 96%, transparent);
+	background: var(--color-chrome);
 }
 
 .mdsh-toolbar {
 	position: relative;
-	background: color-mix(in oklab, var(--color-bg) 94%, var(--color-bg-1));
-}
-
-.mdsh-toolbar::before {
-	content: '';
-	position: absolute;
-	left: 0;
-	top: 0;
-	width: 64px;
-	height: 1px;
-	background: var(--color-accent);
-	box-shadow: 64px 0 color-mix(in oklab, var(--color-accent) 28%, transparent);
+	background: var(--color-chrome);
 }
 
 .mdsh-icon-button {
@@ -396,29 +491,30 @@ body.typewriter-mode .mdsh-editor {
 	border-color: var(--color-accent);
 	background: color-mix(in oklab, var(--color-accent) 12%, var(--color-bg-2));
 	color: var(--color-accent);
-	box-shadow: inset 0 -2px 0 var(--color-accent);
 	font-weight: 600;
 }
 
 .mdsh-local-indicator::before {
 	content: '';
 	flex-shrink: 0;
-	width: 5px;
-	height: 5px;
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
 	background: var(--color-accent);
-	box-shadow: 0 0 0 2px color-mix(in oklab, var(--color-accent) 14%, transparent);
 }
 
 /* ==========================================================================
-   Modal surface tokens
-   One radius, border and elevation recipe for every modal panel. The palette
-   and the settings panel are the reference look; the New file dialog and the
-   other lazy panels opt in with `.mdsh-dialog-panel`.
+   Dialog recipe
+   One radius, border and elevation for every modal panel: radius 8, 1 px
+   Line, --shadow-float, Raised fill. No chamfer and no accent bar: the
+   chamfer is on the primary button only. The palette, the settings panel,
+   the New file dialog and the other lazy panels opt in with
+   `.mdsh-dialog-panel`. Scrims use `bg-scrim`, without blur.
    ========================================================================== */
 :root {
-	--mdsh-dialog-radius: 0px;
-	--mdsh-dialog-border: 1px solid var(--color-border-strong);
-	--mdsh-dialog-shadow: 0 24px 80px rgba(0, 0, 0, 0.56);
+	--mdsh-dialog-radius: var(--radius-surface);
+	--mdsh-dialog-border: 1px solid var(--color-line);
+	--mdsh-dialog-shadow: var(--shadow-float);
 }
 
 .mdsh-dialog-panel {
@@ -426,19 +522,7 @@ body.typewriter-mode .mdsh-editor {
 	border-radius: var(--mdsh-dialog-radius) !important;
 	border: var(--mdsh-dialog-border) !important;
 	box-shadow: var(--mdsh-dialog-shadow) !important;
-	clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%);
-}
-
-.mdsh-dialog-panel::before {
-	content: '';
-	position: absolute;
-	left: 0;
-	top: 0;
-	z-index: var(--z-raised);
-	width: 84px;
-	height: 2px;
-	background: var(--color-accent);
-	pointer-events: none;
+	background-color: var(--color-raised);
 }
 
 [role='dialog'] {
@@ -486,32 +570,43 @@ body.typewriter-mode .mdsh-editor {
 /* ==========================================================================
    Accessibility - prefers-contrast: more
    The user requested more contrast in the operating system. Increase the
-   secondary colors. The primary background, foreground, and accent tokens
-   already meet AAA.
+   secondary text, the hairlines, the control borders, the tints and the
+   scrim. The aliases (fg, border and others) follow the role tokens.
    ========================================================================== */
 @media (prefers-contrast: more) {
 	/* Increase dark-theme contrast toward white. The selector excludes the
 	   light theme, where a white foreground would be invisible. */
 	:root:not([data-theme='light']) {
-		--color-fg: #ffffff;
-		--color-fg-muted: #c8c3b8;
-		--color-fg-subtle: #aaa597;
-		--color-fg-dim: #d4cfc4;
-		--color-border: #5a5e66;
-		--color-border-strong: #8a8f98;
+		--color-ink: #ffffff;
+		--color-muted: #c8c3b8;
+		--color-dim: #d4cfc4;
+		--color-line: #5a5e66;
+		--color-edge: #8a8f98;
 		--color-accent: #ffe2a8;
+		--color-brand: #ffe2a8;
 		--color-warning: #ffd84d;
+		--color-selected: #33373b;
+		--color-accent-tint: #3d321c;
+		--color-danger-tint: #4a2622;
+		--color-warning-tint: #423512;
+		--color-scrim: rgb(0 0 0 / 0.72);
 	}
 	/* Increase light-theme contrast toward black and use stronger borders. */
 	:root[data-theme='light'] {
-		--color-fg: #000000;
-		--color-fg-muted: #2a2d33;
-		--color-fg-subtle: #3c4047;
-		--color-fg-dim: #4e525a;
-		--color-border: #9a9a90;
-		--color-border-strong: #6a6a60;
+		--color-ink: #000000;
+		--color-muted: #2a2d33;
+		--color-dim: #4e525a;
+		--color-line: #9a9a90;
+		--color-edge: #6a6a60;
 		--color-accent: #503400;
+		--color-accent-dim: #503400;
+		--color-brand: #503400;
 		--color-warning: #6b4a00;
+		--color-selected: #d6ccbc;
+		--color-accent-tint: #e8d6b4;
+		--color-danger-tint: #efcfc6;
+		--color-warning-tint: #ecd9a8;
+		--color-scrim: rgb(36 31 27 / 0.5);
 	}
 }
 
@@ -650,7 +745,7 @@ html[data-touch-capable='true'] .mdsh-scroll-nav button {
 
 @media (forced-colors: active) {
 	:focus-visible {
-		outline: 3px solid Highlight;
+		outline: 2px solid Highlight;
 	}
 	.mdsh-mode-switch button[aria-checked='true'] {
 		border: 2px solid ButtonText;
@@ -670,7 +765,7 @@ html[data-touch-capable='true'] .mdsh-scroll-nav button {
 }
 
 .mdsh-segmented button[aria-pressed='true'] {
-	border: 1px solid var(--color-accent);
+	border: 1px solid var(--color-edge);
 	font-weight: 600;
 }
 

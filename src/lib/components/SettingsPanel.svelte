@@ -710,7 +710,7 @@
 	>
 		<div
 			class="mdsh-dialog-panel flex max-h-[80vh] w-full max-w-lg flex-col overflow-hidden rounded-lg border border-border
-			       bg-bg-1 shadow-2xl animate-fade-in"
+			       bg-raised shadow-2xl animate-fade-in"
 		>
 			<header class="flex items-center gap-2 border-b border-border px-4 py-2.5">
 				<Settings size={16} class="text-fg-dim" aria-hidden="true" />
@@ -719,7 +719,7 @@
 				</h2>
 				<button
 					bind:this={closeButton}
-					class="rounded p-1 text-fg-dim transition hover:bg-bg-2 hover:text-fg"
+					class="rounded p-1 text-fg-dim transition hover:bg-hover hover:text-fg"
 					onclick={onClose}
 					aria-label={t('settings.close')}
 				>
@@ -814,7 +814,7 @@
 						</p>
 						<button
 							type="button"
-							class="mt-2 rounded border border-border px-2.5 py-1 text-xs text-fg-muted transition hover:bg-bg-2"
+							class="mt-2 rounded border border-border px-2.5 py-1 text-xs text-fg-muted transition hover:bg-hover"
 							disabled={captureSettings.busy}
 							onclick={() => void captureSettings.openWindow()}
 							data-testid="capture-open"
@@ -1074,7 +1074,7 @@
 					</div>
 					<div class="flex flex-wrap gap-2">
 						<button
-							class="flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs text-fg-muted transition hover:bg-bg-2 hover:text-fg"
+							class="flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs text-fg-muted transition hover:bg-hover hover:text-fg"
 							aria-disabled={backupBusy}
 							onclick={() => void runBackupAction(handleExportBackup)}
 						>
@@ -1082,7 +1082,7 @@
 							<span>{t('settings.exportBackup')}</span>
 						</button>
 						<button
-							class="flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs text-fg-muted transition hover:bg-bg-2 hover:text-fg"
+							class="flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs text-fg-muted transition hover:bg-hover hover:text-fg"
 							aria-disabled={backupBusy}
 							onclick={() => void runBackupAction(handleExportEncrypted)}
 						>
@@ -1090,7 +1090,7 @@
 							<span>{t('settings.exportEncrypted')}</span>
 						</button>
 						<button
-							class="flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs text-fg-muted transition hover:bg-bg-2 hover:text-fg"
+							class="flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs text-fg-muted transition hover:bg-hover hover:text-fg"
 							aria-disabled={backupBusy}
 							onclick={() => chooseBackup(false)}
 						>
@@ -1098,7 +1098,7 @@
 							<span>{t('settings.importBackup')}</span>
 						</button>
 						<button
-							class="rounded-md border border-border px-3 py-1.5 text-xs text-fg-muted hover:bg-bg-2"
+							class="rounded-md border border-border px-3 py-1.5 text-xs text-fg-muted hover:bg-hover"
 							aria-disabled={backupBusy}
 							onclick={() => chooseBackup(true)}
 						>
@@ -1135,7 +1135,7 @@
 					<div class="mt-2 flex flex-wrap gap-2">
 						<button
 							type="button"
-							class="rounded-md border border-border px-3 py-1.5 text-xs text-fg-muted hover:bg-bg-2"
+							class="rounded-md border border-border px-3 py-1.5 text-xs text-fg-muted hover:bg-hover"
 							data-testid="host-export"
 							aria-disabled={backupBusy}
 							onclick={() => void runBackupAction(handleExportBackup)}
@@ -1144,7 +1144,7 @@
 						</button>
 						<button
 							type="button"
-							class="rounded-md border border-border px-3 py-1.5 text-xs text-fg-muted hover:bg-bg-2"
+							class="rounded-md border border-border px-3 py-1.5 text-xs text-fg-muted hover:bg-hover"
 							data-testid="host-import"
 							aria-disabled={backupBusy}
 							onclick={() => chooseBackup(false)}
@@ -1154,7 +1154,7 @@
 						{#if host.otherUrl}
 							<button
 								type="button"
-								class="rounded-md border border-border px-3 py-1.5 text-xs text-fg-muted hover:bg-bg-2"
+								class="rounded-md border border-border px-3 py-1.5 text-xs text-fg-muted hover:bg-hover"
 								data-testid="host-other"
 								onclick={() => window.open(host.otherUrl!, '_blank', 'noopener,noreferrer')}
 							>
@@ -1184,7 +1184,7 @@
 					{#if pwaInstall.canInstall}
 						<button
 							type="button"
-							class="mt-2 rounded-md border border-border px-3 py-1.5 text-xs text-fg-muted hover:bg-bg-2"
+							class="mt-2 rounded-md border border-border px-3 py-1.5 text-xs text-fg-muted hover:bg-hover"
 							data-testid="install-app"
 							onclick={() => void pwaInstall.promptInstall()}
 						>
@@ -1258,7 +1258,7 @@
 
 {#snippet toggleRow(label: string, active: boolean, onToggle: () => void)}
 	<button
-		class="flex items-center justify-between rounded-md px-2 py-1.5 text-left text-sm text-fg-muted transition hover:bg-bg-2"
+		class="flex items-center justify-between rounded-md px-2 py-1.5 text-left text-sm text-fg-muted transition hover:bg-hover"
 		aria-pressed={active}
 		onclick={onToggle}
 	>

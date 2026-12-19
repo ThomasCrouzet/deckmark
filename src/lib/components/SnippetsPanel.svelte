@@ -395,7 +395,7 @@
 		}}
 	>
 		<section
-			class="mdsh-dialog-panel flex h-full max-h-[96dvh] w-full max-w-5xl flex-col overflow-hidden border border-border bg-bg-1 text-fg shadow-xl sm:h-auto sm:max-h-[86dvh] md:flex-row"
+			class="mdsh-dialog-panel flex h-full max-h-[96dvh] w-full max-w-5xl flex-col overflow-hidden border border-border bg-raised text-fg shadow-xl sm:h-auto sm:max-h-[86dvh] md:flex-row"
 			aria-busy={loading}
 		>
 			<div class="flex min-h-0 min-w-0 flex-col md:w-[46%] md:border-r md:border-border">
@@ -550,7 +550,7 @@
 									aria-selected={selected?.id === row.id}
 									tabindex="-1"
 									class="snippet-row flex cursor-pointer items-start gap-2 border-b border-border px-3 py-2"
-									class:bg-bg-2={selected?.id === row.id}
+									class:bg-selected={selected?.id === row.id}
 									data-testid="snippet-row"
 									onclick={() => (selectedId = row.id)}
 									onkeydown={(event) => {
@@ -817,12 +817,14 @@
 	.snippet-row {
 		min-height: 44px;
 	}
-	.snippet-row:hover,
+	.snippet-row:hover {
+		background: var(--color-hover);
+	}
 	.snippet-row[aria-selected='true'] {
-		background: var(--color-bg-2);
+		background: var(--color-selected);
 	}
 	.snippet-row:focus-visible {
-		outline: 2px solid var(--color-accent);
+		outline: 2px solid var(--color-focus);
 		outline-offset: -2px;
 	}
 	@media (max-width: 767px) {

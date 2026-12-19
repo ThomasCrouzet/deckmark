@@ -310,7 +310,7 @@
 		background-size: var(--scroll-progress, 0%) 2px;
 	}
 	.mdsh-scroll-nav button:focus-visible {
-		outline: 2px solid var(--color-accent);
+		outline: 2px solid var(--color-focus);
 		outline-offset: 2px;
 	}
 	.mdsh-scroll-nav button:disabled {

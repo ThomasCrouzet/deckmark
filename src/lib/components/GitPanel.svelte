@@ -364,7 +364,7 @@
 	use:visualViewportPanel={'[role="dialog"]'}
 >
 	<div
-		class="flex max-h-[92dvh] w-full max-w-6xl flex-col overflow-hidden rounded-lg border border-border bg-bg-1 text-fg shadow-xl"
+		class="flex max-h-[92dvh] w-full max-w-6xl flex-col overflow-hidden rounded-lg border border-border bg-raised text-fg shadow-xl"
 		role="dialog"
 		aria-modal="true"
 		aria-labelledby="git-panel-title"
@@ -527,7 +527,7 @@
 									<button
 										type="button"
 										class="rounded border border-border px-2 py-0.5 text-xs"
-										class:bg-bg-2={!diffStaged}
+										class:bg-selected={!diffStaged}
 										onclick={() => void setDiffMode(false)}
 									>
 										{tg('git.diff.worktree')}
@@ -535,7 +535,7 @@
 									<button
 										type="button"
 										class="rounded border border-border px-2 py-0.5 text-xs"
-										class:bg-bg-2={diffStaged}
+										class:bg-selected={diffStaged}
 										onclick={() => void setDiffMode(true)}
 									>
 										{tg('git.diff.staged')}
@@ -700,7 +700,7 @@
 		border-radius: 4px;
 	}
 	button:hover:enabled {
-		background: var(--color-bg-2);
+		background: var(--color-hover);
 	}
 	button:disabled {
 		opacity: 0.5;
@@ -709,7 +709,7 @@
 	input:focus-visible,
 	textarea:focus-visible,
 	ol:focus-visible {
-		outline: 2px solid var(--color-accent);
+		outline: 2px solid var(--color-focus);
 		outline-offset: 2px;
 	}
 </style>

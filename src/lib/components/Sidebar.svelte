@@ -537,7 +537,7 @@
 
 <aside
 	id="files-panel"
-	class="mdsh-sidebar fixed inset-y-0 left-0 z-[var(--z-drawer)] flex w-64 flex-col border-r border-border bg-bg-1
+	class="mdsh-sidebar fixed inset-y-0 left-0 z-[var(--z-drawer)] flex w-64 flex-col border-r border-border bg-chrome
 	       transform transition-transform duration-200 ease-out
 	       md:static md:w-60 md:translate-x-0"
 	class:-translate-x-full={!open}
@@ -577,7 +577,7 @@
 
 	{#if onOpenLibrary}
 		<button
-			class="mx-2 mt-2 rounded border border-border px-3 py-2 text-left text-sm text-fg-muted hover:bg-bg-2"
+			class="mx-2 mt-2 rounded border border-border px-3 py-2 text-left text-sm text-fg-muted hover:bg-hover"
 			data-testid="projects-open"
 			onclick={() => {
 				if (isMobile) onClose();
@@ -588,7 +588,7 @@
 		</button>
 		<button
 			bind:this={libraryButton}
-			class="m-2 rounded border border-border px-3 py-2 text-left text-sm text-fg-muted hover:bg-bg-2"
+			class="m-2 rounded border border-border px-3 py-2 text-left text-sm text-fg-muted hover:bg-hover"
 			onclick={(event) => {
 				event.currentTarget.focus({ preventScroll: true });
 				if (isMobile) onClose();
@@ -758,7 +758,7 @@
 					</span>
 					<button
 						type="button"
-						class="rounded p-1 text-fg-dim hover:bg-bg-2 hover:text-fg"
+						class="rounded p-1 text-fg-dim hover:bg-hover hover:text-fg"
 						data-testid="sidebar-new-project"
 						aria-label={t('projects.newProject')}
 						title={t('projects.newProject')}
@@ -830,7 +830,7 @@
 						class="mdsh-file-row group relative flex items-stretch transition-colors
 						       before:pointer-events-none before:absolute before:left-0 before:top-0 before:bottom-0
 						       before:w-0.5 before:bg-accent before:opacity-0 before:transition-opacity"
-						class:bg-bg-2={isActive || dragOverId === file.id}
+						class:bg-selected={isActive || dragOverId === file.id}
 						class:opacity-50={draggingId === file.id}
 						class:before:opacity-100={isActive}
 						draggable="true"
@@ -849,7 +849,7 @@
 						</span>
 						<button
 							class="flex min-w-0 flex-1 items-center gap-2 py-2 pr-2 text-left text-sm
-							       transition-colors hover:bg-bg-2"
+							       transition-colors hover:bg-hover"
 							class:bg-bg-3={isSelected}
 							class:text-fg={isActive || isSelected}
 							class:text-fg-muted={!isActive && !isSelected}
@@ -1033,7 +1033,7 @@
 						<button
 							type="button"
 							class="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-xs
-							       text-fg-muted transition-colors hover:bg-bg-2 hover:text-fg"
+							       text-fg-muted transition-colors hover:bg-hover hover:text-fg"
 							onclick={() => selectFile(bf.id)}
 							aria-label={t('sidebar.openFile', { title: filesStore.displayTitle(bf.id) })}
 						>
@@ -1058,7 +1058,7 @@
 	<div class="border-t border-border px-2 py-2">
 		<button
 			class="flex w-full items-center gap-2 rounded px-3 py-2 text-left text-sm text-fg
-			       transition-colors hover:bg-bg-2 hover:text-fg"
+			       transition-colors hover:bg-hover hover:text-fg"
 			onclick={handleNewFromSidebar}
 			aria-label={t('sidebar.newFileWithShortcut', { shortcut: keyboardStore.label('new') ?? '' })}
 		>
@@ -1070,7 +1070,7 @@
 		</button>
 		<button
 			class="flex w-full items-center gap-2 rounded px-3 py-2 text-left text-sm text-fg
-			       transition-colors hover:bg-bg-2 hover:text-fg"
+			       transition-colors hover:bg-hover hover:text-fg"
 			onclick={() => void handleImportFromSidebar()}
 			aria-label={t('sidebar.importFileWithShortcut', {
 				shortcut: keyboardStore.label('import') ?? ''

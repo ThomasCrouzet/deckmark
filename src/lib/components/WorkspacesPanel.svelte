@@ -115,7 +115,7 @@
 	>
 		<div
 			class="mdsh-dialog-panel flex w-full max-w-xl flex-col overflow-hidden rounded-lg border border-border
-			       bg-bg-1 shadow-2xl animate-fade-in"
+			       bg-raised shadow-2xl animate-fade-in"
 		>
 			<header class="flex items-center gap-2 border-b border-border px-3 py-2">
 				<Layers size={16} class="text-fg-dim" aria-hidden="true" />
@@ -124,7 +124,7 @@
 				</h2>
 				<button
 					bind:this={saveButton}
-					class="flex items-center gap-1 rounded border border-border px-2 py-1 text-xs text-fg-muted transition hover:bg-bg-2 hover:text-fg"
+					class="flex items-center gap-1 rounded border border-border px-2 py-1 text-xs text-fg-muted transition hover:bg-hover hover:text-fg"
 					onclick={() => void handleSave()}
 					aria-label={t('workspaces.saveCurrentAria')}
 				>
@@ -132,7 +132,7 @@
 					<span>{t('workspaces.save')}</span>
 				</button>
 				<button
-					class="rounded p-1 text-fg-dim transition hover:bg-bg-2 hover:text-fg"
+					class="rounded p-1 text-fg-dim transition hover:bg-hover hover:text-fg"
 					onclick={onClose}
 					aria-label={t('workspaces.close')}
 				>
@@ -161,7 +161,7 @@
 									</div>
 								</div>
 								<button
-									class="flex items-center gap-1 rounded border border-border px-2 py-1 text-xs text-fg-muted transition hover:bg-bg-2 hover:text-accent"
+									class="flex items-center gap-1 rounded border border-border px-2 py-1 text-xs text-fg-muted transition hover:bg-hover hover:text-accent"
 									onclick={() => void handleRestore(ws.id)}
 									aria-label={t('workspaces.restoreAria', { name: ws.name })}
 								>
@@ -169,7 +169,7 @@
 									<span>{t('workspaces.restore')}</span>
 								</button>
 								<button
-									class="rounded border border-border p-1.5 text-fg-muted transition hover:bg-bg-2 hover:text-fg"
+									class="rounded border border-border p-1.5 text-fg-muted transition hover:bg-hover hover:text-fg"
 									onclick={() => void handleUpdate(ws.id)}
 									title={t('workspaces.updateTitle')}
 									aria-label={t('workspaces.updateAria', { name: ws.name })}
@@ -177,7 +177,7 @@
 									<RefreshCw size={12} aria-hidden="true" />
 								</button>
 								<button
-									class="rounded border border-border p-1.5 text-fg-muted transition hover:bg-bg-2 hover:text-fg"
+									class="rounded border border-border p-1.5 text-fg-muted transition hover:bg-hover hover:text-fg"
 									onclick={() => void handleRename(ws.id, ws.name)}
 									title={t('workspaces.renameTitle')}
 									aria-label={t('workspaces.renameAria', { name: ws.name })}
@@ -185,7 +185,7 @@
 									<Pencil size={12} aria-hidden="true" />
 								</button>
 								<button
-									class="rounded border border-border p-1.5 text-fg-muted transition hover:bg-bg-2 hover:text-danger"
+									class="rounded border border-border p-1.5 text-fg-muted transition hover:bg-hover hover:text-danger"
 									onclick={() => void handleDelete(ws.id, ws.name)}
 									title={t('workspaces.deleteTitle')}
 									aria-label={t('workspaces.deleteAria', { name: ws.name })}

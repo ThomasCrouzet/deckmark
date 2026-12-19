@@ -81,7 +81,7 @@
 		}}
 	>
 		<div
-			class="w-full max-w-md rounded-lg border border-border bg-bg-1 p-4 text-fg shadow-xl"
+			class="w-full max-w-md rounded-lg border border-border bg-raised p-4 text-fg shadow-xl"
 			role="dialog"
 			aria-modal="true"
 			aria-labelledby="project-move-title"

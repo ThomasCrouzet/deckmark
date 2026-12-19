@@ -15,7 +15,7 @@
 	>
 		<div
 			class="pointer-events-auto flex items-center gap-3 rounded-md border border-border
-			       bg-bg-1 px-4 py-2.5 text-sm text-fg shadow-lg animate-fade-in"
+			       bg-raised px-4 py-2.5 text-sm text-fg shadow-lg animate-fade-in"
 		>
 			<span class="spinner" aria-hidden="true"></span>
 			<span>{spinnerStore.message}</span>

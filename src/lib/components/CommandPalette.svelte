@@ -1092,7 +1092,7 @@
 	>
 		<div
 			class="mdsh-dialog-panel flex max-h-[80dvh] w-full max-w-xl flex-col overflow-hidden rounded-lg border border-border
-			       bg-bg-1 shadow-2xl animate-fade-in"
+			       bg-raised shadow-2xl animate-fade-in"
 		>
 			{#if loadError}
 				<LoadError onRetry={() => void loadSavedCommands()} busy={loading} />
@@ -1116,7 +1116,7 @@
 							{#each group.commands as command (command.id)}
 								<button
 									data-testid={`action-${command.id}`}
-									class="flex min-h-11 items-center gap-2 rounded border border-border px-3 py-2 text-left text-sm hover:bg-bg-2"
+									class="flex min-h-11 items-center gap-2 rounded border border-border px-3 py-2 text-left text-sm hover:bg-hover"
 									disabled={!isAvailable(command)}
 									onclick={() => runCommand(command)}
 								>
@@ -1166,7 +1166,7 @@
 						aria-label={t('palette.inputLabel')}
 					/>
 					<button
-						class="rounded p-1 text-fg-dim transition hover:bg-bg-2 hover:text-fg"
+						class="rounded p-1 text-fg-dim transition hover:bg-hover hover:text-fg"
 						onclick={onClose}
 						aria-label={t('palette.close')}
 					>
@@ -1214,7 +1214,7 @@
 									? t('palette.commandWithShortcut', { label: cmd.label, kbd: cmd.kbd })
 									: cmd.label}
 								class="palette-command flex w-full cursor-pointer items-center gap-3 px-3 py-2 text-left text-sm transition"
-								class:bg-bg-2={i === selected}
+								class:bg-selected={i === selected}
 								class:text-fg={i === selected}
 								class:text-fg-muted={i !== selected}
 								class:opacity-50={!isAvailable(cmd)}
@@ -1294,11 +1294,7 @@
 	.palette-command:hover,
 	.palette-command[aria-selected='true'] {
 		border-block-color: var(--color-border);
-		background: linear-gradient(
-			90deg,
-			color-mix(in oklab, var(--color-accent) 13%, var(--color-bg-2)),
-			var(--color-bg-2) 62%
-		);
+		background: var(--color-selected);
 	}
 	.palette-command[aria-selected='true']::before {
 		content: '';

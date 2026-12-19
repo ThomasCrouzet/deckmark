@@ -210,7 +210,7 @@
 						onblur={handleRenameBlur}
 						onkeydown={handleNameKey}
 						class="w-full min-w-0 text-ellipsis rounded border border-transparent bg-transparent px-2 py-1 text-sm
-				       font-medium text-fg outline-none transition-colors focus:border-border focus:bg-bg-1
+				       font-medium text-fg outline-none transition-colors focus:border-border focus:bg-raised
 				       hover:border-border focus:text-clip"
 						class:border-accent={renameSuccess}
 						placeholder={t('toolbar.untitled')}
@@ -255,7 +255,7 @@
 				</div>
 				<button
 					class="secondary-action mdsh-icon-button flex items-center justify-center rounded p-2 text-fg-muted
-				       hover:bg-bg-2 hover:text-fg disabled:hover:bg-transparent disabled:hover:text-fg-muted"
+				       hover:bg-hover hover:text-fg disabled:hover:bg-transparent disabled:hover:text-fg-muted"
 					onclick={onEditCopy}
 					disabled={!filesStore.active}
 					title={t('palette.editCopy')}
@@ -267,7 +267,7 @@
 				{#if diskLinkingAvailable || filesStore.active.sourceFileId}
 					<button
 						class="secondary-action mdsh-icon-button flex items-center justify-center rounded p-2 text-fg-muted
-					       hover:bg-bg-2 hover:text-fg disabled:hover:bg-transparent disabled:hover:text-fg-muted"
+					       hover:bg-hover hover:text-fg disabled:hover:bg-transparent disabled:hover:text-fg-muted"
 						onclick={onEditOriginal}
 						disabled={!filesStore.active}
 						title={t('palette.editOriginal')}
@@ -359,7 +359,7 @@
 	     this button stores an explicit light or dark override. -->
 		<button
 			class="theme-action mdsh-icon-button flex items-center justify-center rounded p-2 text-fg-muted
-		       hover:bg-bg-2 hover:text-fg"
+		       hover:bg-hover hover:text-fg"
 			onclick={() => themeStore.set(themeStore.effective === 'dark' ? 'light' : 'dark')}
 			title={themeStore.effective === 'dark'
 				? t('toolbar.switchToLight')
@@ -390,7 +390,7 @@
 
 		<button
 			class="save-action mdsh-icon-button ml-1 hidden items-center justify-center rounded p-2 text-fg-muted sm:flex
-		       hover:bg-bg-2 hover:text-fg disabled:hover:bg-transparent disabled:hover:text-fg-muted"
+		       hover:bg-hover hover:text-fg disabled:hover:bg-transparent disabled:hover:text-fg-muted"
 			onclick={onSave}
 			disabled={!filesStore.active}
 			title={`${t('toolbar.save')} (${keyboardStore.label('save') ?? ''})`}
@@ -406,7 +406,7 @@
 	     covers macOS, Control the rest. -->
 		{#if kind !== 'presentation'}<button
 				class="secondary-action mdsh-icon-button hidden items-center justify-center rounded p-2.5 sm:flex sm:p-2 text-fg-muted
-		       hover:bg-bg-2 hover:text-fg disabled:hover:bg-transparent disabled:hover:text-fg-muted"
+		       hover:bg-hover hover:text-fg disabled:hover:bg-transparent disabled:hover:text-fg-muted"
 				onclick={onExport}
 				disabled={!filesStore.active}
 				title={`${t('toolbar.export')} (${keyboardStore.label('export-md') ?? ''})`}

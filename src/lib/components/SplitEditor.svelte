@@ -547,7 +547,7 @@
 		background: var(--color-accent);
 	}
 	.mdsh-split-separator:focus-visible {
-		outline: 2px solid var(--color-accent);
+		outline: 2px solid var(--color-focus);
 		outline-offset: -2px;
 	}
 	.mdsh-split-view.narrow {

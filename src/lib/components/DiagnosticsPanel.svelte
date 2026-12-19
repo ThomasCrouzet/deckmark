@@ -178,7 +178,7 @@
 	<p class="mb-2">{td('settings.diagnosticsHint')}</p>
 	<button
 		type="button"
-		class="min-h-11 rounded-md border border-border px-3 py-1.5 text-xs text-fg-muted hover:bg-bg-2"
+		class="min-h-11 rounded-md border border-border px-3 py-1.5 text-xs text-fg-muted hover:bg-hover"
 		data-testid="diagnostics-open"
 		onclick={() => (open = !open)}
 	>
@@ -205,7 +205,7 @@
 			<div class="flex flex-wrap gap-2">
 				<button
 					type="button"
-					class="min-h-11 rounded-md border border-border px-3 py-1.5 text-xs text-fg-muted hover:bg-bg-2"
+					class="min-h-11 rounded-md border border-border px-3 py-1.5 text-xs text-fg-muted hover:bg-hover"
 					data-testid="diagnostics-build"
 					onclick={() => void buildPreview()}
 				>
@@ -213,7 +213,7 @@
 				</button>
 				<button
 					type="button"
-					class="min-h-11 rounded-md border border-border px-3 py-1.5 text-xs text-fg-muted hover:bg-bg-2"
+					class="min-h-11 rounded-md border border-border px-3 py-1.5 text-xs text-fg-muted hover:bg-hover"
 					data-testid="diagnostics-download"
 					disabled={!preview}
 					onclick={download}
@@ -222,7 +222,7 @@
 				</button>
 				<button
 					type="button"
-					class="min-h-11 rounded-md border border-border px-3 py-1.5 text-xs text-fg-muted hover:bg-bg-2"
+					class="min-h-11 rounded-md border border-border px-3 py-1.5 text-xs text-fg-muted hover:bg-hover"
 					data-testid="diagnostics-cancel"
 					onclick={cancel}
 				>

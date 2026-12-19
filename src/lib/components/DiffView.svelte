@@ -116,7 +116,7 @@
 		background: color-mix(in oklab, var(--color-accent) 10%, transparent);
 	}
 	.diff-view ol:focus-visible {
-		outline: 2px solid var(--color-accent);
+		outline: 2px solid var(--color-focus);
 		outline-offset: -2px;
 	}
 </style>

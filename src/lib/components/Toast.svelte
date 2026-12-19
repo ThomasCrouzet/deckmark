@@ -32,13 +32,13 @@
 		{#each visible as entry (entry.file.id)}
 			<div
 				class="pointer-events-auto flex items-center gap-3 rounded-md border border-border
-				       bg-bg-1 px-3 py-2 text-sm text-fg shadow-lg animate-fade-in"
+				       bg-raised px-3 py-2 text-sm text-fg shadow-lg animate-fade-in"
 				role="status"
 			>
 				<span class="text-fg-muted">{t('toast.deleted')}</span>
 				<span class="font-medium">{stripExt(entry.file.name)}</span>
 				<button
-					class="ml-2 flex items-center gap-1.5 rounded px-2 py-1 text-accent transition hover:bg-bg-2"
+					class="ml-2 flex items-center gap-1.5 rounded px-2 py-1 text-accent transition hover:bg-hover"
 					onclick={() => filesStore.restore(entry.file.id)}
 					title={t('toast.undoClose')}
 				>
@@ -50,7 +50,7 @@
 		{#if overflow > 0}
 			<div
 				class="pointer-events-auto flex items-center justify-center gap-2 rounded-md border
-				       border-border bg-bg-1 px-3 py-1.5 text-xs text-fg-muted shadow-lg"
+				       border-border bg-raised px-3 py-1.5 text-xs text-fg-muted shadow-lg"
 				role="status"
 				aria-live="polite"
 			>

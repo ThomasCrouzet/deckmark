@@ -243,7 +243,7 @@
 		</div>
 		<button
 			type="button"
-			class="rounded px-2 py-1 text-xs text-fg-dim transition hover:bg-bg-2 hover:text-fg"
+			class="rounded px-2 py-1 text-xs text-fg-dim transition hover:bg-hover hover:text-fg"
 			onclick={() => void cancel()}
 			disabled={busy}
 			data-testid="capture-cancel-icon"
@@ -355,7 +355,7 @@
 		<div class="flex items-center gap-2">
 			<button
 				type="button"
-				class="rounded border border-border px-2.5 py-1 text-xs text-fg-muted transition hover:bg-bg-2"
+				class="rounded border border-border px-2.5 py-1 text-xs text-fg-muted transition hover:bg-hover"
 				onclick={() => void pasteFromClipboard()}
 				disabled={busy}
 				data-testid="capture-paste"
@@ -377,7 +377,7 @@
 	<footer class="flex justify-end gap-2 border-t border-border px-4 py-2.5">
 		<button
 			type="button"
-			class="rounded border border-border px-3 py-1 text-xs text-fg-muted transition hover:bg-bg-2"
+			class="rounded border border-border px-3 py-1 text-xs text-fg-muted transition hover:bg-hover"
 			onclick={() => void cancel()}
 			disabled={busy}
 			data-testid="capture-cancel"

@@ -183,7 +183,7 @@
 	>
 		<div
 			class="mdsh-dialog-panel flex w-full max-w-xl flex-col overflow-hidden rounded-lg border border-border
-			       bg-bg-1 shadow-2xl animate-fade-in"
+			       bg-raised shadow-2xl animate-fade-in"
 		>
 			<header class="flex items-center gap-2 border-b border-border px-3 py-2">
 				<Link2 size={16} class="text-fg-dim" aria-hidden="true" />
@@ -191,7 +191,7 @@
 					{t('diskLinks.title')}
 				</h2>
 				<button
-					class="rounded p-1 text-fg-dim transition hover:bg-bg-2 hover:text-fg"
+					class="rounded p-1 text-fg-dim transition hover:bg-hover hover:text-fg"
 					onclick={() => void refresh()}
 					title={t('diskLinks.refresh')}
 					aria-label={t('diskLinks.refreshList')}
@@ -201,7 +201,7 @@
 				</button>
 				<button
 					bind:this={closeButton}
-					class="rounded p-1 text-fg-dim transition hover:bg-bg-2 hover:text-fg"
+					class="rounded p-1 text-fg-dim transition hover:bg-hover hover:text-fg"
 					onclick={onClose}
 					aria-label={t('diskLinks.close')}
 				>
@@ -254,14 +254,14 @@
 									{/if}
 								</div>
 								<button
-									class="rounded border border-border px-2 py-1 text-xs text-fg-muted transition hover:bg-bg-2 hover:text-fg"
+									class="rounded border border-border px-2 py-1 text-xs text-fg-muted transition hover:bg-hover hover:text-fg"
 									onclick={() => void verify(entry)}
 									aria-label={t('diskLinks.verifyLink', { name: entry.displayName })}
 								>
 									{t('diskLinks.verify')}
 								</button>
 								<button
-									class="flex items-center gap-1 rounded border border-border px-2 py-1 text-xs text-fg-muted transition hover:bg-bg-2 hover:text-danger"
+									class="flex items-center gap-1 rounded border border-border px-2 py-1 text-xs text-fg-muted transition hover:bg-hover hover:text-danger"
 									onclick={() => void unlink(entry)}
 									aria-label={t('diskLinks.unlinkFile', { name: entry.displayName })}
 								>

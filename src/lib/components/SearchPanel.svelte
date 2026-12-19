@@ -553,7 +553,7 @@
 	>
 		<div
 			class="mdsh-dialog-panel flex w-full max-w-2xl flex-col overflow-hidden rounded-lg border border-border
-			       bg-bg-1 shadow-2xl animate-fade-in"
+			       bg-raised shadow-2xl animate-fade-in"
 		>
 			<h2 id="search-dialog-title" class="sr-only">{t('search.dialogLabel')}</h2>
 			<!-- §B1.5 - ARIA combobox + listbox pattern identical to CommandPalette. -->
@@ -583,8 +583,8 @@
 				<!-- §B3.8 - Option toggles: Aa (case), \b (whole word), .* (regex). -->
 				<button
 					type="button"
-					class="rounded p-1 text-fg-dim transition hover:bg-bg-2"
-					class:bg-bg-2={caseSensitive}
+					class="rounded p-1 text-fg-dim transition hover:bg-hover"
+					class:bg-selected={caseSensitive}
 					class:text-accent={caseSensitive}
 					class:hover:text-fg={!caseSensitive}
 					onclick={() => (caseSensitive = !caseSensitive)}
@@ -596,8 +596,8 @@
 				</button>
 				<button
 					type="button"
-					class="rounded p-1 text-fg-dim transition hover:bg-bg-2 disabled:cursor-not-allowed disabled:opacity-40"
-					class:bg-bg-2={wholeWord && !useRegex}
+					class="rounded p-1 text-fg-dim transition hover:bg-hover disabled:cursor-not-allowed disabled:opacity-40"
+					class:bg-selected={wholeWord && !useRegex}
 					class:text-accent={wholeWord && !useRegex}
 					class:hover:text-fg={!wholeWord && !useRegex}
 					onclick={() => (wholeWord = !wholeWord)}
@@ -610,8 +610,8 @@
 				</button>
 				<button
 					type="button"
-					class="rounded p-1 text-fg-dim transition hover:bg-bg-2"
-					class:bg-bg-2={useRegex}
+					class="rounded p-1 text-fg-dim transition hover:bg-hover"
+					class:bg-selected={useRegex}
 					class:text-accent={useRegex}
 					class:hover:text-fg={!useRegex}
 					onclick={() => (useRegex = !useRegex)}
@@ -624,8 +624,8 @@
 				<!-- §2.6 - Toggles replacement mode. -->
 				<button
 					type="button"
-					class="rounded p-1 text-fg-dim transition hover:bg-bg-2"
-					class:bg-bg-2={showReplace}
+					class="rounded p-1 text-fg-dim transition hover:bg-hover"
+					class:bg-selected={showReplace}
 					class:text-accent={showReplace}
 					class:hover:text-fg={!showReplace}
 					onclick={() => (showReplace = !showReplace)}
@@ -636,7 +636,7 @@
 					<Replace size={14} />
 				</button>
 				<button
-					class="rounded p-1 text-fg-dim transition hover:bg-bg-2 hover:text-fg"
+					class="rounded p-1 text-fg-dim transition hover:bg-hover hover:text-fg"
 					onclick={onClose}
 					aria-label={t('search.close')}
 				>
@@ -688,7 +688,7 @@
 					/>
 					<button
 						type="button"
-						class="shrink-0 rounded border border-border px-2.5 py-1 text-xs text-fg-muted transition hover:bg-bg-2 hover:text-fg disabled:opacity-40"
+						class="shrink-0 rounded border border-border px-2.5 py-1 text-xs text-fg-muted transition hover:bg-hover hover:text-fg disabled:opacity-40"
 						onclick={() => void handleReplaceAll()}
 						disabled={replacing || debouncedQuery.trim().length < 2}
 					>
@@ -728,8 +728,8 @@
 							{#each replacementPreview.files as file, index (file.id)}
 								<li>
 									<button
-										class="w-full px-3 py-2 text-left text-xs text-fg-muted transition hover:bg-bg-2"
-										class:bg-bg-2={index === previewIndex}
+										class="w-full px-3 py-2 text-left text-xs text-fg-muted transition hover:bg-hover"
+										class:bg-selected={index === previewIndex}
 										class:text-fg={index === previewIndex}
 										aria-current={index === previewIndex ? 'true' : undefined}
 										onclick={() => (previewIndex = index)}
@@ -752,7 +752,7 @@
 					<footer class="flex flex-wrap justify-end gap-2 border-t border-border px-3 py-2">
 						<button
 							bind:this={previewCancelButton}
-							class="rounded border border-border px-3 py-1.5 text-xs text-fg-muted transition hover:bg-bg-2 hover:text-fg"
+							class="rounded border border-border px-3 py-1.5 text-xs text-fg-muted transition hover:bg-hover hover:text-fg"
 							onclick={closeReplacementPreview}
 						>
 							{diffMessage('replacePreview.cancel')}
@@ -803,7 +803,7 @@
 								aria-selected={i === selected}
 								aria-label={`${stripExt(hit.name)}:${hit.line} ${typeLabel}. ${hit.snippet}`}
 								class="cursor-pointer transition"
-								class:bg-bg-2={i === selected}
+								class:bg-selected={i === selected}
 								onclick={() => openHit(hit)}
 								onkeydown={(event) => {
 									if (event.key === 'Enter' || event.key === ' ') {

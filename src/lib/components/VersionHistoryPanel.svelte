@@ -201,7 +201,7 @@
 	>
 		<div
 			class="mdsh-dialog-panel flex h-[80vh] w-full max-w-3xl flex-col overflow-hidden rounded-lg border border-border
-			       bg-bg-1 shadow-2xl animate-fade-in"
+			       bg-raised shadow-2xl animate-fade-in"
 		>
 			<header class="flex items-center gap-2 border-b border-border px-4 py-2.5">
 				<History size={16} class="text-fg-dim" aria-hidden="true" />
@@ -211,7 +211,7 @@
 				</h2>
 				<button
 					bind:this={closeButton}
-					class="rounded p-1 text-fg-dim transition hover:bg-bg-2 hover:text-fg"
+					class="rounded p-1 text-fg-dim transition hover:bg-hover hover:text-fg"
 					onclick={onClose}
 					aria-label={t('versionHistory.close')}
 				>
@@ -238,7 +238,7 @@
 							<li>
 								<button
 									class="flex w-full flex-col items-start gap-0.5 px-3 py-2 text-left text-sm transition"
-									class:bg-bg-2={v.id === selectedId}
+									class:bg-selected={v.id === selectedId}
 									class:text-fg={v.id === selectedId}
 									class:text-fg-muted={v.id !== selectedId}
 									onclick={() => (selectedId = v.id)}
@@ -269,7 +269,7 @@
 										<button
 											type="button"
 											data-testid="history-refresh"
-											class="rounded-md border border-border px-2 py-1 text-xs text-fg-muted transition hover:bg-bg-2 hover:text-fg"
+											class="rounded-md border border-border px-2 py-1 text-xs text-fg-muted transition hover:bg-hover hover:text-fg"
 											onclick={() => void refreshVersions()}
 										>
 											{t('versionHistory.refresh')}
@@ -293,7 +293,7 @@
 						{t('versionHistory.kept', { n: versions.length })}
 					</span>
 					<button
-						class="flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs text-fg-muted transition hover:bg-bg-2 hover:text-fg disabled:opacity-40"
+						class="flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs text-fg-muted transition hover:bg-hover hover:text-fg disabled:opacity-40"
 						onclick={() => void handleRestore()}
 						disabled={!selected || missingVersion}
 					>

@@ -151,7 +151,7 @@
 		>
 			<div
 				class="mdsh-dialog-panel flex w-full max-w-xl items-center rounded-lg border border-border
-				       bg-bg-1 px-4 py-3 shadow-2xl"
+				       bg-raised px-4 py-3 shadow-2xl"
 			>
 				<h2 id="palette-pending-title" class="sr-only">
 					{t(modals.paletteView === 'actions' ? 'actions.title' : 'palette.dialogLabel')}

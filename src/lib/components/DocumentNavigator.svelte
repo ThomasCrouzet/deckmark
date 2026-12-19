@@ -241,7 +241,7 @@
 	{#if kind === 'outline'}
 		<nav class="max-h-[30dvh] overflow-y-auto" aria-label={t('navigation.outline')}>
 			{#each headings as heading, index (index)}<button
-					class="block min-h-10 w-full truncate rounded py-2 pr-3 text-left text-sm text-fg-muted hover:bg-bg-2"
+					class="block min-h-10 w-full truncate rounded py-2 pr-3 text-left text-sm text-fg-muted hover:bg-hover"
 					style:padding-left={`${heading.level * 12}px`}
 					onclick={() => jump(heading, index)}
 				>

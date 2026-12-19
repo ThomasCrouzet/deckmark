@@ -357,7 +357,7 @@
 		overflow: hidden;
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-lg);
-		background: var(--color-bg-1);
+		background: var(--color-raised);
 		color: var(--color-fg);
 		box-shadow: var(--shadow-lg);
 	}

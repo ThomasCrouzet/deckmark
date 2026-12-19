@@ -315,7 +315,7 @@
 		color: var(--color-fg);
 	}
 	.mdsh-toc li button:focus-visible {
-		outline: 2px solid var(--color-accent);
+		outline: 2px solid var(--color-focus);
 		outline-offset: -2px;
 		border-radius: var(--radius-xs);
 	}

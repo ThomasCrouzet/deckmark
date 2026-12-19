@@ -76,7 +76,7 @@
 		{#each notify.toasts as toast (toast.id)}
 			{@const Icon = icons[toast.level]}
 			<div
-				class="animate-fade-in pointer-events-none flex items-start gap-2.5 rounded-md border border-border bg-bg-1 px-3 py-2.5 text-sm text-fg shadow-lg"
+				class="animate-fade-in pointer-events-none flex items-start gap-2.5 rounded-md border border-border bg-raised px-3 py-2.5 text-sm text-fg shadow-lg"
 				class:border-danger={toast.level === 'error'}
 				class:mdsh-embedded-notice={embedded}
 				role={toast.level === 'error' ? 'alert' : 'status'}
@@ -87,7 +87,7 @@
 				<span class="min-w-0 flex-1 break-words">{toast.message}</span>
 				{#if toast.action}
 					<button
-						class="notice-action pointer-events-auto shrink-0 rounded border border-accent-dim px-2 py-0.5 text-xs font-medium text-accent transition hover:bg-bg-2"
+						class="notice-action pointer-events-auto shrink-0 rounded border border-accent-dim px-2 py-0.5 text-xs font-medium text-accent transition hover:bg-hover"
 						onclick={() => {
 							toast.action?.run();
 							if (toast.action?.dismissOnRun !== false) notify.dismiss(toast.id);
@@ -97,7 +97,7 @@
 					</button>
 				{/if}
 				<button
-					class="notice-dismiss pointer-events-auto -mr-1 shrink-0 rounded p-0.5 text-fg-muted transition hover:bg-bg-2 hover:text-fg"
+					class="notice-dismiss pointer-events-auto -mr-1 shrink-0 rounded p-0.5 text-fg-muted transition hover:bg-hover hover:text-fg"
 					onclick={() => notify.dismiss(toast.id)}
 					aria-label={t('toasts.dismiss')}
 				>

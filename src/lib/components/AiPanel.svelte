@@ -765,7 +765,7 @@
 		width: min(100%, 560px);
 		flex-direction: column;
 		border-left: 1px solid var(--color-border);
-		background: var(--color-bg-1);
+		background: var(--color-raised);
 		color: var(--color-fg);
 		box-shadow: var(--shadow-lg);
 	}

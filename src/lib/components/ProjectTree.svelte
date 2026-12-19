@@ -379,7 +379,7 @@
 		>
 			<details open={isOpen(key)} ontoggle={(event) => onDetailsToggle(event, key)}>
 				<summary
-					class="min-h-10 cursor-pointer rounded px-2 py-2 text-sm hover:bg-bg-2 focus-visible:outline-2 focus-visible:outline-accent"
+					class="min-h-10 cursor-pointer rounded px-2 py-2 text-sm hover:bg-hover focus-visible:outline-2 focus-visible:outline-accent"
 					aria-label={t('projects.toggleFolder', { name: child.name })}
 					onkeydown={(event) => onDisclosureKey(event, key)}
 				>
@@ -433,7 +433,7 @@
 			<button
 				type="button"
 				data-project-show-more-folders
-				class="w-full rounded px-3 py-2 text-left text-xs text-fg-muted hover:bg-bg-2"
+				class="w-full rounded px-3 py-2 text-left text-xs text-fg-muted hover:bg-hover"
 				onclick={() => showMore(contentsKey)}
 			>
 				{t('projects.showMoreFolders', {
@@ -457,7 +457,7 @@
 				data-file-id={file.id}
 				aria-current={file.id === filesStore.activeId ? 'true' : undefined}
 				title={file.relativePath ?? file.name}
-				class="flex min-h-[52px] min-w-0 flex-1 items-center gap-2 rounded px-3 py-2 text-left text-sm hover:bg-bg-2 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-accent"
+				class="flex min-h-[52px] min-w-0 flex-1 items-center gap-2 rounded px-3 py-2 text-left text-sm hover:bg-hover disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-accent"
 			>
 				<FileText size={15} class="shrink-0 text-fg-dim" aria-hidden="true" />
 				<span class="min-w-0 flex-1 truncate font-mono">{file.name}</span>
@@ -504,7 +504,7 @@
 			<button
 				type="button"
 				data-project-show-more-files
-				class="w-full rounded px-3 py-2 text-left text-xs text-fg-muted hover:bg-bg-2"
+				class="w-full rounded px-3 py-2 text-left text-xs text-fg-muted hover:bg-hover"
 				onclick={() => showMore(contentsKey)}
 			>
 				{t('projects.showMoreFiles', {
@@ -530,7 +530,7 @@
 		>
 			<details open={isOpen(key)} ontoggle={(event) => onDetailsToggle(event, key)}>
 				<summary
-					class="min-h-10 cursor-pointer rounded px-2 py-2 font-medium hover:bg-bg-2 focus-visible:outline-2 focus-visible:outline-accent"
+					class="min-h-10 cursor-pointer rounded px-2 py-2 font-medium hover:bg-hover focus-visible:outline-2 focus-visible:outline-accent"
 					aria-label={t('projects.toggleFolder', { name: project.name })}
 					onkeydown={(event) => onDisclosureKey(event, key)}
 				>
