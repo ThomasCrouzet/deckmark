@@ -584,6 +584,32 @@
 			display: none;
 		}
 	}
+	/* A very narrow window (320 px at 200 percent zoom gives 160 CSS px): the
+	   menu, More and palette controls need 146 px. The title gives up its
+	   minimum width and the row wraps, so the top bar never scrolls the
+	   shell to the side. */
+	@container (max-width: 239px) {
+		.toolbar-layout {
+			flex-wrap: wrap;
+			height: auto;
+			min-height: var(--topbar-h, 48px);
+		}
+		.is-touch .toolbar-layout,
+		.is-phone .toolbar-layout {
+			height: auto;
+			min-height: 52px;
+		}
+		.document-title {
+			flex-basis: 0;
+			min-width: 0;
+			overflow: hidden;
+		}
+		.document-brand {
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
+	}
 	/* Find stays in Actions (search in this document) and on Ctrl+F. */
 	@container (max-width: 559px) {
 		.find-action {
