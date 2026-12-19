@@ -376,6 +376,11 @@ body.focus-mode :is(#app-toolbar, #files-panel, #app-statusbar, .mdsh-toc-col) {
 	transition: opacity 180ms ease;
 	pointer-events: none;
 }
+/* The hidden columns keep their place, so the page color fills them
+   (op/screens/shell/focus-mode.jsx has no Chrome band). */
+body.focus-mode .mdsh-shell {
+	background: var(--color-page);
+}
 body.focus-mode :is(#app-toolbar, #files-panel, #app-statusbar, .mdsh-toc-col):hover,
 body.focus-mode :is(#app-toolbar, #files-panel, #app-statusbar, .mdsh-toc-col):focus-within {
 	opacity: 1;
