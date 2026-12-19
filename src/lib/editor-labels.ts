@@ -317,7 +317,8 @@ interface HighlightSpecLike {
 /**
  * Give each spec of `defaultHighlightStyle` a theme color. Pass the result to
  * `HighlightStyle.define`. A heading (bold and underlined in the default style)
- * gets the title color without the underline; a link gets the string color.
+ * gets the title color and weight 600 without the underline; a link gets the
+ * string color.
  */
 export function themedHighlightSpecs<S extends HighlightSpecLike>(specs: readonly S[]): S[] {
 	return specs.map((spec) => {
@@ -329,7 +330,7 @@ export function themedHighlightSpecs<S extends HighlightSpecLike>(specs: readonl
 				...spec,
 				color: 'var(--syntax-title)',
 				textDecoration: 'none',
-				fontWeight: 'normal'
+				fontWeight: '600'
 			};
 		}
 		if (spec.textDecoration === 'underline' && spec.fontWeight === undefined) {
