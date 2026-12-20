@@ -1326,7 +1326,9 @@ fn write_entry(
             return Err("native Markdown entry contains binary controls".to_string());
         }
     }
-    let entries = collect_snapshot(session)?;
+    // Metadata is enough for the limits. A full snapshot reads and hashes
+    // every file once for each write.
+    let entries = collect_manifest(session, false)?;
     let old_size = entries
         .iter()
         .find(|entry| entry.relative_path == relative_path)
@@ -1669,6 +1671,32 @@ mod tests {
             path: project.path.clone(),
             identity: directory_identity(&project.path).expect("read root identity"),
         }
+    }
+
+    #[test]
+    fn a_write_does_not_read_the_other_project_files() {
+        let project = temporary_project();
+        fs::write(project.path.join("notes").join("start.md"), "# Start\n")
+            .expect("write a valid note");
+        // The write must use metadata for the other entries. A body read of
+        // this file fails, so a pass proves that the write did not read it.
+        fs::write(project.path.join("notes").join("binary.md"), b"\xff\xfe")
+            .expect("write a note that is not UTF-8");
+        let project_session = session(&project);
+
+        let written = write_entry(
+            &project_session,
+            "notes/new.md",
+            b"# New\n",
+            None,
+            EntryKind::Markdown,
+        )
+        .expect("write a new note");
+        assert_eq!(written.relative_path, "notes/new.md");
+        assert_eq!(
+            fs::read_to_string(project.path.join("notes").join("new.md")).expect("read the note"),
+            "# New\n"
+        );
     }
 
     fn refused_link() -> std::io::Result<()> {
