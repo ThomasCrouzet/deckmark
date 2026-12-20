@@ -2363,7 +2363,9 @@ mod tests {
         );
     }
 
-    #[cfg(unix)]
+    // APFS and HFS+ refuse a name that is not UTF-8 (EILSEQ), so such an entry
+    // cannot exist on macOS. The case is real on Linux file systems.
+    #[cfg(all(unix, not(target_os = "macos")))]
     #[test]
     fn a_name_that_is_not_utf8_does_not_block_the_project() {
         use std::os::unix::ffi::OsStrExt;
