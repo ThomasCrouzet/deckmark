@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { writeSourceContent } from './helpers';
 import { waitForPresentation } from './presentation-helpers';
 
 // Review finding PROD-04: the first visit opened an empty editor with no pitch.
@@ -600,3 +601,92 @@ test('the start view announces the offline state until a document opens', async 
 	await expect(page.getByTestId('save-state')).toBeVisible();
 	await expect(offline).toHaveCount(0);
 });
+
+// 4.0.1: a container rule hid the offline state on status bars under 1100 px,
+// so a 1280 px window with the sidebar showed it nowhere and did not announce
+// it (the post-deploy check of 4.0.0 failed on it). 3.1.0 showed it in every
+// window of 1000 px or more. The note has a heading, so the Contents column
+// opens too and the bar is 696 px at 1280 and 440 px at 1024. Without the
+// backup reminder the text is whole. With the reminder due (a fresh profile)
+// the reminder label truncates first, then the offline text, down to 10ch.
+for (const due of [false, true]) {
+	test(`an open note keeps the offline state visible and announced, reminder ${due ? 'due' : 'not due'}`, async ({
+		page
+	}) => {
+		const backupAt = Date.now() - (due ? 60 : 1) * 24 * 60 * 60 * 1000;
+		await page.addInitScript((at) => {
+			localStorage.setItem('mdsh:storage:last-external-backup', String(at));
+			localStorage.setItem('mdsh:storage:last-backup-reminder', String(at));
+		}, backupAt);
+		await page.setViewportSize({ width: 1280, height: 720 });
+		await start(page, 'en');
+		await page.getByTestId('welcome-new').click();
+		await page.getByTestId('create-note').click();
+		await writeSourceContent(
+			page,
+			'# Deployment check\n\nThis local draft must remain available offline.\n'
+		);
+		await expect(page.locator('#app-statusbar')).toContainText('Local drafts: saved', {
+			timeout: 15_000
+		});
+		await expect(page.getByText('Ready offline', { exact: true })).toBeVisible({
+			timeout: 20_000
+		});
+		const indicator = page
+			.locator('#app-statusbar')
+			.getByRole('status')
+			.filter({ hasText: /^(Ready offline|Preparing offline access\.\.\.)$/ });
+		const dismiss = page.getByRole('button', {
+			name: 'Remind me about backups next week',
+			exact: true
+		});
+		await expect(dismiss).toHaveCount(due ? 1 : 0);
+		const layout = () =>
+			page.evaluate(() => {
+				const bar = document.querySelector('#app-statusbar')!.getBoundingClientRect();
+				const node = document.querySelector<HTMLElement>('#app-statusbar .mdsh-local-indicator')!;
+				const box = node.getBoundingClientRect();
+				const save = document.querySelector('[data-testid="save-state"]')!.getBoundingClientRect();
+				// 10ch in the bar font: the floor of the offline text.
+				const probe = document.createElement('span');
+				probe.style.cssText = 'position:absolute;visibility:hidden;width:10ch;font:inherit';
+				node.parentElement!.append(probe);
+				const floor = probe.getBoundingClientRect().width;
+				probe.remove();
+				return {
+					bar: Math.round(bar.width),
+					width: box.width,
+					whole: node.scrollWidth <= node.clientWidth,
+					atLeastFloor: box.width >= floor - 0.5,
+					inside: box.left >= bar.left && box.right <= bar.right,
+					saveInside: save.left >= bar.left && save.right <= bar.right + 0.5
+				};
+			});
+
+		for (const [width, height, bar] of [
+			[1280, 720, 696],
+			[1024, 768, 440]
+		] as const) {
+			const name = `${width}x${height}`;
+			await page.setViewportSize({ width, height });
+			await expect.poll(async () => (await layout()).bar, name).toBe(bar);
+			await expect(indicator, name).toBeVisible();
+			await expect(indicator, name).toHaveText('Ready offline');
+			await expect(indicator, name).toHaveAttribute('title', 'Ready offline');
+			if (due) await expect(dismiss, name).toBeVisible();
+			expect(await layout(), name).toMatchObject({
+				atLeastFloor: true,
+				inside: true,
+				saveInside: true,
+				...(due ? {} : { whole: true })
+			});
+		}
+
+		// Below 1000 px the tablet bar keeps its decided layout: the state is out
+		// of view but still in the live region, so it is still announced.
+		await page.setViewportSize({ width: 900, height: 768 });
+		await expect.poll(async () => (await layout()).width).toBeLessThanOrEqual(1);
+		await expect(indicator).toHaveText('Ready offline');
+		await expect(indicator).toHaveRole('status');
+	});
+}

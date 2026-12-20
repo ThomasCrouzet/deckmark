@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { createFirstFile, resetAppState, switchToSource } from './helpers';
+import { createFirstFile, resetAppState, switchToSource, writeSourceContent } from './helpers';
 
 async function savedDrafts(page: Page): Promise<string[]> {
 	return page.evaluate(
@@ -88,4 +88,26 @@ test.describe('Visual editor code block language (issue 775)', () => {
 			await expect(button).toHaveText(/^\s*text\s*$/);
 		});
 	});
+});
+
+// 4.0.1: a code block view started read-only while the visual editor mounted,
+// and Milkdown refreshes that state only on a node update. A block that existed
+// when Edit mode opened kept it, so typed text was lost (also on 3.1.0).
+test('a code block that exists when Edit mode opens takes typed text and saves it', async ({
+	page
+}) => {
+	await resetAppState(page);
+	await createFirstFile(page);
+	await writeSourceContent(page, '```js\nconst a = 1;\n```\n');
+	await page.locator('button[data-mode="wysiwyg"]').click();
+	const code = page.locator('.ProseMirror .milkdown-code-block .cm-content').first();
+	await expect(code).toBeVisible({ timeout: 20_000 });
+	await expect(code).toHaveText('const a = 1;');
+	await code.click();
+	await page.keyboard.press('End');
+	await page.keyboard.type(' // typed');
+	await expect(code).toHaveText('const a = 1; // typed');
+	await expect
+		.poll(() => savedDrafts(page), { timeout: 10_000 })
+		.toEqual(['```js\nconst a = 1; // typed\n```\n']);
 });

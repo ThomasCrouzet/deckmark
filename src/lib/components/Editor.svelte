@@ -69,6 +69,8 @@
 
 	let container: HTMLElement;
 	let crepe: CrepeType | null = null;
+	// Set at mount: the read-only change that also refreshes the code blocks.
+	let applyReadonly: ((value: boolean) => void) | null = null;
 	let restoreMountedMarkdown: ((markdown: string) => string | null) | null = null;
 	let serializeMountedMarkdown: (() => string) | null = null;
 	let imageObserver: MutationObserver | null = null;
@@ -544,6 +546,8 @@
 				installEditorSchemaFixes,
 				installDividerSelectionFix,
 				installToolbarKeyboardFix,
+				codeBlockEditableSync,
+				setEditorReadonly,
 				replaceAll,
 				sinkListItem,
 				liftListItem
@@ -1472,6 +1476,7 @@
 		installEditorSchemaFixes(instance.editor);
 		installDividerSelectionFix(instance.editor);
 		installToolbarKeyboardFix(instance.editor);
+		instance.editor.use(codeBlockEditableSync);
 		instance.editor.use(imageTitlePlugin);
 		instance.editor.use(headingLevelPlugin);
 		instance.editor.use(tabIndentPlugin);
@@ -1958,7 +1963,9 @@
 		await restoreEditorPosition(instance, idForMount, token);
 		// Re-enable editing before the caret request. A read-only ProseMirror
 		// element cannot take focus, so the new note would lose its caret.
-		instance.setReadonly(readonly);
+		// The code blocks that started read-only at mount follow it too.
+		applyReadonly = (value) => setEditorReadonly(instance, value);
+		applyReadonly(readonly);
 		// A new note waits for the lazy editor before it can take the caret.
 		// The request survives the modal close and the asynchronous mount. A
 		// mode switch keeps the restored selection instead of moving to the end.
@@ -2048,6 +2055,7 @@
 			const instance = crepe;
 			const id = mountedFileId;
 			crepe = null;
+			applyReadonly = null;
 			refreshMountedLocale = null;
 			saveMountedPosition?.();
 			saveMountedPosition = null;
@@ -2100,7 +2108,7 @@
 
 	$effect(() => {
 		const ro = readonly;
-		if (crepe) crepe.setReadonly(ro);
+		if (crepe) (applyReadonly ?? ((value: boolean) => crepe?.setReadonly(value)))(ro);
 	});
 
 	$effect(() => {

@@ -65,10 +65,21 @@ async function openSettings(page: Page): Promise<void> {
 	await expect(page.getByRole('dialog', { name: 'Réglages' })).toBeVisible();
 }
 
+// The reminder shows only when the library holds content. writeSourceContent
+// waits a fixed 600 ms, which a cold browser can exceed before the draft write
+// ends. A reload before that write ends restores an empty note, so the reminder
+// never shows. The save state returns only when no save is queued or running.
+async function writeSavedNote(page: Page): Promise<void> {
+	await writeSourceContent(page, NOTE);
+	await expect(page.locator('#app-statusbar [data-testid="save-state"]')).toBeVisible({
+		timeout: 15_000
+	});
+}
+
 async function overdueLibrary(page: Page, now = Date.now()): Promise<void> {
 	await resetAppState(page);
 	await createFirstFile(page);
-	await writeSourceContent(page, NOTE);
+	await writeSavedNote(page);
 	await seedTimestamps(page, now - 60 * DAY, null);
 	await page.reload();
 	await ready(page);
@@ -455,7 +466,7 @@ test('dismissing the reminder stays dismissed after reload', async ({ page }, in
 test('the backup age and reminder windows still decide the reminder', async ({ page }, info) => {
 	await resetAppState(page);
 	await createFirstFile(page);
-	await writeSourceContent(page, NOTE);
+	await writeSavedNote(page);
 	const now = Date.now();
 	const cases = [
 		{

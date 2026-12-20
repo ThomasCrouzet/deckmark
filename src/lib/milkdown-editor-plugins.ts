@@ -14,6 +14,7 @@ export {
 	syncHeadingIdPlugin
 } from '@milkdown/kit/preset/commonmark';
 export { withPlainTextLanguage } from './milkdown-plain-text-language';
+export { codeBlockEditableSync, setEditorReadonly } from './milkdown-code-block-editable';
 export { incrementalHeadingIds } from './milkdown-heading-ids';
 export { listener } from '@milkdown/kit/plugin/listener';
 export { Plugin, TextSelection } from '@milkdown/kit/prose/state';
