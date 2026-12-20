@@ -293,6 +293,43 @@ test.describe('Editor batch fixes', () => {
 		expect(await editor.innerText()).not.toContain('	');
 	});
 
+	test('the add row and add column lines stay thin while their buttons keep 24 px', async ({
+		page
+	}) => {
+		await openVisualEditor(page);
+		const editor = page.locator('.ProseMirror');
+		await editor.click();
+		await page.keyboard.type('Intro');
+		await page.keyboard.press('Enter');
+		await page.keyboard.type('/tableau');
+		await expect(page.locator('.milkdown-slash-menu')).toBeVisible();
+		await page.keyboard.press('Enter');
+		const table = page.locator('.milkdown-table-block');
+		const cell = table.locator('td').first();
+		await expect(cell).toBeVisible();
+		await cell.click();
+		const box = (await cell.boundingBox())!;
+		const lines = [
+			// A row boundary shows the add row line, a column boundary the add column line.
+			{ role: 'x-line-drag-handle', x: box.x + box.width / 2, y: box.y + box.height - 2 },
+			{ role: 'y-line-drag-handle', x: box.x + box.width - 2, y: box.y + box.height / 2 }
+		];
+		for (const line of lines) {
+			await page.mouse.move(line.x, line.y);
+			const handle = table.locator(`[data-role="${line.role}"]`);
+			await expect(handle).toBeVisible();
+			const thin = await handle.evaluate((element, role) => {
+				const rect = element.getBoundingClientRect();
+				return role === 'x-line-drag-handle' ? rect.height : rect.width;
+			}, line.role);
+			// The painted Accent line must not grow into a band over a row or a column.
+			expect(thin, line.role).toBeLessThanOrEqual(2);
+			const button = (await handle.locator('.add-button').boundingBox())!;
+			expect(button.width, line.role).toBeGreaterThanOrEqual(24);
+			expect(button.height, line.role).toBeGreaterThanOrEqual(24);
+		}
+	});
+
 	test('#900 Tab from a focused table control leaves that control', async ({ page }) => {
 		await openVisualEditor(page);
 		const editor = page.locator('.ProseMirror');
