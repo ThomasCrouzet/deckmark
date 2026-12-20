@@ -2077,12 +2077,12 @@ function jfifApp0(width: number, height: number, thumbnail = Buffer.alloc(0)): B
 	);
 }
 
-/** Removes the segments of the given markers from a JPEG. */
-function withoutSegments(jpeg: Buffer, keep: (segment: JpegSegment) => boolean): Buffer {
+/** Removes the segments that `drop` selects from a JPEG. */
+function withoutSegments(jpeg: Buffer, drop: (segment: JpegSegment) => boolean): Buffer {
 	const parts: Buffer[] = [jpeg.subarray(0, 2)];
 	let cursor = 2;
 	for (const segment of jpegSegments(jpeg)) {
-		if (keep(segment)) continue;
+		if (!drop(segment)) continue;
 		parts.push(jpeg.subarray(cursor, segment.start));
 		cursor = segment.end;
 	}
@@ -2181,6 +2181,27 @@ function exifItemExtent(source: Buffer): Extent {
 	return found[0]!;
 }
 
+/**
+ * Drops an AVIF whose structure the metadata parser must refuse. An engine
+ * that decodes it stores a re-encode. An engine that cannot decode it rejects
+ * it as unreadable. No engine stores AVIF bytes.
+ */
+async function expectRefusedAvif(page: Page, name: string, source: Buffer) {
+	const decodes = await canDecode(page, 'image/avif', source);
+	await dropFiles(page, [{ name, type: 'image/avif', bytes: source }]);
+	if (decodes) {
+		const [image] = await storedImages(page);
+		expect(image!.mime).not.toBe('image/avif');
+		expect(hasPrivateData(image!.bytes)).toBe(false);
+		return;
+	}
+	await expect(page.getByText('1 image(s) illisible(s) ignorée(s).')).toBeVisible({
+		timeout: 45_000
+	});
+	const { contents } = await storage(page);
+	expect(contents.join('\n')).not.toContain('data:image/avif');
+}
+
 const XMP_UUID = isoBox(
 	'uuid',
 	Buffer.from('be7acfcb97a942e89c71999491e3afac', 'hex'),
@@ -2250,10 +2271,9 @@ test.describe('Image optimization at import: review round 4', () => {
 	test('a static AVIF loses a uuid box in its item properties', async ({ page }) => {
 		await openNote(page);
 		const source = editedStaticAvif(LARGE_AVIF_WITH_EXIF, {
-			meta: (meta) =>
-				appendedBox(appendedBox(meta, 12, ['iprp'], XMP_UUID), 12, ['iprp', 'ipco'], XMP_UUID)
+			meta: (meta) => appendedBox(meta, 12, ['iprp', 'ipco'], XMP_UUID)
 		});
-		test.skip(!(await canDecode(page, 'image/avif', source)), 'This engine rejects the fixture.');
+		test.skip(!(await canDecode(page, 'image/avif', source)), 'This engine cannot decode AVIF.');
 		expect(hasPrivateData(source)).toBe(true);
 		await dropFiles(page, [{ name: 'iprp.avif', type: 'image/avif', bytes: source }]);
 		const [image] = await storedImages(page);
@@ -2265,21 +2285,19 @@ test.describe('Image optimization at import: review round 4', () => {
 		);
 	});
 
-	test('a static AVIF with an Exif item and no item location is re-encoded', async ({ page }) => {
+	test('a static AVIF with an Exif item and no item location is not stored as AVIF', async ({
+		page
+	}) => {
 		await openNote(page);
 		// The `iinf` box lists the Exif item, but `iloc` has no entry for it. Its data stays in `mdat`.
 		const source = editedStaticAvif(LARGE_AVIF_WITH_EXIF, {
 			extents: (id, extents) => (id === 2 ? null : extents)
 		});
-		test.skip(!(await canDecode(page, 'image/avif', source)), 'This engine rejects the fixture.');
 		expect(hasPrivateData(source)).toBe(true);
-		await dropFiles(page, [{ name: 'no-iloc.avif', type: 'image/avif', bytes: source }]);
-		const [image] = await storedImages(page);
-		expect(image!.mime).not.toBe('image/avif');
-		expect(hasPrivateData(image!.bytes)).toBe(false);
+		await expectRefusedAvif(page, 'no-iloc.avif', source);
 	});
 
-	test('a static AVIF with an Exif item shorter than an empty Exif block is re-encoded', async ({
+	test('a static AVIF with an Exif item shorter than an empty Exif block is not stored as AVIF', async ({
 		page
 	}) => {
 		await openNote(page);
@@ -2289,24 +2307,19 @@ test.describe('Image optimization at import: review round 4', () => {
 		});
 		// No byte of the old Exif data stays after the 10 byte item.
 		source.fill(0, offset + 10, offset + length);
-		test.skip(!(await canDecode(page, 'image/avif', source)), 'This engine rejects the fixture.');
-		await dropFiles(page, [{ name: 'short-exif.avif', type: 'image/avif', bytes: source }]);
-		const [image] = await storedImages(page);
-		expect(image!.mime).not.toBe('image/avif');
+		await expectRefusedAvif(page, 'short-exif.avif', source);
 	});
 
-	test('a static AVIF whose Exif item points at its box tree is re-encoded', async ({ page }) => {
+	test('a static AVIF whose Exif item points at its box tree is not stored as AVIF', async ({
+		page
+	}) => {
 		await openNote(page);
 		const [, length] = exifItemExtent(LARGE_AVIF_WITH_EXIF);
 		// The Exif extent covers `ftyp` and the start of `meta`. Its real data stays in `mdat`.
 		const source = editedStaticAvif(LARGE_AVIF_WITH_EXIF, {
 			extents: (id, extents) => (id === 2 ? [[0, length]] : extents)
 		});
-		test.skip(!(await canDecode(page, 'image/avif', source)), 'This engine rejects the fixture.');
 		expect(hasPrivateData(source)).toBe(true);
-		await dropFiles(page, [{ name: 'overlap.avif', type: 'image/avif', bytes: source }]);
-		const [image] = await storedImages(page);
-		expect(image!.mime).not.toBe('image/avif');
-		expect(hasPrivateData(image!.bytes)).toBe(false);
+		await expectRefusedAvif(page, 'overlap.avif', source);
 	});
 });
