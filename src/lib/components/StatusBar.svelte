@@ -37,6 +37,15 @@
 	}
 
 	let now = $state(Date.now());
+	const offlineLabel = $derived(
+		t(
+			offlineState.status === 'ready'
+				? 'pwa.ready'
+				: offlineState.status === 'preparing'
+					? 'pwa.preparing'
+					: 'pwa.unavailable'
+		)
+	);
 	// Plain text of a nonempty selection inside the active editor or reader.
 	// The selection never leaves this component.
 	let selectedText = $state('');
@@ -324,15 +333,10 @@
 					</button>
 				</span>
 			{/if}
-			<!-- Decision D4: the offline status moves from the top bar to here. -->
-			<span class="mdsh-local-indicator hidden min-w-0 truncate lg:inline" role="status">
-				{t(
-					offlineState.status === 'ready'
-						? 'pwa.ready'
-						: offlineState.status === 'preparing'
-							? 'pwa.preparing'
-							: 'pwa.unavailable'
-				)}
+			<!-- Decision D4: the offline status moves from the top bar to here.
+			     It never leaves the page: see .mdsh-local-indicator below. -->
+			<span class="mdsh-local-indicator min-w-0 truncate" role="status" title={offlineLabel}>
+				{offlineLabel}
 			</span>
 			{#if filesStore.active?.linkedToDisk}<span
 					class="hidden shrink-0 lg:inline"
@@ -372,13 +376,7 @@
 	     the offline state in a live region. The frames show no offline line
 	     on the start view. -->
 	<p class="sr-only" role="status" data-testid="offline-status">
-		{t(
-			offlineState.status === 'ready'
-				? 'pwa.ready'
-				: offlineState.status === 'preparing'
-					? 'pwa.preparing'
-					: 'pwa.unavailable'
-		)}
+		{offlineLabel}
 	</p>
 {/if}
 
@@ -401,8 +399,11 @@
 		white-space: nowrap;
 	}
 	/* Priority on a narrow bar: the counts give way first. The disk and save
-	   states never truncate (op/screens/desktop/disk-save-failed.jsx), the
-	   backup reminder truncates its label, and the offline state hides. */
+	   states never truncate (op/screens/desktop/disk-save-failed.jsx). In the
+	   end group the backup label truncates to a floor, then the offline state
+	   truncates to a floor. The offline state never hides: 3.1.0
+	   showed it in every window of 1000 px or more, and a hidden status is not
+	   announced either. */
 	.mdsh-statusbar {
 		container: statusbar / inline-size;
 	}
@@ -415,9 +416,50 @@
 		flex: 0 1 auto;
 		min-width: 0;
 	}
-	@container statusbar (max-width: 1099px) {
+	/* From 1000 px the backup reminder takes the end-group shrink first: its
+	   label truncates to 4ch, and the icon and close button stay. The offline
+	   text then truncates to 10ch and keeps its full text in the title. The
+	   save state never truncates. The factors are 1000 and 1, not 1 and a
+	   fraction: when the free factors add up to less than 1, flex layout
+	   shrinks by only that part of the overflow and the save state clips.
+	   52 px is the icon, the close button and the two gaps. */
+	@media (min-width: 1000px) {
 		.mdsh-local-indicator {
-			display: none;
+			flex: 0 1 auto;
+			min-width: 10ch;
+		}
+		.mdsh-status-end .mdsh-backup-reminder {
+			flex-shrink: 1000;
+			min-width: calc(52px + 4ch);
+		}
+	}
+	/* The floors give way on narrow bars, so the save state never clips. The
+	   widths are the bar content box. A 1024 px window with the sidebar and
+	   the Contents column gives 416 px: the label can close up there, and the
+	   icon, the close button and 10ch of offline text stay. Under 400 px no
+	   floor is left. */
+	@container statusbar (max-width: 479px) {
+		.mdsh-status-end .mdsh-backup-reminder {
+			min-width: 52px;
+		}
+	}
+	@container statusbar (max-width: 399px) {
+		.mdsh-local-indicator,
+		.mdsh-status-end .mdsh-backup-reminder {
+			min-width: 0;
+		}
+	}
+	/* Below 1000 px the phone and tablet bars keep their decided layout and do
+	   not show the offline state. It stays in the page, out of view, so the
+	   live region is still announced. */
+	@media (max-width: 999.98px) {
+		.mdsh-local-indicator {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			margin: -1px;
+			overflow: hidden;
+			clip-path: inset(50%);
 		}
 	}
 	@container statusbar (max-width: 899px) {
