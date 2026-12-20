@@ -543,6 +543,9 @@ function neutralizeItems(bytes: Uint8Array, meta: IsoBox): boolean {
 	// Check all ranges before the first write.
 	const ranges: { id: number; start: number; end: number }[] = [];
 	for (const [id, list] of extents) {
+		// An Exif item must have room for the empty Exif block.
+		const length = list.reduce((total, extent) => total + extent.length, 0);
+		if (items.get(id) === 'Exif' && length < EMPTY_EXIF_ITEM.length) return false;
 		for (const extent of list) {
 			const regionStart = extent.method === 1 ? idat?.body : 0;
 			const regionEnd = extent.method === 1 ? idat?.end : bytes.length;
