@@ -98,7 +98,12 @@ describe('folder ignored trees', () => {
 			folderFile('workspace/.obsidian/a/b/c/d/e/f/g/h/i/j/k/l/m.json', '{}')
 		]);
 		expect(input.documents.map((document) => document.relativePath)).toEqual(['README.md']);
-		expect(input.skipped).toEqual(['.obsidian/a/b/c/d/e/f/g/h/i/j/k/l/m.json']);
+		// An ignored tree is reported once by its folder path.
+		expect(input.skipped).toEqual([
+			'.obsidian/a/b/c/d/e/f/g/h/i/j/k/l/m.json',
+			'node_modules/',
+			'.git/'
+		]);
 	});
 
 	it('rejects an unsafe path outside an ignored tree', async () => {
