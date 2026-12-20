@@ -482,6 +482,14 @@ body.typewriter-mode .mdsh-editor {
 	padding-left: var(--mdsh-safe-left);
 }
 
+/* The shell clips, so all of it must fit in the window. `100dvh` does not
+   follow CSS zoom on the root: at `zoom: 2` it is twice the body height and
+   the status bar is cut off. Keep the shell inside the body. A touch screen
+   keeps `100dvh` alone for its browser bars and software keyboard. */
+:root:not([data-touch-capable='true']) .mdsh-shell {
+	max-height: 100%;
+}
+
 .mdsh-workspace {
 	background: var(--color-chrome);
 }

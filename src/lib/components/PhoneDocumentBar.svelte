@@ -170,6 +170,13 @@
 		border-top: 1px solid var(--color-line);
 		background: var(--color-chrome);
 	}
+	/* The bar needs 358 px. The shell clips, so on a narrower bar (a 320 px
+	   phone, 200 percent zoom) the switch shrinks and the Find and Outline
+	   controls stay in the window. */
+	.mdsh-document-bar .mdsh-mode-switch {
+		flex: 0 1 auto;
+		min-width: 0;
+	}
 	.mdsh-document-bar .ui-icon-btn {
 		width: 44px;
 		height: 44px;
