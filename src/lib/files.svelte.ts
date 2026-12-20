@@ -2384,7 +2384,9 @@ class FilesStore {
 	}
 	async refreshBrokenLinks(): Promise<void> {
 		const { refreshBrokenLinks } = await import('./disk-sync');
-		return refreshBrokenLinks(this.files, (id) => this.files.find((f) => f.id === id));
+		// A closed document keeps its disk link and its Library badge.
+		const all = () => [...this.files, ...this.closedFiles];
+		return refreshBrokenLinks(all(), (id) => all().find((f) => f.id === id));
 	}
 
 	// ─── MetaIndex (delegation → meta-index.ts) ──────────────────────────────

@@ -214,3 +214,30 @@ test('a late old-path health failure does not unlink a repaired handle', async (
 		page
 	);
 });
+
+test('the health check marks a closed linked document whose file is gone', async ({ page }) => {
+	await resetAppState(page);
+	await createFirstFile(page);
+	await importLinkedFile(page, 'closed-health.md', '# Closed\n\nOn disk');
+	await page.locator('aside').getByRole('button', { name: 'Fermer closed-health' }).click();
+	await expect(
+		page.locator('aside ul[aria-label*="Fichiers ouverts"]').getByText('closed-health')
+	).toHaveCount(0);
+	await page.evaluate(async () => {
+		const root = await navigator.storage.getDirectory();
+		await root.removeEntry('closed-health.md');
+	});
+
+	await page.reload();
+	await page.locator('.mdsh-shell[aria-busy="false"]:not([inert])').waitFor({
+		state: 'visible',
+		timeout: 15_000
+	});
+	await page.getByRole('button', { name: /^Bibliothèque de documents/ }).click();
+	const row = page.locator('.library-name').filter({ hasText: 'closed-health' });
+	await expect(row).toHaveCount(1);
+	await expect(row.locator('[data-testid^="storage-status-"]')).toHaveAttribute(
+		'data-origin',
+		'broken'
+	);
+});
