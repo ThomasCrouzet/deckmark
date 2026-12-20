@@ -57,6 +57,7 @@ const firefoxCore = [
 	'**/image-layout.spec.ts',
 	'**/image-block-upload.spec.ts',
 	'**/import-folder-project.spec.ts',
+	'**/image-optimize.spec.ts',
 	'**/rich-text-publication.spec.ts',
 	'**/editor-tab.spec.ts',
 	'**/code-editor.spec.ts',
@@ -139,6 +140,7 @@ const webkitCore = [
 	'**/image-layout.spec.ts',
 	'**/image-block-upload.spec.ts',
 	'**/import-folder-project.spec.ts',
+	'**/image-optimize.spec.ts',
 	'**/rich-text-publication.spec.ts',
 	'**/editor-tab.spec.ts',
 	'**/code-editor.spec.ts',
@@ -295,7 +297,8 @@ export default defineConfig({
 				'**/presentation-responsive-tasks.spec.ts',
 				'**/presentation-visual-viewport.spec.ts',
 				'**/safe-area.spec.ts',
-				'**/frontmatter-number-touch.spec.ts'
+				'**/frontmatter-number-touch.spec.ts',
+				'**/image-optimize.spec.ts'
 			]
 		},
 		{
@@ -316,7 +319,8 @@ export default defineConfig({
 			testMatch: [
 				'**/mobile.spec.ts',
 				'**/presentation-mobile.spec.ts',
-				'**/frontmatter-number-touch.spec.ts'
+				'**/frontmatter-number-touch.spec.ts',
+				'**/image-optimize.spec.ts'
 			]
 		}
 	],
