@@ -1484,16 +1484,26 @@ fn write_entry(
             "native project snapshot exceeds the 256 MiB limit",
         ));
     }
-    // A refresh reads every body and refuses an invalid entry. Refuse the
-    // same project here. Only the entries that changed since a read are read.
-    for entry in &entries {
-        if entry.relative_path != relative_path && !content_checked_before(session, entry) {
+    check_other_entries(session, &entries, relative_path)?;
+    atomic_project_replace(session, relative_path, contents, expected_revision)?;
+    read_entry(session, relative_path)
+}
+
+/// A refresh reads every body and refuses an invalid entry. A write or a
+/// rename refuses the same project. Only the entries that changed since a
+/// read are read. `skip_path` is the entry of the command.
+fn check_other_entries(
+    session: &ProjectSession,
+    entries: &[ProjectManifestEntry],
+    skip_path: &str,
+) -> Result<(), NativeError> {
+    for entry in entries {
+        if entry.relative_path != skip_path && !content_checked_before(session, entry) {
             read_entry(session, &entry.relative_path)
                 .map_err(|error| other_entry_error(error, &entry.relative_path))?;
         }
     }
-    atomic_project_replace(session, relative_path, contents, expected_revision)?;
-    read_entry(session, relative_path)
+    Ok(())
 }
 
 /// Gives the error of the check of another entry its own code and path. The
@@ -1533,6 +1543,10 @@ fn rename_entry(
     if from_path == to_path {
         return read_entry(session, from_path);
     }
+    // Metadata first, then the bodies of the other entries that changed
+    // since a read, as a write does.
+    let entries = collect_manifest(session, false)?;
+    check_other_entries(session, &entries, from_path)?;
     let source = open_child_parent(session, from_path, false)?;
     let target = open_child_parent(session, to_path, true)?;
     let (source_identity, source_file) = open_expected_child(&source, Some(expected_revision))?;
@@ -1858,6 +1872,40 @@ mod tests {
         let payload = serde_json::to_value(&error).expect("serialize the error");
         assert_eq!(payload["path"], "notes/x.md");
         assert!(!notes.join("a.md").exists());
+    }
+
+    /// A rename follows the rule of a write: it refuses a project that a
+    /// refresh refuses, and names the invalid note.
+    #[test]
+    fn a_rename_refuses_what_a_refresh_refuses() {
+        let project = temporary_project();
+        let notes = project.path.join("notes");
+        let project_session = session(&project);
+        let start = write_markdown(&project_session, "notes/start.md", b"# Start\n")
+            .expect("write a valid note");
+        fs::write(notes.join("x.md"), b"\xff\xfe").expect("write a note that is not UTF-8");
+
+        let error = rename_entry(
+            &project_session,
+            "notes/start.md",
+            "notes/moved.md",
+            &start.revision,
+        )
+        .err()
+        .expect("the rename must fail");
+        assert_eq!(error.code, "project_entry_invalid");
+        assert_eq!(error.path.as_deref(), Some("notes/x.md"));
+        assert!(notes.join("start.md").exists());
+        assert!(!notes.join("moved.md").exists());
+
+        fs::write(notes.join("x.md"), "# Repaired\n").expect("repair the note");
+        rename_entry(
+            &project_session,
+            "notes/start.md",
+            "notes/moved.md",
+            &start.revision,
+        )
+        .expect("rename the note");
     }
 
     /// A change of another note during the check is not a change of the
