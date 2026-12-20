@@ -280,3 +280,36 @@ test('the body order of slides wins over the metadata array order', async ({ pag
 	expect(deck.slides.map((slide) => slide.id)).toEqual(['alpha', 'beta']);
 	expect(source.indexOf('Alpha slide')).toBeLessThan(source.indexOf('Beta slide'));
 });
+
+test('a new text box starts empty and shows the hint only while editing', async ({
+	page
+}, info) => {
+	const editor = await open(
+		page,
+		deckSource(
+			{
+				version: 1,
+				width: 1280,
+				height: 720,
+				theme: 'light',
+				slides: [{ id: 'only', background: '#ffffff', notes: '', elements: [] }]
+			},
+			'<!-- mdsh-slide:only -->\n'
+		)
+	);
+	await editor.getByTestId('slide-add-text').click();
+	const inline = editor.getByTestId('slide-text-editor');
+	await expect(inline).toHaveValue('');
+	await expect(inline).toHaveAttribute('placeholder', 'Your text');
+	await inline.press('Escape');
+	const content = editor
+		.getByTestId('slide-canvas')
+		.locator('.mdsh-slide-element-content[data-empty-hint]');
+	await expect(content).toHaveCount(1);
+	const hint = await content.evaluate((element) => getComputedStyle(element, '::before').content);
+	const { deck } = await savedDeck(editor);
+	const text = deck.slides[0]!.elements.find((entry) => entry.type === 'text');
+	await evidence(info, 'empty-text-hint.json', { text, hint });
+	expect(text?.content).toBe('');
+	expect(hint).toBe('"Your text"');
+});
