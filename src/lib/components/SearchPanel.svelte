@@ -178,7 +178,10 @@
 		searchTimeout = null;
 		worker?.terminate();
 		worker = null;
+		// A new worker starts with an empty corpus. The next request must
+		// replace it with the full corpus, not send a delta.
 		lastCorpusFingerprint = '';
+		lastCorpusFiles = new Map();
 	}
 	function createWorker(): void {
 		try {
