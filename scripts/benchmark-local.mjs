@@ -1293,14 +1293,14 @@ async function measureProjectTree(page, runs) {
 		await page.waitForFunction(
 			() => {
 				const button = document.querySelector(
-					'[role="dialog"][aria-labelledby="projects-title"] header button'
+					'[role="dialog"][aria-labelledby="projects-title"] header > button'
 				);
 				return !!button && !(/** @type {HTMLButtonElement} */ (button).disabled);
 			},
 			null,
 			{ timeout: 60_000 }
 		);
-		await domClick(page, '[role="dialog"][aria-labelledby="projects-title"] header button');
+		await domClick(page, '[role="dialog"][aria-labelledby="projects-title"] header > button');
 		await panel.waitFor({ state: 'hidden', timeout: 30_000 });
 	}
 
