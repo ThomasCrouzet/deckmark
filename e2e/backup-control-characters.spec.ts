@@ -343,6 +343,37 @@ test('a stored NUL names the document in the backup error, in French and English
 	await attach(info, 'nul-error-messages.json', { french, english });
 });
 
+test('a backup with one damaged row names the row and keeps the library', async ({
+	page
+}, info) => {
+	// STORAGE-4: one row that fails validation must not report the file as
+	// "not a DeckMark backup". The message gives the count and the first row.
+	await seedRows(page, [{ id: 'kept', name: 'kept.md', content: '# Kept\n' }]);
+	const before = await storedRows(page);
+	const damaged = backupWith([
+		{ id: 'first', name: 'first.md', content: '# First\n' },
+		{ id: 'broken', name: 'Broken note.md', content: '# Broken\n' },
+		{ id: 'third', name: 'third.md', content: '# Third\n' }
+	]);
+	delete (damaged.drafts[1] as { order?: number }).order;
+	const directory = await mkdtemp(join(tmpdir(), 'mdsh-damaged-'));
+	const path = join(directory, 'damaged.json');
+	await writeFile(path, JSON.stringify(damaged));
+	await openSettings(page);
+	await page.locator('input[type=file][accept*="json"]').setInputFiles(path);
+	const alert = page.getByRole('alert').filter({ hasText: 'Sauvegarde invalide' });
+	await expect(alert.first()).toBeVisible({ timeout: 30_000 });
+	const message = ((await alert.first().textContent()) ?? '').replace(/\s+/g, ' ').trim();
+	expect(message).not.toContain('n’est pas une sauvegarde DeckMark');
+	expect(message).toContain('1 élément(s)');
+	expect(message).toContain('drafts[1] "Broken note.md"');
+	expect(message).toContain('Rien n’a été restauré');
+	await expect(page.getByRole('dialog', { name: 'Restaurer la sauvegarde' })).toHaveCount(0);
+	await page.keyboard.press('Escape');
+	expect(await storedRows(page)).toEqual(before);
+	await attach(info, 'damaged-row-message.json', { message, damagedRow: damaged.drafts[1] });
+});
+
 test('a backup limit error names the limit and the document', async ({ page }, info) => {
 	test.setTimeout(240_000);
 	await seedRows(
