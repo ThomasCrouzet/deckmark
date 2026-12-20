@@ -1,6 +1,12 @@
 import { deflateSync } from 'node:zlib';
 import { expect, test, type Page } from '@playwright/test';
-import { createFirstFile, resetAppState, switchToSource, writeSourceContent } from './helpers';
+import {
+	blockPreferenceStorage,
+	createFirstFile,
+	resetAppState,
+	switchToSource,
+	writeSourceContent
+} from './helpers';
 import { createPresentation } from './presentation-helpers';
 
 // Image optimization at import. A new image that a user brings into a document
@@ -73,10 +79,8 @@ function animatedPng(): Buffer {
 	]);
 }
 
-/** A four-frame animated GIF, 96x64, with a fixed 9-bit LZW code width. */
-function animatedGif(): Buffer {
-	const width = 96;
-	const height = 64;
+/** An animated GIF (four frames, 96x64 by default) with a fixed 9-bit LZW code width. */
+function animatedGif(width = 96, height = 64, frames = 4): Buffer {
 	const parts: Buffer[] = [];
 	const header = Buffer.alloc(13);
 	header.write('GIF89a', 0);
@@ -94,7 +98,7 @@ function animatedGif(): Buffer {
 		palette,
 		Buffer.from([0x21, 0xff, 0x0b, ...Buffer.from('NETSCAPE2.0'), 3, 1, 0, 0, 0])
 	);
-	for (let f = 0; f < 4; f++) {
+	for (let f = 0; f < frames; f++) {
 		parts.push(Buffer.from([0x21, 0xf9, 4, 0, 10, 0, 0, 0]));
 		const descriptor = Buffer.alloc(10);
 		descriptor[0] = 0x2c;
@@ -249,6 +253,124 @@ function exifTags(jpeg: Buffer): { tag: number; value: number }[][] {
 			});
 		});
 }
+
+/** The TIFF part of an Exif block: IFD0 with Orientation and, if asked, a GPS IFD. */
+function exifTiff(orientation: number, gps: boolean): Buffer {
+	return exifApp1(orientation, gps).subarray(10);
+}
+
+/** Reads the IFD0 tags of a TIFF block. An optional `Exif\0\0` prefix is skipped. */
+function tiffTags(block: Buffer): { tag: number; value: number }[] {
+	const tiff = block.subarray(0, 6).toString('binary') === 'Exif\0\0' ? block.subarray(6) : block;
+	const little = tiff.subarray(0, 2).toString('binary') === 'II';
+	const u16 = (at: number) => (little ? tiff.readUInt16LE(at) : tiff.readUInt16BE(at));
+	const u32 = (at: number) => (little ? tiff.readUInt32LE(at) : tiff.readUInt32BE(at));
+	const ifd = u32(4);
+	return Array.from({ length: u16(ifd) }, (_, index) => {
+		const at = ifd + 2 + index * 12;
+		return { tag: u16(at), value: u16(at + 8) };
+	});
+}
+
+/** Lists the chunks of a PNG file. */
+function pngChunks(png: Buffer): { type: string; data: Buffer }[] {
+	const chunks: { type: string; data: Buffer }[] = [];
+	let at = 8;
+	while (at + 12 <= png.length) {
+		const length = png.readUInt32BE(at);
+		chunks.push({
+			type: png.subarray(at + 4, at + 8).toString('ascii'),
+			data: png.subarray(at + 8, at + 8 + length)
+		});
+		at += 12 + length;
+	}
+	return chunks;
+}
+
+/** Puts chunks after the IHDR chunk of a PNG file. */
+function withPngChunks(png: Buffer, chunks: Buffer[]): Buffer {
+	const ihdrEnd = 8 + 12 + png.readUInt32BE(8);
+	return Buffer.concat([png.subarray(0, ihdrEnd), ...chunks, png.subarray(ihdrEnd)]);
+}
+
+function webpChunk(type: string, data: Buffer): Buffer {
+	const head = Buffer.alloc(8);
+	head.write(type, 0, 'ascii');
+	head.writeUInt32LE(data.length, 4);
+	return Buffer.concat([head, data, Buffer.alloc(data.length & 1)]);
+}
+
+function riffWebp(chunks: Buffer[]): Buffer {
+	const body = Buffer.concat([Buffer.from('WEBP', 'ascii'), ...chunks]);
+	const head = Buffer.alloc(8);
+	head.write('RIFF', 0, 'ascii');
+	head.writeUInt32LE(body.length, 4);
+	return Buffer.concat([head, body]);
+}
+
+/** Lists the top-level chunks of a WebP file. */
+function webpChunks(webp: Buffer): { type: string; data: Buffer }[] {
+	const chunks: { type: string; data: Buffer }[] = [];
+	let at = 12;
+	while (at + 8 <= webp.length) {
+		const size = webp.readUInt32LE(at + 4);
+		chunks.push({
+			type: webp.subarray(at, at + 4).toString('ascii'),
+			data: webp.subarray(at + 8, at + 8 + size)
+		});
+		at += 8 + size + (size & 1);
+	}
+	return chunks;
+}
+
+function uint24le(value: number): Buffer {
+	return Buffer.from([value & 255, (value >> 8) & 255, (value >> 16) & 255]);
+}
+
+/** A VP8X chunk for an extended WebP file. */
+function vp8x(flags: number, width: number, height: number): Buffer {
+	return webpChunk(
+		'VP8X',
+		Buffer.concat([Buffer.from([flags, 0, 0, 0]), uint24le(width - 1), uint24le(height - 1)])
+	);
+}
+
+/** The simple lossy `VP8 ` chunk of a canvas WebP and its size. */
+function lossyFrame(webp: Buffer): { chunk: Buffer; width: number; height: number } {
+	const frame = webpChunks(webp).find((chunk) => chunk.type === 'VP8 ');
+	if (!frame) throw new Error('The engine did not give a simple lossy WebP');
+	return {
+		chunk: webpChunk('VP8 ', frame.data),
+		width: frame.data.readUInt16LE(6) & 0x3fff,
+		height: frame.data.readUInt16LE(8) & 0x3fff
+	};
+}
+
+/** True when the bytes hold the Exif GPS IFD pointer tag (0x8825) in either byte order. */
+function hasGpsPointer(bytes: Buffer): boolean {
+	return (
+		bytes.includes(Buffer.from([0x25, 0x88, 4, 0])) ||
+		bytes.includes(Buffer.from([0x88, 0x25, 0, 4]))
+	);
+}
+
+// Two AVIF fixtures. No browser engine can encode AVIF, so they are inline.
+// Static, 64x48, with an Exif item (Artist "MDSH-PRIVATE" and a GPS position):
+//   ffmpeg -f lavfi -i "color=c=0x3070c0:s=64x48:d=1,format=yuv420p" -frames:v 1 \
+//     -c:v libaom-av1 -still-picture 1 -crf 40 static.avif
+//   exiftool -o static-exif.avif -Artist=MDSH-PRIVATE -GPSLatitude=48.85 \
+//     -GPSLatitudeRef=N -GPSLongitude=2.35 -GPSLongitudeRef=E static.avif
+const AVIF_WITH_EXIF = Buffer.from(
+	'AAAAIGZ0eXBhdmlmAAAAAGF2aWZtaWYxbWlhZk1BMUIAAAE2bWV0YQAAAAAAAAAvaGRscgAAAAAAAAAAcGljdAAAAAAAAAAAAAAAAFBpY3R1cmVIYW5kbGVyAAAAAA5waXRtAAAAAAABAAAALGlsb2MAAAAARAAAAgABAAAAAQAAAhoAAAAbAAIAAAABAAABXgAAALwAAAA9aWluZgAAAAAAAgAAABppbmZlAgAAAAABAABhdjAxQ29sb3IAAAAAFWluZmUCAAABAAIAAEV4aWYAAAAAGmlyZWYAAAAAAAAADmNkc2MAAgABAAEAAABqaXBycAAAAEtpcGNvAAAAFGlzcGUAAAAAAAAAQAAAADAAAAAQcGl4aQAAAAADCAgIAAAADGF2MUOBAAwAAAAAE2NvbHJuY2x4AAIAAgACAAAAABdpcG1hAAAAAAAAAAEAAQQBAoMEAAAA321kYXQAAAAGRXhpZgAATU0AKgAAAAgAAwE7AAIAAAANAAAAMgITAAMAAAABAAEAAIglAAQAAAABAAAAQAAAAABNRFNILVBSSVZBVEUAAAAFAAAAAQAAAAQCAwAAAAEAAgAAAAJOAAAAAAIABQAAAAMAAACCAAMAAgAAAAJFAAAAAAQABQAAAAMAAACaAAAAAAAAADAAAAABAAAAMwAAAAEAAAAAAAAAAQAAAAIAAAABAAAAFQAAAAEAAAAAAAAAAQoGGBV/vaAIMhEaAAAAUAAACgWJcSKPjfQqYA==',
+	'base64'
+);
+// Animated (brand avis), 2000x16, four frames:
+//   ffmpeg -f lavfi -i "color=c=red:s=2000x16:r=2:d=1[a];color=c=blue:s=2000x16:r=2:d=1[b];\
+//     [a][b]concat=n=2:v=1:a=0,format=yuv420p" -c:v libaom-av1 -crf 50 -g 1 anim.avif
+const ANIMATED_AVIF = Buffer.from(
+	'AAAALGZ0eXBhdmlzAAAAAGF2aXNhdmlmbXNmMWlzbzhtaWYxbWlhZk1BMUIAAAD5bWV0YQAAAAAAAAAvaGRscgAAAAAAAAAAcGljdAAAAAAAAAAAAAAAAFBpY3R1cmVIYW5kbGVyAAAAAA5waXRtAAAAAAABAAAAHmlsb2MAAAAARAAAAQABAAAAAQAAA8wAAAAwAAAAKGlpbmYAAAAAAAEAAAAaaW5mZQIAAAAAAQAAYXYwMUNvbG9yAAAAAGppcHJwAAAAS2lwY28AAAAUaXNwZQAAAAAAAAfQAAAAEAAAABBwaXhpAAAAAAMICAgAAAAMYXYxQ4EADAAAAAATY29scm5jbHgAAgACAAIAAAAAF2lwbWEAAAAAAAAAAQABBAECgwQAAAKfbW9vdgAAAGxtdmhkAAAAAAAAAAAAAAAAAAAD6AAAB9AAAQAAAQAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAit0cmFrAAAAaHRraGQBAAADAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAf/////////8AAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAB9AAAAAQAAAAAAAkZWR0cwAAABxlbHN0AAAAAQAAAAEAAAfQAAAAAAABAAAAAAGXbWRpYQAAACBtZGhkAAAAAAAAAAAAAAAAAABAAAAAgABVxAAAAAAAL2hkbHIAAAAAAAAAAHBpY3QAAAAAAAAAAAAAAABQaWN0dXJlSGFuZGxlcgAAAAFAbWluZgAAABR2bWhkAAAAAQAAAAAAAAAAAAAAJGRpbmYAAAAcZHJlZgAAAAAAAAABAAAADHVybCAAAAABAAABAHN0YmwAAACcc3RzZAAAAAAAAAABAAAAjGF2MDEAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAH0AAQAEgAAABIAAAAAAAAAAEYTGF2YzYxLjE5LjEwMSBsaWJhb20tYXYxAAAAAAAAAAAY//8AAAAMYXYxQ4EADAAAAAAKZmllbAEAAAAAEHBhc3AAAAABAAAAAQAAABBjY3N0AAAAAHwAAAAAAAAYc3R0cwAAAAAAAAABAAAABAAAIAAAAAAcc3RzYwAAAAAAAAABAAAAAQAAAAQAAAABAAAAFHN0c3oAAAAAAAAAMAAAAAQAAAAUc3RjbwAAAAAAAAABAAADzAAAAMhtZGF0CgoAAAAFH8/za+QBMiIQALIAAAFgAEACD4bKZiiml/L3KeJKQJzaUBObVIJ2L5BACgoAAAAFH8/za+QBMiIQALIAAAFgAEACD4bKZiiml/L3KeJKQJzaUBObVIJ2L5BACgoAAAAFH8/za+QBMiIQALIAAAFgAEACD3vbCGbgGE1VJOLFOos5GRhJ7jmuHXaACgoAAAAFH8/za+QBMiIQALIAAAFgAEACD3vbCGbgGE1VJOLFOos5GRhJ7jmuHXaA',
+	'base64'
+);
 
 // ---------------------------------------------------------------------------
 // Page helpers
@@ -475,6 +597,79 @@ async function encodesWebp(page: Page): Promise<boolean> {
 		const head = new Uint8Array(await blob.slice(0, 12).arrayBuffer());
 		return String.fromCharCode(...head.subarray(8, 12)) === 'WEBP';
 	});
+}
+
+// Stand-ins for the image worker script. They make a worker failure
+// repeatable: the real worker only fails on rare engines or inputs.
+const WORKER_FAILS = `self.onmessage = (event) => self.postMessage({ id: event.data.id, ok: false, unsupported: false, error: 'Test decode failure' });`;
+const WORKER_UNSUPPORTED = `self.onmessage = (event) => self.postMessage({ id: event.data.id, ok: false, unsupported: true, error: 'Test: no OffscreenCanvas' });`;
+const WORKER_SILENT = `self.onmessage = () => {};`;
+
+/**
+ * Serves `scripts[n]` for the n-th load of the image worker. Later loads get
+ * the real worker. Returns the load count.
+ */
+async function stubImageWorker(page: Page, scripts: string[]): Promise<() => number> {
+	let loads = 0;
+	await page.route('**/image-optimize.worker-*.js', async (route) => {
+		const script = scripts[loads++];
+		if (script === undefined) return route.continue();
+		return route.fulfill({ contentType: 'text/javascript', body: script });
+	});
+	return () => loads;
+}
+
+/** Counts the image decode decisions of `readDimensions` (E2E builds emit them). */
+async function countImageDecodes(page: Page): Promise<() => Promise<number>> {
+	await page.evaluate(() => {
+		const state = window as unknown as { __imageDecodes: number };
+		state.__imageDecodes = 0;
+		window.addEventListener('deckmark:editor-perf', (event) => {
+			const detail = (event as CustomEvent<{ kind: string; name: string }>).detail;
+			if (
+				detail.kind === 'counter' &&
+				(detail.name === 'imageBitmapDecode' || detail.name === 'imageElementDecode')
+			)
+				state.__imageDecodes += 1;
+		});
+	});
+	return () =>
+		page.evaluate(() => (window as unknown as { __imageDecodes: number }).__imageDecodes);
+}
+
+/** True when this engine can decode the image bytes. */
+async function canDecode(page: Page, mime: string, bytes: Buffer): Promise<boolean> {
+	return page.evaluate(
+		async ({ mime, base64 }) => {
+			const image = new Image();
+			image.src = `data:${mime};base64,${base64}`;
+			return image.decode().then(
+				() => image.naturalWidth > 0,
+				() => false
+			);
+		},
+		{ mime, base64: bytes.toString('base64') }
+	);
+}
+
+/** Drops one file of `size` bytes: the image bytes, then zero bytes after its end. */
+async function dropPadded(page: Page, name: string, image: Buffer, size: number) {
+	await page.evaluate(
+		({ name, base64, size }) => {
+			const bytes = new Uint8Array(size);
+			bytes.set(Uint8Array.from(atob(base64), (c) => c.charCodeAt(0)));
+			const transfer = new DataTransfer();
+			transfer.items.add(new File([bytes], name, { type: 'image/jpeg' }));
+			window.dispatchEvent(
+				new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: transfer })
+			);
+		},
+		{ name, base64: image.toString('base64'), size }
+	);
+}
+
+function dataUri(mime: string, bytes: Buffer): string {
+	return `data:${mime};base64,${bytes.toString('base64')}`;
 }
 
 async function openNote(page: Page) {
@@ -908,5 +1103,497 @@ test.describe('Image optimization at import', () => {
 			}),
 			contentType: 'application/json'
 		});
+	});
+});
+
+// ---------------------------------------------------------------------------
+// Review round 2: metadata on every path, orientation, AVIF, worker failures,
+// budget and limits.
+
+test.describe('Image optimization at import: privacy and failure paths', () => {
+	test('a worker failure keeps the original without its GPS position', async ({ page }) => {
+		await openNote(page);
+		await stubImageWorker(page, [WORKER_FAILS]);
+		const plain = await canvasBytes(page, {
+			kind: 'photo',
+			width: 2400,
+			height: 1600,
+			type: 'image/jpeg',
+			quality: 0.9,
+			noise: 30
+		});
+		const source = withApp1(plain, exifApp1(1, true));
+		expect(source.length).toBeLessThan(2 * MB);
+		await dropFiles(page, [{ name: 'failed.jpg', type: 'image/jpeg', bytes: source }]);
+		const [image] = await storedImages(page);
+		expect(image!.mime).toBe('image/jpeg');
+		expect(hasGpsPointer(image!.bytes)).toBe(false);
+		expect(image!.bytes.equals(withoutApp1(source))).toBe(true);
+	});
+
+	test('a worker with no answer times out and the original loses its GPS position', async ({
+		page
+	}) => {
+		await openNote(page);
+		const loads = await stubImageWorker(page, [WORKER_SILENT]);
+		const plain = await canvasBytes(page, {
+			kind: 'photo',
+			width: 2400,
+			height: 1600,
+			type: 'image/jpeg',
+			quality: 0.9,
+			noise: 30
+		});
+		const source = withApp1(plain, exifApp1(1, true));
+		// The 60 s worker limit runs on a controlled clock: no real wait.
+		await page.clock.install();
+		await dropFiles(page, [{ name: 'slow.jpg', type: 'image/jpeg', bytes: source }]);
+		await expect.poll(loads).toBe(1);
+		await page.clock.fastForward('01:05');
+		const [image] = await storedImages(page);
+		expect(hasGpsPointer(image!.bytes)).toBe(false);
+		expect(image!.bytes.equals(withoutApp1(source))).toBe(true);
+	});
+
+	test('a kept WebP keeps its rotation and loses GPS and XMP', async ({ page }) => {
+		await openNote(page);
+		test.skip(!(await encodesWebp(page)), 'This engine cannot make the WebP fixture.');
+		const plain = await canvasBytes(page, {
+			kind: 'oriented',
+			width: 600,
+			height: 400,
+			type: 'image/webp',
+			quality: 0.5
+		});
+		const frame = lossyFrame(plain);
+		const source = riffWebp([
+			vp8x(0x08 | 0x04, frame.width, frame.height),
+			frame.chunk,
+			webpChunk('EXIF', exifTiff(6, true)),
+			webpChunk('XMP ', Buffer.from('<x:xmpmeta>MDSH-PRIVATE</x:xmpmeta>'))
+		]);
+		expect(source.length).toBeLessThan(100 * 1024);
+		await dropFiles(page, [{ name: 'turned.webp', type: 'image/webp', bytes: source }]);
+		const [image] = await storedImages(page);
+		expect(image!.mime).toBe('image/webp');
+		const chunks = webpChunks(image!.bytes);
+		expect(chunks.map((chunk) => chunk.type)).toEqual(['VP8X', 'VP8 ', 'EXIF']);
+		// VP8X flags: Exif (bit 3) stays, XMP (bit 2) is cleared.
+		expect(chunks[0]!.data[0]! & 0x0c).toBe(0x08);
+		expect(tiffTags(chunks[2]!.data)).toEqual([{ tag: 0x0112, value: 6 }]);
+		expect(image!.bytes.includes(Buffer.from('MDSH-PRIVATE'))).toBe(false);
+		// The image data is the source data.
+		expect(webpChunk('VP8 ', chunks[1]!.data).equals(frame.chunk)).toBe(true);
+		// The stored image shows as the source shows in this engine.
+		const shown = await decode(page, image!.uri);
+		const original = await decode(page, dataUri('image/webp', source));
+		expect([shown.width, shown.height]).toEqual([original.width, original.height]);
+		expect(shown.topCenter[0]! - original.topCenter[0]!).toBeLessThan(40);
+	});
+
+	test('a kept PNG keeps its rotation and loses eXIf GPS, tEXt and iTXt', async ({ page }) => {
+		await openNote(page);
+		const plain = await canvasBytes(page, {
+			kind: 'oriented',
+			width: 240,
+			height: 160,
+			type: 'image/png'
+		});
+		const source = withPngChunks(plain, [
+			pngChunk('eXIf', exifTiff(6, true)),
+			pngChunk('tEXt', Buffer.from('Comment\0MDSH-PRIVATE', 'latin1')),
+			pngChunk(
+				'iTXt',
+				Buffer.from('XML:com.adobe.xmp\0\0\0\0\0<x:xmpmeta>MDSH-PRIVATE</x:xmpmeta>')
+			)
+		]);
+		expect(source.length).toBeLessThan(100 * 1024);
+		await dropFiles(page, [{ name: 'turned.png', type: 'image/png', bytes: source }]);
+		const [image] = await storedImages(page);
+		expect(image!.mime).toBe('image/png');
+		const chunks = pngChunks(image!.bytes);
+		// Only a minimal eXIf chunk stays of the metadata chunks.
+		const metadata = chunks.filter((chunk) =>
+			['eXIf', 'tEXt', 'zTXt', 'iTXt'].includes(chunk.type)
+		);
+		expect(metadata.map((chunk) => chunk.type)).toEqual(['eXIf']);
+		expect(tiffTags(metadata[0]!.data)).toEqual([{ tag: 0x0112, value: 6 }]);
+		expect(image!.bytes.includes(Buffer.from('MDSH-PRIVATE'))).toBe(false);
+		// The image data is the source data.
+		const idat = (png: Buffer) =>
+			Buffer.concat(
+				pngChunks(png)
+					.filter((c) => c.type === 'IDAT')
+					.map((c) => c.data)
+			);
+		expect(idat(image!.bytes).equals(idat(source))).toBe(true);
+		const shown = await decode(page, image!.uri);
+		const original = await decode(page, dataUri('image/png', source));
+		expect([shown.width, shown.height]).toEqual([original.width, original.height]);
+		expect(shown.topCenter).toEqual(original.topCenter);
+	});
+
+	test('an animated WebP keeps its frames and loses its Exif chunk', async ({ page }) => {
+		await openNote(page);
+		test.skip(!(await encodesWebp(page)), 'This engine cannot make the WebP fixture.');
+		const frames = await Promise.all(
+			[0.4, 0.6].map(async (quality) =>
+				lossyFrame(
+					await canvasBytes(page, {
+						kind: 'photo',
+						width: 320,
+						height: 200,
+						type: 'image/webp',
+						quality
+					})
+				)
+			)
+		);
+		const anmf = (frame: (typeof frames)[number]) =>
+			webpChunk(
+				'ANMF',
+				Buffer.concat([
+					uint24le(0),
+					uint24le(0),
+					uint24le(frame.width - 1),
+					uint24le(frame.height - 1),
+					uint24le(200),
+					Buffer.from([0]),
+					frame.chunk
+				])
+			);
+		const source = riffWebp([
+			vp8x(0x02 | 0x08, 320, 200),
+			webpChunk('ANIM', Buffer.from([255, 255, 255, 255, 0, 0])),
+			anmf(frames[0]!),
+			anmf(frames[1]!),
+			webpChunk('EXIF', exifTiff(1, true))
+		]);
+		await dropFiles(page, [{ name: 'motion.webp', type: 'image/webp', bytes: source }]);
+		const [image] = await storedImages(page);
+		expect(image!.mime).toBe('image/webp');
+		const chunks = webpChunks(image!.bytes);
+		expect(chunks.map((chunk) => chunk.type)).toEqual(['VP8X', 'ANIM', 'ANMF', 'ANMF']);
+		expect(chunks[0]!.data[0]! & 0x0e).toBe(0x02);
+		expect(chunks[2]!.data.equals(webpChunks(source)[2]!.data)).toBe(true);
+		expect(chunks[3]!.data.equals(webpChunks(source)[3]!.data)).toBe(true);
+		expect(hasGpsPointer(image!.bytes)).toBe(false);
+	});
+
+	test('a static AVIF loses its Exif item', async ({ page }) => {
+		await openNote(page);
+		test.skip(
+			!(await canDecode(page, 'image/avif', AVIF_WITH_EXIF)),
+			'This engine cannot decode AVIF.'
+		);
+		await dropFiles(page, [{ name: 'tagged.avif', type: 'image/avif', bytes: AVIF_WITH_EXIF }]);
+		const [image] = await storedImages(page);
+		expect(image!.mime).not.toBe('image/avif');
+		expect(image!.bytes.includes(Buffer.from('MDSH-PRIVATE'))).toBe(false);
+		expect(hasGpsPointer(image!.bytes)).toBe(false);
+		const decoded = await decode(page, image!.uri);
+		expect([decoded.width, decoded.height]).toEqual([64, 48]);
+	});
+
+	test('an animated AVIF above the size cap stays as it is', async ({ page }) => {
+		await openNote(page);
+		test.skip(
+			!(await canDecode(page, 'image/avif', ANIMATED_AVIF)),
+			'This engine cannot decode AVIF.'
+		);
+		await dropFiles(page, [{ name: 'motion.avif', type: 'image/avif', bytes: ANIMATED_AVIF }]);
+		const [image] = await storedImages(page);
+		expect(image!.mime).toBe('image/avif');
+		expect(image!.bytes.equals(ANIMATED_AVIF)).toBe(true);
+	});
+
+	test('a JPEG that the metadata parser cannot read is re-encoded without GPS', async ({
+		page
+	}) => {
+		await openNote(page);
+		const plain = await canvasBytes(page, {
+			kind: 'photo',
+			width: 400,
+			height: 300,
+			type: 'image/jpeg',
+			quality: 0.5,
+			noise: 30
+		});
+		const tagged = withApp1(plain, exifApp1(1, true));
+		// Two stray bytes after the Exif segment. Decoders skip them; the segment parser stops.
+		const app1End = jpegSegments(tagged).find((segment) => segment.marker === 0xe1)!.end;
+		const source = Buffer.concat([
+			tagged.subarray(0, app1End),
+			Buffer.from([0x00, 0x00]),
+			tagged.subarray(app1End)
+		]);
+		test.skip(!(await canDecode(page, 'image/jpeg', source)), 'This engine rejects the fixture.');
+		expect(source.length).toBeLessThan(100 * 1024);
+		await dropFiles(page, [{ name: 'odd.jpg', type: 'image/jpeg', bytes: source }]);
+		const [image] = await storedImages(page);
+		expect(hasGpsPointer(image!.bytes)).toBe(false);
+		expect(image!.bytes.includes(Buffer.from('Exif\0\0', 'binary'))).toBe(false);
+		const decoded = await decode(page, image!.uri);
+		expect([decoded.width, decoded.height]).toEqual([400, 300]);
+	});
+
+	test('a corrupt Exif block does not give a kept JPEG a rotation', async ({ page }) => {
+		await openNote(page);
+		const plain = await canvasBytes(page, {
+			kind: 'oriented',
+			width: 600,
+			height: 400,
+			type: 'image/jpeg',
+			quality: 0.5,
+			noise: 30
+		});
+		// TIFF magic 43 instead of 42: the Orientation entry is not valid Exif.
+		const app1 = exifApp1(6, true);
+		app1.writeUInt16LE(43, 10 + 2);
+		const source = withApp1(plain, app1);
+		await dropFiles(page, [{ name: 'corrupt.jpg', type: 'image/jpeg', bytes: source }]);
+		const [image] = await storedImages(page);
+		expect(exifTags(image!.bytes)).toEqual([]);
+		expect(hasGpsPointer(image!.bytes)).toBe(false);
+		const shown = await decode(page, image!.uri);
+		const original = await decode(page, dataUri('image/jpeg', source));
+		expect([shown.width, shown.height]).toEqual([original.width, original.height]);
+	});
+
+	test('a failed main thread encoder probe is tried again at the next import', async ({ page }) => {
+		await openNote(page);
+		await stubImageWorker(page, [WORKER_UNSUPPORTED]);
+		const source = await canvasBytes(page, {
+			kind: 'photo',
+			width: 2400,
+			height: 1800,
+			type: 'image/jpeg',
+			quality: 0.9,
+			noise: 30
+		});
+		expect(source.length).toBeLessThan(2 * MB);
+		// The first 2x2 probe canvas of the main thread gets no 2d context.
+		await page.evaluate(() => {
+			const original = HTMLCanvasElement.prototype.getContext;
+			let failed = false;
+			HTMLCanvasElement.prototype.getContext = function (
+				this: HTMLCanvasElement,
+				...args: Parameters<typeof original>
+			) {
+				if (!failed && this.width === 2 && this.height === 2) {
+					failed = true;
+					return null;
+				}
+				return original.apply(this, args);
+			} as typeof original;
+		});
+		await dropFiles(page, [{ name: 'first.jpg', type: 'image/jpeg', bytes: source }]);
+		await storedImages(page, 1);
+		await dropFiles(page, [{ name: 'second.jpg', type: 'image/jpeg', bytes: source }]);
+		const images = await storedImages(page, 2);
+		// The main thread fallback resizes the second image.
+		const second = await decode(page, images[1]!.uri);
+		expect([second.width, second.height]).toEqual([1920, 1440]);
+		expect(hasGpsPointer(images[0]!.bytes)).toBe(false);
+	});
+
+	test('blocked storage: the settings shown are the settings used', async ({ page }) => {
+		await openNote(page);
+		await blockPreferenceStorage(page, [
+			'mdsh:image-optimize',
+			'mdsh:image-max-edge',
+			'mdsh:image-quality'
+		]);
+		const source = await canvasBytes(page, {
+			kind: 'photo',
+			width: 2400,
+			height: 1800,
+			type: 'image/jpeg',
+			quality: 0.9,
+			noise: 30
+		});
+		expect(source.length).toBeLessThan(2 * MB);
+		const { group } = await openImageSettings(page);
+		const toggle = group.getByRole('button', { name: 'Optimiser les images importées' });
+		await toggle.click();
+		await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+		await closeSettings(page);
+		await switchToSource(page);
+		await dropFiles(page, [{ name: 'off.jpg', type: 'image/jpeg', bytes: source }]);
+		const [image] = await storedImages(page);
+		expect(image!.bytes.equals(source)).toBe(true);
+	});
+
+	test('the 16 MB source limit', async ({ page }) => {
+		await openNote(page);
+		const image = await canvasBytes(page, {
+			kind: 'photo',
+			width: 2400,
+			height: 1600,
+			type: 'image/jpeg',
+			quality: 0.9,
+			noise: 30
+		});
+		await dropPadded(page, 'over.jpg', image, 16 * MB + 1);
+		await expect(page.getByText('Image « over.jpg » ignorée : dépasse 16 Mo.')).toBeVisible();
+		await dropPadded(page, 'under.jpg', image, 16 * MB - 1024);
+		const [stored] = await storedImages(page);
+		expect(stored!.mime).toBe('image/jpeg');
+		const decoded = await decode(page, stored!.uri);
+		expect([decoded.width, decoded.height]).toEqual([1920, 1280]);
+		const { contents } = await storage(page);
+		expect(contents.join('\n')).not.toContain('![over]');
+	});
+
+	test('Original size keeps the pixel size, and a result above 2 MB is rejected', async ({
+		page
+	}, info) => {
+		await openNote(page);
+		await page.evaluate(() => localStorage.setItem('mdsh:image-max-edge', 'original'));
+		const photo = await canvasBytes(page, {
+			kind: 'photo',
+			width: 2400,
+			height: 1600,
+			type: 'image/jpeg',
+			quality: 0.95,
+			noise: 30
+		});
+		await dropFiles(page, [{ name: 'full.jpg', type: 'image/jpeg', bytes: photo }]);
+		const [image] = await storedImages(page);
+		const decoded = await decode(page, image!.uri);
+		expect(image!.mime).toBe('image/jpeg');
+		expect([decoded.width, decoded.height]).toEqual([2400, 1600]);
+		expect(image!.bytes.length).toBeLessThan(photo.length * 0.9);
+
+		const noisy = await canvasBytes(page, {
+			kind: 'photo',
+			width: 4000,
+			height: 3000,
+			type: 'image/jpeg',
+			quality: 0.95,
+			noise: 160
+		});
+		await info.attach('original-size.json', {
+			body: JSON.stringify({
+				photo: photo.length,
+				stored: image!.bytes.length,
+				noisy: noisy.length
+			}),
+			contentType: 'application/json'
+		});
+		expect(noisy.length).toBeLessThan(16 * MB);
+		await dropFiles(page, [{ name: 'noisy.jpg', type: 'image/jpeg', bytes: noisy }]);
+		await expect(page.getByText('Image « noisy.jpg » ignorée : dépasse 2 Mo.')).toBeVisible({
+			timeout: 45_000
+		});
+		expect((await storedImages(page)).length).toBe(1);
+	});
+
+	test('Read mode embeds a remote photo above 2 MB in optimized form', async ({
+		page,
+		isMobile
+	}) => {
+		test.skip(isMobile, 'Desktop layout path.');
+		await openNote(page);
+		const source = await canvasBytes(page, {
+			kind: 'photo',
+			width: 3200,
+			height: 2400,
+			type: 'image/jpeg',
+			quality: 0.95,
+			noise: 40
+		});
+		expect(source.length).toBeGreaterThan(2 * MB);
+		await page.route('https://images.example.test/**', (route) =>
+			route.fulfill({
+				status: 200,
+				headers: { 'access-control-allow-origin': '*' },
+				contentType: 'image/jpeg',
+				body: source
+			})
+		);
+		await writeSourceContent(page, '![Remote](https://images.example.test/big.jpg)\n');
+		await page.locator('button[data-mode="read"]').click();
+		await page.getByRole('button', { name: 'Charger les images distantes', exact: true }).click();
+		const [image] = await storedImages(page);
+		const decoded = await decode(page, image!.uri);
+		expect(image!.mime).toBe('image/jpeg');
+		expect([decoded.width, decoded.height]).toEqual([1920, 1440]);
+	});
+
+	test('leaving Read mode stops its image job and frees the worker', async ({ page, isMobile }) => {
+		test.skip(isMobile, 'Desktop layout path.');
+		await openNote(page);
+		// The first worker never answers. A new worker is the real one.
+		const loads = await stubImageWorker(page, [WORKER_SILENT]);
+		await writeSourceContent(page, '![Figure](images/figure.jpg)\n');
+		const source = await canvasBytes(page, {
+			kind: 'photo',
+			width: 2400,
+			height: 1800,
+			type: 'image/jpeg',
+			quality: 0.9,
+			noise: 30
+		});
+		await page.locator('button[data-mode="read"]').click();
+		const chooser = page.waitForEvent('filechooser');
+		await page.getByRole('button', { name: 'Sélectionner les images', exact: true }).click();
+		await (await chooser).setFiles({ name: 'figure.jpg', mimeType: 'image/jpeg', buffer: source });
+		await expect.poll(loads).toBe(1);
+		await switchToSource(page);
+		await dropFiles(page, [{ name: 'next.jpg', type: 'image/jpeg', bytes: source }]);
+		// Without the stop, this import waits for the 60 s worker limit.
+		let found: { mime: string; uri: string }[] = [];
+		await expect
+			.poll(
+				async () => {
+					const { contents } = await storage(page);
+					found = contents.flatMap((content) =>
+						[...content.matchAll(DATA_URI)].map((match) => ({ mime: match[1]!, uri: match[0] }))
+					);
+					return found.length;
+				},
+				{ timeout: 20_000 }
+			)
+			.toBe(1);
+		const decoded = await decode(page, found[0]!.uri);
+		expect([decoded.width, decoded.height]).toEqual([1920, 1440]);
+		const { contents } = await storage(page);
+		expect(contents.join('\n')).toContain('](images/figure.jpg)');
+	});
+
+	test('Read mode does not decode a file that cannot fit the remaining budget', async ({
+		page,
+		isMobile
+	}) => {
+		test.skip(isMobile, 'Desktop layout path.');
+		await openNote(page);
+		// GIF files are stored as they are. Four large files fill most of the 8 MB budget.
+		const large = animatedGif(1300, 1300, 1);
+		const small = animatedGif(900, 900, 1);
+		expect(large.length).toBeLessThan(2 * MB);
+		expect(4 * large.length + small.length).toBeGreaterThan(8 * MB);
+		const names = ['a.gif', 'b.gif', 'c.gif', 'd.gif', 'e.gif'];
+		await writeSourceContent(page, names.map((name) => `![${name}](images/${name})`).join('\n\n'));
+		await page.locator('button[data-mode="read"]').click();
+		const decodes = await countImageDecodes(page);
+		const chooser = page.waitForEvent('filechooser');
+		await page.getByRole('button', { name: 'Sélectionner les images', exact: true }).click();
+		await (
+			await chooser
+		).setFiles(
+			names.map((name, index) => ({
+				name,
+				mimeType: 'image/gif',
+				buffer: index < 4 ? large : small
+			}))
+		);
+		await expect(page.getByText('4 image(s) incorporée(s) dans le document.')).toBeVisible({
+			timeout: 45_000
+		});
+		await expect(
+			page.getByText(/1 image\(s\) n’ont pas pu être préparées : images\/e\.gif/)
+		).toBeVisible();
+		expect(await decodes()).toBe(4);
 	});
 });
