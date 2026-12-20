@@ -7,6 +7,7 @@ import {
 } from './image-media';
 import { projectDestinations } from '../project-links';
 import { importSourceLimit, prepareImportedImage, remoteSourceLimit } from './image-optimize';
+import { MAX_IMAGE_BYTES } from '../config';
 import { abortable, checkAborted, isAbortError } from '../abort';
 
 export interface MarkdownImageDestination {
@@ -182,13 +183,19 @@ export async function incorporateDocumentImages(
 				continue;
 			}
 			const remaining = MAX_MEDIA_TOTAL_BYTES - totalBytes;
-			if (file && file.size > importSourceLimit(file)) {
-				// Reject before decode. Oversized files must not allocate pixels.
+			if (remaining <= 0) {
+				// Do not start a read only to discover a full budget.
 				issues.push({ source, reason: 'too-large' });
 				continue;
 			}
-			if (!file && remaining <= 0) {
-				// Do not start a network read only to discover a full budget.
+			// A file that is not optimized is stored as it is, so it must also fit
+			// the remaining budget.
+			const sourceLimit = file ? importSourceLimit(file) : 0;
+			if (
+				file &&
+				file.size > (sourceLimit > MAX_IMAGE_BYTES ? sourceLimit : Math.min(sourceLimit, remaining))
+			) {
+				// Reject before decode. Oversized files must not allocate pixels.
 				issues.push({ source, reason: 'too-large' });
 				continue;
 			}
