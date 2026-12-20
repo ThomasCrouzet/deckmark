@@ -499,3 +499,64 @@ test('the Source shortcut leaves a code block unchanged and switches to Source',
 		contentType: 'application/json'
 	});
 });
+
+// Review B7: the link chord reservation (Mod+Shift+K) is newer than the
+// desktop shortcut rules, which accepted that chord. A stored desktop binding
+// must survive load, and setting the chord again must still be refused.
+test('keeps a stored desktop link chord and refuses it when set again', async ({ page }) => {
+	test.skip(
+		(globalThis as { process?: { env?: Record<string, string> } }).process?.env?.E2E_EDITION !==
+			'desktop',
+		'requires a desktop edition build'
+	);
+	await page.addInitScript(() => {
+		// The desktop rules apply only with the native bridge. The calls of the
+		// shell boot get empty answers, so it boots without a desktop backend.
+		Object.defineProperty(window, '__TAURI_EVENT_PLUGIN_INTERNALS__', {
+			value: { unregisterListener: () => {} }
+		});
+		let nextCallback = 0;
+		Object.defineProperty(window, '__TAURI_INTERNALS__', {
+			value: {
+				transformCallback: () => ++nextCallback,
+				invoke: async (command: string) => {
+					if (command === 'desktop_capture_status') return { registered: false, shortcut: null };
+					if (command === 'take_pending_open_paths')
+						return { grants: [], rejected: [], remaining: 0 };
+					if (command === 'vault_status') return false;
+					return null;
+				}
+			}
+		});
+		localStorage.setItem(
+			'mdsh:shortcuts:desktop',
+			JSON.stringify({ palette: { key: 'k', shift: true } })
+		);
+	});
+	const pageErrors: string[] = [];
+	page.on('pageerror', (error) => pageErrors.push(error.message));
+	await resetAppState(page);
+	// The stored chord replaces the palette shortcut, so open Settings with its
+	// own shortcut instead of the palette.
+	await page.keyboard.press('ControlOrMeta+,');
+	const dialog = page.getByRole('dialog', { name: 'Réglages', exact: true });
+	await dialog.locator('[data-settings-section="shortcuts"]').click();
+	const shortcuts = dialog.getByTestId('shortcut-settings');
+	const palette = dialog.getByRole('textbox', { name: 'Raccourci pour Commandes', exact: true });
+	const feedback = shortcuts.getByRole('status');
+
+	// The stored binding survives load.
+	await expect(palette).toHaveValue(/^(Ctrl\+Shift\+K|⌘⇧K)$/);
+
+	// Setting the chord again is refused as reserved, and the field keeps the
+	// disabled state that the Disable button gave it.
+	await dialog.getByRole('button', { name: 'Désactiver le raccourci pour Commandes' }).click();
+	const disabled = await palette.inputValue();
+	await palette.focus();
+	await page.keyboard.press('ControlOrMeta+Shift+k');
+	await expect(feedback).toHaveText(
+		'Cette combinaison est réservée par le navigateur, le système ou l’éditeur de texte. Choisissez-en une autre.'
+	);
+	await expect(palette).toHaveValue(disabled);
+	expect(pageErrors).toEqual([]);
+});
