@@ -39,10 +39,13 @@ export async function runPaletteDirectoryImport(deps: {
 export async function runPaletteCopyActive(
 	format: 'md' | 'html',
 	deps: {
-		getActive: () => { content: string } | null;
+		getActive: () => { content: string; projectId?: string; relativePath?: string } | null;
 		isClipboardSupported: () => boolean;
 		copyMarkdown: (content: string) => Promise<void>;
-		copyRichHtml: (content: string) => Promise<void>;
+		copyRichHtml: (
+			content: string,
+			options?: { projectContext?: { projectId: string; relativePath: string } }
+		) => Promise<void>;
 		notifySuccess: (message: string) => void;
 		notifyError: (message: string) => void;
 		reportError: ReportErrorFn;
@@ -60,7 +63,13 @@ export async function runPaletteCopyActive(
 			await deps.copyMarkdown(file.content);
 			deps.notifySuccess(deps.t('palette.markdownCopied'));
 		} else {
-			await deps.copyRichHtml(file.content);
+			// A project note resolves its relative images to the stored assets.
+			await deps.copyRichHtml(
+				file.content,
+				file.projectId && file.relativePath
+					? { projectContext: { projectId: file.projectId, relativePath: file.relativePath } }
+					: {}
+			);
 			deps.notifySuccess(deps.t('palette.htmlCopied'));
 		}
 		return true;

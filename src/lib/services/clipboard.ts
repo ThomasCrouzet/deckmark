@@ -67,13 +67,17 @@ export async function copyTextWithFallback(text: string): Promise<boolean> {
  */
 export async function copyRichHtml(
 	content: string,
-	options: { allowNetworkImages?: boolean } = {}
+	options: {
+		allowNetworkImages?: boolean;
+		projectContext?: { projectId: string; relativePath: string };
+	} = {}
 ): Promise<void> {
 	if (!isClipboardSupported()) throw new Error(t('palette.clipboardUnavailable'));
 	const html = Promise.all([import('../render/markdown'), import('../render/image-media')]).then(
 		async ([{ renderMarkdown }, { prepareHtmlMediaOrThrow }]) => {
 			const rendered = await renderMarkdown(content, {
 				showFrontmatter: false,
+				...(options.projectContext ? { projectContext: options.projectContext } : {}),
 				allowRemoteImages: options.allowNetworkImages === true
 			});
 			return prepareHtmlMediaOrThrow(rendered, {
