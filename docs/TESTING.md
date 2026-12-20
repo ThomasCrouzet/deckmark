@@ -509,7 +509,13 @@ The retained failure modes are: a large photo that is rejected instead of resize
 orientation that is lost or applied two times, a GPS position that stays in the stored bytes, a
 kept original that is re-encoded, an alpha image that loses its transparency, an animated GIF or
 PNG that loses its frames, an engine that returns PNG for a WebP request, a project asset whose
-name does not match its type, and a setting that does not persist or does not apply.
+name does not match its type, and a setting that does not persist or does not apply. Review round 2
+added: metadata that stays on a worker failure, a timeout or an unknown structure; a kept PNG or WebP
+that loses its orientation or keeps its GPS position; an AVIF that keeps its Exif item; an animated
+WebP or AVIF that loses its frames; a corrupt Exif block that turns a kept JPEG; a cancelled job that
+blocks the next import; a failed encoder probe that stays cached; a remote source above 2 MB; a file
+that is decoded after the Read mode budget is full; and blocked storage that shows other settings
+than the import uses.
 
 Run:
 
@@ -517,11 +523,14 @@ Run:
 E2E_PORT=4419 npx playwright test e2e/image-optimize.spec.ts --project=chromium --project=firefox --project=webkit --project=mobile-chromium --project=mobile-webkit --workers=4
 ```
 
-The spec generates its fixtures in the page and in Node, so the repository holds no binary image.
-It attaches `large-photo.json`, `alpha.json` and `settings.json` with the source and stored sizes.
+The spec generates its fixtures in the page and in Node. The exception is two small AVIF files in
+base64, because no browser engine can encode AVIF; the spec records the commands that made them.
+The worker failure cases replace the worker script with a route. The 60 s worker limit runs on the
+Playwright clock, so the case does not wait. It attaches `large-photo.json`, `alpha.json`,
+`settings.json` and `original-size.json` with the source and stored sizes.
 WebKit skips the image block picker case: on WebKit 4.0.0 an image block upload stores Markdown
 that ends inside the data URI, with or without optimization. The phone projects skip the project
-and Read embed cases, because those controls are in a drawer there. The desktop projects cover them.
+and Read mode cases, because those controls are in a drawer there. The desktop projects cover them.
 
 ## Project media cache epochs
 
