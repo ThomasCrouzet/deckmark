@@ -189,4 +189,14 @@ describe('AVIF allow list', () => {
 			expect(strip(avif({ meta: [box('dinf', dref)] }))).toBeNull();
 		});
 	});
+
+	describe('pixel information', () => {
+		it('keeps a version 0 pixi box', () => {
+			expectKept(avif({ exif: true, properties: [fullBox('pixi', 0, 0, [3, 8, 8, 8])] }));
+		});
+
+		it('refuses a pixi box of another version', () => {
+			expectRefused(avif({ properties: [fullBox('pixi', 1, 0, [3, 8, 8, 8], PRIVATE)] }));
+		});
+	});
 });

@@ -781,10 +781,11 @@ function allowedMeta(state: AvifState, meta: IsoBox): boolean {
 	};
 	const properties = (ipco: IsoBox) => {
 		const rules: BoxRules = {
-			// Version 0: channel count, then one bit depth per channel.
+			// Version 0: channel count, then one bit depth per channel. Other versions give false.
 			pixi: (box) =>
 				box.body + 5 <= box.end &&
-				(bytes[box.body] !== 0 || box.body + 5 + bytes[box.body + 4]! === box.end),
+				bytes[box.body] === 0 &&
+				box.body + 5 + bytes[box.body + 4]! === box.end,
 			av1C: null,
 			// The URN of the auxiliary type ends the box.
 			auxC: (box) => {
