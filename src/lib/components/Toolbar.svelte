@@ -17,6 +17,7 @@
 	import { keyboardStore } from '#lib/ui/keyboard.svelte.js';
 	import { isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import { t } from '#lib/i18n/index.js';
+	import { withShortcut } from '#lib/shortcut-title.js';
 	import { projectExplorer } from '#lib/project-explorer.svelte.js';
 	import FileStatusBadge from './FileStatusBadge.svelte';
 	import ModeSwitch from './PhoneDocumentBar.svelte';
@@ -191,7 +192,7 @@
 				aria-keyshortcuts={keyboardStore.aria('sidebar')}
 				aria-expanded={sidebarOpen}
 				aria-controls="files-panel"
-				title={`${t('toolbar.panel')} (${keyboardStore.label('sidebar') ?? ''})`}
+				title={withShortcut(t('toolbar.panel'), keyboardStore.label('sidebar'))}
 			>
 				<PanelLeft size={touch ? 20 : 16} />
 			</button>
@@ -356,7 +357,7 @@
 				event.currentTarget.focus({ preventScroll: true });
 				onOpenPalette();
 			}}
-			title={`${t('toolbar.commandPalette')} (${keyboardStore.label('palette') ?? ''})`}
+			title={withShortcut(t('toolbar.commandPalette'), keyboardStore.label('palette'))}
 			aria-label={t('toolbar.commandPalette')}
 			aria-keyshortcuts={keyboardStore.aria('palette')}
 		>
