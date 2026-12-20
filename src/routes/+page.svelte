@@ -457,7 +457,6 @@
 
 	$effect(() => {
 		if (!hydrated) return;
-		writePreference('mdsh:sidebar', sidebarOpen ? 'open' : 'closed');
 		// §734 - The render constraint may force Source for a large document. A
 		// forced transition is not a preference and must not survive a reload.
 		if (forcedMode === mode) {
@@ -470,6 +469,9 @@
 
 	function toggleSidebar() {
 		sidebarOpen = !sidebarOpen;
+		// Only an explicit toggle in the wide layout is a preference. A drawer
+		// or a layout change closes the sidebar for its own reasons.
+		if (!drawerNow()) writePreference('mdsh:sidebar', sidebarOpen ? 'open' : 'closed');
 	}
 
 	function handleNew() {
