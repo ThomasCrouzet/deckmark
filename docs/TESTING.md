@@ -515,7 +515,10 @@ that loses its orientation or keeps its GPS position; an AVIF that keeps its Exi
 WebP or AVIF that loses its frames; a corrupt Exif block that turns a kept JPEG; a cancelled job that
 blocks the next import; a failed encoder probe that stays cached; a remote source above 2 MB; a file
 that is decoded after the Read mode budget is full; and blocked storage that shows other settings
-than the import uses.
+than the import uses. Review round 3 added: an animated AVIF that keeps its Exif or XMP item or its
+movie location, or that stops to play after the metadata removal; bytes after the JPEG end (a second
+MPO image); a JPEG application block other than the ICC profile; a static AVIF that is stored larger
+than its source; and a remote image that an HTML export embeds with its GPS position.
 
 Run:
 
@@ -523,8 +526,11 @@ Run:
 E2E_PORT=4419 npx playwright test e2e/image-optimize.spec.ts --project=chromium --project=firefox --project=webkit --project=mobile-chromium --project=mobile-webkit --workers=4
 ```
 
-The spec generates its fixtures in the page and in Node. The exception is two small AVIF files in
+The spec generates its fixtures in the page and in Node. The exception is three small AVIF files in
 base64, because no browser engine can encode AVIF; the spec records the commands that made them.
+The spec adds Exif, XMP and location metadata to the animated AVIF in Node. The animated AVIF case
+reads each frame with `ImageDecoder`, or samples an `<img>` element for 2.5 s when the engine has no
+`ImageDecoder`, and attaches `animated-avif.json`.
 The worker failure cases replace the worker script with a route. The 60 s worker limit runs on the
 Playwright clock, so the case does not wait. It attaches `large-photo.json`, `alpha.json`,
 `settings.json` and `original-size.json` with the source and stored sizes.

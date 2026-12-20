@@ -1,8 +1,10 @@
+import { readFile } from 'node:fs/promises';
 import { deflateSync } from 'node:zlib';
 import { expect, test, type Page } from '@playwright/test';
 import {
 	blockPreferenceStorage,
 	createFirstFile,
+	openPalette,
 	resetAppState,
 	switchToSource,
 	writeSourceContent
@@ -372,6 +374,181 @@ const ANIMATED_AVIF = Buffer.from(
 	'base64'
 );
 
+// Static, 4000x3000, a smooth gradient: AV1 stores it in about 1 KB, and each
+// canvas encode at 1920 px is larger. It has the Exif item of AVIF_WITH_EXIF:
+//   ffmpeg -f lavfi -i "gradients=s=4000x3000:c0=0x3070c0:c1=0xe0b070:x0=0:y0=0:\
+//     x1=4000:y1=3000:nb_colors=2,format=yuv420p" -frames:v 1 -c:v libaom-av1 \
+//     -still-picture 1 -crf 50 -cpu-used 6 gradient.avif
+//   exiftool -o gradient-exif.avif -Artist=MDSH-PRIVATE -GPSLatitude=48.85 \
+//     -GPSLatitudeRef=N -GPSLongitude=2.35 -GPSLongitudeRef=E gradient.avif
+const LARGE_AVIF_WITH_EXIF = Buffer.from(
+	'AAAAIGZ0eXBhdmlmAAAAAGF2aWZtaWYxbWlhZk1BMUIAAAE2bWV0YQAAAAAAAAAvaGRscgAAAAAAAAAAcGljdAAAAAAAAAAAAAAAAFBpY3R1cmVIYW5kbGVyAAAAAA5waXRtAAAAAAABAAAALGlsb2MAAAAARAAAAgABAAAAAQAAAhoAAAJLAAIAAAABAAABXgAAALwAAAA9aWluZgAAAAAAAgAAABppbmZlAgAAAAABAABhdjAxQ29sb3IAAAAAFWluZmUCAAABAAIAAEV4aWYAAAAAGmlyZWYAAAAAAAAADmNkc2MAAgABAAEAAABqaXBycAAAAEtpcGNvAAAAFGlzcGUAAAAAAAAPoAAAC7gAAAAQcGl4aQAAAAADCAgIAAAADGF2MUOBEAwAAAAAE2NvbHJuY2x4AAIAAgACAAAAABdpcG1hAAAAAAAAAAEAAQQBAoMEAAADD21kYXQAAAAGRXhpZgAATU0AKgAAAAgAAwE7AAIAAAANAAAAMgITAAMAAAABAAEAAIglAAQAAAABAAAAQAAAAABNRFNILVBSSVZBVEUAAAAFAAAAAQAAAAQCAwAAAAEAAgAAAAJOAAAAAAIABQAAAAMAAACCAAMAAgAAAAJFAAAAAAQABQAAAAMAAACaAAAAAAAAADAAAAABAAAAMwAAAAEAAAAAAAAAAQAAAAIAAAABAAAAFQAAAAEAAAAAAAAAAQoIHC7+fu36AIAyvgRGhyAAQQgRZdcAAIkBA60wUR6gRm+u1zi7YjtJ4c+W9+oUBN6+EiFvvYjF1i0mCxzvgJKEqenoNNPFE6Bbnrn6/mCUv1WOyDbGVtOUqCbISjPpgstAcLvMKl/4yPXzGKniL/b6mwOejpP7gd/aubqbjrlfCZfwxJgA9WMqRJQRy3h3KOlhB5GdnKxrkNyI6DqnmIQZgyU5rAQJ7t0SjmebVNjewui/oi1oEb5tMUwRl8kr2r4rlJgB1rKpFh0/2odKmIcAH+PuFfunv6fOF0mAmJsfEbO2dlV+5lcSZl+EBB/wU0gj14vYCTAdxYGH6GpnmvmgyLS9m1nRLtKP2jS6/Gj3h/8ediw+ZMbWzkBEZSjmnrQTeGmhfxmxt9352Umn/Kokefn5ijsECXtVYtR/E5V8CHJu4RIk1pGrnp2a+TzIlb8BtY9tnp57Z7pvAs7PUmOHobgyRWLPIQx/8D4D9555LlYgLlbJgJ4/S30NpYUc3bIqWa3M+u7Z2vgRw0pk0+3WENgSwPqDdKS+rnrwZReq1jZcgEAAA6utF4XGDrPGDAKsv6qyQu0bX0hlvjJcZfTjivJ4a8TNRwKsCtR47Cdpw5VV886s6uliuo9GXcsslZ0iZ1P2DoA8AAVmxUWautlNETbsPAbjFLK9huhBpn0asImtHEbD2431jvVOdMWqdln9Mr1qtg+SxPYIpGvgjetK2OL64ZwDq57bQSagdwTCFwu4fqF2eexdQE8ky5DX2SJ+qkng5PWZsmaA',
+	'base64'
+);
+
+function isoBox(type: string, ...parts: Buffer[]): Buffer {
+	const body = Buffer.concat(parts);
+	const head = Buffer.alloc(8);
+	head.writeUInt32BE(8 + body.length);
+	head.write(type, 4, 'latin1');
+	return Buffer.concat([head, body]);
+}
+
+/** Lists the boxes of an ISO BMFF file from `start` to `end`. */
+function isoBoxes(bytes: Buffer, start = 0, end = bytes.length) {
+	const boxes: { type: string; start: number; end: number; data: Buffer }[] = [];
+	for (let at = start; at + 8 <= end;) {
+		const size = bytes.readUInt32BE(at);
+		boxes.push({
+			type: bytes.subarray(at + 4, at + 8).toString('latin1'),
+			start: at,
+			end: at + size,
+			data: bytes.subarray(at, at + size)
+		});
+		at += size;
+	}
+	return boxes;
+}
+
+function uint16be(value: number): Buffer {
+	const bytes = Buffer.alloc(2);
+	bytes.writeUInt16BE(value);
+	return bytes;
+}
+
+function uint32be(value: number): Buffer {
+	const bytes = Buffer.alloc(4);
+	bytes.writeUInt32BE(value);
+	return bytes;
+}
+
+const XMP_WITH_GPS = Buffer.from(
+	'<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">' +
+		'<rdf:Description xmlns:exif="http://ns.adobe.com/exif/1.0/" xmlns:dc="http://purl.org/dc/elements/1.1/"' +
+		' exif:GPSLatitude="48,51.0N" exif:GPSLongitude="2,21.0E" dc:creator="MDSH-PRIVATE"/>' +
+		'</rdf:RDF></x:xmpmeta>'
+);
+
+/**
+ * Adds the metadata that a phone or an editor can write to the AVIF sequence
+ * of ffmpeg: an Exif item with a GPS position (data in a second `mdat` box), an
+ * XMP item (data in `idat`), a QuickTime location atom in the movie user data
+ * and an XMP `uuid` box. The item and sample offsets are moved to match.
+ */
+function taggedAnimatedAvif(source: Buffer): Buffer {
+	const exif = Buffer.concat([Buffer.alloc(4), exifTiff(1, true), Buffer.from('MDSH-PRIVATE')]);
+	const top = isoBoxes(source);
+	const find = (list: typeof top, type: string) => list.find((box) => box.type === type)!;
+	const meta = find(top, 'meta');
+	const moov = find(top, 'moov');
+	const children = isoBoxes(source, meta.start + 12, meta.end);
+	// ffmpeg writes `iloc` version 0 with 4 byte offsets and lengths and no base offset.
+	const iloc = find(children, 'iloc').data;
+	const items: { id: number; extents: [number, number][] }[] = [];
+	for (let at = 16, index = 0; index < iloc.readUInt16BE(14); index++) {
+		const count = iloc.readUInt16BE(at + 4);
+		items.push({
+			id: iloc.readUInt16BE(at),
+			extents: Array.from({ length: count }, (_, extent) => [
+				iloc.readUInt32BE(at + 6 + extent * 8),
+				iloc.readUInt32BE(at + 10 + extent * 8)
+			])
+		});
+		at += 6 + count * 8;
+	}
+	const iinf = find(children, 'iinf').data;
+	const infe = (id: number, type: string, extra: string) =>
+		isoBox(
+			'infe',
+			Buffer.from([2, 0, 0, 0]),
+			uint16be(id),
+			uint16be(0),
+			Buffer.from(`${type}\0${extra}`, 'latin1')
+		);
+	const location = Buffer.from('+48.8500+002.3500/', 'latin1');
+	const build = (shift: number, exifAt: number) => {
+		const extent = (offset: number, length: number) =>
+			Buffer.concat([uint32be(offset), uint32be(length)]);
+		const newMeta = isoBox(
+			'meta',
+			Buffer.alloc(4),
+			find(children, 'hdlr').data,
+			find(children, 'pitm').data,
+			// Version 1: 4 byte offsets, lengths and base offsets, and a construction method.
+			isoBox(
+				'iloc',
+				Buffer.from([1, 0, 0, 0, 0x44, 0x40]),
+				uint16be(items.length + 2),
+				...items.map((item) =>
+					Buffer.concat([
+						uint16be(item.id),
+						uint16be(0),
+						uint16be(0),
+						uint32be(0),
+						uint16be(item.extents.length),
+						...item.extents.map(([offset, length]) => extent(offset + shift, length))
+					])
+				),
+				Buffer.concat([uint16be(0xe1), uint16be(0), uint16be(0), uint32be(0), uint16be(1)]),
+				extent(exifAt, exif.length),
+				Buffer.concat([uint16be(0xe2), uint16be(1), uint16be(0), uint32be(0), uint16be(1)]),
+				extent(0, XMP_WITH_GPS.length)
+			),
+			isoBox(
+				'iinf',
+				Buffer.alloc(4),
+				uint16be(iinf.readUInt16BE(12) + 2),
+				iinf.subarray(14),
+				infe(0xe1, 'Exif', ''),
+				infe(0xe2, 'mime', 'application/rdf+xml\0')
+			),
+			isoBox(
+				'iref',
+				Buffer.alloc(4),
+				isoBox('cdsc', uint16be(0xe1), uint16be(1), uint16be(items[0]!.id)),
+				isoBox('cdsc', uint16be(0xe2), uint16be(1), uint16be(items[0]!.id))
+			),
+			find(children, 'iprp').data,
+			isoBox('idat', XMP_WITH_GPS)
+		);
+		const udta = isoBox(
+			'udta',
+			isoBox('\u00a9xyz', uint16be(location.length), uint16be(0x15c7), location)
+		);
+		const newMoov = Buffer.concat([moov.data, udta]);
+		newMoov.writeUInt32BE(newMoov.length);
+		const stco = newMoov.indexOf('stco');
+		for (let index = 0; index < newMoov.readUInt32BE(stco + 8); index++) {
+			const at = stco + 12 + index * 4;
+			newMoov.writeUInt32BE(newMoov.readUInt32BE(at) + shift, at);
+		}
+		return { newMeta, newMoov };
+	};
+	const draft = build(0, 0);
+	const shift = draft.newMeta.length - meta.data.length + draft.newMoov.length - moov.data.length;
+	const uuid = isoBox('uuid', Buffer.from('be7acfcb97a942e89c71999491e3afac', 'hex'), XMP_WITH_GPS);
+	const rest = top.filter((box) => box.start > moov.start).map((box) => box.data);
+	const exifAt =
+		top[0]!.data.length +
+		draft.newMeta.length +
+		draft.newMoov.length +
+		Buffer.concat(rest).length +
+		uuid.length +
+		8;
+	const { newMeta, newMoov } = build(shift, exifAt);
+	return Buffer.concat([top[0]!.data, newMeta, newMoov, ...rest, uuid, isoBox('mdat', exif)]);
+}
+
+/** True when the bytes hold a position or a private marker of the fixtures. */
+function hasPrivateData(bytes: Buffer): boolean {
+	return (
+		hasGpsPointer(bytes) ||
+		['MDSH-PRIVATE', 'GPSLatitude', '+48.8500'].some((marker) =>
+			bytes.includes(Buffer.from(marker))
+		)
+	);
+}
+
 // ---------------------------------------------------------------------------
 // Page helpers
 
@@ -691,6 +868,85 @@ async function openImageSettings(page: Page) {
 async function closeSettings(page: Page) {
 	await page.keyboard.press('Escape');
 	await expect(page.getByRole('dialog', { name: 'Réglages', exact: true })).toBeHidden();
+}
+
+interface ShownFrames {
+	method: 'ImageDecoder' | 'img';
+	frames: number;
+	colors: string[];
+}
+
+/**
+ * Lists the frames of an animated image as this engine shows them: the color
+ * (red, blue or other) of the center pixel. ImageDecoder gives each frame.
+ * Without it, an `<img>` element is drawn on a canvas every 100 ms for 2.5 s.
+ */
+async function shownFrames(page: Page, mime: string, bytes: Buffer): Promise<ShownFrames> {
+	return page.evaluate(
+		async ({ mime, base64 }) => {
+			const data = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+			const canvas = document.createElement('canvas');
+			const context = canvas.getContext('2d', { willReadFrequently: true })!;
+			const color = (width: number, height: number) => {
+				const [red, , blue] = context.getImageData(width >> 1, height >> 1, 1, 1).data;
+				if (red! > 150 && blue! < 100) return 'red';
+				if (blue! > 150 && red! < 100) return 'blue';
+				return 'other';
+			};
+			const Decoder = (window as unknown as { ImageDecoder?: typeof ImageDecoder }).ImageDecoder;
+			if (Decoder && (await Decoder.isTypeSupported(mime))) {
+				const decoder = new Decoder({ data, type: mime });
+				await decoder.tracks.ready;
+				await decoder.completed;
+				const track = decoder.tracks.selectedTrack!;
+				const colors: string[] = [];
+				for (let index = 0; index < track.frameCount; index++) {
+					const { image } = await decoder.decode({ frameIndex: index });
+					canvas.width = image.displayWidth;
+					canvas.height = image.displayHeight;
+					context.drawImage(image, 0, 0);
+					colors.push(color(canvas.width, canvas.height));
+					image.close();
+				}
+				decoder.close();
+				return { method: 'ImageDecoder' as const, frames: track.frameCount, colors };
+			}
+			const url = URL.createObjectURL(new Blob([data], { type: mime }));
+			const image = new Image();
+			image.src = url;
+			document.body.append(image);
+			try {
+				await image.decode();
+				canvas.width = image.naturalWidth;
+				canvas.height = image.naturalHeight;
+				const seen = new Set<string>();
+				const start = performance.now();
+				while (performance.now() - start < 2500) {
+					context.clearRect(0, 0, canvas.width, canvas.height);
+					context.drawImage(image, 0, 0);
+					seen.add(color(canvas.width, canvas.height));
+					await new Promise((resolve) => setTimeout(resolve, 100));
+				}
+				return { method: 'img' as const, frames: seen.size, colors: [...seen].sort() };
+			} finally {
+				image.remove();
+				URL.revokeObjectURL(url);
+			}
+		},
+		{ mime, base64: bytes.toString('base64') }
+	);
+}
+
+/** Exports the active note as HTML after the consent to remote images. Returns the HTML. */
+async function exportHtmlWithRemoteImages(page: Page, path: string): Promise<string> {
+	await openPalette(page);
+	await page.getByRole('combobox').fill('Exporter en HTML');
+	const download = page.waitForEvent('download');
+	await page.keyboard.press('Enter');
+	const consent = page.getByRole('dialog', { name: 'Incorporer les images externes ?' });
+	await consent.getByRole('button', { name: 'Autoriser et exporter' }).click();
+	await (await download).saveAs(path);
+	return readFile(path, 'utf8');
 }
 
 // ---------------------------------------------------------------------------
@@ -1595,5 +1851,190 @@ test.describe('Image optimization at import: privacy and failure paths', () => {
 			page.getByText(/1 image\(s\) n’ont pas pu être préparées : images\/e\.gif/)
 		).toBeVisible();
 		expect(await decodes()).toBe(4);
+	});
+});
+
+// ---------------------------------------------------------------------------
+// Review round 3: animated AVIF metadata, JPEG trailer and application blocks,
+// static AVIF size, export of remote images.
+
+test.describe('Image optimization at import: review round 3', () => {
+	test('an animated AVIF keeps its frames and loses its Exif, XMP and location', async ({
+		page
+	}, info) => {
+		await openNote(page);
+		const source = taggedAnimatedAvif(ANIMATED_AVIF);
+		test.skip(!(await canDecode(page, 'image/avif', source)), 'This engine cannot decode AVIF.');
+		expect(hasPrivateData(source)).toBe(true);
+		await dropFiles(page, [{ name: 'motion.avif', type: 'image/avif', bytes: source }]);
+		const [image] = await storedImages(page);
+		const stored = image!.bytes;
+		expect(image!.mime).toBe('image/avif');
+		expect(hasPrivateData(stored)).toBe(false);
+		// No byte moved: same size, same boxes, same frame data.
+		expect(stored.length).toBe(source.length);
+		const boxes = (bytes: Buffer) => isoBoxes(bytes).map((box) => [box.start, box.end]);
+		expect(boxes(stored)).toEqual(boxes(source));
+		const frames = (bytes: Buffer) => isoBoxes(bytes).find((box) => box.type === 'mdat')!.data;
+		expect(frames(stored).equals(frames(source))).toBe(true);
+		expect(isoBoxes(stored).map((box) => box.type)).toEqual([
+			'ftyp',
+			'meta',
+			'moov',
+			'mdat',
+			'free',
+			'mdat'
+		]);
+		// The stored file plays as the source plays in this engine.
+		const shownSource = await shownFrames(page, 'image/avif', source);
+		const shownStored = await shownFrames(page, 'image/avif', stored);
+		await info.attach('animated-avif.json', {
+			body: JSON.stringify({ sourceBytes: source.length, shownSource, shownStored }),
+			contentType: 'application/json'
+		});
+		expect(shownStored).toEqual(shownSource);
+		expect(shownSource.colors).toEqual(
+			shownSource.method === 'ImageDecoder' ? ['red', 'red', 'blue', 'blue'] : ['blue', 'red']
+		);
+	});
+
+	test('an animated AVIF that the metadata parser cannot read is rejected', async ({ page }) => {
+		await openNote(page);
+		const source = taggedAnimatedAvif(ANIMATED_AVIF);
+		// The Exif item points after the end of the file. Decoders do not read it.
+		const iloc = source.indexOf('iloc') - 4;
+		source.writeUInt32BE(0x7fffffff, iloc + 48);
+		test.skip(!(await canDecode(page, 'image/avif', source)), 'This engine rejects the fixture.');
+		await dropFiles(page, [{ name: 'broken.avif', type: 'image/avif', bytes: source }]);
+		await expect(page.getByText('1 image(s) illisible(s) ignorée(s).')).toBeVisible({
+			timeout: 45_000
+		});
+		const { contents } = await storage(page);
+		expect(contents.join('\n')).not.toContain('data:image/avif');
+	});
+
+	test('a kept JPEG loses the bytes after its end, such as a second MPO image', async ({
+		page
+	}) => {
+		await openNote(page);
+		const plain = await canvasBytes(page, {
+			kind: 'photo',
+			width: 600,
+			height: 400,
+			type: 'image/jpeg',
+			quality: 0.5,
+			noise: 30
+		});
+		const second = Buffer.concat([withApp1(plain, exifApp1(1, true)), Buffer.from('MDSH-PRIVATE')]);
+		const source = Buffer.concat([withApp1(plain, exifApp1(1, true)), second]);
+		expect(source.length).toBeLessThan(100 * 1024);
+		await dropFiles(page, [{ name: 'pair.jpg', type: 'image/jpeg', bytes: source }]);
+		const [image] = await storedImages(page);
+		expect(image!.mime).toBe('image/jpeg');
+		expect(hasPrivateData(image!.bytes)).toBe(false);
+		expect(image!.bytes.equals(plain)).toBe(true);
+	});
+
+	test('a kept JPEG keeps its ICC profile and loses the other application blocks', async ({
+		page
+	}) => {
+		await openNote(page);
+		const plain = await canvasBytes(page, {
+			kind: 'photo',
+			width: 600,
+			height: 400,
+			type: 'image/jpeg',
+			quality: 0.5,
+			noise: 30
+		});
+		const segment = (marker: number, body: Buffer) => {
+			const head = Buffer.from([0xff, marker, 0, 0]);
+			head.writeUInt16BE(body.length + 2, 2);
+			return Buffer.concat([head, body]);
+		};
+		const icc = segment(
+			0xe2,
+			Buffer.concat([
+				Buffer.from('ICC_PROFILE\0', 'latin1'),
+				Buffer.from([1, 1]),
+				Buffer.alloc(128)
+			])
+		);
+		// A Multi-Picture index and a maker block with a position.
+		const mpf = segment(0xe2, Buffer.concat([Buffer.from('MPF\0', 'latin1'), exifTiff(1, true)]));
+		const maker = segment(0xe6, Buffer.from('MDSH-PRIVATE +48.8500+002.3500/', 'latin1'));
+		const source = withApp1(plain, Buffer.concat([icc, mpf, maker]));
+		test.skip(!(await canDecode(page, 'image/jpeg', source)), 'This engine rejects the fixture.');
+		await dropFiles(page, [{ name: 'blocks.jpg', type: 'image/jpeg', bytes: source }]);
+		const [image] = await storedImages(page);
+		expect(image!.mime).toBe('image/jpeg');
+		expect(hasPrivateData(image!.bytes)).toBe(false);
+		expect(image!.bytes.equals(withApp1(plain, icc))).toBe(true);
+	});
+
+	test('a static AVIF that each canvas encode makes larger stays AVIF without metadata', async ({
+		page
+	}, info) => {
+		await openNote(page);
+		const source = LARGE_AVIF_WITH_EXIF;
+		test.skip(!(await canDecode(page, 'image/avif', source)), 'This engine cannot decode AVIF.');
+		expect(hasPrivateData(source)).toBe(true);
+		await dropFiles(page, [{ name: 'gradient.avif', type: 'image/avif', bytes: source }]);
+		const [image] = await storedImages(page);
+		await info.attach('large-avif.json', {
+			body: JSON.stringify({
+				sourceBytes: source.length,
+				storedBytes: image!.bytes.length,
+				mime: image!.mime
+			}),
+			contentType: 'application/json'
+		});
+		expect(image!.mime).toBe('image/avif');
+		expect(image!.bytes.length).toBe(source.length);
+		expect(hasPrivateData(image!.bytes)).toBe(false);
+		const shown = await decode(page, image!.uri);
+		const original = await decode(page, dataUri('image/avif', source));
+		expect(shown).toEqual(original);
+		expect([shown.width, shown.height]).toEqual([4000, 3000]);
+	});
+
+	test('an HTML export embeds a remote photo without its GPS position', async ({
+		page,
+		browserName,
+		isMobile
+	}, info) => {
+		// The iPhone project runs no export spec, and there the palette command starts no
+		// export in this test setup. The other four projects prove this path.
+		test.skip(isMobile && browserName === 'webkit', 'No export workflow on the iPhone project.');
+		await openNote(page);
+		const plain = await canvasBytes(page, {
+			kind: 'oriented',
+			width: 600,
+			height: 400,
+			type: 'image/jpeg',
+			quality: 0.6,
+			noise: 30
+		});
+		const source = withApp1(plain, exifApp1(6, true));
+		await page.route('https://images.example.test/**', (route) =>
+			route.fulfill({
+				status: 200,
+				headers: { 'access-control-allow-origin': '*' },
+				contentType: 'image/jpeg',
+				body: source
+			})
+		);
+		await writeSourceContent(
+			page,
+			'# Export\n\n![Remote](https://images.example.test/tagged.jpg)\n'
+		);
+		const html = await exportHtmlWithRemoteImages(page, info.outputPath('export.html'));
+		const match = /data:image\/jpeg;base64,([A-Za-z0-9+/=]+)/.exec(html);
+		expect(match).not.toBeNull();
+		const embedded = Buffer.from(match![1]!, 'base64');
+		expect(hasGpsPointer(embedded)).toBe(false);
+		// The rotation stays as a minimal Exif block, and the image data is the source data.
+		expect(exifTags(embedded)).toEqual([[{ tag: 0x0112, value: 6 }]]);
+		expect(withoutApp1(embedded).equals(withoutApp1(source))).toBe(true);
 	});
 });
