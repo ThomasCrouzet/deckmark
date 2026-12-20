@@ -775,6 +775,9 @@ export const fr: Record<MessageKey, string> = {
 	'comments.resolve': 'Résoudre',
 	'comments.reopen': 'Rouvrir',
 	'comments.delete': 'Supprimer',
+	'comments.deleteConfirmTitle': 'Supprimer ce commentaire ?',
+	'comments.deleteConfirmMessage':
+		'Le commentaire est supprimé de cet appareil. Cette action est définitive.',
 	'comments.export': 'Exporter le rapport de relecture',
 	'comments.note':
 		'Les commentaires restent dans le stockage local et n’entrent jamais dans le Markdown, le PDF, le HTML ou les sauvegardes.',

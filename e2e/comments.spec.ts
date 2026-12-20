@@ -342,3 +342,56 @@ test('reports moved and detached anchors without guessing', async ({ page }, inf
 		contentType: 'application/json'
 	});
 });
+
+test('asks before a comment delete and reports a failed comment write', async ({
+	page
+}, info: TestInfo) => {
+	const errors: string[] = [];
+	page.on('pageerror', (error) => errors.push(error.message));
+	await resetAppState(page);
+	await createFirstFile(page);
+	await writeSourceContent(page, '# Guide\n\nFirst passage.\n\nSecond passage.');
+	await openComments(page);
+	await addComment(page, 'First passage.', 'Keep this review.');
+	await expect(page.getByTestId('comments-panel')).toContainText('Keep this review.');
+	const panel = page.getByTestId('comments-panel');
+	const prompt = page.locator('[aria-labelledby="prompt-modal-title"]');
+
+	// A cancelled confirmation keeps the comment.
+	await panel.getByRole('button', { name: 'Supprimer', exact: true }).click();
+	await expect(prompt).toBeVisible();
+	await prompt.getByRole('button', { name: /^Annuler/ }).click();
+	await expect(prompt).toHaveCount(0);
+	await expect(panel).toContainText('Keep this review.');
+	expect((await storedComments(page)).map((row) => row.body)).toEqual(['Keep this review.']);
+
+	// A failed write keeps the row and tells the user.
+	await page.evaluate(() => {
+		const native = IDBObjectStore.prototype.delete;
+		IDBObjectStore.prototype.delete = function (this: IDBObjectStore, key: IDBValidKey) {
+			if (this.name === 'comments') throw new DOMException('Blocked for the test', 'UnknownError');
+			return native.call(this, key);
+		};
+	});
+	await panel.getByRole('button', { name: 'Supprimer', exact: true }).click();
+	await prompt.locator('.prompt-confirm').click();
+	await expect(
+		page.getByRole('alert').filter({ hasText: 'Une opération de stockage local a échoué.' })
+	).toBeVisible();
+	await expect(panel).toContainText('Keep this review.');
+	expect((await storedComments(page)).map((row) => row.body)).toEqual(['Keep this review.']);
+
+	// A confirmed delete removes the stored comment.
+	await page.reload();
+	await page.locator('.mdsh-shell[aria-busy="false"]:not([inert])').waitFor();
+	await openComments(page);
+	await panel.getByRole('button', { name: 'Supprimer', exact: true }).click();
+	await prompt.locator('.prompt-confirm').click();
+	await expect(panel).not.toContainText('Keep this review.');
+	expect(await storedComments(page)).toEqual([]);
+	await info.attach('comment-delete-errors.json', {
+		body: JSON.stringify(errors, null, 2),
+		contentType: 'application/json'
+	});
+	expect(errors).toEqual([]);
+});

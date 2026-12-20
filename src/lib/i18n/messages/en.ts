@@ -750,6 +750,9 @@ export const en = {
 	'comments.resolve': 'Resolve',
 	'comments.reopen': 'Reopen',
 	'comments.delete': 'Delete',
+	'comments.deleteConfirmTitle': 'Delete this comment?',
+	'comments.deleteConfirmMessage':
+		'The comment is removed from this device. You cannot undo this action.',
 	'comments.export': 'Export review report',
 	'comments.note':
 		'Comments stay in local storage and never enter the Markdown, PDF, HTML or backup exports.',
