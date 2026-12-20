@@ -508,3 +508,47 @@ test('rolls back cancelled highlighter and eraser gestures and matches pointer i
 		contentType: 'application/json'
 	});
 });
+
+test('erases ink only and keeps the image pixels on screen and in the export', async ({
+	page
+}, info: TestInfo) => {
+	await resetAppState(page);
+	await importImage(page);
+	const size = await bitmapSize(page);
+	const point = { x: 96, y: 96 };
+	const close = (
+		a: { r: number; g: number; b: number; a: number },
+		b: { r: number; g: number; b: number; a: number }
+	) =>
+		Math.abs(a.r - b.r) <= 2 &&
+		Math.abs(a.g - b.g) <= 2 &&
+		Math.abs(a.b - b.b) <= 2 &&
+		Math.abs(a.a - b.a) <= 2;
+	const baseline = await imagePixel(page, point.x, point.y);
+	// The sample must cover an opaque image pixel, or a hole cannot show.
+	expect(baseline.a).toBe(255);
+	await page.getByTestId('image-pen').click();
+	await page.getByTestId('image-color-1').click();
+	await drawImageLine(page, size, { x: 60, y: 96 }, { x: 130, y: 96 });
+	const inked = await imagePixel(page, point.x, point.y);
+	expect(isRed(inked)).toBe(true);
+	await page.getByTestId('image-eraser').click();
+	await startImageLine(page, size, { x: 60, y: 96 }, { x: 130, y: 96 });
+	await inkFrame(page);
+	const during = await imagePixel(page, point.x, point.y);
+	await page.mouse.up();
+	await inkFrame(page);
+	const after = await imagePixel(page, point.x, point.y);
+	const download = page.waitForEvent('download');
+	await page.getByTestId('image-export').click();
+	const exported = await readFile((await (await download).path())!);
+	const exportedErased = await exportedPixel(page, exported, point.x, point.y);
+	await info.attach('image-eraser-pixels.json', {
+		body: JSON.stringify({ point, baseline, inked, during, after, exported: exportedErased }),
+		contentType: 'application/json'
+	});
+	await info.attach('image-eraser-export.png', { body: exported, contentType: 'image/png' });
+	expect(close(during, baseline)).toBe(true);
+	expect(close(after, baseline)).toBe(true);
+	expect(close(exportedErased, baseline)).toBe(true);
+});

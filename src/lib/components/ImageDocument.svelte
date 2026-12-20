@@ -100,15 +100,56 @@
 		context.restore();
 	}
 
+	// Ink has its own layer above the image. The eraser removes ink from this
+	// layer only, so it never makes image pixels transparent.
+	let inkLayer: HTMLCanvasElement | null = null;
+
+	function paintInk(
+		layer: HTMLCanvasElement,
+		layerWidth: number,
+		layerHeight: number,
+		list: readonly Stroke[],
+		scale: number
+	): CanvasRenderingContext2D | null {
+		if (layer.width !== layerWidth) layer.width = layerWidth;
+		if (layer.height !== layerHeight) layer.height = layerHeight;
+		const ink = layer.getContext('2d');
+		if (!ink) return null;
+		ink.setTransform(1, 0, 0, 1, 0, 0);
+		ink.clearRect(0, 0, layerWidth, layerHeight);
+		for (const stroke of list) drawStroke(ink, stroke, scale);
+		return ink;
+	}
+
+	function composite(
+		context: CanvasRenderingContext2D,
+		photo: HTMLImageElement | null,
+		layer: HTMLCanvasElement
+	) {
+		const target = context.canvas;
+		context.setTransform(1, 0, 0, 1, 0, 0);
+		context.clearRect(0, 0, target.width, target.height);
+		if (photo) context.drawImage(photo, 0, 0, target.width, target.height);
+		context.drawImage(layer, 0, 0);
+	}
+
+	function inkContext(): CanvasRenderingContext2D | null {
+		return inkLayer?.getContext('2d') ?? null;
+	}
+
+	function showInk() {
+		const context = canvas?.getContext('2d');
+		if (context && inkLayer) composite(context, image, inkLayer);
+	}
+
 	function redraw() {
 		const element = canvas;
 		if (!element) return;
 		const context = element.getContext('2d');
 		if (!context) return;
-		context.setTransform(1, 0, 0, 1, 0, 0);
-		context.clearRect(0, 0, element.width, element.height);
-		if (image) context.drawImage(image, 0, 0, element.width, element.height);
-		for (const stroke of strokes) drawStroke(context, stroke, renderScale);
+		inkLayer ??= document.createElement('canvas');
+		if (!paintInk(inkLayer, element.width, element.height, strokes, renderScale)) return;
+		composite(context, image, inkLayer);
 	}
 
 	function pointFrom(event: PointerEvent): Point {
@@ -126,14 +167,16 @@
 		activePointer = event.pointerId;
 		pointerRect = canvas.getBoundingClientRect();
 		current = { tool, color, size, points: [pointFrom(event)] };
-		const context = canvas.getContext('2d');
-		if (context) drawStroke(context, current, renderScale);
+		const context = inkContext();
+		if (!context) return;
+		drawStroke(context, current, renderScale);
+		showInk();
 	}
 
 	function move(event: PointerEvent) {
 		if (activePointer !== event.pointerId || !current || !canvas) return;
 		event.preventDefault();
-		const context = canvas.getContext('2d');
+		const context = inkContext();
 		if (!context) return;
 		context.save();
 		context.scale(renderScale, renderScale);
@@ -163,6 +206,7 @@
 			context.stroke();
 		}
 		context.restore();
+		showInk();
 	}
 
 	function releasePointer(event: PointerEvent) {
@@ -313,8 +357,9 @@
 		output.height = exportHeight;
 		const context = output.getContext('2d');
 		if (!context) return;
-		context.drawImage(exportImage, 0, 0, exportWidth, exportHeight);
-		for (const stroke of exportStrokes) drawStroke(context, stroke, 1);
+		const layer = document.createElement('canvas');
+		if (!paintInk(layer, exportWidth, exportHeight, exportStrokes, 1)) return;
+		composite(context, exportImage, layer);
 		const blob = await new Promise<Blob | null>((resolve) => output.toBlob(resolve, 'image/png'));
 		if (!blob) {
 			notify.error(t('documents.imageExportFailed'));
