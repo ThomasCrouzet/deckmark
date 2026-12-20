@@ -7,9 +7,15 @@ import { isDesktop } from './desktop';
 import { filesStore } from './files.svelte';
 import { importProject } from './projects';
 import type { ProjectInput } from './project-archive';
-import { pathKey, projectPath, projectWikiCandidates, relativeDestination } from './project-paths';
+import {
+	pathKey,
+	projectPath,
+	projectWikiCandidates,
+	relativeDestination,
+	resolveProjectPath
+} from './project-paths';
 import { documentKindForFile } from './document-kind';
-import { renameProjectLinks } from './project-links';
+import { renameProjectLinks, rewriteProjectDestinations } from './project-links';
 import { normalizeRename } from './file-utils';
 import { rewriteWikiLinkTargets } from './wiki-links';
 import { notify } from './notify.svelte';
@@ -515,7 +521,7 @@ export async function reopenNativeProjects(): Promise<NativeProjectFailure[]> {
 				// Every pending move of the project pairs its old and new paths.
 				const moves = (await listProjectRenameJournals()).filter((entry) => entry.projectId === id);
 				await refreshNativeProjectFromDiskInternal(id, undefined, false, moves);
-				await repairRenamedLinks(journal);
+				await repairRenamedLinks(journal, moves);
 			}))
 		);
 	} catch {
@@ -1644,7 +1650,10 @@ function renameLinkRewriter(
  * The refresh already moved the document row to `newPath`. A second run finds
  * no old link and changes nothing.
  */
-async function repairRenamedLinks(journal: ProjectRenameJournal): Promise<void> {
+async function repairRenamedLinks(
+	journal: ProjectRenameJournal,
+	moves: readonly JournalMove[] = []
+): Promise<void> {
 	if (journal.stage === 'db-rewritten') return;
 	await filesStore.ensureProjectContent(journal.projectId);
 	const documents = filesStore.library.filter(
@@ -1661,9 +1670,11 @@ async function repairRenamedLinks(journal: ProjectRenameJournal): Promise<void> 
 	const snapshot = documents.map((file) =>
 		file.id === renamed.id ? { ...file, relativePath: journal.oldPath } : { ...file }
 	);
-	const rewrite = renameLinkRewriter(snapshot, renamed.id, journal.oldPath, journal.newPath);
+	const inbound = renameLinkRewriter(snapshot, renamed.id, journal.oldPath, journal.newPath);
+	const outbound = await movedDocumentLinkRewriter(journal, moves, documents);
+	const rewrite = (content: string, fileId: string) =>
+		fileId === renamed.id ? outbound(inbound(content, fileId)) : inbound(content, fileId);
 	const changed = snapshot
-		.filter((file) => file.id !== renamed.id)
 		.map((file) => ({ file, content: rewrite(file.content, file.id) }))
 		.filter((entry) => entry.content !== entry.file.content);
 	if (!changed.length) return;
@@ -1685,7 +1696,44 @@ async function repairRenamedLinks(journal: ProjectRenameJournal): Promise<void> 
 		await db.drafts.bulkPut(result);
 		return result;
 	});
-	filesStore.acceptProjectRows(rows, new Map(snapshot.map((file) => [file.id, file])), rewrite);
+	// The expected state holds the real paths, so the moved document is not
+	// taken as changed in memory.
+	filesStore.acceptProjectRows(rows, new Map(documents.map((file) => [file.id, file])), rewrite);
+}
+
+/**
+ * Returns the rewrite of the relative links inside a document that a crash
+ * left moved on disk to another folder. A link that already resolves from the
+ * new path stays, so a second run changes nothing.
+ */
+async function movedDocumentLinkRewriter(
+	journal: ProjectRenameJournal,
+	moves: readonly JournalMove[],
+	documents: readonly FileItem[]
+): Promise<(content: string) => string> {
+	const folder = (path: string) => path.slice(0, path.lastIndexOf('/') + 1);
+	if (folder(journal.oldPath) === folder(journal.newPath)) return (content) => content;
+	const assetKeys = await db.projectAssets
+		.where('[projectId+path]')
+		.between([journal.projectId, ''], [journal.projectId, '\uffff'])
+		.keys();
+	const existing = new Set([
+		...documents.map((file) => pathKey(file.relativePath!)),
+		...assetKeys.map((key) => pathKey(String(Array.isArray(key) ? key[1] : '')))
+	]);
+	const moved = new Map(moves.map((move) => [pathKey(move.oldPath), move.newPath]));
+	return (content) =>
+		rewriteProjectDestinations(content, ({ source }) => {
+			const current = resolveProjectPath(journal.newPath, source);
+			if (current && existing.has(pathKey(current))) return null;
+			const target = resolveProjectPath(journal.oldPath, source);
+			if (!target) return null;
+			const targetPath = moved.get(pathKey(target)) ?? target;
+			if (!existing.has(pathKey(targetPath))) return null;
+			const suffix = source.match(/[?#].*$/)?.[0] ?? '';
+			const relative = relativeDestination(journal.newPath, targetPath);
+			return (relative || encodeURIComponent(targetPath.split('/').pop()!)) + suffix;
+		});
 }
 
 // Rename orchestration stays in this lazy bundle to keep the boot bundle within

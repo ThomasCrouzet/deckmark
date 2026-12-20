@@ -292,6 +292,45 @@ test.describe('disk-linked project rename recovery', () => {
 		});
 	});
 
+	test('a crash after a deeper folder move repairs the links inside the moved note', async ({
+		page
+	}) => {
+		// B-5: the move changes the folder depth, so the relative links inside
+		// the moved note must change too.
+		await mockNativeProject(page, {
+			'README.md': { kind: 'markdown', content: '# Home\n\n[Guide](notes/guide.md)\n' },
+			'notes/guide.md': { kind: 'markdown', content: '# Guide\n\n[Home](../README.md)\n' }
+		});
+		await openDiskProject(page);
+		await closePanel(page);
+		const root = page.locator(diskRoot);
+		await expandFolder(root);
+		const notes = root.locator('[data-project-folder="notes"]');
+		await expandFolder(notes);
+		await page.evaluate(() =>
+			(
+				window as unknown as { __nativeMoveDisk: { hangNextRename(completeFirst?: number): void } }
+			).__nativeMoveDisk.hangNextRename(0)
+		);
+		await notes.locator('[data-project-action="move-folder"]').click();
+		const dialog = page.getByRole('dialog', { name: 'Déplacer ou copier' });
+		await dialog.getByTestId('project-move-folder').fill('archive');
+		await dialog.getByTestId('project-move-submit').click();
+		await expect.poll(() => diskPaths(page)).toEqual(['README.md', 'archive/notes/guide.md']);
+
+		await page.reload();
+		const panel = await openPanel(page);
+		await expect(panel.locator(diskRoot)).toBeVisible();
+		await expect(panel.getByTestId('projects-busy')).toHaveCount(0);
+		await panel.getByRole('button', { name: 'Enregistrer le projet sur disque' }).click();
+		await expect
+			.poll(() => diskRead(page, 'README.md'))
+			.toBe('# Home\n\n[Guide](archive/notes/guide.md)\n');
+		await expect
+			.poll(() => diskRead(page, 'archive/notes/guide.md'))
+			.toBe('# Guide\n\n[Home](../../README.md)\n');
+	});
+
 	test('a crash after a folder move repairs notes with the same text', async ({ page }, info) => {
 		// B-1: two moved notes with the same text cannot be paired by content.
 		// The journal pairs each old path with its new path.
