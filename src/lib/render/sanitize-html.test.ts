@@ -105,6 +105,16 @@ describe('hardenExternalLink', () => {
 		expect(anchor.getAttribute('rel')).toBe('noopener noreferrer');
 		expect(anchor.getAttribute('target')).toBe('_blank');
 	});
+
+	it('hardens a link that starts with a C0 control or a space, as the URL parser strips them', () => {
+		for (let code = 0x01; code <= 0x20; code++) {
+			const anchor = document.createElement('a');
+			anchor.setAttribute('href', `${String.fromCharCode(code)}//evil.example/login`);
+			hardenExternalLink(anchor);
+			expect(anchor.getAttribute('target'), `U+${code.toString(16)}`).toBe('_blank');
+			expect(anchor.getAttribute('rel')).toBe('noopener noreferrer');
+		}
+	});
 });
 
 describe('WYSIWYG Mermaid preview sanitizer', () => {

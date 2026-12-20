@@ -274,6 +274,8 @@ test('opens protocol-relative and other scheme links outside the app tab', async
 
 [Relative scheme](//127.0.0.2/media-consent-probe-external)
 
+[Control prefix](<&#x1;//127.0.0.2/media-consent-probe-control>)
+
 [File transfer](ftp://127.0.0.2/media-consent-probe-ftp)
 
 [Secure](https://127.0.0.2/media-consent-probe-https)
@@ -283,7 +285,7 @@ test('opens protocol-relative and other scheme links outside the app tab', async
 [Mail](mailto:someone@example.invalid)`
 	);
 	const preview = page.locator('.mdsh-preview');
-	for (const name of ['Relative scheme', 'File transfer', 'Secure']) {
+	for (const name of ['Relative scheme', 'Control prefix', 'File transfer', 'Secure']) {
 		const link = preview.getByRole('link', { name, exact: true });
 		await expect.soft(link).toHaveAttribute('target', '_blank');
 		await expect.soft(link).toHaveAttribute('rel', 'noopener noreferrer');

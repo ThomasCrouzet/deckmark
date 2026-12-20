@@ -176,7 +176,13 @@ export function applyRemoteImagePolicy(html: string, allowRemoteImages: boolean)
  */
 export function hardenExternalLink(node: SanitizeNode): void {
 	if (node.tagName?.toLowerCase() !== 'a' || !node.hasAttribute?.('href')) return;
-	const href = (node.getAttribute?.('href') ?? '').replace(/[\t\n\r]/g, '').trimStart();
+	// The URL parser removes leading C0 controls and spaces, and every tab and
+	// newline, before it reads the scheme. Do the same, so a control prefix
+	// cannot hide a link to another site.
+	const href = (node.getAttribute?.('href') ?? '')
+		.replace(/[\t\n\r]/g, '')
+		// eslint-disable-next-line no-control-regex
+		.replace(/^[\u0000-\u0020]+/, '');
 	if (/^(?:[a-z][a-z0-9+.-]*:|[\\/]{2})/i.test(href) && !/^(?:mailto|tel):/i.test(href)) {
 		node.setAttribute?.('target', '_blank');
 		node.setAttribute?.('rel', 'noopener noreferrer');
