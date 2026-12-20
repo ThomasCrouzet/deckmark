@@ -2038,3 +2038,275 @@ test.describe('Image optimization at import: review round 3', () => {
 		expect(withoutApp1(embedded).equals(withoutApp1(source))).toBe(true);
 	});
 });
+
+// ---------------------------------------------------------------------------
+// Review round 4 fixtures
+
+// Two files of the third review (built with Pillow and Python, outside this
+// repository). A JPEG of 64x48 with, in this order: an APP0 JFXX segment that
+// holds a complete JPEG thumbnail with an Exif block (GPS pointer and the text
+// "GPSLatitude 48.85"), an Exif APP1 with orientation 6 and a GPS pointer, and
+// a JFIF APP0 segment. SHA-256 67c15831...3f3e.
+const JPEG_WITH_JFXX_THUMBNAIL = Buffer.from(
+	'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',
+	'base64'
+);
+// LARGE_AVIF_WITH_EXIF with an XMP `uuid` box (GPSLatitude, MDSH-PRIVATE) at
+// the end of its `meta` box, and the item offsets moved to match.
+// SHA-256 4170640e...3ce7.
+const AVIF_WITH_UUID_IN_META = Buffer.from(
+	'AAAAIGZ0eXBhdmlmAAAAAGF2aWZtaWYxbWlhZk1BMUIAAAHZbWV0YQAAAAAAAAAvaGRscgAAAAAAAAAAcGljdAAAAAAAAAAAAAAAAFBpY3R1cmVIYW5kbGVyAAAAAA5waXRtAAAAAAABAAAALGlsb2MAAAAARAAAAgABAAAAAQAAAr0AAAJLAAIAAAABAAACAQAAALwAAAA9aWluZgAAAAAAAgAAABppbmZlAgAAAAABAABhdjAxQ29sb3IAAAAAFWluZmUCAAABAAIAAEV4aWYAAAAAGmlyZWYAAAAAAAAADmNkc2MAAgABAAEAAABqaXBycAAAAEtpcGNvAAAAFGlzcGUAAAAAAAAPoAAAC7gAAAAQcGl4aQAAAAADCAgIAAAADGF2MUOBEAwAAAAAE2NvbHJuY2x4AAIAAgACAAAAABdpcG1hAAAAAAAAAAEAAQQBAoMEAAAAo3V1aWS+es/Ll6lC6JxxmZSR46+sPHg6eG1wbWV0YSB4bWxuczp4PSdhZG9iZTpuczptZXRhLyc+PHJkZjpSREY+PHJkZjpEZXNjcmlwdGlvbiBleGlmOkdQU0xhdGl0dWRlPSc0OCw1MS4wTicgZGM6Y3JlYXRvcj0nTURTSC1QUklWQVRFJy8+PC9yZGY6UkRGPjwveDp4bXBtZXRhPgAAAw9tZGF0AAAABkV4aWYAAE1NACoAAAAIAAMBOwACAAAADQAAADICEwADAAAAAQABAACIJQAEAAAAAQAAAEAAAAAATURTSC1QUklWQVRFAAAABQAAAAEAAAAEAgMAAAABAAIAAAACTgAAAAACAAUAAAADAAAAggADAAIAAAACRQAAAAAEAAUAAAADAAAAmgAAAAAAAAAwAAAAAQAAADMAAAABAAAAAAAAAAEAAAACAAAAAQAAABUAAAABAAAAAAAAAAEKCBwu/n7t+gCAMr4ERocgAEEIEWXXAACJAQOtMFEeoEZvrtc4u2I7SeHPlvfqFATevhIhb72IxdYtJgsc74CShKnp6DTTxROgW565+v5glL9Vjsg2xlbTlKgmyEoz6YLLQHC7zCpf+Mj18xip4i/2+psDno6T+4Hf2rm6m465XwmX8MSYAPVjKkSUEct4dyjpYQeRnZysa5DciOg6p5iEGYMlOawECe7dEo5nm1TY3sLov6ItaBG+bTFMEZfJK9q+K5SYAdayqRYdP9qHSpiHAB/j7hX7p7+nzhdJgJibHxGztnZVfuZXEmZfhAQf8FNII9eL2AkwHcWBh+hqZ5r5oMi0vZtZ0S7Sj9o0uvxo94f/HnYsPmTG1s5ARGUo5p60E3hpoX8Zsbfd+dlJp/yqJHn5+Yo7BAl7VWLUfxOVfAhybuESJNaRq56dmvk8yJW/AbWPbZ6ee2e6bwLOz1Jjh6G4MkVizyEMf/A+A/eeeS5WIC5WyYCeP0t9DaWFHN2yKlmtzPru2dr4EcNKZNPt1hDYEsD6g3Skvq568GUXqtY2XIBAAAOrrReFxg6zxgwCrL+qskLtG19IZb4yXGX044ryeGvEzUcCrArUeOwnacOVVfPOrOrpYrqPRl3LLJWdImdT9g6APAAFZsVFmrrZTRE27DwG4xSyvYboQaZ9GrCJrRxGw9uN9Y71TnTFqnZZ/TK9arYPksT2CKRr4I3rStji+uGcA6ue20EmoHcEwhcLuH6hdnnsXUBPJMuQ19kifqpJ4OT1mbJmgA==',
+	'base64'
+);
+
+function jpegSegment(marker: number, body: Buffer): Buffer {
+	const head = Buffer.from([0xff, marker, 0, 0]);
+	head.writeUInt16BE(body.length + 2, 2);
+	return Buffer.concat([head, body]);
+}
+
+/** A JFIF APP0 segment, version 1.01, with an RGB thumbnail of `width` x `height`. */
+function jfifApp0(width: number, height: number, thumbnail = Buffer.alloc(0)): Buffer {
+	return jpegSegment(
+		0xe0,
+		Buffer.concat([
+			Buffer.from('JFIF\0', 'latin1'),
+			Buffer.from([1, 1, 0, 0, 1, 0, 1, width, height]),
+			thumbnail
+		])
+	);
+}
+
+/** Removes the segments of the given markers from a JPEG. */
+function withoutSegments(jpeg: Buffer, keep: (segment: JpegSegment) => boolean): Buffer {
+	const parts: Buffer[] = [jpeg.subarray(0, 2)];
+	let cursor = 2;
+	for (const segment of jpegSegments(jpeg)) {
+		if (keep(segment)) continue;
+		parts.push(jpeg.subarray(cursor, segment.start));
+		cursor = segment.end;
+	}
+	parts.push(jpeg.subarray(cursor));
+	return Buffer.concat(parts);
+}
+
+/** Adds `extra` at the end of the box at `path` in `box`. The box sizes grow to match. */
+function appendedBox(box: Buffer, header: number, path: string[], extra: Buffer): Buffer {
+	const children = isoBoxes(box, header).map((child) =>
+		path.length > 0 && child.type === path[0]
+			? appendedBox(child.data, 8, path.slice(1), extra)
+			: child.data
+	);
+	const out = Buffer.concat([
+		box.subarray(0, header),
+		...children,
+		...(path.length ? [] : [extra])
+	]);
+	out.writeUInt32BE(out.length);
+	return out;
+}
+
+type Extent = [offset: number, length: number];
+
+/**
+ * Changes a static AVIF of ffmpeg and exiftool (`iloc` version 0, 4 byte
+ * offsets and lengths, no base offset). `extents` changes or removes (null) the
+ * `iloc` entry of an item, in source offsets. `meta` changes the `meta` box.
+ * The item offsets then move with the size change of `meta`.
+ */
+function editedStaticAvif(
+	source: Buffer,
+	edit: {
+		extents?: (id: number, extents: Extent[]) => Extent[] | null;
+		meta?: (meta: Buffer) => Buffer;
+	}
+): Buffer {
+	const top = isoBoxes(source);
+	const meta = top.find((box) => box.type === 'meta')!;
+	const children = isoBoxes(source, meta.start + 12, meta.end);
+	const iloc = children.find((box) => box.type === 'iloc')!.data;
+	const entries: Buffer[] = [];
+	for (let at = 16, index = 0; index < iloc.readUInt16BE(14); index++) {
+		const id = iloc.readUInt16BE(at);
+		const count = iloc.readUInt16BE(at + 4);
+		const extents = Array.from({ length: count }, (_, extent): Extent => [
+			iloc.readUInt32BE(at + 6 + extent * 8),
+			iloc.readUInt32BE(at + 10 + extent * 8)
+		]);
+		at += 6 + count * 8;
+		const edited = edit.extents ? edit.extents(id, extents) : extents;
+		if (!edited) continue;
+		entries.push(
+			Buffer.concat([
+				uint16be(id),
+				uint16be(0),
+				uint16be(edited.length),
+				...edited.flatMap(([offset, length]) => [uint32be(offset), uint32be(length)])
+			])
+		);
+	}
+	const newIloc = isoBox('iloc', iloc.subarray(8, 14), uint16be(entries.length), ...entries);
+	let newMeta = isoBox(
+		'meta',
+		Buffer.alloc(4),
+		...children.map((box) => (box.type === 'iloc' ? newIloc : box.data))
+	);
+	if (edit.meta) newMeta = edit.meta(newMeta);
+	const shift = newMeta.length - meta.data.length;
+	const ilocAt = newMeta.indexOf('iloc') - 4;
+	for (let at = ilocAt + 16, index = 0; index < newMeta.readUInt16BE(ilocAt + 14); index++) {
+		const count = newMeta.readUInt16BE(at + 4);
+		for (let extent = 0; extent < count; extent++) {
+			const offsetAt = at + 6 + extent * 8;
+			newMeta.writeUInt32BE(newMeta.readUInt32BE(offsetAt) + shift, offsetAt);
+		}
+		at += 6 + count * 8;
+	}
+	return Buffer.concat([
+		...top.filter((box) => box.start < meta.start).map((box) => box.data),
+		newMeta,
+		...top.filter((box) => box.start > meta.start).map((box) => box.data)
+	]);
+}
+
+/** The Exif item of LARGE_AVIF_WITH_EXIF (item 2): its offset and length. */
+function exifItemExtent(source: Buffer): Extent {
+	const found: Extent[] = [];
+	editedStaticAvif(source, {
+		extents: (id, extents) => {
+			if (id === 2) found.push(extents[0]!);
+			return extents;
+		}
+	});
+	return found[0]!;
+}
+
+const XMP_UUID = isoBox(
+	'uuid',
+	Buffer.from('be7acfcb97a942e89c71999491e3afac', 'hex'),
+	XMP_WITH_GPS
+);
+
+test.describe('Image optimization at import: review round 4', () => {
+	test('a kept JPEG loses an APP0 JFXX thumbnail and its Exif block', async ({ page }) => {
+		await openNote(page);
+		const source = JPEG_WITH_JFXX_THUMBNAIL;
+		test.skip(!(await canDecode(page, 'image/jpeg', source)), 'This engine rejects the fixture.');
+		expect(hasPrivateData(source)).toBe(true);
+		await dropFiles(page, [{ name: 'thumbnail.jpg', type: 'image/jpeg', bytes: source }]);
+		const [image] = await storedImages(page);
+		expect(image!.mime).toBe('image/jpeg');
+		expect(hasPrivateData(image!.bytes)).toBe(false);
+		expect(image!.bytes.includes(Buffer.from('JFXX'))).toBe(false);
+		// The rotation stays as a minimal Exif block. The JFIF segment and the image data stay.
+		expect(exifTags(image!.bytes)).toEqual([[{ tag: 0x0112, value: 6 }]]);
+		const expected = withoutSegments(
+			source,
+			(segment) =>
+				segment.marker === 0xe1 ||
+				(segment.marker === 0xe0 &&
+					source.subarray(segment.start + 4, segment.start + 8).toString('latin1') === 'JFXX')
+		);
+		expect(withoutApp1(image!.bytes).equals(expected)).toBe(true);
+	});
+
+	test('a kept JPEG loses the thumbnail of its JFIF segment', async ({ page }) => {
+		await openNote(page);
+		const plain = await canvasBytes(page, {
+			kind: 'photo',
+			width: 600,
+			height: 400,
+			type: 'image/jpeg',
+			quality: 0.5,
+			noise: 30
+		});
+		const body = withoutSegments(plain, (segment) => segment.marker === 0xe0).subarray(2);
+		const soi = plain.subarray(0, 2);
+		// A 2x2 RGB thumbnail is 12 bytes: the private marker of the fixtures.
+		const source = Buffer.concat([soi, jfifApp0(2, 2, Buffer.from('MDSH-PRIVATE')), body]);
+		test.skip(!(await canDecode(page, 'image/jpeg', source)), 'This engine rejects the fixture.');
+		await dropFiles(page, [{ name: 'jfif.jpg', type: 'image/jpeg', bytes: source }]);
+		const [image] = await storedImages(page);
+		expect(image!.mime).toBe('image/jpeg');
+		expect(hasPrivateData(image!.bytes)).toBe(false);
+		expect(image!.bytes.equals(Buffer.concat([soi, jfifApp0(0, 0), body]))).toBe(true);
+	});
+
+	test('a static AVIF loses a uuid box in its meta box', async ({ page }) => {
+		await openNote(page);
+		const source = AVIF_WITH_UUID_IN_META;
+		test.skip(!(await canDecode(page, 'image/avif', source)), 'This engine cannot decode AVIF.');
+		expect(hasPrivateData(source)).toBe(true);
+		await dropFiles(page, [{ name: 'uuid.avif', type: 'image/avif', bytes: source }]);
+		const [image] = await storedImages(page);
+		expect(image!.mime).toBe('image/avif');
+		expect(image!.bytes.length).toBe(source.length);
+		expect(hasPrivateData(image!.bytes)).toBe(false);
+		expect(await decode(page, image!.uri)).toEqual(
+			await decode(page, dataUri('image/avif', source))
+		);
+	});
+
+	test('a static AVIF loses a uuid box in its item properties', async ({ page }) => {
+		await openNote(page);
+		const source = editedStaticAvif(LARGE_AVIF_WITH_EXIF, {
+			meta: (meta) =>
+				appendedBox(appendedBox(meta, 12, ['iprp'], XMP_UUID), 12, ['iprp', 'ipco'], XMP_UUID)
+		});
+		test.skip(!(await canDecode(page, 'image/avif', source)), 'This engine rejects the fixture.');
+		expect(hasPrivateData(source)).toBe(true);
+		await dropFiles(page, [{ name: 'iprp.avif', type: 'image/avif', bytes: source }]);
+		const [image] = await storedImages(page);
+		expect(image!.mime).toBe('image/avif');
+		expect(image!.bytes.length).toBe(source.length);
+		expect(hasPrivateData(image!.bytes)).toBe(false);
+		expect(await decode(page, image!.uri)).toEqual(
+			await decode(page, dataUri('image/avif', source))
+		);
+	});
+
+	test('a static AVIF with an Exif item and no item location is re-encoded', async ({ page }) => {
+		await openNote(page);
+		// The `iinf` box lists the Exif item, but `iloc` has no entry for it. Its data stays in `mdat`.
+		const source = editedStaticAvif(LARGE_AVIF_WITH_EXIF, {
+			extents: (id, extents) => (id === 2 ? null : extents)
+		});
+		test.skip(!(await canDecode(page, 'image/avif', source)), 'This engine rejects the fixture.');
+		expect(hasPrivateData(source)).toBe(true);
+		await dropFiles(page, [{ name: 'no-iloc.avif', type: 'image/avif', bytes: source }]);
+		const [image] = await storedImages(page);
+		expect(image!.mime).not.toBe('image/avif');
+		expect(hasPrivateData(image!.bytes)).toBe(false);
+	});
+
+	test('a static AVIF with an Exif item shorter than an empty Exif block is re-encoded', async ({
+		page
+	}) => {
+		await openNote(page);
+		const [offset, length] = exifItemExtent(LARGE_AVIF_WITH_EXIF);
+		const source = editedStaticAvif(LARGE_AVIF_WITH_EXIF, {
+			extents: (id, extents) => (id === 2 ? [[offset, 10]] : extents)
+		});
+		// No byte of the old Exif data stays after the 10 byte item.
+		source.fill(0, offset + 10, offset + length);
+		test.skip(!(await canDecode(page, 'image/avif', source)), 'This engine rejects the fixture.');
+		await dropFiles(page, [{ name: 'short-exif.avif', type: 'image/avif', bytes: source }]);
+		const [image] = await storedImages(page);
+		expect(image!.mime).not.toBe('image/avif');
+	});
+
+	test('a static AVIF whose Exif item points at its box tree is re-encoded', async ({ page }) => {
+		await openNote(page);
+		const [, length] = exifItemExtent(LARGE_AVIF_WITH_EXIF);
+		// The Exif extent covers `ftyp` and the start of `meta`. Its real data stays in `mdat`.
+		const source = editedStaticAvif(LARGE_AVIF_WITH_EXIF, {
+			extents: (id, extents) => (id === 2 ? [[0, length]] : extents)
+		});
+		test.skip(!(await canDecode(page, 'image/avif', source)), 'This engine rejects the fixture.');
+		expect(hasPrivateData(source)).toBe(true);
+		await dropFiles(page, [{ name: 'overlap.avif', type: 'image/avif', bytes: source }]);
+		const [image] = await storedImages(page);
+		expect(image!.mime).not.toBe('image/avif');
+		expect(hasPrivateData(image!.bytes)).toBe(false);
+	});
+});
