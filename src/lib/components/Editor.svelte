@@ -676,7 +676,10 @@
 				if (editorBaseline === null || markdown === editorBaseline) return sourceMarkdown;
 				const restored = roundTrip.restore(markdown, commit, hint);
 				if (abort?.()) return null;
-				const restoredHint = roundTrip.lastScopedHint ?? hint;
+				// The serializer hint uses editor Markdown offsets. It stays valid
+				// only when the image restore kept the text, for example when it did
+				// not put back an alternative text the editor does not hold yet.
+				const restoredHint = roundTrip.lastScopedHint ?? (restored === markdown ? hint : undefined);
 				const content = fidelity?.restore(restored, commit, restoredHint) ?? restored;
 				const scoped = fidelity?.lastScopedSpan;
 				if (commit && scoped) {
