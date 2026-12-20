@@ -40,17 +40,23 @@ async function selectText(page: Page, editor: Locator, before: string) {
 	// Focus first and wait for the editor to finish its focus update. On
 	// focus, CodeMirror schedules an update 10 ms later that writes its own
 	// selection to the DOM, and ProseMirror does the same. A range set before
-	// that update can be replaced by the stored caret (#973).
-	await editor.evaluate((root) => (root as HTMLElement).focus());
-	await expect
-		.poll(() =>
-			editor.evaluate((root) =>
-				root.classList.contains('ProseMirror')
-					? root.classList.contains('ProseMirror-focused')
-					: Boolean(root.closest('.cm-editor')?.classList.contains('cm-focused'))
+	// that update can be replaced by the stored caret (#973). The update
+	// starts only on a focus event. When the editor already holds the focus,
+	// focus() sends no event and the editor can have removed its focus class
+	// on a later update, so there is nothing to wait for.
+	const focusMoves = await editor.evaluate((root) => !root.contains(document.activeElement));
+	if (focusMoves) {
+		await editor.evaluate((root) => (root as HTMLElement).focus());
+		await expect
+			.poll(() =>
+				editor.evaluate((root) =>
+					root.classList.contains('ProseMirror')
+						? root.classList.contains('ProseMirror-focused')
+						: Boolean(root.closest('.cm-editor')?.classList.contains('cm-focused'))
+				)
 			)
-		)
-		.toBe(true);
+			.toBe(true);
+	}
 	await editor.evaluate((root, text) => {
 		const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
 		const nodes: { node: Node; from: number; to: number }[] = [];
