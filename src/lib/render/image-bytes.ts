@@ -593,6 +593,17 @@ function versionSize(bytes: Uint8Array, box: IsoBox, sizes: readonly number[]): 
 }
 
 /**
+ * A movie, track or media header box whose size is `sizes[version]`. Its
+ * creation and modification times (32 bits each in version 0, 64 bits each
+ * in version 1) become zero. The other fields stay.
+ */
+function timedHeader(bytes: Uint8Array, box: IsoBox, sizes: readonly number[]): boolean {
+	if (!versionSize(bytes, box, sizes)) return false;
+	bytes.fill(0, box.body + 4, box.body + (bytes[box.body] === 1 ? 20 : 12));
+	return true;
+}
+
+/**
  * A full box with a 32-bit entry count after `skip` bytes, then exactly that
  * count of entries of `size` bytes.
  */
@@ -1020,7 +1031,7 @@ function allowedTrack(state: AvifState, trak: IsoBox): boolean {
 		});
 	const ok = allowedChildren(bytes, trak.body, trak.end, {
 		tkhd: (tkhd) => {
-			if (!versionSize(bytes, tkhd, [92, 104])) return false;
+			if (!timedHeader(bytes, tkhd, [92, 104])) return false;
 			state.tracks.push(u32be(bytes, tkhd.body + (bytes[tkhd.body] === 0 ? 12 : 20)));
 			return true;
 		},
@@ -1039,7 +1050,7 @@ function allowedTrack(state: AvifState, trak: IsoBox): boolean {
 			}),
 		mdia: (box) =>
 			allowedChildren(bytes, box.body, box.end, {
-				mdhd: (mdhd) => versionSize(bytes, mdhd, [32, 44]),
+				mdhd: (mdhd) => timedHeader(bytes, mdhd, [32, 44]),
 				hdlr: (hdlrBox) => handler(bytes, hdlrBox, ['pict', 'auxv', 'vide']),
 				minf: (minf) =>
 					allowedChildren(bytes, minf.body, minf.end, {
@@ -1096,7 +1107,7 @@ function stripAvif(bytes: Uint8Array): Uint8Array<ArrayBuffer> | null {
 				box.body,
 				box.end,
 				{
-					mvhd: (mvhd) => versionSize(bytes, mvhd, [108, 120]),
+					mvhd: (mvhd) => timedHeader(out, mvhd, [108, 120]),
 					// The movie of a fragmented sequence.
 					mvex: () => false,
 					trak: (trak) => allowedTrack(state, trak)

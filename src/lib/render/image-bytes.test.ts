@@ -150,23 +150,38 @@ const SAMPLE_ENTRY = concat(
 	[0xff, 0xff]
 );
 
+/** The version of the movie, track and media headers, and the byte of their times. */
+interface Header {
+	version: 0 | 1;
+	time: number;
+}
+
+const HEADER: Header = { version: 0, time: 0 };
+
+/** The creation and the modification time: 32 bits each in version 0, 64 bits in version 1. */
+const times = ({ version, time }: Header) => new Array<number>(version === 0 ? 8 : 16).fill(time);
+
 interface TrackOptions {
 	id: number;
 	/** The file offset and the length of the one sample. */
 	sample: [offset: number, length: number];
 	tref?: Uint8Array;
 	entry?: Uint8Array;
+	header?: Header;
 }
 
 /** A picture track with one `av01` sample in one chunk. */
-function track({ id, sample: [offset, length], tref, entry = SAMPLE_ENTRY }: TrackOptions) {
+function track(options: TrackOptions) {
+	const { id, sample, tref, entry = SAMPLE_ENTRY, header = HEADER } = options;
+	const [offset, length] = sample;
+	const v1 = header.version === 1;
 	return box(
 		'trak',
-		fullBox('tkhd', 0, 1, u32(0), u32(0), u32(id), zeros(68)),
+		fullBox('tkhd', header.version, 1, times(header), u32(id), zeros(v1 ? 72 : 68)),
 		tref ?? [],
 		box(
 			'mdia',
-			fullBox('mdhd', 0, 0, zeros(20)),
+			fullBox('mdhd', header.version, 0, times(header), zeros(v1 ? 16 : 12)),
 			fullBox('hdlr', 0, 0, u32(0), 'pict', zeros(12), [0]),
 			box(
 				'minf',
@@ -184,8 +199,9 @@ function track({ id, sample: [offset, length], tref, entry = SAMPLE_ENTRY }: Tra
 	);
 }
 
-function movie(...children: Uint8Array[]): Uint8Array {
-	return box('moov', fullBox('mvhd', 0, 0, zeros(96)), ...children);
+function movie(children: Uint8Array[], header = HEADER): Uint8Array {
+	const rest = zeros(header.version === 1 ? 92 : 88);
+	return box('moov', fullBox('mvhd', header.version, 0, times(header), rest), ...children);
 }
 
 /** An AVIF sequence: a still item and a movie whose tracks use the bytes of SAMPLE. */
@@ -194,7 +210,7 @@ function sequence(tracks: (sample: [number, number]) => Uint8Array[], exif = fal
 		exif,
 		samples: SAMPLE,
 		boxes: (data) => [
-			movie(...tracks([data + IMAGE.length + (exif ? EXIF.length : 0), SAMPLE.length]))
+			movie(tracks([data + IMAGE.length + (exif ? EXIF.length : 0), SAMPLE.length]))
 		]
 	});
 }
@@ -328,7 +344,7 @@ describe('AVIF allow list', () => {
 		it('refuses an Exif item in the samples of a track that comes after the meta box', () => {
 			const source = avif({
 				exif: true,
-				boxes: (data) => [movie(track({ id: 1, sample: [data + IMAGE.length, EXIF.length] }))]
+				boxes: (data) => [movie([track({ id: 1, sample: [data + IMAGE.length, EXIF.length] })])]
 			});
 			expectRefused(source);
 		});
@@ -345,6 +361,27 @@ describe('AVIF allow list', () => {
 			const moof = box('moof', fullBox('mfhd', 0, 0, u32(1)));
 			const source = avif({ boxes: () => [moof] });
 			expect(strip(source)).toBeNull();
+		});
+	});
+
+	describe('sequence header times', () => {
+		it.each([0, 1] as const)('clears the times of version %i headers', (version) => {
+			const header: Header = { version, time: 0xde };
+			const source = avif({
+				samples: SAMPLE,
+				boxes: (data) => [
+					movie([track({ id: 1, sample: [data + IMAGE.length, SAMPLE.length], header })], header)
+				]
+			});
+			const out = strip(source);
+			expect(out).not.toBeNull();
+			// Only the times change: the image data and the samples fill the mdat box.
+			const expected = source.slice();
+			for (const type of ['mvhd', 'tkhd', 'mdhd']) {
+				const at = find(source, type) + 8;
+				expected.fill(0, at, at + times(header).length);
+			}
+			expect(out).toEqual(expected);
 		});
 	});
 });
