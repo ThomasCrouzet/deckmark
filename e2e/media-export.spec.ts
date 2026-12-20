@@ -162,11 +162,11 @@ test.describe('Durable images and PDF export', () => {
 			const bytes = Uint8Array.from(atob(encoded), (character) => character.charCodeAt(0));
 			const transfer = new DataTransfer();
 			transfer.items.add(new File([bytes], 'pasted.png', { type: 'image/png' }));
-			document
-				.querySelector('.ProseMirror')
-				?.dispatchEvent(
-					new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: transfer })
-				);
+			// Firefox drops File items from a constructed ClipboardEvent. Give
+			// the event the same DataTransfer, as a real paste carries it.
+			const paste = new ClipboardEvent('paste', { bubbles: true, cancelable: true });
+			Object.defineProperty(paste, 'clipboardData', { value: transfer });
+			document.querySelector('.ProseMirror')?.dispatchEvent(paste);
 		}, base64);
 		await expectDecodedImage(page, '.milkdown-image-block img');
 		await page.evaluate((encoded) => {
