@@ -77,6 +77,7 @@ impl NativeError {
             || text.contains("more than 300")
             || text.contains("entry limit")
             || text.contains("document limit")
+            || text.contains("supported entries")
         {
             "too_many_files"
         } else if text.contains("extension not allowed") {
@@ -180,6 +181,14 @@ mod tests {
             ("extension not allowed: .html", "extension_not_allowed"),
             ("disk file exceeds the 16 MiB limit", "content_too_large"),
             ("selection exceeds the 300 file limit", "too_many_files"),
+            (
+                "native project contains more than 6500 supported entries",
+                "too_many_files",
+            ),
+            (
+                "native project contains more than 3000 Markdown documents",
+                "too_many_files",
+            ),
             (
                 "native project conflict: entry changed since refresh",
                 "content_conflict",
