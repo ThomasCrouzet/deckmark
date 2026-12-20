@@ -323,4 +323,14 @@ describe('AVIF allow list', () => {
 			expectRefused(sequence((sample) => [track({ id: 1, sample, tref })]));
 		});
 	});
+
+	describe('Exif item overlap', () => {
+		it('refuses an Exif item in the samples of a track that comes after the meta box', () => {
+			const source = avif({
+				exif: true,
+				boxes: (data) => [movie(track({ id: 1, sample: [data + IMAGE.length, EXIF.length] }))]
+			});
+			expectRefused(source);
+		});
+	});
 });

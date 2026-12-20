@@ -737,6 +737,8 @@ interface AvifState {
 	kept: ByteRange[];
 	/** Ranges of Exif items: they become an empty Exif block. */
 	exif: ByteRange[][];
+	/** Ranges of items that are not image items: they become zero bytes. */
+	cleared: ByteRange[];
 	/** The track IDs of the `tkhd` boxes. */
 	tracks: number[];
 	/** The track IDs in the `tref` boxes. */
@@ -859,7 +861,6 @@ function allowedMeta(state: AvifState, meta: IsoBox): boolean {
 	if (!iloc) return false;
 	const locations = itemLocations(bytes, iloc);
 	if (!locations) return false;
-	const cleared: ByteRange[] = [];
 	for (const [id, location] of locations) {
 		// Data in another file, in other items, or "to the end": not supported.
 		if (location.reference !== 0 || location.method > 1) return false;
@@ -879,7 +880,7 @@ function allowedMeta(state: AvifState, meta: IsoBox): boolean {
 			state.kept.push(...ranges);
 			continue;
 		}
-		cleared.push(...ranges);
+		state.cleared.push(...ranges);
 		if (type !== 'Exif') continue;
 		// An Exif item must have room for the empty Exif block.
 		const length = ranges.reduce((total, range) => total + range.end - range.start, 0);
@@ -888,10 +889,7 @@ function allowedMeta(state: AvifState, meta: IsoBox): boolean {
 	}
 	// An item that is not an image item and has no location has data that cannot be found.
 	for (const [id, type] of types) if (!IMAGE_ITEMS.has(type) && !locations.has(id)) return false;
-	// A cleared range must not be in the data of an image item.
-	return !cleared.some((range) =>
-		state.kept.some((keep) => range.start < keep.end && keep.start < range.end)
-	);
+	return true;
 }
 
 /** A `grid` item has exactly 8 or 12 bytes: version, flags, rows, columns and the output size. */
@@ -1072,6 +1070,7 @@ function stripAvif(bytes: Uint8Array): Uint8Array<ArrayBuffer> | null {
 		mdats: boxes.filter((box) => box.type === 'mdat'),
 		kept: [],
 		exif: [],
+		cleared: [],
 		tracks: [],
 		trackReferences: []
 	};
@@ -1105,6 +1104,12 @@ function stripAvif(bytes: Uint8Array): Uint8Array<ArrayBuffer> | null {
 			freeBox(out, box);
 		}
 	}
+	// A cleared range must not be in the data of an image item or in a sample. The
+	// check comes after the last box, because a `moov` box can follow the `meta` box.
+	const overlaps = state.cleared.some((range) =>
+		state.kept.some((keep) => range.start < keep.end && keep.start < range.end)
+	);
+	if (overlaps) return null;
 	// All bytes of the data boxes that no image item and no sample uses become zero.
 	const kept = [...state.kept].sort((left, right) => left.start - right.start);
 	for (const box of state.idat ? [...state.mdats, state.idat] : state.mdats) {
