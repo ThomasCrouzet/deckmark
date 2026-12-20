@@ -534,7 +534,7 @@
 							borderLeftWidth: '2px'
 						},
 						'.cm-gutters': {
-							backgroundColor: 'transparent',
+							backgroundColor: 'var(--color-page)',
 							color: 'var(--color-dim)',
 							border: 'none',
 							fontFamily: 'var(--font-mono)',
