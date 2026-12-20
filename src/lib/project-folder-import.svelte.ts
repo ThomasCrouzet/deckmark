@@ -1,3 +1,6 @@
+import { t } from './i18n/index.js';
+import { notify } from './notify.svelte.js';
+
 /**
  * Hands a folder selection from the command palette to the Projects panel.
  * The panel imports it with the same reader and report as its own folder
@@ -14,7 +17,15 @@ class ProjectFolderImport {
 		input.setAttribute('webkitdirectory', '');
 		input.onchange = () => {
 			const files = Array.from(input.files ?? []);
-			if (files.length > 0) this.pending = files;
+			if (files.length === 0) return;
+			// A browser that ignores the folder chooser lets the user pick
+			// single files. They have no folder path, and the project would
+			// take the name of the first file.
+			if (!files.some((file) => file.webkitRelativePath.includes('/'))) {
+				notify.error(t('palette.importDirectoryNotFolder'));
+				return;
+			}
+			this.pending = files;
 		};
 		input.click();
 	}

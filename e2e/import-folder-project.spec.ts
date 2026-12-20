@@ -112,3 +112,26 @@ test('a selection stays unused when the Projects panel cannot load', async ({ pa
 	await expect(panel.getByTestId('migration-report')).toHaveCount(0);
 	await expect(page.locator('[data-project-root-name="Handbook"]')).toHaveCount(0);
 });
+
+test('single files instead of a folder are refused with a message', async ({ page }) => {
+	// B-7: a browser that ignores the folder chooser lets the user pick files.
+	await resetAppState(page);
+	await openPalette(page);
+	const palette = page.getByRole('dialog', { name: 'Palette de commandes' });
+	await palette.getByRole('combobox').fill('Importer un dossier');
+	const chooser = page.waitForEvent('filechooser', { timeout: 10_000 });
+	await palette.getByRole('option', { name: /Importer un dossier/ }).click();
+	// Playwright refuses single files for a folder input, so the test sets
+	// them on the input the way such a browser delivers them.
+	await (await chooser).element().evaluate((input: HTMLInputElement) => {
+		const transfer = new DataTransfer();
+		transfer.items.add(new File(['# Single\n'], 'README.md', { type: 'text/markdown' }));
+		input.files = transfer.files;
+		input.dispatchEvent(new Event('change', { bubbles: true }));
+	});
+	await expect(
+		page.getByText('Sélectionnez un dossier, pas des fichiers isolés.', { exact: false })
+	).toBeVisible();
+	await expect(page.getByRole('dialog', { name: 'Projets Markdown' })).toHaveCount(0);
+	await expect(page.locator('[data-project-root-name="README.md"]')).toHaveCount(0);
+});

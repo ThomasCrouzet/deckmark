@@ -923,6 +923,8 @@ export const en = {
 	'palette.importDirectory': 'Import a folder…',
 	'palette.importDirectoryFailed': 'Folder import failed.',
 	'palette.importDirectoryHint': 'As a project, with subfolders and assets',
+	'palette.importDirectoryNotFolder':
+		'Select a folder, not single files. This browser may not let you select a folder.',
 	'palette.importDirectoryDesktopHint': 'All .md in a folder (recursive)',
 	'palette.importMd': 'Import .md',
 	'palette.importedFiles': '{n} file(s) imported.',

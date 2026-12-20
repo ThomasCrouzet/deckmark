@@ -954,6 +954,8 @@ export const fr: Record<MessageKey, string> = {
 	'palette.importDirectory': 'Importer un dossier…',
 	'palette.importDirectoryFailed': "L'import du dossier a échoué.",
 	'palette.importDirectoryHint': 'En projet, avec les sous-dossiers et les ressources',
+	'palette.importDirectoryNotFolder':
+		'Sélectionnez un dossier, pas des fichiers isolés. Ce navigateur ne vous permet peut-être pas de sélectionner un dossier.',
 	'palette.importDirectoryDesktopHint': 'Tous les .md d’un dossier (récursif)',
 	'palette.importMd': 'Importer .md',
 	'palette.importedFiles': '{n} fichier(s) importé(s).',
