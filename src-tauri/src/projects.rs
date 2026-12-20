@@ -14,7 +14,7 @@ use std::ffi::{OsStr, OsString};
 use std::fs::{self, File, OpenOptions as StdOpenOptions};
 use std::io::{ErrorKind, Read, Write};
 use std::path::{Component, Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{LazyLock, Mutex};
 use std::time::UNIX_EPOCH;
 use tauri_plugin_dialog::DialogExt;
 use uuid::Uuid;
@@ -595,7 +595,60 @@ fn revision_for_cap_file(mut file: CapFile) -> Result<String, String> {
     Ok(revision_for_bytes(&contents))
 }
 
+/// The state of a file when `read_entry` accepted its content.
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct ContentStamp {
+    first: u64,
+    second: u64,
+    size: u64,
+    mtime_bits: u64,
+}
+
+/// Files that `read_entry` accepted, by project root and relative path. A
+/// write uses it to refuse what a refresh refuses without a read of every
+/// body. The same weakness as the plain manifest applies: a rewrite that
+/// keeps the identity, the size and the time is not seen.
+static CHECKED_CONTENT: LazyLock<Mutex<HashMap<(PathBuf, String), ContentStamp>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+const MAX_CHECKED_CONTENT: usize = 4 * MAX_ENTRIES;
+
+fn remember_checked_content(session: &ProjectSession, entry: &ProjectEntry) {
+    let stamp = ContentStamp {
+        first: entry.first,
+        second: entry.second,
+        size: entry.size,
+        mtime_bits: entry.mtime_ms.to_bits(),
+    };
+    if let Ok(mut checked) = CHECKED_CONTENT.lock() {
+        if checked.len() >= MAX_CHECKED_CONTENT {
+            checked.clear();
+        }
+        checked.insert((session.path.clone(), entry.relative_path.clone()), stamp);
+    }
+}
+
+fn content_checked_before(session: &ProjectSession, entry: &ProjectManifestEntry) -> bool {
+    let stamp = ContentStamp {
+        first: entry.first,
+        second: entry.second,
+        size: entry.size,
+        mtime_bits: entry.mtime_ms.to_bits(),
+    };
+    CHECKED_CONTENT.lock().is_ok_and(|checked| {
+        checked.get(&(session.path.clone(), entry.relative_path.clone())) == Some(&stamp)
+    })
+}
+
 fn read_entry(session: &ProjectSession, relative_path: &str) -> Result<ProjectEntry, NativeError> {
+    let entry = read_entry_unchecked(session, relative_path)?;
+    remember_checked_content(session, &entry);
+    Ok(entry)
+}
+
+fn read_entry_unchecked(
+    session: &ProjectSession,
+    relative_path: &str,
+) -> Result<ProjectEntry, NativeError> {
     let child = open_child_parent(session, relative_path, false)?;
     let kind = entry_kind(&child.absolute)?;
     let mut file = open_child_file(&child).map_err(|error| error.to_string())?;
@@ -1431,6 +1484,13 @@ fn write_entry(
             "native project snapshot exceeds the 256 MiB limit",
         ));
     }
+    // A refresh reads every body and refuses an invalid entry. Refuse the
+    // same project here. Only the entries that changed since a read are read.
+    for entry in &entries {
+        if entry.relative_path != relative_path && !content_checked_before(session, entry) {
+            read_entry(session, &entry.relative_path)?;
+        }
+    }
     atomic_project_replace(session, relative_path, contents, expected_revision)?;
     read_entry(session, relative_path)
 }
@@ -1733,29 +1793,67 @@ mod tests {
         }
     }
 
+    /// A refresh reads every body and refuses a project with an invalid
+    /// note. A write must refuse the same project, so that a save never
+    /// succeeds in a project that the next refresh cannot load.
     #[test]
-    fn a_write_does_not_read_the_other_project_files() {
+    fn a_write_refuses_what_a_refresh_refuses() {
         let project = temporary_project();
-        fs::write(project.path.join("notes").join("start.md"), "# Start\n")
-            .expect("write a valid note");
-        // The write must use metadata for the other entries. A body read of
-        // this file fails, so a pass proves that the write did not read it.
-        fs::write(project.path.join("notes").join("binary.md"), b"\xff\xfe")
-            .expect("write a note that is not UTF-8");
+        let notes = project.path.join("notes");
+        fs::write(notes.join("start.md"), "# Start\n").expect("write a valid note");
+        fs::write(notes.join("binary.md"), b"\xff\xfe").expect("write a note that is not UTF-8");
         let project_session = session(&project);
 
-        let written = write_entry(
-            &project_session,
-            "notes/new.md",
-            b"# New\n",
-            None,
-            EntryKind::Markdown,
-        )
-        .expect("write a new note");
-        assert_eq!(written.relative_path, "notes/new.md");
         assert_eq!(
-            fs::read_to_string(project.path.join("notes").join("new.md")).expect("read the note"),
-            "# New\n"
+            error_code(collect_snapshot(&project_session)),
+            "unsupported_content"
+        );
+        assert_eq!(
+            error_code(write_markdown(&project_session, "notes/new.md", b"# New\n")),
+            "unsupported_content"
+        );
+        assert!(!notes.join("new.md").exists());
+
+        fs::write(notes.join("binary.md"), "# Repaired\n").expect("repair the note");
+        write_markdown(&project_session, "notes/new.md", b"# New\n").expect("write a new note");
+        collect_snapshot(&project_session).expect("refresh the project");
+    }
+
+    /// The check of the other notes must not read every body for each write.
+    /// A file that a refresh accepted, with the same identity, size and
+    /// modification time, is not read again.
+    #[test]
+    fn a_write_reads_only_the_notes_that_changed_since_the_refresh() {
+        let project = temporary_project();
+        let note = project.path.join("notes").join("start.md");
+        fs::write(&note, "# Start\n").expect("write a valid note");
+        let project_session = session(&project);
+        collect_snapshot(&project_session).expect("refresh the project");
+
+        // Same identity, size and time, invalid body: a read would refuse it.
+        let modified = fs::metadata(&note)
+            .expect("read the metadata")
+            .modified()
+            .expect("read the time");
+        fs::write(&note, b"\xff\xfe\xff\xfe\xff\xfe\xff\xfe").expect("rewrite the note");
+        let file = fs::OpenOptions::new()
+            .write(true)
+            .open(&note)
+            .expect("open the note");
+        file.set_modified(modified).expect("restore the time");
+        drop(file);
+        write_markdown(&project_session, "notes/first.md", b"# First\n")
+            .expect("the unchanged note is not read again");
+
+        // A different size is a change, so the write reads the note again.
+        fs::write(&note, b"\xff\xfe").expect("change the note");
+        assert_eq!(
+            error_code(write_markdown(
+                &project_session,
+                "notes/second.md",
+                b"# Second\n"
+            )),
+            "unsupported_content"
         );
     }
 
