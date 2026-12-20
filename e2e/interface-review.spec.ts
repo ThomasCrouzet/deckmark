@@ -59,6 +59,31 @@ test('Escape closes the find bar after a click in the document', async ({ page }
 	}
 });
 
+test('Escape that closes the slash menu keeps the find bar open', async ({ page }) => {
+	// R3-F3: one Escape closes one surface.
+	await resetAppState(page);
+	await createFirstFile(page);
+	await savedNote(page, 'texte un\n\ntexte deux\n');
+	await page.getByRole('radio', { name: 'Mode WYSIWYG' }).click();
+	const surface = page.locator('.ProseMirror');
+	await expect(surface).toContainText('texte deux', { timeout: 15_000 });
+	await page.keyboard.press('ControlOrMeta+f');
+	const find = page.getByRole('searchbox', { name: 'Rechercher dans ce document' });
+	await expect(find).toBeFocused();
+	await find.fill('texte');
+	await surface.getByText('texte deux').click();
+	await page.keyboard.press('End');
+	await page.keyboard.press('Enter');
+	await page.keyboard.type('/');
+	const menu = page.locator('.milkdown-slash-menu');
+	await expect(menu).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(menu).toBeHidden();
+	await expect(find).toHaveCount(1);
+	await page.keyboard.press('Escape');
+	await expect(find).toHaveCount(0);
+});
+
 test('a disabled shortcut leaves no empty brackets in sidebar names', async ({ page }, info) => {
 	await resetAppState(page);
 	await page.evaluate(() =>

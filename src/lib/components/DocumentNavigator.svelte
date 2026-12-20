@@ -152,6 +152,15 @@
 			clearHighlights();
 		};
 	});
+	// An Escape that closes a popup of the visual editor, such as the slash
+	// menu, closes only that popup.
+	let escapeClosesEditorPopup = false;
+	function editorPopupOpen(): boolean {
+		const menu = document.querySelector<HTMLElement>('.milkdown-slash-menu');
+		if (!menu) return false;
+		return menu.checkVisibility?.() ?? menu.offsetParent !== null;
+	}
+
 	function jump(heading: (typeof headings)[number], index: number) {
 		invalidateRenderedHeadings(target());
 		// Resolve the heading again at click time. A render can replace the nodes
@@ -169,6 +178,10 @@
 </script>
 
 <svelte:window
+	onkeydowncapture={(event) => {
+		// Read the editor popup state before the editor closes the popup.
+		escapeClosesEditorPopup = isClosingEscape(event) && editorPopupOpen();
+	}}
 	onkeydown={(event) => {
 		// Escape also closes the bar from the document. A dialog, or a control
 		// that used the key first, keeps the bar open. The visual editor always
@@ -178,7 +191,8 @@
 			isClosingEscape(event) &&
 			(target?.closest?.('[data-document-navigation]') ||
 				(!target?.closest?.('[role="dialog"], [aria-modal="true"]') &&
-					(!event.defaultPrevented || target?.closest?.('.ProseMirror'))))
+					(!event.defaultPrevented ||
+						(target?.closest?.('.ProseMirror') && !escapeClosesEditorPopup))))
 		) {
 			event.stopPropagation();
 			closeNavigation();
