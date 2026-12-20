@@ -286,4 +286,43 @@ test.describe('disk-linked project rename recovery', () => {
 			contentType: 'application/json'
 		});
 	});
+
+	test('a crash after a folder move on disk still repairs the rows and links', async ({
+		page
+	}, info) => {
+		await mockNativeProject(page, {
+			'README.md': { kind: 'markdown', content: '# Home\n\n[Guide](notes/guide.md)\n' },
+			'notes/guide.md': { kind: 'markdown', content: '# Guide\n' }
+		});
+		await openDiskProject(page);
+		await closePanel(page);
+		const root = page.locator(diskRoot);
+		await expandFolder(root);
+		const notes = root.locator('[data-project-folder="notes"]');
+		await expandFolder(notes);
+		await page.evaluate(() =>
+			(
+				window as unknown as { __nativeMoveDisk: { hangNextRename(): void } }
+			).__nativeMoveDisk.hangNextRename()
+		);
+		await notes.locator('[data-project-action="rename-folder"]').click();
+		const prompt = page.getByRole('dialog', { name: 'Renommer le dossier' });
+		await prompt.getByRole('textbox').fill('docs');
+		await prompt.getByRole('button', { name: 'Renommer le dossier' }).click();
+		await expect.poll(() => diskPaths(page)).toEqual(['README.md', 'docs/guide.md']);
+
+		// The app stops after the disk move and before the project rows change.
+		await page.reload();
+		const panel = await openPanel(page);
+		await expect(panel.locator(diskRoot)).toBeVisible();
+		await expect(panel.getByTestId('projects-busy')).toHaveCount(0);
+		await expect(panel.locator(`${diskRoot} [data-project-folder="docs"]`)).toBeAttached();
+		await panel.getByRole('button', { name: 'Enregistrer le projet sur disque' }).click();
+		await expect.poll(() => diskRead(page, 'README.md')).toBe('# Home\n\n[Guide](docs/guide.md)\n');
+		expect(await diskPaths(page)).toEqual(['README.md', 'docs/guide.md']);
+		await info.attach('native-folder-move-recovery.json', {
+			body: JSON.stringify({ paths: await diskPaths(page) }, null, 2),
+			contentType: 'application/json'
+		});
+	});
 });

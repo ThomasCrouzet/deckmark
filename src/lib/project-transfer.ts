@@ -632,13 +632,40 @@ export async function transferProjectSelection(
 	};
 	// A same-project move in a disk-linked project moves the files on disk
 	// first. The receipt undoes the disk moves when the rows cannot change.
+	// A rename journal entry for each move lets the next start repair the
+	// rows and links when the app stops between the disk move and the rows.
 	let nativeMove: import('./projects-native').NativeRenameReceipt | undefined;
+	const moveJournalIds: string[] = [];
+	const removeMoveJournals = async () => {
+		const { removeProjectRenameJournal } = await import('./project-rename-journal');
+		for (const id of moveJournalIds) await removeProjectRenameJournal(id);
+	};
 	if (nativeSource && sourceProjectId) {
-		const { moveNativeProjectEntries } = await import('./projects-native');
-		nativeMove = await moveNativeProjectEntries(sourceProjectId, [
+		const moves = [
 			...plannedDocuments.map((planned) => ({ from: planned.source.oldPath, to: planned.newPath })),
 			...plannedAssets.map((planned) => ({ from: planned.source.path, to: planned.newPath }))
-		]);
+		];
+		const { writeProjectRenameJournal } = await import('./project-rename-journal');
+		for (const move of moves) {
+			const id = newId();
+			moveJournalIds.push(id);
+			await writeProjectRenameJournal({
+				id,
+				projectId: sourceProjectId,
+				oldPath: move.from,
+				newPath: move.to,
+				stage: 'prepared',
+				updatedAt: Date.now()
+			});
+		}
+		const { moveNativeProjectEntries } = await import('./projects-native');
+		try {
+			nativeMove = await moveNativeProjectEntries(sourceProjectId, moves);
+		} catch (error) {
+			// The receipt already undid the disk moves.
+			await removeMoveJournals().catch((cleanup) => reportError('project move journal', cleanup));
+			throw error;
+		}
 	}
 	try {
 		await db.transaction('rw', db.projects, db.drafts, db.projectAssets, db.versions, async () => {
@@ -739,7 +766,9 @@ export async function transferProjectSelection(
 		if (nativeMove) {
 			try {
 				await nativeMove.rollback();
+				await removeMoveJournals();
 			} catch (rollbackError) {
+				// The journal stays, so the next start reconciles the rows with the disk.
 				reportError('project move rollback', rollbackError);
 			}
 		}
@@ -753,6 +782,7 @@ export async function transferProjectSelection(
 			// baseline, so a baseline write failure must not fail the move.
 			reportError('project move baseline', error);
 		}
+		await removeMoveJournals().catch((error) => reportError('project move journal', error));
 	}
 	filesStore.acceptProjectRows(
 		options.mode === 'move' ? written : written.filter((row) => !row.open),
