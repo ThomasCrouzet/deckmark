@@ -67,7 +67,8 @@ const firefoxCore = [
 	'**/ime-dialogs.spec.ts',
 	'**/prompt-keyboard.spec.ts',
 	'**/export-profiles.spec.ts',
-	'**/shell-scroll-lock.spec.ts'
+	'**/shell-scroll-lock.spec.ts',
+	'**/read-data-uri-image.spec.ts'
 ];
 
 const firefoxFull = [
@@ -146,7 +147,8 @@ const webkitCore = [
 	'**/ime-dialogs.spec.ts',
 	'**/prompt-keyboard.spec.ts',
 	'**/export-profiles.spec.ts',
-	'**/shell-scroll-lock.spec.ts'
+	'**/shell-scroll-lock.spec.ts',
+	'**/read-data-uri-image.spec.ts'
 ];
 
 const webkitFull = [

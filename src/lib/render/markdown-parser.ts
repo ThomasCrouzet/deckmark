@@ -24,6 +24,36 @@ export interface MarkdownParserOutput {
 	stages: RenderStageSample[];
 }
 
+type DataImageToken = Tokens.Generic & { type: 'dataImage'; href: string; text: string };
+
+/**
+ * Reads `![alt](data:...)` without a regular expression. JavaScriptCore stops
+ * a regular expression after a backtracking limit and reports no match, so the
+ * marked link rule left a data URI above about 100 KB as Markdown text in
+ * Safari and WebKit. Only the plain form is read here. A title, an angle
+ * bracket destination, an escape or a nested bracket goes to marked.
+ */
+function readDataImage(src: string): { raw: string; text: string; href: string } | undefined {
+	if (!src.startsWith('![')) return undefined;
+	const close = src.indexOf('](', 2);
+	if (close < 0) return undefined;
+	const text = src.slice(2, close);
+	if (/[[\]\\\n]/.test(text)) return undefined;
+	const start = close + 2;
+	if (src.slice(start, start + 5).toLowerCase() !== 'data:') return undefined;
+	let end = start;
+	while (end < src.length) {
+		const code = src.charCodeAt(end);
+		if (code === 0x29) break;
+		// Whitespace, controls, parentheses, angle brackets and escapes need marked.
+		if (code <= 0x20 || code === 0x28 || code === 0x3c || code === 0x3e || code === 0x5c)
+			return undefined;
+		end += 1;
+	}
+	if (end >= src.length) return undefined;
+	return { raw: src.slice(0, end + 1), text, href: src.slice(start, end) };
+}
+
 type MathToken = Tokens.Generic & {
 	type: 'blockMath' | 'inlineMath';
 	text: string;
@@ -137,6 +167,29 @@ export async function parseMarkdownSource(
 			}
 		},
 		extensions: [
+			{
+				name: 'dataImage',
+				level: 'inline',
+				start(src: string) {
+					const index = src.indexOf('![');
+					return index < 0 ? undefined : index;
+				},
+				tokenizer(src: string) {
+					const image = readDataImage(src);
+					return image ? { type: 'dataImage', ...image } : undefined;
+				},
+				renderer(token) {
+					const { href, text } = token as DataImageToken;
+					let url: string;
+					try {
+						// The same URL cleanup as the marked image renderer.
+						url = encodeURI(href).replace(/%25/g, '%');
+					} catch {
+						return escapeHTML(text);
+					}
+					return `<img src="${escapeHTML(url)}" alt="${escapeHTML(text)}">`;
+				}
+			},
 			{
 				name: 'blockMath',
 				level: 'block',
