@@ -131,6 +131,79 @@ function avif(options: AvifOptions = {}): Uint8Array {
 	return concat(head(data), box('mdat', payload));
 }
 
+/** The bytes of one AV1 sample of a sequence track. */
+const SAMPLE = Uint8Array.from({ length: 32 }, (_, index) => 0xa0 + index);
+
+/** The fields of an `av01` sample entry as encoders write them, for a 16 x 16 picture. */
+const SAMPLE_ENTRY = concat(
+	zeros(6),
+	u16(1),
+	zeros(16),
+	u16(16),
+	u16(16),
+	u32(0x480000),
+	u32(0x480000),
+	zeros(4),
+	u16(1),
+	zeros(32),
+	u16(0x18),
+	[0xff, 0xff]
+);
+
+interface TrackOptions {
+	id: number;
+	/** The file offset and the length of the one sample. */
+	sample: [offset: number, length: number];
+	tref?: Uint8Array;
+	entry?: Uint8Array;
+}
+
+/** A picture track with one `av01` sample in one chunk. */
+function track({ id, sample: [offset, length], tref, entry = SAMPLE_ENTRY }: TrackOptions) {
+	return box(
+		'trak',
+		fullBox('tkhd', 0, 1, u32(0), u32(0), u32(id), zeros(68)),
+		tref ?? [],
+		box(
+			'mdia',
+			fullBox('mdhd', 0, 0, zeros(20)),
+			fullBox('hdlr', 0, 0, u32(0), 'pict', zeros(12), [0]),
+			box(
+				'minf',
+				fullBox('vmhd', 0, 1, zeros(8)),
+				box(
+					'stbl',
+					fullBox('stsd', 0, 0, u32(1), box('av01', entry)),
+					fullBox('stts', 0, 0, u32(1), u32(1), u32(1)),
+					fullBox('stsc', 0, 0, u32(1), u32(1), u32(1), u32(1)),
+					fullBox('stsz', 0, 0, u32(0), u32(1), u32(length)),
+					fullBox('stco', 0, 0, u32(1), u32(offset))
+				)
+			)
+		)
+	);
+}
+
+function movie(...children: Uint8Array[]): Uint8Array {
+	return box('moov', fullBox('mvhd', 0, 0, zeros(96)), ...children);
+}
+
+/** An AVIF sequence: a still item and a movie whose tracks use the bytes of SAMPLE. */
+function sequence(tracks: (sample: [number, number]) => Uint8Array[], exif = false): Uint8Array {
+	return avif({
+		exif,
+		samples: SAMPLE,
+		boxes: (data) => [
+			movie(...tracks([data + IMAGE.length + (exif ? EXIF.length : 0), SAMPLE.length]))
+		]
+	});
+}
+
+/** The position of the first `text` in `bytes`. */
+function find(bytes: Uint8Array, text: string): number {
+	return String.fromCharCode(...bytes).indexOf(text);
+}
+
 function strip(source: Uint8Array): Uint8Array | null {
 	return stripImageMetadata(source, 'image/avif');
 }
@@ -197,6 +270,57 @@ describe('AVIF allow list', () => {
 
 		it('refuses a pixi box of another version', () => {
 			expectRefused(avif({ properties: [fullBox('pixi', 1, 0, [3, 8, 8, 8], PRIVATE)] }));
+		});
+	});
+
+	describe('auxiliary types', () => {
+		it.each([
+			'urn:mpeg:mpegB:cicp:systems:auxiliary:alpha',
+			'urn:mpeg:hevc:2015:auxid:1',
+			'urn:mpeg:mpegB:cicp:systems:auxiliary:depth',
+			'urn:mpeg:hevc:2015:auxid:2'
+		])('keeps the auxiliary type %s', (urn) => {
+			expectKept(avif({ exif: true, properties: [fullBox('auxC', 0, 0, urn, [0])] }));
+		});
+
+		it('refuses an auxiliary type with free text', () => {
+			expectRefused(avif({ properties: [fullBox('auxC', 0, 0, PRIVATE, [0])] }));
+		});
+	});
+
+	describe('sequence tracks', () => {
+		it('keeps a sequence with an alpha track and its samples', () => {
+			const source = sequence(
+				(sample) => [
+					track({ id: 1, sample }),
+					track({ id: 2, sample, tref: box('tref', box('auxl', u32(1))) })
+				],
+				true
+			);
+			const out = expectKept(source);
+			expect(out.subarray(out.length - SAMPLE.length)).toEqual(SAMPLE);
+		});
+
+		it('writes the template values in the reserved fields of an av01 sample entry', () => {
+			const entry = SAMPLE_ENTRY.slice();
+			// All fields except the data reference index, the size, the name and the depth.
+			for (const [start, end] of [
+				[0, 6],
+				[8, 24],
+				[28, 42],
+				[76, 78]
+			] as const)
+				entry.fill(0x55, start, end);
+			const source = sequence((sample) => [track({ id: 1, sample, entry })]);
+			const out = strip(source);
+			expect(out).not.toBeNull();
+			const at = find(source, 'stsd') + 4 + 8 + 8;
+			expect(out!.subarray(at, at + SAMPLE_ENTRY.length)).toEqual(SAMPLE_ENTRY);
+		});
+
+		it('refuses a track reference to a track that does not exist', () => {
+			const tref = box('tref', box('auxl', u32(1), PRIVATE));
+			expectRefused(sequence((sample) => [track({ id: 1, sample, tref })]));
 		});
 	});
 });

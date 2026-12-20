@@ -560,6 +560,14 @@ function itemLocations(bytes: Uint8Array, iloc: IsoBox): Map<number, ItemLocatio
 /** Item types whose data a decoder needs. An alpha or depth item is an `av01` item. */
 const IMAGE_ITEMS = new Set(['av01', 'grid', 'iovl']);
 
+/** The URNs of alpha and depth planes in HEIF and in MIAF (AVIF). */
+const AUXILIARY_TYPES = new Set([
+	'urn:mpeg:mpegB:cicp:systems:auxiliary:alpha',
+	'urn:mpeg:mpegB:cicp:systems:auxiliary:depth',
+	'urn:mpeg:hevc:2015:auxid:1',
+	'urn:mpeg:hevc:2015:auxid:2'
+]);
+
 /** Item properties with a fixed box size. */
 const PROPERTY_SIZES: Record<string, number> = {
 	ispe: 20,
@@ -729,6 +737,10 @@ interface AvifState {
 	kept: ByteRange[];
 	/** Ranges of Exif items: they become an empty Exif block. */
 	exif: ByteRange[][];
+	/** The track IDs of the `tkhd` boxes. */
+	tracks: number[];
+	/** The track IDs in the `tref` boxes. */
+	trackReferences: number[];
 }
 
 /** True when the range is fully in the body of one of the boxes. */
@@ -787,11 +799,11 @@ function allowedMeta(state: AvifState, meta: IsoBox): boolean {
 				bytes[box.body] === 0 &&
 				box.body + 5 + bytes[box.body + 4]! === box.end,
 			av1C: null,
-			// The URN of the auxiliary type ends the box.
-			auxC: (box) => {
-				const end = bytes.indexOf(0, box.body + 4);
-				return end >= 0 && end + 1 === box.end;
-			},
+			// The URN of the auxiliary type ends the box. Only known URNs stay.
+			auxC: (box) =>
+				box.body + 5 <= box.end &&
+				bytes[box.end - 1] === 0 &&
+				AUXILIARY_TYPES.has(ascii(bytes, box.body + 4, box.end - box.body - 5)),
 			a1lx: (box) =>
 				box.body < box.end && box.end - box.start === ((bytes[box.body]! & 1) === 0 ? 15 : 21),
 			colr: (box) => colorBox(bytes, box)
@@ -947,6 +959,14 @@ function keptSamples(state: AvifState, stbl: Map<string, IsoBox>): boolean {
 	return true;
 }
 
+/** The template values from the resolution to the end of the compressor name. */
+const SAMPLE_ENTRY_MIDDLE = (() => {
+	const fields = new Uint8Array(46);
+	fields.set([0, 0x48, 0, 0, 0, 0x48, 0, 0], 0);
+	fields.set([0, 1], 12);
+	return fields;
+})();
+
 /**
  * Reads a `trak` box with an allow list. A track that does not hold pictures
  * becomes a `free` box. A picture track must have `av01` sample entries.
@@ -965,8 +985,13 @@ function allowedTrack(state: AvifState, trak: IsoBox): boolean {
 	const sampleEntry = (entry: IsoBox) => {
 		// Sample entry (8 bytes) and visual sample entry (70 bytes) fields, then the boxes.
 		if (entry.body + 78 > entry.end) return false;
-		// The compressor name.
-		bytes.fill(0, entry.body + 42, entry.body + 74);
+		// The reserved and pre-defined fields, the resolution, the frame count and the
+		// compressor name get their template values. The data reference index, the
+		// size and the depth stay.
+		bytes.fill(0, entry.body, entry.body + 6);
+		bytes.fill(0, entry.body + 8, entry.body + 24);
+		bytes.set(SAMPLE_ENTRY_MIDDLE, entry.body + 28);
+		bytes.set([0xff, 0xff], entry.body + 76);
 		const rules: BoxRules = { av1C: null, colr: (box) => colorBox(bytes, box) };
 		for (const type of ['pasp', 'clap', 'btrt', 'ccst', 'fiel', 'clli', 'mdcv'])
 			rules[type] = fixedSize;
@@ -996,10 +1021,18 @@ function allowedTrack(state: AvifState, trak: IsoBox): boolean {
 			co64: (co64) => exactTable(bytes, co64, 8) && table(co64)
 		});
 	const ok = allowedChildren(bytes, trak.body, trak.end, {
-		tkhd: (tkhd) => versionSize(bytes, tkhd, [92, 104]),
+		tkhd: (tkhd) => {
+			if (!versionSize(bytes, tkhd, [92, 104])) return false;
+			state.tracks.push(u32be(bytes, tkhd.body + (bytes[tkhd.body] === 0 ? 12 : 20)));
+			return true;
+		},
 		tref: (tref) => {
-			// Track ID lists.
-			const ids = (box: IsoBox) => (box.end - box.body) % 4 === 0;
+			// Track ID lists. Each ID must be the ID of a track in the file.
+			const ids = (box: IsoBox) => {
+				if (box.body === box.end || (box.end - box.body) % 4 !== 0) return false;
+				for (let at = box.body; at < box.end; at += 4) state.trackReferences.push(u32be(bytes, at));
+				return true;
+			};
 			return allowedChildren(bytes, tref.body, tref.end, { auxl: ids, prem: ids, cdsc: ids });
 		},
 		edts: (edts) =>
@@ -1038,7 +1071,9 @@ function stripAvif(bytes: Uint8Array): Uint8Array<ArrayBuffer> | null {
 		bytes: out,
 		mdats: boxes.filter((box) => box.type === 'mdat'),
 		kept: [],
-		exif: []
+		exif: [],
+		tracks: [],
+		trackReferences: []
 	};
 	let meta = false;
 	let moov = false;
@@ -1064,7 +1099,7 @@ function stripAvif(bytes: Uint8Array): Uint8Array<ArrayBuffer> | null {
 				},
 				['trak']
 			);
-			if (!ok) return null;
+			if (!ok || !state.trackReferences.every((id) => state.tracks.includes(id))) return null;
 		} else {
 			// `free`, `skip`, `uuid`, `udta`, a second `meta` and all unknown boxes.
 			freeBox(out, box);
