@@ -453,6 +453,52 @@ async function collectFiles(base, limit) {
 	return { files: files.slice(0, MAX_FILES), truncated: truncated || files.length > MAX_FILES };
 }
 
+/** Returns the approved root and the project path of a file, with `/` separators. */
+function projectLocation(absolute) {
+	const root = roots.find((entry) => absolute === entry || absolute.startsWith(entry + sep));
+	return root ? { root, path: relative(root, absolute).split(sep).join('/') } : null;
+}
+
+/** Resolves `.` and `..` parts. Returns null for a path that leaves the root. */
+function normalizeProjectPath(path) {
+	const parts = [];
+	for (const part of path.split('/')) {
+		if (!part || part === '.') continue;
+		if (part === '..') {
+			if (!parts.length) return null;
+			parts.pop();
+		} else parts.push(part);
+	}
+	return parts.join('/');
+}
+
+/**
+ * Finds a wiki target as the app does: a path relative to the source note, then
+ * a path from the project root, with an optional `.md` suffix, then a bare name.
+ */
+function wikiTargetExists(source, target, paths, stems) {
+	let value = target.trim();
+	try {
+		value = decodeURIComponent(value);
+	} catch {
+		/* Keep the text as written. */
+	}
+	if (!value) return true;
+	const location = projectLocation(source);
+	const names = /\.(?:md|markdown|mdx|txt)$/i.test(value) ? [value] : [value, `${value}.md`];
+	if (location) {
+		const folder = location.path.split('/').slice(0, -1).join('/');
+		for (const name of names) {
+			for (const candidate of [folder ? `${folder}/${name}` : name, name]) {
+				const path = normalizeProjectPath(candidate);
+				if (path !== null && paths.has(`${location.root}\0${path.toLowerCase()}`)) return true;
+			}
+		}
+	}
+	if (value.includes('/')) return false;
+	return stems.has(value.replace(/\.(?:md|markdown|mdx|txt)$/i, '').toLowerCase());
+}
+
 async function callTool(name, args = {}) {
 	const limit = deadline();
 	if (!tools.some((tool) => tool.name === name)) fail(`Unknown tool: ${name}`, 'unknown-tool');
@@ -525,6 +571,11 @@ async function callTool(name, args = {}) {
 						.toLowerCase()
 				)
 			);
+			const paths = new Set();
+			for (const file of notes) {
+				const location = projectLocation(file.absolute);
+				if (location) paths.add(`${location.root}\0${location.path.toLowerCase()}`);
+			}
 			const issues = [];
 			let totalBytes = 0;
 			let truncated = collected.truncated;
@@ -553,7 +604,7 @@ async function callTool(name, args = {}) {
 						truncated = true;
 						break;
 					}
-					if (!names.has(match[1].trim().toLowerCase()))
+					if (!wikiTargetExists(file.absolute, match[1], paths, names))
 						issues.push({
 							path: file.absolute,
 							line: lineAt(starts, match.index),

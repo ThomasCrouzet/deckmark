@@ -238,6 +238,21 @@ describe('deckmark MCP server', () => {
 		expect(readFileSync(join(root, 'notes', 'guide.md'), 'utf8')).toBe(before);
 	});
 
+	it('resolves folder-qualified wiki links as the app does', async () => {
+		mkdirSync(join(root, 'docs'));
+		writeFileSync(join(root, 'docs', 'manual.md'), '# Manual\n');
+		writeFileSync(
+			join(root, 'notes', 'guide.md'),
+			'# Guide\n\n[[docs/manual]] [[docs/manual.md]] [[manual#Intro]] [[../notes/guide]] [[guide|Self]]\n\nSee [[Missing]] and [[docs/absent]].\n'
+		);
+		const check = await request('tools/call', { name: 'check', arguments: {} });
+		const text = (check.result as { content: Array<{ text: string }> }).content[0]!.text;
+		const messages = (JSON.parse(text) as { issues: Array<{ message: string }> }).issues.map(
+			(issue) => issue.message
+		);
+		expect(messages).toEqual(['Missing wiki target: Missing', 'Missing wiki target: docs/absent']);
+	});
+
 	it('rejects traversal and sensitive files', async () => {
 		const traversal = await request('tools/call', {
 			name: 'read_file',
