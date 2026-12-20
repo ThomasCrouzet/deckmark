@@ -1116,8 +1116,13 @@ class FilesStore {
 		this.closedFiles.push(detached.file);
 		if (detached.file.contentDeferred) {
 			// A tab that was not activated after a reload holds no body. Read the
-			// durable body first, so the closed row keeps the exact text.
-			void this.persistClosedAfterHydration(detached.file, detached.index);
+			// durable body first, so the closed row keeps the exact text. Closes
+			// read one body at a time: a bulk close must not hold every body.
+			const { file, index } = detached;
+			const run = this.closedHydrationTail.then(() =>
+				this.persistClosedAfterHydration(file, index)
+			);
+			this.closedHydrationTail = run;
 			return;
 		}
 		this.saveQueue.persist(this.capturedDraftRow(detached.file, detached.index, false));
@@ -1125,6 +1130,9 @@ class FilesStore {
 			.then(() => this.reclaimClosedBodies())
 			.catch(() => undefined);
 	}
+
+	/** The last deferred close. The next one starts after it. */
+	private closedHydrationTail: Promise<void> = Promise.resolve();
 
 	private async persistClosedAfterHydration(file: FileItem, order: number): Promise<void> {
 		try {
