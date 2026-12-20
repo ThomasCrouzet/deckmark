@@ -276,7 +276,7 @@ async function record(session) {
 		[2, 'orbit-ready', 'Ready for what is next']
 	]) {
 		if (index) await page.keyboard.press('ArrowRight');
-		await expect(slides.locator('.present-count')).toHaveText(`${index + 1} / 3`);
+		await expect(slides.locator('.present-position')).toHaveText(`${index + 1} / 3`);
 		await expect(
 			slides.getByTestId('slide-canvas').locator(`[data-slide-id="${id}"]`)
 		).toBeVisible();
