@@ -1496,6 +1496,75 @@ async function renameNativeProjectDocumentInternal(
 	};
 }
 
+async function moveNativeProjectEntriesInternal(
+	projectId: string,
+	moves: Array<{ from: string; to: string }>
+): Promise<NativeRenameReceipt> {
+	const project = await projectRow(projectId);
+	if (!project.nativeRootId) return { rollback: async () => {}, commit: async () => {} };
+	const snapshot = await currentSnapshot(projectId);
+	const session = sessions.get(projectId)!;
+	const baseline = await loadBaseline(projectId);
+	const done: Array<{ from: string; to: string; revision: string }> = [];
+	const undo = async () => {
+		for (const move of [...done].reverse()) {
+			await renameNativeProjectEntry(session.token, move.to, move.from, move.revision);
+			done.pop();
+		}
+	};
+	try {
+		for (const move of moves) {
+			const from = projectPath(move.from);
+			const to = projectPath(move.to);
+			if (from === to) continue;
+			const entry = snapshot.entries.find(
+				(candidate) => pathKey(candidate.relativePath) === pathKey(from)
+			);
+			// An entry that was never saved has no file to move.
+			if (!entry && !baseline[from]) continue;
+			if (!entry || baseline[from] !== entry.revision)
+				throw new Error('Native entry changed before move');
+			const renamed = await renameNativeProjectEntry(session.token, from, to, entry.revision);
+			done.push({ from, to, revision: renamed.revision });
+		}
+	} catch (error) {
+		try {
+			await undo();
+		} catch (rollbackError) {
+			reportError('project move rollback', rollbackError);
+		}
+		throw error;
+	}
+	let settled = false;
+	return {
+		async rollback() {
+			if (settled) return;
+			await undo();
+			settled = true;
+		},
+		async commit() {
+			if (settled) return;
+			for (const move of done) {
+				delete baseline[move.from];
+				baseline[move.to] = move.revision;
+			}
+			await storeBaseline(projectId, baseline);
+			settled = true;
+		}
+	};
+}
+
+/**
+ * Move files inside a disk-linked project before the project rows change. The
+ * receipt keeps the project locked until the caller commits or rolls back.
+ */
+export function moveNativeProjectEntries(
+	projectId: string,
+	moves: Array<{ from: string; to: string }>
+): Promise<NativeRenameReceipt> {
+	return reserveProjectRename(projectId, () => moveNativeProjectEntriesInternal(projectId, moves));
+}
+
 export function renameNativeProjectDocument(
 	projectId: string,
 	oldPath: string,

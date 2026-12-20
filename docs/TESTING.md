@@ -2116,6 +2116,43 @@ a second refresh, a restart, an injected metadata failure, recreate, keep local
 and a later save. That workflow requires the native smoke binary on a desktop
 session. The browser suite cannot run these Tauri commands.
 
+### Native project move risks
+
+A folder rename or a move inside a disk-linked project must move the files on
+disk. If only the project rows change, a later save writes a second copy at the
+new path and keeps the old file. A move to another project must not start,
+because the native layer has no delete command. `e2e/native-project-moves.spec.ts`
+replaces the native project commands with an in-memory disk. It renames a
+folder, saves, and checks the disk paths and the rewritten link. It also checks
+that a move to another project fails and keeps the disk unchanged. The default
+Web suite skips it. Serve a Desktop build and set `NATIVE_PROJECT_DESKTOP=1`:
+
+```sh
+npm run build:desktop
+cat > review-reports/native-moves.config.ts <<'EOF'
+import base from '../playwright.config';
+
+const { webServer: _webServer, reporter: _reporter, ...rest } = base;
+
+export default {
+  ...rest,
+  testDir: '../e2e',
+  reporter: [['list'], ['json', { outputFile: 'native-moves.json' }]],
+  webServer: {
+    command: 'node scripts/preview-build.mjs --host 127.0.0.1 --port 4427',
+    cwd: '..',
+    url: 'http://127.0.0.1:4427/manifest.webmanifest',
+    reuseExistingServer: false
+  },
+  use: { ...rest.use, baseURL: 'http://127.0.0.1:4427/' }
+};
+EOF
+NATIVE_PROJECT_DESKTOP=1 npx playwright test --config=review-reports/native-moves.config.ts \
+  e2e/native-project-moves.spec.ts --project=chromium --workers=1 --retries=0
+```
+
+The fixture proves the frontend command sequence, not the Rust file system code.
+
 ## Collections saved views and ARIA indices
 
 `e2e/collection-views.spec.ts` and `e2e/collection-accessibility.spec.ts` retain
