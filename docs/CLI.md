@@ -217,7 +217,7 @@ The JSON output uses the `deckmark-search/1` schema:
 | `root` | string | Search root. `.` is the current directory. |
 | `options` | object | Case, whole-word, regex, and maximum values. |
 | `total` | number | Count of matches. |
-| `truncated` | boolean | True when the search found more matches than the maximum. The list then holds the first `maxResults` matches. |
+| `truncated` | boolean | True when the search found more matches than the maximum. Also true when the timeout expired after the list was full: the search then did not examine every file. The list then holds the first `maxResults` matches. |
 | `matches[].path` | string | Project path. |
 | `matches[].line` | number | One-based line. |
 | `matches[].column` | number | One-based start column. |
@@ -387,8 +387,11 @@ The CLI does not follow symbolic links during a directory scan. It ignores
 `playwright-report`, `target`, and `test-results`.
 
 `SIGINT` stops the process with exit code `7`. A timeout uses the same code.
-The timeout is checked between file reads and before output. The Markdown
-render of `render` and `export --format html` stops when the timeout expires.
+The timeout is checked between file reads and before output.
+If the `search` list is full when the timeout expires, `search` exits with `0`
+and reports the list with `truncated: true`.
+The Markdown render of `render` and `export --format html` stops when the
+timeout expires.
 A synchronous check pass is not interrupted in the middle.
 
 ## Output path safety
