@@ -1114,10 +1114,29 @@ class FilesStore {
 		const detached = this.detachFromView(id);
 		if (!detached) return;
 		this.closedFiles.push(detached.file);
+		if (detached.file.contentDeferred) {
+			// A tab that was not activated after a reload holds no body. Read the
+			// durable body first, so the closed row keeps the exact text.
+			void this.persistClosedAfterHydration(detached.file, detached.index);
+			return;
+		}
 		this.saveQueue.persist(this.capturedDraftRow(detached.file, detached.index, false));
 		void this.flushPendingAwait()
 			.then(() => this.reclaimClosedBodies())
 			.catch(() => undefined);
+	}
+
+	private async persistClosedAfterHydration(file: FileItem, order: number): Promise<void> {
+		try {
+			const hydrated = await this.hydrateContent(file.id);
+			// A reopen, a deletion or a reload during the read owns the row now.
+			if (hydrated !== file || file.contentDeferred || !this.closedFiles.includes(file)) return;
+			this.saveQueue.persist(this.capturedDraftRow(file, order, false));
+			await this.flushPendingAwait();
+			await this.reclaimClosedBodies();
+		} catch (error) {
+			reportPersistenceError(error, 'save');
+		}
 	}
 
 	/** Reclaims closed bodies after their durable row is flushed. */
