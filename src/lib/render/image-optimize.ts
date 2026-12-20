@@ -196,7 +196,11 @@ async function onMainThread(
 	mime: string,
 	options: OptimizeOptions
 ): Promise<OptimizedImage | null> {
-	mainEncoders ??= probeEncoders(mainEnv);
+	// A failed probe is not kept: the next import tries again.
+	mainEncoders ??= probeEncoders(mainEnv).catch((error: unknown) => {
+		mainEncoders = null;
+		throw error;
+	});
 	const encoders = await mainEncoders;
 	const decoded = await decodeOnMain(new Blob([bytes], { type: mime }));
 	try {
