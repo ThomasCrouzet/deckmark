@@ -1,5 +1,11 @@
 import { t } from '#lib/i18n/index.js';
 import { stripMdExtension } from './file-names';
+import {
+	isCodeExtension,
+	isImageExtension,
+	isMarkdownExtension,
+	isPdfExtension
+} from './document-kind';
 
 export { escapeHTML } from './html-escape';
 export { stripFileExtension, stripMdExtension } from './file-names';
@@ -40,5 +46,12 @@ export function uniqueName(existing: string[], base: string): string {
 export function normalizeRename(raw: string, previousName = untitledFilename()): string {
 	const extension = previousName.match(/\.[a-z0-9]{1,10}$/i)?.[0] ?? '.md';
 	const clean = raw.trim() || untitledBasename();
-	return /\.[a-z0-9]{1,10}$/i.test(clean) ? clean : `${clean}${extension}`;
+	// Only a known document extension replaces the previous one. A name such
+	// as `v1.5` or `plan.v2` keeps it.
+	const known =
+		isMarkdownExtension(clean) ||
+		isCodeExtension(clean) ||
+		isImageExtension(clean) ||
+		isPdfExtension(clean);
+	return known ? clean : `${clean}${extension}`;
 }
