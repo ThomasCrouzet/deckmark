@@ -973,11 +973,23 @@ pub(crate) fn install_without_replace(
     match link() {
         Ok(()) => Ok(Installed::Linked),
         Err(error) if error.kind() == ErrorKind::AlreadyExists => Err(error),
-        Err(_) => {
+        Err(link_error) => {
             // FAT and exFAT volumes and many network shares refuse hard links.
             // A no-replace rename is the fallback, and it must also never
-            // replace an existing file.
-            rename_without_replace_at(from_dir, from_path, from, to_dir, to_path, to)?;
+            // replace an existing file. When it fails too, keep both errors:
+            // the link error can be the real cause, for example a permission.
+            // The rename error kind stays, so `AlreadyExists` still means that
+            // the target name is taken.
+            rename_without_replace_at(from_dir, from_path, from, to_dir, to_path, to).map_err(
+                |rename_error| {
+                    std::io::Error::new(
+                        rename_error.kind(),
+                        format!(
+                            "hard link failed: {link_error}; no-replace rename failed: {rename_error}"
+                        ),
+                    )
+                },
+            )?;
             Ok(Installed::Renamed)
         }
     }
@@ -1795,6 +1807,38 @@ mod tests {
         assert_eq!(
             fs::read_to_string(project.path.join(".kept.md.tmp")).expect("read the source"),
             "# Other\n"
+        );
+    }
+
+    #[test]
+    fn a_failed_fallback_keeps_the_hard_link_error() {
+        let project = temporary_project();
+        let root = Dir::open_ambient_dir(&project.path, ambient_authority()).expect("open root");
+        // The source is missing, so the fallback rename also fails.
+        let error = install_without_replace(
+            &root,
+            &project.path,
+            OsStr::new(".missing.md.tmp"),
+            &root,
+            &project.path,
+            OsStr::new("missing.md"),
+            || {
+                Err(std::io::Error::new(
+                    ErrorKind::PermissionDenied,
+                    "link refused for this test",
+                ))
+            },
+        )
+        .expect_err("both mechanisms fail");
+        assert_eq!(error.kind(), ErrorKind::NotFound);
+        let message = error.to_string();
+        assert!(
+            message.contains("link refused for this test"),
+            "the hard link error is missing: {message}"
+        );
+        assert!(
+            message.contains("no-replace rename"),
+            "the rename error is missing: {message}"
         );
     }
 
