@@ -198,7 +198,7 @@ export async function nativePresentationPdf({
 		await until(
 			() =>
 				execute(
-					'return !!document.querySelector(`[aria-labelledby="projects-title"] header button:not(:disabled)`)'
+					'return !!document.querySelector(`[aria-labelledby="projects-title"] header button[aria-label="Fermer les projets"]:not(:disabled)`)'
 				),
 			'Projects ready before native menu action'
 		);
@@ -226,7 +226,10 @@ export async function nativePresentationPdf({
 			await execute(`window.removeEventListener('mdsh:presentation-action', window.__presentationGuardListener);
 				delete window.__presentationGuardListener; delete window.__presentationGuardActions;`);
 		}
-		await click('[aria-labelledby="projects-title"] header button:not(:disabled)');
+		// The redesign puts the import and create tools before the close button in the header.
+		await click(
+			'[aria-labelledby="projects-title"] header button[aria-label="Fermer les projets"]:not(:disabled)'
+		);
 		await until(
 			() => execute('return !document.querySelector(`[aria-labelledby="projects-title"]`)'),
 			'Projects closed before native export resumes'
