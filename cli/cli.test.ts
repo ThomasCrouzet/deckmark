@@ -1,6 +1,6 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { chmod, cp, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -283,6 +283,21 @@ describe('deckmark CLI', () => {
 			createHash('sha256').update(firstBytes).digest('hex')
 		);
 	});
+
+	it.skipIf(process.platform === 'win32')(
+		'keeps the mode of an output file that it replaces',
+		async () => {
+			const folder = join(temporaryRoot, 'private-output');
+			await mkdir(folder, { recursive: true });
+			await writeFile(join(folder, 'note.md'), '# Note\n');
+			await writeFile(join(folder, 'secret.md'), 'old\n', { mode: 0o600 });
+			await chmod(join(folder, 'secret.md'), 0o600);
+			const result = run(folder, ['export', 'note.md', '--format', 'md', '--out', 'secret.md']);
+			expect(result.status).toBe(0);
+			expect(await readFile(join(folder, 'secret.md'), 'utf8')).toBe('# Note\n');
+			expect((await stat(join(folder, 'secret.md'))).mode & 0o777).toBe(0o600);
+		}
+	);
 
 	it('rejects path traversal and unsupported targets', () => {
 		const traversal = run(project, ['render', 'README.md', '--out', '../escape.html', '--json']);

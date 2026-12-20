@@ -439,6 +439,10 @@ async function writeApproved(
 			0o644
 		);
 		if (expected) await assertDirectoryIdentity(directory, expected, target);
+		// The rename replaces the inode. Keep the mode of a replaced regular
+		// file, so that a private file does not become readable by others.
+		const previous = await lstat(target).catch(() => null);
+		if (previous?.isFile()) await handle.chmod(previous.mode & 0o7777);
 		await handle.writeFile(data);
 		await handle.close();
 		handle = undefined;
