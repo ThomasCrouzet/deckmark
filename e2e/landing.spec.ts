@@ -585,3 +585,18 @@ for (const [name, viewport] of [
 		});
 	}
 }
+
+// Review A2: the status bar needs a document, so the start view keeps the
+// offline state in a live status region. It leaves when a document opens and
+// the status bar takes over.
+test('the start view announces the offline state until a document opens', async ({ page }) => {
+	await start(page, 'en');
+	const offline = page.getByTestId('offline-status');
+	await expect(offline).toHaveRole('status');
+	await expect(offline).toHaveText(/^(Ready offline|Preparing offline access\.\.\.)$/);
+
+	await page.getByTestId('welcome-new').click();
+	await page.getByTestId('create-note').click();
+	await expect(page.getByTestId('save-state')).toBeVisible();
+	await expect(offline).toHaveCount(0);
+});
