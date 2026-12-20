@@ -59,12 +59,19 @@ const PUNCTUATION_CODES: Record<string, string> = {
 	';': 'Semicolon'
 };
 
-function matchesBinding(binding: ShortcutBinding, event: KeyboardEvent): boolean {
+/**
+ * `exact` also requires the Shift state of the binding. Without it, a
+ * punctuation chord without Shift accepts Shift, because another layout can
+ * need Shift for the character (AZERTY needs Shift for '/').
+ */
+function matchesBinding(binding: ShortcutBinding, event: KeyboardEvent, exact: boolean): boolean {
 	const code = PUNCTUATION_CODES[binding.key];
 	if (code) {
-		// The physical key is the identity. Do not require `shift` to be false
-		// for a character that another layout produces with Shift.
-		return event.code === code || event.key.toLowerCase() === binding.key;
+		// The physical key is the identity.
+		if (event.code !== code && event.key.toLowerCase() !== binding.key) return false;
+		// A chord with Shift needs Shift: Ctrl+. must not run Ctrl+Shift+. .
+		if (binding.shift) return event.shiftKey;
+		return !exact || !event.shiftKey;
 	}
 	return binding.shift === event.shiftKey && binding.key === event.key.toLowerCase();
 }
@@ -96,10 +103,14 @@ class KeyboardStore {
 		// the alternate modifier as an app modifier.
 		const primary = isMac() ? event.metaKey : event.ctrlKey;
 		if (!primary || (event.metaKey && event.ctrlKey)) return undefined;
-		return coreCommands.find((command) => {
-			const binding = this.binding(command.id);
-			return binding !== null && matchesBinding(binding, event);
-		});
+		// An exact chord wins, so a binding that differs from another one
+		// only by Shift stays reachable.
+		const find = (exact: boolean) =>
+			coreCommands.find((command) => {
+				const binding = this.binding(command.id);
+				return binding !== null && matchesBinding(binding, event, exact);
+			});
+		return find(true) ?? find(false);
 	}
 	/** Command that already uses this chord, when it is not the edited command. */
 	conflictOwner(id: string, binding: ShortcutBinding): string | undefined {
