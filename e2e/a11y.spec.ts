@@ -56,6 +56,9 @@ test.describe('Accessibility - skip link and focus trap', () => {
 	});
 
 	test('GraphPanel - includes native details summaries in the Tab loop', async ({ page }) => {
+		// D13: below 1200 px the text view is a disclosure. At 1200 px and wider
+		// it is an always visible column (checked at the end).
+		await page.setViewportSize({ width: 1100, height: 720 });
 		await createFirstFile(page);
 		await openPalette(page);
 		await page.getByRole('combobox').fill('Graphe des liens');
@@ -90,6 +93,11 @@ test.describe('Accessibility - skip link and focus trap', () => {
 		await expect(firstAction).toBeFocused();
 		await page.keyboard.press('Tab');
 		await expect(close).toBeFocused();
+
+		await page.setViewportSize({ width: 1280, height: 720 });
+		await expect(dialog.getByRole('heading', { name: 'Documents et liens' })).toBeVisible();
+		await expect(dialog.locator('details')).toHaveCount(0);
+		await expect(dialog.locator('li button').first()).toBeVisible();
 	});
 });
 
@@ -218,7 +226,9 @@ test.describe('Touch and small text targets', () => {
 			.locator('[role="dialog"]')
 			.filter({ has: page.locator('.search-input-row') });
 		await expect(search).toBeVisible();
-		const toggles = search.locator('.search-input-row button');
+		const toggles = search.locator(
+			'.search-input-row button, .search-options button, .search-scope .ui-chip'
+		);
 		const count = await toggles.count();
 		expect(count).toBeGreaterThanOrEqual(4);
 		for (let index = 0; index < count; index += 1) {
@@ -228,9 +238,9 @@ test.describe('Touch and small text targets', () => {
 		}
 	});
 
-	test('the welcome shortcut legend wraps labels without clipping with a fine pointer', async ({
-		page
-	}) => {
+	// Decision O1 removed the shortcut legend. The start choices keep their
+	// shortcut hints and must not clip their labels.
+	test('the welcome start choices keep labels unclipped with a fine pointer', async ({ page }) => {
 		await page.setViewportSize({ width: 810, height: 1080 });
 		await page.getByTestId('welcome-new').click();
 		await page.getByTestId('create-note').click();
@@ -239,10 +249,10 @@ test.describe('Touch and small text targets', () => {
 		await waitForSaved(page);
 		await page.getByTestId('home-logo').click();
 		await expect(page.getByTestId('welcome-new')).toBeVisible();
-		const legend = page.locator('.welcome-shortcuts');
+		const legend = page.locator('.welcome-actions');
 		await expect(legend).toBeVisible();
 		await expect(legend.locator('kbd').first()).toBeVisible();
-		const spans = await legend.locator('span').evaluateAll((elements) =>
+		const spans = await legend.locator('.welcome-action-label').evaluateAll((elements) =>
 			elements.map((element) => ({
 				text: element.textContent?.trim(),
 				clientWidth: element.clientWidth,

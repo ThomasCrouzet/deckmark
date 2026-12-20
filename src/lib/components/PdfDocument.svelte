@@ -67,14 +67,15 @@
 
 <div class="pdf-document" data-testid="pdf-document">
 	<div class="pdf-toolbar">
-		<span class="pdf-kind"><FileText size={14} aria-hidden="true" />{t('documents.pdf')}</span>
+		<span class="pdf-kind"><FileText size={16} aria-hidden="true" />{t('documents.pdf')}</span>
 		<span class="pdf-meta">{file.name}</span>
-		<button type="button" onclick={open} disabled={!url || replacing}>
-			<ExternalLink size={14} aria-hidden="true" />
+		<span class="pdf-spacer" aria-hidden="true"></span>
+		<button type="button" class="ui-btn" onclick={open} disabled={!url || replacing}>
+			<ExternalLink size={16} aria-hidden="true" />
 			{t('documents.openPdf')}
 		</button>
-		<button type="button" onclick={() => filesStore.export(file.id)}>
-			<Download size={14} aria-hidden="true" />
+		<button type="button" class="ui-btn" onclick={() => filesStore.export(file.id)}>
+			<Download size={16} aria-hidden="true" />
 			{t('toolbar.export')}
 		</button>
 	</div>
@@ -111,57 +112,58 @@
 		min-height: 0;
 		flex-direction: column;
 	}
+	/* PDF header: a 48 px Page bar, the kind on the start side and the two
+	   actions (`.ui-btn`) on the end side. */
 	.pdf-toolbar {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 8px;
-		padding: 6px 10px;
-		border-bottom: 1px solid var(--color-border);
-		background: var(--color-bg-1);
-		font-size: 11px;
-		color: var(--color-fg-muted);
+		min-height: 48px;
+		padding: 8px 12px 8px 16px;
+		border-bottom: 1px solid var(--color-line);
+		background: var(--color-page);
+		font-size: 13px;
+		line-height: 1.4;
+		color: var(--color-muted);
 	}
 	.pdf-kind {
 		display: inline-flex;
 		align-items: center;
-		gap: 4px;
-		color: var(--color-fg);
+		gap: 8px;
+		color: var(--color-ink);
 		font-weight: 500;
+	}
+	.pdf-kind :global(svg) {
+		color: var(--color-muted);
 	}
 	.pdf-meta {
 		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+		color: var(--color-dim);
 		font-family: var(--font-mono);
-		font-size: 10px;
+		font-size: 12px;
 	}
-	.pdf-toolbar button {
-		display: inline-flex;
-		min-height: 32px;
-		align-items: center;
-		gap: 4px;
-		padding: 3px 8px;
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-xs);
-		background: var(--color-bg-2);
-		color: var(--color-fg);
+	.pdf-spacer {
+		flex: 1;
 	}
 	.pdf-viewport {
 		display: flex;
 		min-height: 0;
 		flex: 1;
 		flex-direction: column;
-		background: var(--color-bg);
+		padding-top: 24px;
+		background: var(--color-hover);
 	}
 	.pdf-status {
 		margin: 0;
-		padding: 6px 10px;
-		border-bottom: 1px solid var(--color-border);
-		background: var(--color-bg-1);
-		font-size: 11px;
-		color: var(--color-fg-muted);
+		padding: 8px 12px;
+		border-bottom: 1px solid var(--color-line);
+		background: var(--color-warning-tint);
+		font-size: 13px;
+		color: var(--color-ink);
 	}
 	iframe {
 		width: 100%;

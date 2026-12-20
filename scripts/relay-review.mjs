@@ -30,6 +30,9 @@ async function theme(page, value) {
 	await page.keyboard.press('ControlOrMeta+,');
 	const dialog = page.getByRole('dialog', { name: 'Settings', exact: true });
 	await expect(dialog).toBeVisible();
+	// The phone layout lists the sections first. Open Appearance; the other
+	// layouts already show it, so the click keeps the same section.
+	await dialog.locator('[data-settings-section="appearance"]').click();
 	await dialog.getByRole('button', { name: value, exact: true }).click();
 	await page.keyboard.press('Escape');
 	await expect(dialog).toBeHidden();

@@ -10,6 +10,7 @@
 	} from '#lib/document-navigation.js';
 	import type { EditMode } from '#lib/types.js';
 	import { t } from '#lib/i18n/index.js';
+	import { ListTree } from '@lucide/svelte';
 
 	let {
 		container,
@@ -246,11 +247,14 @@
 
 {#if items.length > 0}
 	<nav class="mdsh-toc" aria-label={t('toc.ariaLabel')}>
-		<div class="mdsh-toc-title" aria-hidden="true">{t('toc.title')}</div>
+		<!-- One header, no tab strip (decisions D8 and O6). -->
+		<div class="mdsh-toc-head" aria-hidden="true">
+			<span class="mdsh-toc-title"><ListTree size={16} />{t('toc.title')}</span>
+		</div>
 		<ol>
 			{#each items as item, index (index)}
 				<li
-					style:--heading-indent={`${8 + (item.level - 1) * 10}px`}
+					style:--heading-indent={`${8 + (item.level - 1) * 16}px`}
 					class:active={index === activeIndex}
 				>
 					<button
@@ -268,27 +272,46 @@
 {/if}
 
 <style>
+	/* Inspector body (op/shell.jsx Inspector): a 48 header with the current
+	   tab look (icon and label on Selected, h 32, px 10, 13 medium), then rows
+	   (op/common.jsx Row: h 32, 13, indent 16 per level; current = Selected and
+	   medium). Touch (op/screens/tablet/_lib.jsx): header 56, rows 48, 16. */
 	.mdsh-toc {
+		display: flex;
+		flex-direction: column;
 		height: 100%;
 		max-height: 100%;
-		overflow-y: auto;
-		padding: 0.75rem 0.75rem 1rem;
-		font-size: 12px;
-		line-height: 1.5;
-		color: var(--color-fg-dim);
-		border-left: 1px solid var(--color-border);
+		min-height: 0;
+		font-size: 13px;
+		line-height: 1.4;
+		color: var(--color-ink);
+	}
+	.mdsh-toc-head {
+		display: flex;
+		flex: none;
+		align-items: center;
+		height: 48px;
+		padding: 0 8px;
+		border-bottom: 1px solid var(--color-line);
 	}
 	.mdsh-toc-title {
-		font-size: 10px;
-		text-transform: uppercase;
-		letter-spacing: 0.08em;
-		color: var(--color-fg-subtle);
-		margin: 0 0 0.5rem 8px;
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		height: 32px;
+		padding: 0 10px;
+		border-radius: var(--radius-control);
+		background: var(--color-selected);
+		color: var(--color-ink);
+		font-weight: 500;
 	}
 	.mdsh-toc ol {
-		list-style: none;
+		flex: 1;
+		min-height: 0;
 		margin: 0;
-		padding: 0;
+		padding: 8px;
+		overflow-y: auto;
+		list-style: none;
 	}
 	.mdsh-toc li {
 		margin: 0;
@@ -296,36 +319,51 @@
 	.mdsh-toc li button {
 		display: block;
 		width: 100%;
-		text-align: left;
-		background: transparent;
+		min-height: 32px;
+		padding: 0 8px 0 var(--heading-indent);
 		border: none;
-		padding: 2px 0 2px var(--heading-indent);
+		border-radius: var(--radius-control);
+		background: transparent;
 		color: inherit;
 		cursor: pointer;
-		border-left: 2px solid transparent;
-		transition:
-			color 0.12s,
-			border-color 0.12s;
+		font: inherit;
+		line-height: 32px;
+		text-align: left;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
-		font: inherit;
 	}
 	.mdsh-toc li button:hover {
-		color: var(--color-fg);
+		background: var(--color-hover);
 	}
 	.mdsh-toc li button:focus-visible {
-		outline: 2px solid var(--color-accent);
+		outline: 2px solid var(--color-focus);
 		outline-offset: -2px;
-		border-radius: var(--radius-xs);
 	}
 	.mdsh-toc li.active button {
-		color: var(--color-accent);
-		border-left-color: var(--color-accent);
+		background: var(--color-selected);
+		font-weight: 500;
+	}
+	:global(:root[data-touch-capable='true']) .mdsh-toc {
+		font-size: 16px;
+	}
+	:global(:root[data-touch-capable='true']) .mdsh-toc-head {
+		height: 56px;
+		padding: 0 6px;
+	}
+	:global(:root[data-touch-capable='true']) .mdsh-toc-title {
+		height: 44px;
+		padding: 0 12px;
+		font-size: 15px;
+		font-weight: 600;
+	}
+	:global(:root[data-touch-capable='true']) .mdsh-toc li button {
+		min-height: 48px;
+		line-height: 48px;
 	}
 
-	/* Mobile: the TOC is hidden. The toggle stays functional but the
-	   grid column disappears on the +page.svelte side (cf. .with-toc). */
+	/* Below 1024 px the column is hidden. The palette and the phone document
+	   bar keep the outline reachable. */
 	@media (max-width: 1023px) {
 		.mdsh-toc {
 			display: none;

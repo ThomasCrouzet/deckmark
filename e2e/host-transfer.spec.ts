@@ -73,6 +73,7 @@ async function openSettings(page: Page): Promise<void> {
 	await page.keyboard.press('ControlOrMeta+Shift+p');
 	await page.getByRole('combobox').fill('Settings');
 	await page.keyboard.press('Enter');
+	await page.locator('[data-settings-section="host"]').click();
 	await expect(page.getByTestId('host-section')).toBeVisible();
 }
 

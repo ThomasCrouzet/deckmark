@@ -187,6 +187,7 @@ function spinner(page: Page) {
 
 async function startPlainBackup(page: Page): Promise<void> {
 	await openSettings(page);
+	await page.locator('[data-settings-section="data"]').click();
 	await page.getByRole('button', { name: 'Exporter une sauvegarde', exact: true }).click();
 }
 
@@ -588,6 +589,7 @@ test('JSON and encrypted backups profile collection, encoding and encryption', a
 
 	const plainPending = page.waitForEvent('download', { timeout: 180_000 });
 	await openSettings(page);
+	await page.locator('[data-settings-section="data"]').click();
 	await page.getByRole('button', { name: 'Exporter une sauvegarde', exact: true }).click();
 	const plainBytes = await readDownload(await plainPending);
 	expect((JSON.parse(plainBytes.toString('utf8')) as { format?: string }).format).toBe(
@@ -605,6 +607,7 @@ test('JSON and encrypted backups profile collection, encoding and encryption', a
 
 	const passphrase = 'bounded-export-profile';
 	const pendingDownload = page.waitForEvent('download', { timeout: 180_000 });
+	await page.locator('[data-settings-section="data"]').click();
 	await page.getByRole('button', { name: 'Exporter (chiffré)…', exact: true }).click();
 	for (const name of ['Chiffrer la sauvegarde', 'Confirmer la phrase secrète']) {
 		const prompt = page.getByRole('dialog', { name, exact: true });

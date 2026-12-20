@@ -219,13 +219,14 @@ test.describe('Mobile UI - sidebar drawer', () => {
 		await expect(page.locator('input[aria-label^="Nom du fichier"]')).toBeVisible();
 		await page.getByRole('button', { name: 'Menu' }).click();
 		await expect(drawer(page)).toBeVisible();
-		const actions = drawer(page).locator('details').filter({ hasText: 'Actions du document' });
+		// The delete action is in the row menu of the document (decision D6).
+		// Focus returns to the row menu trigger when the menu closes.
+		const deleteButton = drawer(page).locator('[data-row-menu][data-active="true"]');
 		const confirm = page.getByRole('dialog', { name: 'Déplacer ce document dans la corbeille ?' });
-		const deleteButton = actions.getByRole('button', { name: /corbeille/ });
 
 		async function openDeleteConfirm() {
-			if ((await actions.getAttribute('open')) === null) await actions.locator('summary').click();
 			await deleteButton.click();
+			await page.getByRole('menuitem', { name: /corbeille/ }).click();
 			await expect(confirm).toBeVisible();
 		}
 
@@ -502,9 +503,9 @@ test('mobile actions expose export and the document library with a neutral keybo
 	await expect(page.locator('#app-toolbar .lucide-keyboard')).toBeVisible();
 	await expect(page.locator('#app-toolbar .lucide-command')).toHaveCount(0);
 	await page.getByRole('button', { name: 'Actions', exact: true }).click();
-	const actions = page.getByRole('dialog', { name: 'Actions', exact: true });
-	await expect(actions.getByRole('button', { name: 'Exporter en PDF' })).toBeVisible();
-	await actions.getByRole('button', { name: 'Bibliothèque de documents', exact: true }).click();
+	const actions = page.getByRole('menu', { name: 'Actions', exact: true });
+	await expect(actions.getByRole('menuitem', { name: 'Exporter en PDF' })).toBeVisible();
+	await actions.getByRole('menuitem', { name: 'Bibliothèque de documents', exact: true }).click();
 	await expect(page.getByRole('dialog', { name: 'Bibliothèque de documents' })).toBeVisible();
 });
 
@@ -647,6 +648,8 @@ test.describe('Mobile touch text and controls', () => {
 		await palette.getByRole('option').first().click();
 		const settings = page.locator('[role="dialog"][aria-labelledby="settings-title"]');
 		await expect(settings).toBeVisible();
+		// The phone shows the section list first. Install is on the About page.
+		await settings.locator('[data-settings-section="about"]').click();
 		const install = settings.getByTestId('install-app');
 		await expect(install).toBeVisible();
 		await install.click();
@@ -660,6 +663,35 @@ test.describe('Mobile touch text and controls', () => {
 			)
 			.toBe(true);
 		await expect(install).toHaveCount(0);
+	});
+
+	test('the bottom bar stays under Settings with Settings as the current destination', async ({
+		page
+	}) => {
+		// op/screens/phone/settings.jsx: the phone bottom bar stays under Settings.
+		const nav = page.getByTestId('phone-nav');
+		await expect(nav).toBeVisible();
+		await nav.getByRole('button', { name: 'Réglages', exact: true }).click();
+		const settings = page.locator('[role="dialog"][aria-labelledby="settings-title"]');
+		await expect(settings).toBeVisible();
+		await expect(nav).toBeVisible();
+		await expect(nav.getByRole('button', { name: 'Réglages', exact: true })).toHaveAttribute(
+			'aria-current',
+			'page'
+		);
+		// The Settings view ends at the top of the bar: nothing covers the bar.
+		const navBox = (await nav.boundingBox())!;
+		const settingsBox = (await settings.boundingBox())!;
+		expect(settingsBox.y + settingsBox.height).toBeLessThanOrEqual(navBox.y + 1);
+		const hit = await page.evaluate(
+			({ x, y }) => document.elementFromPoint(x, y)?.closest('[data-testid="phone-nav"]') !== null,
+			{ x: navBox.x + navBox.width / 8, y: navBox.y + navBox.height / 2 }
+		);
+		expect(hit).toBe(true);
+		// Another destination closes Settings and opens its surface.
+		await nav.getByRole('button', { name: 'Recherche', exact: true }).click();
+		await expect(settings).toBeHidden();
+		await expect(page.getByRole('dialog').first()).toBeVisible();
 	});
 
 	test('shows a dismissible Add to Home Screen hint on iOS Safari', async ({ page }) => {
@@ -822,9 +854,9 @@ test.describe('Mobile touch text and controls', () => {
 		expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
 	});
 
-	test('the welcome shortcut legend does not show labels without keys on touch tablets', async ({
-		page
-	}) => {
+	// Decision O1 removed the shortcut legend. The start choices must not show
+	// shortcut keys on touch tablets either.
+	test('the welcome start choices show no shortcut keys on touch tablets', async ({ page }) => {
 		await page.setViewportSize({ width: 810, height: 1080 });
 		await resetAppState(page);
 		await page.getByTestId('welcome-new').click();
@@ -832,13 +864,14 @@ test.describe('Mobile touch text and controls', () => {
 		await page.locator('button[data-mode="source"]').click();
 		await page.locator('.cm-content').fill('# Note\n\nUn paragraphe.\n');
 		await waitForSaved(page);
+		// A touch tablet in portrait shows the sidebar as a drawer.
+		await page.locator('#app-toolbar button[aria-controls="files-panel"]').click();
 		await page.getByTestId('home-logo').click();
 		await expect(page.getByTestId('welcome-new')).toBeVisible();
-		const shortcuts = page.locator('.welcome-shortcuts');
-		await expect(shortcuts).toBeHidden();
+		await expect(page.locator('.welcome-hint')).toBeHidden();
 		expect(
 			await page
-				.locator('kbd')
+				.locator('.welcome-actions kbd')
 				.first()
 				.evaluate((element) => getComputedStyle(element).display)
 		).toBe('none');
@@ -953,7 +986,22 @@ test.describe('Mobile touch text and controls', () => {
 		}
 
 		await runPalette('paramètres');
-		expect(await offenders('[role="dialog"][aria-labelledby="settings-title"]')).toEqual([]);
+		// The phone shows the section list, then one section page. Check the
+		// list and every section page.
+		const settingsDialog = '[role="dialog"][aria-labelledby="settings-title"]';
+		expect(await offenders(settingsDialog)).toEqual([]);
+		const sections = await page
+			.locator(`${settingsDialog} [data-settings-section]`)
+			.evaluateAll((rows) => rows.map((row) => row.getAttribute('data-settings-section')));
+		expect(sections.length).toBeGreaterThan(8);
+		for (const section of sections) {
+			await page.locator(`${settingsDialog} [data-settings-section="${section}"]`).click();
+			expect(await offenders(settingsDialog), `section ${section}`).toEqual([]);
+			await page
+				.locator(settingsDialog)
+				.getByRole('button', { name: 'Réglages', exact: true })
+				.click();
+		}
 		await page.keyboard.press('Escape');
 		await expect(page.locator('[role="dialog"][aria-labelledby="settings-title"]')).toBeHidden();
 
@@ -1078,4 +1126,54 @@ test('the source editor caret stays above the software keyboard', async ({ page 
 			document.documentElement.style.getPropertyValue('--mdsh-keyboard-inset')
 		)
 	).toBe(`${expectedInset}px`);
+});
+
+// Review B6: the touch keyboard bar shows while the software keyboard is up,
+// and a tap runs its command without taking the caret from the editor.
+test('the keyboard bar runs Bold and keeps the caret', async ({ page }, testInfo) => {
+	test.skip(!testInfo.project.name.startsWith('mobile-'), 'mobile-only');
+	await page.addInitScript(() => {
+		const target = new EventTarget();
+		const state = { height: window.innerHeight };
+		Object.defineProperties(target, {
+			height: { get: () => state.height },
+			width: { get: () => window.innerWidth },
+			offsetTop: { get: () => 0 },
+			offsetLeft: { get: () => 0 },
+			pageTop: { get: () => 0 },
+			pageLeft: { get: () => 0 },
+			scale: { get: () => 1 }
+		});
+		Object.defineProperty(window, 'visualViewport', { configurable: true, value: target });
+		(window as unknown as { __mdshKeyboard: (height: number) => void }).__mdshKeyboard = (
+			height: number
+		) => {
+			state.height = height;
+			target.dispatchEvent(new Event('resize'));
+		};
+	});
+	await page.setViewportSize({ width: 390, height: 700 });
+	await resetAppState(page);
+	await page.getByTestId('welcome-new').click();
+	await page.getByTestId('create-note').click();
+	await page.locator('button[data-mode="wysiwyg"]').click();
+	const editor = page.locator('.milkdown .ProseMirror');
+	await expect(editor).toBeVisible({ timeout: 20_000 });
+	await editor.click();
+	await page.keyboard.press('Control+End');
+	await page.keyboard.type('Plain');
+	await page.keyboard.press('Shift+Home');
+
+	const bar = page.getByTestId('keyboard-bar');
+	await expect(bar).toHaveCount(0);
+	await page.evaluate(() =>
+		(window as unknown as { __mdshKeyboard: (height: number) => void }).__mdshKeyboard(400)
+	);
+	await expect(bar).toBeVisible();
+
+	await bar.locator('[data-key="bold"]').tap();
+	await expect(editor.locator('strong')).toHaveText('Plain');
+	await expect(editor).toBeFocused();
+	expect(await page.evaluate(() => window.getSelection()?.toString())).toBe('Plain');
+	await expect(bar.locator('[data-key="bold"]')).toHaveAttribute('aria-pressed', 'true');
 });

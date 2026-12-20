@@ -47,6 +47,8 @@ export async function editWithoutWaiting(page: Page, content: string) {
 
 export async function importBackup(page: Page, backup: unknown) {
 	await page.keyboard.press('ControlOrMeta+,');
+	// The backup controls are on the Data page of Settings.
+	await page.locator('[data-settings-section="data"]').click();
 	const chooser = page.waitForEvent('filechooser');
 	await page.getByRole('button', { name: 'Importer une sauvegarde…' }).click();
 	await (

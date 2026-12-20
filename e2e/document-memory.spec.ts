@@ -1,6 +1,6 @@
 import { test, expect, type Page, type TestInfo } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { resetAppState, seedFiles, openPalette } from './helpers';
+import { exportFromToolbar, openPalette, resetAppState, seedFiles } from './helpers';
 
 // Retained source owners of a closed durable document: the FileItem body, the
 // document revision snapshot, the save-queue baseline, the metadata index
@@ -64,7 +64,7 @@ function largeNote(tag: string, chars: number, label = tag): string {
 
 async function exportExact(page: Page): Promise<string> {
 	const download = page.waitForEvent('download');
-	await page.getByRole('button', { name: 'Exporter' }).first().click();
+	await exportFromToolbar(page);
 	const file = await download;
 	const path = await file.path();
 	if (!path) throw new Error('Exported Markdown has no path');

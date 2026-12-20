@@ -1,6 +1,28 @@
 <script lang="ts">
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import type { PresentationEditor, NumericProperty } from './editor.svelte';
+	import {
+		AlignCenterHorizontal,
+		AlignCenterVertical,
+		AlignEndHorizontal,
+		AlignEndVertical,
+		AlignHorizontalDistributeCenter,
+		AlignStartHorizontal,
+		AlignStartVertical,
+		AlignVerticalDistributeCenter,
+		ArrowUpRight,
+		BringToFront,
+		ChevronDown,
+		ChevronUp,
+		Circle,
+		Image,
+		Minus,
+		SendToBack,
+		SlidersHorizontal,
+		Square,
+		Type
+	} from '@lucide/svelte';
+	type Icon = typeof Square;
 	let {
 		editor,
 		multiSelect = false,
@@ -25,23 +47,59 @@
 		const value = Number((event.currentTarget as HTMLInputElement).value);
 		if (Number.isFinite(value)) editor.setProperty(key, value);
 	}
+	const alignIcons: Record<string, Icon> = {
+		left: AlignStartVertical,
+		center: AlignCenterVertical,
+		right: AlignEndVertical,
+		top: AlignStartHorizontal,
+		middle: AlignCenterHorizontal,
+		bottom: AlignEndHorizontal
+	};
+	const typeIcons: Record<string, Icon> = {
+		text: Type,
+		image: Image,
+		rectangle: Square,
+		'rounded-rectangle': Square,
+		ellipse: Circle,
+		line: Minus,
+		arrow: ArrowUpRight
+	};
 </script>
 
-{#snippet action(id: string, label: MessageKey, run: () => void, disabled = false)}
-	<button type="button" data-testid={'slide-' + id} onclick={run} {disabled}>{t(label)}</button>
+{#snippet action(
+	id: string,
+	label: MessageKey,
+	run: () => void,
+	disabled = false,
+	Icon: Icon | undefined = undefined
+)}
+	<button
+		type="button"
+		class={Icon ? 'icon-action' : 'text-action'}
+		data-testid={'slide-' + id}
+		onclick={run}
+		{disabled}
+		aria-label={Icon ? t(label) : undefined}
+		title={Icon ? t(label) : undefined}
+	>
+		{#if Icon}<Icon size={16} />{:else}{t(label)}{/if}
+	</button>
 {/snippet}
 
 <aside class="slide-inspector" aria-label={t('slides.properties')} data-testid="slide-inspector">
 	<div class="inspector-heading">
-		<h2>{t('slides.properties')}</h2>
-		<button class="close-properties" onclick={onClose}>{t('settings.close')}</button>
-		<button
-			data-testid="slide-multiselect"
-			aria-pressed={multiSelect}
-			onclick={onToggleMultiSelect}
-		>
-			{t('slides.multiSelect')}
-		</button>
+		<h2><SlidersHorizontal size={16} aria-hidden="true" />{t('slides.properties')}</h2>
+		<div class="inspector-actions">
+			<button
+				class="text-action"
+				data-testid="slide-multiselect"
+				aria-pressed={multiSelect}
+				onclick={onToggleMultiSelect}
+			>
+				{t('slides.multiSelect')}
+			</button>
+			<button class="close-properties" onclick={onClose}>{t('settings.close')}</button>
+		</div>
 	</div>
 	{#if editor.primary}
 		<p class="selection-count">{t('slides.selectionCount', { n: editor.selected.length })}</p>
@@ -49,8 +107,8 @@
 			<legend>{t('slides.position')}</legend>
 			<div class="fields">
 				{#each numeric as key (key)}
-					<label>
-						{t(`slides.${key}`)}
+					<label class="number-field">
+						<span class="field-key">{t(`slides.${key}`)}</span>
 						<input
 							type="number"
 							data-testid={'slide-prop-' + key}
@@ -64,9 +122,9 @@
 		</fieldset>
 		<fieldset>
 			<legend>{t('slides.fill')}</legend>
-			<div class="fields">
+			<div class="colours">
 				{#each ['fill', 'stroke', 'color'] as key (key)}
-					<label>
+					<label class="colour-field">
 						{t(`slides.${key}` as MessageKey)}
 						<input
 							type="color"
@@ -83,14 +141,16 @@
 			<label class="checkbox">
 				<input
 					type="checkbox"
+					class="ui-check"
 					checked={editor.primary.fill === 'transparent'}
 					onchange={(event) =>
 						editor.setProperty('fill', event.currentTarget.checked ? 'transparent' : '#dbeafe')}
 				/>{t('slides.transparent')}
 			</label>
-			<label>
-				{t('slides.textAlign')}
+			<label class="property-row">
+				<span>{t('slides.textAlign')}</span>
 				<select
+					class="ui-select"
 					data-testid="slide-prop-textAlign"
 					value={editor.primary.textAlign}
 					onchange={(event) => editor.setProperty('textAlign', event.currentTarget.value)}
@@ -102,11 +162,12 @@
 			</label>
 		</fieldset>
 		{#if editor.primary.type === 'line' || editor.primary.type === 'arrow'}
-			<div class="fields">
+			<div class="endpoints">
 				{#each ['startId', 'endId'] as endpoint (endpoint)}
-					<label>
-						{t(`slides.${endpoint}` as MessageKey)}
+					<label class="property-row">
+						<span>{t(`slides.${endpoint}` as MessageKey)}</span>
 						<select
+							class="ui-select"
 							data-testid={'slide-prop-' + endpoint}
 							value={editor.primary[endpoint as 'startId' | 'endId'] ?? ''}
 							onchange={(event) =>
@@ -130,7 +191,7 @@
 				{/each}
 			</div>
 		{/if}
-		<div class="actions">
+		<div class="actions group-actions">
 			{@render action('group', 'slides.group', () => editor.group(), editor.selected.length < 2)}
 			{@render action(
 				'ungroup',
@@ -138,44 +199,63 @@
 				() => editor.ungroup(),
 				!editor.elements.some((element) => element.groupId)
 			)}
-			{@render action(
-				'connect',
-				'slides.connect',
-				() => editor.connect(),
-				editor.selected.length !== 2
-			)}
-			{@render action('front', 'slides.front', () => editor.layer('front'))}
-			{@render action('back', 'slides.back', () => editor.layer('back'))}
-			{@render action('forward', 'slides.forward', () => editor.layer('forward'))}
-			{@render action('backward', 'slides.backward', () => editor.layer('backward'))}
 		</div>
-		<div class="actions">
+		<div class="actions connect-action">
+			<button
+				type="button"
+				class="text-action"
+				data-testid="slide-connect"
+				onclick={() => editor.connect()}
+				disabled={editor.selected.length !== 2}
+			>
+				<ArrowUpRight size={16} aria-hidden="true" />{t('slides.connect')}
+			</button>
+		</div>
+		<div class="actions icon-actions">
+			{@render action('front', 'slides.front', () => editor.layer('front'), false, BringToFront)}
+			{@render action('back', 'slides.back', () => editor.layer('back'), false, SendToBack)}
+			{@render action('forward', 'slides.forward', () => editor.layer('forward'), false, ChevronUp)}
+			{@render action(
+				'backward',
+				'slides.backward',
+				() => editor.layer('backward'),
+				false,
+				ChevronDown
+			)}
+		</div>
+		<div class="actions icon-actions align-actions">
 			{#each ['left', 'center', 'right', 'top', 'middle', 'bottom'] as alignment (alignment)}
 				{@render action(
 					'align-' + alignment,
 					`slides.align${alignment[0]!.toUpperCase()}${alignment.slice(1)}` as MessageKey,
-					() => editor.align(alignment as 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom')
+					() =>
+						editor.align(alignment as 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom'),
+					false,
+					alignIcons[alignment]
 				)}
 			{/each}
 			{@render action(
 				'distribute-horizontal',
 				'slides.distributeHorizontal',
 				() => editor.distribute('x'),
-				editor.selected.length < 3
+				editor.selected.length < 3,
+				AlignHorizontalDistributeCenter
 			)}
 			{@render action(
 				'distribute-vertical',
 				'slides.distributeVertical',
 				() => editor.distribute('y'),
-				editor.selected.length < 3
+				editor.selected.length < 3,
+				AlignVerticalDistributeCenter
 			)}
 		</div>
 	{/if}
-	<fieldset>
+	<fieldset class="slides-group">
 		<legend>{t('slides.slides')}</legend>
-		<label>
-			{t('slides.background')}<input
+		<label class="property-row">
+			<span>{t('slides.background')}</span><input
 				type="color"
+				class="swatch-input"
 				data-testid="slide-background"
 				value={editor.slide.background}
 				onchange={(event) =>
@@ -184,9 +264,10 @@
 					})}
 			/>
 		</label>
-		<label>
-			{t('slides.aspect')}
+		<label class="property-row">
+			<span>{t('slides.aspect')}</span>
 			<select
+				class="ui-select"
 				data-testid="slide-aspect"
 				value={editor.deck.width === editor.deck.height
 					? '1:1'
@@ -200,9 +281,10 @@
 				</option>
 			</select>
 		</label>
-		<label>
-			{t('slides.theme')}
+		<label class="property-row">
+			<span>{t('slides.theme')}</span>
 			<select
+				class="ui-select"
 				data-testid="slide-theme"
 				value={editor.deck.theme}
 				onchange={(event) =>
@@ -229,12 +311,14 @@
 		</label>
 	</fieldset>
 	{#if editor.slide.elements.length}
-		<fieldset>
+		<fieldset class="objects-group">
 			<legend>{t('slides.objects')}</legend>
 			<div class="object-list">
 				{#each editor.slide.elements as element, index (element.id)}
+					{@const TypeIcon = typeIcons[element.type] ?? Square}
 					<button
 						type="button"
+						class="object-row"
 						aria-pressed={editor.selectedSet.has(element.id)}
 						data-testid="slide-object-list-item"
 						onclick={(event) =>
@@ -243,9 +327,12 @@
 								multiSelect || event.shiftKey || event.metaKey || event.ctrlKey
 							)}
 					>
-						{t(`slides.${element.type}`)}
-						{index + 1}
-						{element.type !== 'image' ? element.content.slice(0, 28) : ''}
+						<TypeIcon size={16} aria-hidden="true" /><span class="object-text">
+							<span class="object-name">{t(`slides.${element.type}`)} {index + 1}</span>
+							{#if element.type !== 'image' && element.content}<span class="object-sub">
+									{element.content.slice(0, 28)}
+								</span>{/if}
+						</span>
 					</button>
 				{/each}
 			</div>
@@ -254,116 +341,322 @@
 </aside>
 
 <style>
+	/* Properties column (op/screens/slides/_lib.jsx PropsPanel and
+	   ObjectProps): 320 wide, Chrome, left Line, rows with px 8. */
 	.slide-inspector {
 		flex: none;
-		width: 252px;
+		width: var(--inspector-w, 320px);
 		height: 100%;
 		overflow: auto;
-		padding: 16px;
-		border-left: 1px solid var(--color-border);
-		background: var(--color-bg-1);
-		color: var(--color-fg);
-		font-size: 12px;
+		padding: 0 8px 16px;
+		border-left: 1px solid var(--color-line);
+		background: var(--color-chrome);
+		color: var(--color-ink);
+		font-size: 13px;
+	}
+	.inspector-heading {
+		position: sticky;
+		top: 0;
+		margin: 0 -8px;
+		padding: 0 8px;
+		background: var(--color-chrome);
+		border-bottom: 1px solid var(--color-line);
+		z-index: var(--z-raised);
 	}
 	h2 {
-		margin: 0 0 12px;
-		font-size: 14px;
-		font-weight: 650;
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		height: 32px;
+		margin: 8px 0 0;
+		padding: 0 10px;
+		border-radius: var(--radius-control, 4px);
+		background: var(--color-selected);
+		font-size: 13px;
+		font-weight: 500;
+	}
+	h2 :global(svg) {
+		color: var(--color-ink);
+	}
+	.inspector-actions {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		min-height: 48px;
+		padding: 4px 0;
 	}
 	.selection-count {
-		color: var(--color-fg-muted);
-		margin-bottom: 12px;
+		display: flex;
+		align-items: center;
+		min-height: 24px;
+		margin: 4px 0 0;
+		padding: 0 8px;
+		color: var(--color-muted);
+		font-size: 12px;
 	}
 	fieldset {
-		margin: 0 0 16px;
-		padding: 0;
+		margin: 0;
+		padding: 0 0 8px;
 		border: 0;
+		border-bottom: 1px solid var(--color-line);
+		min-width: 0;
 	}
 	legend {
-		font-size: 11px;
-		font-weight: 600;
-		color: var(--color-fg-muted);
-		margin-bottom: 10px;
+		float: left;
+		display: flex;
+		align-items: center;
+		width: 100%;
+		min-height: 28px;
+		margin-top: 4px;
+		padding: 0 8px;
+		color: var(--color-dim);
+		font-size: 12px;
+		font-weight: 500;
+	}
+	legend + * {
+		clear: both;
 	}
 	.fields {
 		display: grid;
 		grid-template-columns: 1fr 1fr;
 		gap: 8px;
+		padding: 0 8px;
+	}
+	.fields > :last-child:nth-child(odd) {
+		grid-column: span 2;
 	}
 	label {
 		display: flex;
-		flex-direction: column;
-		gap: 5px;
-		margin-bottom: 8px;
 		min-width: 0;
 	}
-	input,
-	select {
-		width: 100%;
+	/* Number field: the key sits inside the field (Num): mono 12 Dim, value
+	   mono Ink at the end. */
+	.number-field {
+		align-items: center;
+		gap: 8px;
+		height: var(--control-h, 32px);
+		padding: 0 0 0 10px;
+		border: 1px solid var(--color-edge);
+		border-radius: var(--radius-control, 4px);
+		background: var(--color-raised);
+	}
+	.number-field:focus-within {
+		border-color: var(--color-focus);
+		box-shadow: inset 0 0 0 1px var(--color-focus);
+	}
+	.field-key {
+		flex: 0 1 auto;
 		min-width: 0;
-		min-height: 44px;
-		border: 1px solid var(--color-border-strong);
-		border-radius: 5px;
-		background: var(--color-bg);
-		color: var(--color-fg);
-		padding: 5px 8px;
+		overflow: hidden;
+		color: var(--color-dim);
+		font-family: var(--font-mono);
+		font-size: 12px;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+	}
+	.number-field input {
+		flex: 1 1 40px;
+		min-width: 40px;
+		height: 100%;
+		padding: 0 10px 0 0;
+		border: 0;
+		background: transparent;
+		color: var(--color-ink);
+		font-family: var(--font-mono);
+		font-size: 12px;
+		text-align: right;
+		outline: none;
+	}
+	.colours {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 8px;
+		padding: 0 8px 4px;
+	}
+	.colour-field {
+		flex-direction: column;
+		gap: 4px;
+		color: var(--color-muted);
+		font-size: 12px;
 	}
 	input[type='color'] {
-		padding: 3px;
-	}
-	.checkbox {
-		flex-direction: row;
-		align-items: center;
-	}
-	.checkbox input {
-		width: 16px;
-		min-height: 16px;
-	}
-	.actions {
-		display: grid;
-		grid-template-columns: 1fr 1fr;
-		gap: 6px;
-		margin-bottom: 16px;
-	}
-	button {
-		min-height: 44px;
-		padding: 6px 8px;
-		border: 1px solid var(--color-border);
-		border-radius: 5px;
-		text-align: left;
-		background: var(--color-bg);
-		color: var(--color-fg);
+		width: 100%;
+		height: var(--control-h, 32px);
+		padding: 4px;
+		border: 1px solid var(--color-edge);
+		border-radius: var(--radius-control, 4px);
+		background: var(--color-raised);
 		cursor: pointer;
 	}
-	button:hover,
+	input[type='color']::-webkit-color-swatch-wrapper {
+		padding: 0;
+	}
+	input[type='color']::-webkit-color-swatch {
+		border: 1px solid var(--color-line);
+		border-radius: 2px;
+	}
+	input[type='color']::-moz-color-swatch {
+		border: 1px solid var(--color-line);
+		border-radius: 2px;
+	}
+	input.swatch-input {
+		flex: none;
+		width: 64px;
+	}
+	.checkbox {
+		align-items: center;
+		gap: 6px;
+		min-height: 32px;
+		padding: 0 4px;
+	}
+	/* Property row (IRow): label 116 Muted, control at the end. */
+	.property-row {
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+		min-height: 40px;
+		padding: 0 8px;
+	}
+	.property-row > span {
+		flex: 0 1 116px;
+		min-width: 0;
+		color: var(--color-muted);
+	}
+	.property-row select {
+		flex: 0 1 160px;
+		width: 160px;
+		min-width: 0;
+	}
+	.endpoints {
+		padding-bottom: 4px;
+	}
+	.actions {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		min-height: 40px;
+		padding: 0 8px;
+	}
+	.group-actions {
+		margin-top: 4px;
+	}
+	.icon-actions {
+		gap: 2px;
+		flex-wrap: wrap;
+	}
+	.align-actions {
+		padding-bottom: 4px;
+		border-bottom: 1px solid var(--color-line);
+		margin: 0 -8px;
+		padding-inline: 16px;
+	}
+	button {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
+		min-height: var(--control-h, 32px);
+		padding: 0 12px;
+		border: 1px solid var(--color-edge);
+		border-radius: var(--radius-control, 4px);
+		background: var(--color-raised);
+		color: var(--color-ink);
+		font: inherit;
+		font-size: 13px;
+		font-weight: 500;
+		cursor: pointer;
+	}
+	.group-actions button,
+	.connect-action button {
+		flex: 1;
+		min-width: 0;
+	}
+	.icon-action {
+		width: var(--icon-btn, 32px);
+		min-width: var(--icon-btn, 32px);
+		padding: 0;
+		border-color: transparent;
+		background: transparent;
+		color: var(--color-muted);
+	}
+	.close-properties {
+		margin-left: auto;
+		border-color: transparent;
+		background: transparent;
+	}
+	button:hover:not(:disabled) {
+		background: var(--color-hover);
+	}
 	button[aria-pressed='true'] {
-		background: var(--color-bg-3);
-		border-color: var(--color-accent);
+		background: var(--color-selected);
 	}
 	button:disabled {
-		opacity: 0.4;
+		opacity: 0.45;
 		cursor: default;
 	}
 	button:focus-visible,
 	input:focus-visible,
 	select:focus-visible {
-		outline: 2px solid var(--color-accent);
+		outline: 2px solid var(--color-focus);
 		outline-offset: 2px;
+	}
+	.number-field input:focus-visible {
+		outline: none;
 	}
 	.object-list {
 		display: flex;
 		flex-direction: column;
 		gap: 4px;
 	}
-	.close-properties {
-		margin-bottom: 12px;
+	/* Object rows (Row): 32 high (44 with a sub line), icon 16 Muted. */
+	.object-row {
+		justify-content: flex-start;
+		gap: 8px;
+		width: 100%;
+		min-height: 32px;
+		padding: 4px 8px;
+		border-color: transparent;
+		background: transparent;
+		font-weight: 400;
+		text-align: start;
 	}
-	.inspector-heading {
-		position: sticky;
-		top: -16px;
-		padding-block: 8px;
-		background: var(--color-bg-1);
-		z-index: var(--z-raised);
+	.object-row :global(svg) {
+		flex: none;
+		color: var(--color-muted);
+	}
+	.object-text {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+	}
+	.object-name,
+	.object-sub {
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+	}
+	.object-sub {
+		color: var(--color-dim);
+		font-size: 12px;
+	}
+	.objects-group {
+		border-bottom: 0;
+	}
+	@media (pointer: coarse) {
+		.number-field input,
+		.field-key {
+			font-size: 15px;
+		}
+		.object-row {
+			min-height: 44px;
+		}
+	}
+	/* A docked panel on a mid-width editor leaves the canvas at least 55
+	   percent of a 1194 px tablet. */
+	@container (max-width: 1239px) {
+		.slide-inspector {
+			width: 264px;
+		}
 	}
 	@container (max-width: 1000px) {
 		.slide-inspector {
@@ -374,13 +667,7 @@
 			width: 100%;
 			max-height: 65%;
 			border-left: 0;
-			border-top: 1px solid var(--color-border);
-		}
-		.fields {
-			grid-template-columns: repeat(2, 1fr);
-		}
-		.actions {
-			grid-template-columns: repeat(2, 1fr);
+			border-top: 1px solid var(--color-line);
 		}
 	}
 	@container (max-width: 320px) {
@@ -394,13 +681,22 @@
 			position: static;
 		}
 		.fields,
-		.actions {
+		.colours {
 			grid-template-columns: minmax(0, 1fr);
+		}
+		.fields > :last-child:nth-child(odd) {
+			grid-column: auto;
+		}
+		.inspector-actions,
+		.group-actions,
+		.property-row {
+			flex-wrap: wrap;
 		}
 		button,
 		legend {
 			max-width: 100%;
 			overflow-wrap: anywhere;
+			white-space: normal;
 		}
 	}
 </style>

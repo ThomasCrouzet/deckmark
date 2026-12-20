@@ -142,6 +142,7 @@
 		"@codemirror/search": "^6.7.3",
 		"@codemirror/state": "^6.7.6",
 		"@codemirror/view": "^6.44.3",
+		"@lezer/highlight": "1.2.3",
 		"@lucide/svelte": "1.88.0",
 		"@milkdown/crepe": "^7.24.0",
 		"@milkdown/kit": "^7.23.1",

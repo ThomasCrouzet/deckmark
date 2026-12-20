@@ -246,7 +246,7 @@ async function runCell(page: Page, info: TestInfo, evidence: Evidence, touch: bo
 	await click(editor.getByTestId('slide-text-done'), 'Finish text');
 	await expect(editor.getByTestId('slide-canvas')).toContainText(`Survey ${id}`);
 	if (!(await editor.getByTestId('slide-notes').isVisible())) {
-		await click(editor.getByTestId('slide-notes-toggle'), 'Open presenter notes');
+		await click(editor.page().getByTestId('slide-notes-toggle'), 'Open presenter notes');
 	}
 	await fill(
 		editor.getByTestId('slide-notes'),
@@ -256,8 +256,8 @@ async function runCell(page: Page, info: TestInfo, evidence: Evidence, touch: bo
 		touch
 	);
 	const openSource = async () => {
-		await click(editor.getByTestId('slide-advanced'), 'Open advanced menu');
-		await click(editor.getByTestId('slide-source'), 'Open Markdown source');
+		await click(editor.page().getByTestId('slide-advanced'), 'Open advanced menu');
+		await click(editor.page().getByTestId('slide-source'), 'Open Markdown source');
 	};
 	await openSource();
 	const source = editor.getByTestId('slide-source-editor');
@@ -274,7 +274,7 @@ async function runCell(page: Page, info: TestInfo, evidence: Evidence, touch: bo
 			: 'doit garder ses données de présentation'
 	);
 	await expect(source).toHaveValue(evidence.fixture.invalidSource);
-	await expect(editor.getByTestId('slide-present')).toBeDisabled();
+	await expect(editor.page().getByTestId('slide-present')).toBeDisabled();
 	await screenshot(page, info, `${id}-rejected`);
 	const applied = before.replace(`Survey ${id}`, `Survey ${id} applied`);
 	await fill(source, 'Write valid source', applied, evidence, touch);
@@ -282,7 +282,7 @@ async function runCell(page: Page, info: TestInfo, evidence: Evidence, touch: bo
 	await expect(source).toHaveCount(0);
 	await expect(editor.getByTestId('slide-canvas')).toContainText(`Survey ${id} applied`);
 	await expect(editor.getByTestId('slide-notes')).toHaveValue(evidence.fixture.notes);
-	await click(editor.getByTestId('slide-present'), 'Present');
+	await click(editor.page().getByTestId('slide-present'), 'Present');
 	await expect(editor).toHaveAttribute('aria-modal', 'true');
 	await expect(editor.getByTestId('slide-canvas')).toBeInViewport();
 	await expect(editor.getByTestId('slide-canvas')).toContainText(`Survey ${id} applied`);
@@ -294,9 +294,9 @@ async function runCell(page: Page, info: TestInfo, evidence: Evidence, touch: bo
 	await openSource();
 	await expect(source).toHaveValue(applied);
 	await click(editor.getByTestId('slide-source-cancel'), 'Close source without changes');
-	await click(editor.getByTestId('slide-export'), 'Open export menu');
+	await click(editor.page().getByTestId('slide-export'), 'Open export menu');
 	const download = page.waitForEvent('download');
-	await click(editor.getByTestId('slide-export-md'), 'Export Markdown');
+	await click(editor.page().getByTestId('slide-export-md'), 'Export Markdown');
 	const exported = await download;
 	expect(await exported.failure()).toBeNull();
 	const chunks: Buffer[] = [];
@@ -642,8 +642,8 @@ for (const locale of ['en', 'fr'] as const) {
 							.evaluate((element) => (element as HTMLElement).style.transform)
 					).toBe(pan);
 					await page.setViewportSize(original);
-					await click(editor.getByTestId('slide-advanced'), 'Open advanced menu');
-					await click(editor.getByTestId('slide-source'), 'Read saved source');
+					await click(editor.page().getByTestId('slide-advanced'), 'Open advanced menu');
+					await click(editor.page().getByTestId('slide-source'), 'Read saved source');
 					const source = await editor.getByTestId('slide-source-editor').inputValue();
 					expect(source).toContain(text);
 					const metadata = JSON.parse(/<!-- mdsh-presentation\n([\s\S]*?)\n-->/.exec(source)![1]!);
@@ -662,8 +662,11 @@ for (const locale of ['en', 'fr'] as const) {
 					expect(touchEvents.length).toBeGreaterThan(0);
 					expect(touchEvents.every((event) => (event as { trusted: boolean }).trusted)).toBe(true);
 					await page.reload();
-					await click(editor.getByTestId('slide-advanced'), 'Reopen advanced menu');
-					await click(editor.getByTestId('slide-source'), 'Verify saved source after reload');
+					await click(editor.page().getByTestId('slide-advanced'), 'Reopen advanced menu');
+					await click(
+						editor.page().getByTestId('slide-source'),
+						'Verify saved source after reload'
+					);
 					await expect(editor.getByTestId('slide-source-editor')).toHaveValue(source);
 					evidence.stage = 'Complete';
 					evidence.status = 'passed';

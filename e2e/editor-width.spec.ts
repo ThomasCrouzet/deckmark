@@ -61,6 +61,7 @@ async function openSettings(page: Page, locale: keyof typeof labels = 'fr') {
 
 async function selectWidth(page: Page, name: string, locale: keyof typeof labels = 'fr') {
 	const dialog = await openSettings(page, locale);
+	await dialog.locator('[data-settings-section="editor"]').click();
 	const group = dialog.getByRole('group', { name: labels[locale].group, exact: true });
 	const button = group.getByRole('button', { name, exact: true });
 	await button.click();
@@ -85,7 +86,7 @@ async function textWidth(content: Locator) {
 async function expectPdfTextWidth(page: Page, locale: keyof typeof labels = 'fr') {
 	await expect(page.locator('.mdsh-shell[aria-busy="false"]:not([inert])')).toBeVisible();
 	// The shorter ready label moves the mode buttons. Wait before a pointer click.
-	await expect(page.locator('#app-toolbar .mdsh-local-indicator')).toHaveText(
+	await expect(page.locator('#app-statusbar .mdsh-local-indicator')).toHaveText(
 		labels[locale].offlineReady,
 		{ timeout: 20_000 }
 	);
@@ -347,6 +348,7 @@ test.describe('Editor width', () => {
 			await page.setViewportSize({ width: 800, height: 1000 });
 			await page.reload();
 			const dialog = await openSettings(page, locale);
+			await dialog.locator('[data-settings-section="editor"]').click();
 			const group = dialog.getByRole('group', { name: labels[locale].group, exact: true });
 			await expect(group.getByRole('button', { name: 'PDF (A4)', exact: true })).toHaveAttribute(
 				'aria-pressed',
@@ -587,6 +589,7 @@ test.describe('Editor width', () => {
 					await page.setViewportSize({ width: 1100, height: 900 });
 					await page.reload();
 					const dialog = await openSettings(page);
+					await dialog.locator('[data-settings-section="editor"]').click();
 					const group = dialog.getByRole('group', { name: labels.fr.group, exact: true });
 					await expect(group.getByRole('button', { name: 'Pleine', exact: true })).toHaveAttribute(
 						'aria-pressed',

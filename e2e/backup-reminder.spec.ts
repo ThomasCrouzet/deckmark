@@ -99,6 +99,7 @@ test('a successful Settings export clears the overdue reminder in the same tab',
 
 	await openSettings(page);
 	const pending = page.waitForEvent('download', { timeout: 15_000 });
+	await page.locator('[data-settings-section="data"]').click();
 	await page.getByRole('button', { name: 'Exporter une sauvegarde', exact: true }).click();
 	const download = await pending;
 	const bytes = await downloadBytes(download);
@@ -164,6 +165,7 @@ test('a failed export preserves the overdue reminder across close and reload', a
 				downloaded = true;
 			})
 			.catch(() => {});
+		await page.locator('[data-settings-section="data"]').click();
 		await page.getByRole('button', { name: 'Exporter une sauvegarde', exact: true }).click();
 		await expect(
 			page
@@ -271,6 +273,7 @@ test('a cancelled Settings export preserves the overdue reminder', async ({ page
 		downloaded = true;
 	});
 	const pending = page.waitForEvent('download', { timeout: 3000 }).catch(() => null);
+	await page.locator('[data-settings-section="data"]').click();
 	await page.getByRole('button', { name: 'Exporter une sauvegarde', exact: true }).click();
 	await expect(page.getByRole('button', { name: 'Annuler l’export' })).toBeVisible({
 		timeout: 5000
@@ -391,6 +394,7 @@ test('unavailable reminder timestamps do not crash export or clear the reminder'
 	try {
 		await openSettings(page);
 		const pending = page.waitForEvent('download', { timeout: 15_000 });
+		await page.locator('[data-settings-section="data"]').click();
 		await page.getByRole('button', { name: 'Exporter une sauvegarde', exact: true }).click();
 		const download = await pending;
 		const bytes = await downloadBytes(download);
@@ -478,4 +482,60 @@ test('the backup age and reminder windows still decide the reminder', async ({ p
 		expect(visible, item.name).toBe(item.due ? 1 : 0);
 	}
 	await attach(info, 'backup-reminder-windows.json', { now, results });
+});
+
+// Re-review R4: on a 500 or 510 px bar (the window less the 264 px sidebar
+// and the 320 px Contents column) with the reminder due and four digit counts,
+// the save state must stay whole inside the bar. Before the fix a 510 px bar
+// clipped the end group by 11 px.
+test('a 500 to 510 px status bar keeps the save state whole with the reminder due', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 1094, height: 800 });
+	await resetAppState(page);
+	await createFirstFile(page);
+	// Four digit counts need about 1200 lines. Fill the source editor at once:
+	// typing them takes longer than the test timeout on WebKit.
+	await page.locator('button[data-mode="source"]').click();
+	await page.locator('.cm-content').fill(`# Long note\n\n${'one two\n'.repeat(1200)}`);
+	await expect(page.locator('#app-statusbar')).toContainText(/1\s?20\d lignes/);
+	// Wait for the 400 ms save delay, as writeSourceContent does.
+	await page.waitForTimeout(600);
+	await seedTimestamps(page, Date.now() - 60 * DAY, null);
+	await page.reload();
+	await ready(page);
+	await expect(reminder(page)).toBeVisible();
+	const saveState = page.locator('#app-statusbar [data-testid="save-state"]');
+	await expect(saveState).toBeVisible();
+
+	for (const [window, width] of [
+		[1084, 500],
+		[1094, 510]
+	] as const) {
+		await page.setViewportSize({ width: window, height: 800 });
+		await expect
+			.poll(() =>
+				page.evaluate(() =>
+					Math.round(document.querySelector('#app-statusbar')!.getBoundingClientRect().width)
+				)
+			)
+			.toBe(width);
+		const layout = await page.evaluate(() => {
+			const bar = document.querySelector('#app-statusbar')!;
+			const end = bar.querySelector('.mdsh-status-end')!;
+			const save = bar.querySelector('[data-testid="save-state"]')!;
+			const label = bar.querySelector('.mdsh-backup-open')!;
+			const barBox = bar.getBoundingClientRect();
+			return {
+				endClipped: end.scrollWidth - end.clientWidth,
+				saveClipped: save.scrollWidth - save.clientWidth,
+				saveRight: save.getBoundingClientRect().right - barBox.right,
+				labelTruncated: label.scrollWidth > label.clientWidth
+			};
+		});
+		expect(layout.endClipped).toBeLessThanOrEqual(1);
+		expect(layout.saveClipped).toBeLessThanOrEqual(1);
+		expect(layout.saveRight).toBeLessThanOrEqual(0.5);
+		expect(layout.labelTruncated).toBe(true);
+	}
 });

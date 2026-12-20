@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
-import { createFirstFile, resetAppState } from './helpers';
+import { createFirstFile, exportFromToolbar, resetAppState } from './helpers';
 
 test.use({ reducedMotion: 'reduce', serviceWorkers: 'block' });
 
@@ -22,10 +22,7 @@ for (const fixture of [
 		const expected = `renamed.${fixture.name.split('.').at(-1)}`;
 		await expect(page.locator('aside button[data-file-id]')).toContainText(expected);
 		const downloadPromise = page.waitForEvent('download');
-		await page
-			.locator('#app-toolbar')
-			.getByRole('button', { name: 'Exporter', exact: true })
-			.click();
+		await exportFromToolbar(page);
 		const download = await downloadPromise;
 		expect(download.suggestedFilename()).toBe(expected);
 		const bytes = await readFile((await download.path())!);
@@ -94,7 +91,7 @@ test('renaming a note leaves code literals unchanged', async ({ page }, info) =>
 	await expect(page.locator('aside button[data-file-id][aria-label^="renamed"]')).toBeVisible();
 	await page.locator('aside button[data-file-id][aria-label^="script.py"]').click();
 	const downloadPromise = page.waitForEvent('download');
-	await page.getByRole('button', { name: 'Exporter', exact: true }).click();
+	await exportFromToolbar(page);
 	const download = await downloadPromise;
 	const bytes = await readFile((await download.path())!);
 	expect(bytes.toString()).toBe(code);

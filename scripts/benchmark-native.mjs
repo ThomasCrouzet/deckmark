@@ -680,11 +680,11 @@ export async function runNativeBenchmark({ options, fixtures, projectRoot }) {
 			values.push(performance.now() - startedAt);
 			// The close control is disabled while the panel is busy.
 			await waitForContent(
-				`!document.querySelector('[role="dialog"][aria-labelledby="projects-title"] header button')?.disabled`,
+				`!document.querySelector('[role="dialog"][aria-labelledby="projects-title"] header > button')?.disabled`,
 				'Projects panel idle',
 				60_000
 			);
-			await click('[role="dialog"][aria-labelledby="projects-title"] header button');
+			await click('[role="dialog"][aria-labelledby="projects-title"] header > button');
 			await until(
 				() => execute('return !document.getElementById("projects-title")'),
 				'Projects panel closed',

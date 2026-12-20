@@ -673,6 +673,7 @@
 			{t('annotations.toggle')}
 		</button>
 		{#if annotate}
+			<span class="annotation-sep" aria-hidden="true"></span>
 			<button
 				type="button"
 				aria-pressed={tool === 'pen'}
@@ -697,6 +698,7 @@
 			>
 				{t('annotations.eraser')}
 			</button>
+			<span class="annotation-sep" aria-hidden="true"></span>
 			{#each ANNOTATION_COLORS as swatch, index (swatch)}
 				<button
 					type="button"
@@ -708,6 +710,7 @@
 					data-testid={`annotation-color-${index}`}
 				></button>
 			{/each}
+			<span class="annotation-sep" aria-hidden="true"></span>
 			<label class="annotation-size">
 				<span>{t('annotations.size')}</span>
 				<input type="range" min="1" max="10" bind:value={inkSize} />
@@ -733,6 +736,7 @@
 		height: 100%;
 		width: 100%;
 		overflow-y: auto;
+		background: var(--color-page);
 	}
 	.annotation-viewport {
 		position: sticky;
@@ -756,57 +760,87 @@
 		touch-action: none;
 		cursor: crosshair;
 	}
+	/* Annotation bar: a floating surface of 32 px text tools, separated
+	   in groups, under the top bar on the end side. */
+	/* Above the editor width handle (EditorPane, --z-control): at some pane
+	   widths the handle runs under the toolbar and took its clicks. */
 	.annotation-bar {
 		position: absolute;
-		top: 0.5rem;
-		right: 0.75rem;
-		z-index: var(--z-float);
+		top: 8px;
+		right: 12px;
+		z-index: var(--z-sticky);
 		display: flex;
 		flex-wrap: wrap;
-		max-width: min(92vw, 520px);
+		max-width: min(calc(100% - 24px), 720px);
 		align-items: center;
-		gap: 4px;
+		gap: 2px;
 		padding: 4px;
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-sm);
-		background: color-mix(in oklab, var(--color-bg-1) 92%, transparent);
-		box-shadow: var(--shadow-lg);
+		border: 1px solid var(--color-line);
+		border-radius: var(--radius-surface);
+		background: var(--color-raised);
+		box-shadow: var(--shadow-float);
+		font-family: var(--font-sans);
 	}
 	.annotation-bar button {
-		min-height: 30px;
-		padding: 2px 7px;
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-xs);
-		background: var(--color-bg-2);
-		color: var(--color-fg);
-		font-size: 11px;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		min-width: 32px;
+		min-height: 32px;
+		padding: 0 8px;
+		border: none;
+		border-radius: var(--radius-control);
+		background: transparent;
+		color: var(--color-ink);
+		font-size: 13px;
+		font-weight: 500;
+		line-height: 1.4;
+	}
+	.annotation-bar button:hover {
+		background: var(--color-hover);
 	}
 	:global(:root[data-touch-capable='true']) .annotation-bar button {
 		min-width: 44px;
 		min-height: 44px;
 	}
 	.annotation-bar button[aria-pressed='true'] {
-		border-color: var(--color-accent);
-		color: var(--color-accent);
+		background: var(--color-selected);
 	}
-	.annotation-color {
-		width: 24px;
+	.annotation-sep {
+		flex: none;
+		width: 1px;
+		height: 20px;
+		margin: 0 4px;
+		background: var(--color-line);
+	}
+	/* Ink swatches: an 18 px dot in a 28 px round target, a 2 px Ink ring on
+	   the active one. The colors are fixed product values. */
+	.annotation-bar .annotation-color {
+		width: 28px;
+		min-width: 28px;
+		height: 28px;
+		min-height: 28px;
 		padding: 0;
-		border-color: var(--color-border-strong);
+		border: 5px solid transparent;
+		border-radius: var(--radius-round);
+		background-clip: content-box !important;
 	}
 	.annotation-color.active {
-		outline: 2px solid var(--color-fg);
-		outline-offset: 1px;
+		outline: 2px solid var(--color-ink);
+		outline-offset: -2px;
 	}
 	.annotation-size {
 		display: flex;
 		align-items: center;
-		gap: 3px;
-		font-size: 10px;
-		color: var(--color-fg-muted);
+		gap: 8px;
+		height: 32px;
+		padding: 0 8px;
+		font-size: 13px;
+		color: var(--color-muted);
 	}
 	.annotation-size input {
-		width: 60px;
+		width: 72px;
+		accent-color: var(--color-accent);
 	}
 	@media print {
 		.annotation-bar,
@@ -815,7 +849,7 @@
 		}
 	}
 	.mdsh-read:focus-visible {
-		outline: 2px solid var(--color-accent);
+		outline: 2px solid var(--color-focus);
 		outline-offset: -2px;
 	}
 	.mdsh-read-loading {
@@ -823,11 +857,11 @@
 		top: 0.6rem;
 		right: 0.9rem;
 		padding: 0.2rem 0.6rem;
-		font-size: 11px;
-		color: var(--color-fg-dim);
-		background: var(--color-bg-1);
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-xs);
+		font-size: 12px;
+		color: var(--color-dim);
+		background: var(--color-raised);
+		border: 1px solid var(--color-line);
+		border-radius: var(--radius-control);
 		opacity: 0.85;
 		pointer-events: none;
 	}
@@ -840,19 +874,21 @@
 		max-width: 720px;
 		margin: 0.75rem auto 0;
 		padding: 0.65rem 0.8rem;
-		color: var(--color-fg-dim);
-		background: var(--color-bg-1);
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-sm);
-		font-size: 12px;
+		color: var(--color-ink);
+		background: var(--color-raised);
+		border: 1px solid var(--color-line);
+		border-radius: var(--radius-surface);
+		font-size: 13px;
 	}
 	.mdsh-remote-images-notice button {
 		flex: none;
-		padding: 0.35rem 0.55rem;
-		color: var(--color-fg);
-		background: var(--color-bg-2);
-		border: 1px solid var(--color-border-strong);
-		border-radius: var(--radius-xs);
+		min-height: var(--control-h);
+		padding: 0 12px;
+		color: var(--color-ink);
+		background: var(--color-raised);
+		border: 1px solid var(--color-edge);
+		border-radius: var(--radius-control);
+		font-weight: 500;
 		cursor: pointer;
 	}
 	.mdsh-read-error {
@@ -860,8 +896,8 @@
 		margin: 2rem auto;
 		padding: 1rem 1.2rem;
 		color: var(--color-danger);
-		background: rgba(255, 80, 80, 0.08);
-		border: 1px solid rgba(255, 80, 80, 0.25);
+		background: var(--color-danger-tint);
+		border: 1px solid var(--color-danger);
 		border-radius: var(--radius-md);
 		font-family: var(--font-mono);
 		font-size: 13px;

@@ -360,6 +360,7 @@ test('includes snippets in a backup round trip', async ({ page }, info) => {
 	await page.keyboard.press('ControlOrMeta+,');
 	await expect(page.getByRole('dialog', { name: 'Réglages' })).toBeVisible();
 	const pending = page.waitForEvent('download', { timeout: 15_000 });
+	await page.locator('[data-settings-section="data"]').click();
 	await page.getByRole('button', { name: 'Exporter une sauvegarde', exact: true }).click();
 	const backup = await downloadBytes(await pending);
 	const parsed = JSON.parse(backup.toString('utf8'));

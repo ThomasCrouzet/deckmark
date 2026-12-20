@@ -379,46 +379,46 @@
 		>
 			<details open={isOpen(key)} ontoggle={(event) => onDetailsToggle(event, key)}>
 				<summary
-					class="min-h-10 cursor-pointer rounded px-2 py-2 text-sm hover:bg-bg-2 focus-visible:outline-2 focus-visible:outline-accent"
+					class="mdsh-tree-row mdsh-tree-summary"
 					aria-label={t('projects.toggleFolder', { name: child.name })}
 					onkeydown={(event) => onDisclosureKey(event, key)}
 				>
 					{#if isOpen(key)}
-						<FolderOpen size={15} class="mr-2 inline-block text-fg-dim" aria-hidden="true" />
+						<FolderOpen size={16} class="mdsh-tree-icon" aria-hidden="true" />
 					{:else}
-						<Folder size={15} class="mr-2 inline-block text-fg-dim" aria-hidden="true" />
+						<Folder size={16} class="mdsh-tree-icon" aria-hidden="true" />
 					{/if}{child.name}
 				</summary>
 				{#if isOpen(key)}
-					<ul class="ml-4 list-none border-l border-border pl-2">
+					<ul class="mdsh-tree-children">
 						{#if actions}
 							<li class="flex flex-wrap gap-1 px-2 pb-1">
 								<button
 									type="button"
-									class="rounded p-1 text-fg-dim hover:bg-bg-3 hover:text-fg"
+									class="mdsh-tree-action"
 									data-project-action="new-document"
 									aria-label={t('projects.newDocumentIn', { folder: child.path })}
 									onclick={() => void newDocument(projectId, child.path)}
 								>
-									<FilePlus size={12} aria-hidden="true" />
+									<FilePlus size={14} aria-hidden="true" />
 								</button>
 								<button
 									type="button"
-									class="rounded p-1 text-fg-dim hover:bg-bg-3 hover:text-fg"
+									class="mdsh-tree-action"
 									data-project-action="rename-folder"
 									aria-label={t('projects.renameFolder')}
 									onclick={() => void renameFolderPrompt(projectId, child.path)}
 								>
-									<Pencil size={12} aria-hidden="true" />
+									<Pencil size={14} aria-hidden="true" />
 								</button>
 								<button
 									type="button"
-									class="rounded p-1 text-fg-dim hover:bg-bg-3 hover:text-fg"
+									class="mdsh-tree-action"
 									data-project-action="move-folder"
 									aria-label={t('projects.moveTo')}
 									onclick={() => openMove({ projectId, folder: child.path })}
 								>
-									<FolderInput size={12} aria-hidden="true" />
+									<FolderInput size={14} aria-hidden="true" />
 								</button>
 							</li>
 						{/if}
@@ -433,7 +433,7 @@
 			<button
 				type="button"
 				data-project-show-more-folders
-				class="w-full rounded px-3 py-2 text-left text-xs text-fg-muted hover:bg-bg-2"
+				class="mdsh-tree-row mdsh-tree-more"
 				onclick={() => showMore(contentsKey)}
 			>
 				{t('projects.showMoreFolders', {
@@ -457,10 +457,10 @@
 				data-file-id={file.id}
 				aria-current={file.id === filesStore.activeId ? 'true' : undefined}
 				title={file.relativePath ?? file.name}
-				class="flex min-h-[52px] min-w-0 flex-1 items-center gap-2 rounded px-3 py-2 text-left text-sm hover:bg-bg-2 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-accent"
+				class="mdsh-tree-row mdsh-tree-document"
 			>
-				<FileText size={15} class="shrink-0 text-fg-dim" aria-hidden="true" />
-				<span class="min-w-0 flex-1 truncate font-mono">{file.name}</span>
+				<FileText size={16} class="mdsh-tree-icon" aria-hidden="true" />
+				<span class="min-w-0 flex-1 truncate">{file.name}</span>
 				<FileStatusBadge {file} />
 			</button>
 			{#if actions}
@@ -470,30 +470,30 @@
 				>
 					<button
 						type="button"
-						class="rounded p-1 text-fg-dim hover:bg-bg-3 hover:text-fg"
+						class="mdsh-tree-action"
 						data-project-action="rename-document"
 						aria-label={t('projects.renameDocument')}
 						onclick={() => void renameDocumentPrompt(file)}
 					>
-						<Pencil size={12} aria-hidden="true" />
+						<Pencil size={14} aria-hidden="true" />
 					</button>
 					<button
 						type="button"
-						class="rounded p-1 text-fg-dim hover:bg-bg-3 hover:text-fg"
+						class="mdsh-tree-action"
 						data-project-action="move-document"
 						aria-label={t('projects.moveTo')}
 						onclick={() => openMove({ projectId, documentIds: [file.id] })}
 					>
-						<MoreHorizontal size={12} aria-hidden="true" />
+						<MoreHorizontal size={14} aria-hidden="true" />
 					</button>
 					<button
 						type="button"
-						class="rounded p-1 text-fg-dim hover:bg-bg-3 hover:text-danger"
+						class="mdsh-tree-action mdsh-tree-action--danger"
 						data-project-action="delete-document"
 						aria-label={t('projects.deleteDocumentNamed', { name: file.name })}
 						onclick={() => void deleteDocument(file)}
 					>
-						<Trash2 size={12} aria-hidden="true" />
+						<Trash2 size={14} aria-hidden="true" />
 					</button>
 				</div>
 			{/if}
@@ -504,7 +504,7 @@
 			<button
 				type="button"
 				data-project-show-more-files
-				class="w-full rounded px-3 py-2 text-left text-xs text-fg-muted hover:bg-bg-2"
+				class="mdsh-tree-row mdsh-tree-more"
 				onclick={() => showMore(contentsKey)}
 			>
 				{t('projects.showMoreFiles', {
@@ -530,47 +530,47 @@
 		>
 			<details open={isOpen(key)} ontoggle={(event) => onDetailsToggle(event, key)}>
 				<summary
-					class="min-h-10 cursor-pointer rounded px-2 py-2 font-medium hover:bg-bg-2 focus-visible:outline-2 focus-visible:outline-accent"
+					class="mdsh-tree-row mdsh-tree-summary mdsh-tree-root"
 					aria-label={t('projects.toggleFolder', { name: project.name })}
 					onkeydown={(event) => onDisclosureKey(event, key)}
 				>
 					{#if isOpen(key)}
-						<FolderOpen size={15} class="mr-2 inline-block text-fg-dim" aria-hidden="true" />
+						<FolderOpen size={16} class="mdsh-tree-icon" aria-hidden="true" />
 					{:else}
-						<Folder size={15} class="mr-2 inline-block text-fg-dim" aria-hidden="true" />
+						<Folder size={16} class="mdsh-tree-icon" aria-hidden="true" />
 					{/if}{project.name}
 				</summary>
 				{#if isOpen(key)}
-					<ul class="ml-4 list-none border-l border-border pl-2">
+					<ul class="mdsh-tree-children">
 						{#if actions}
 							<li class="flex flex-wrap gap-1 px-2 pb-1">
 								<button
 									type="button"
-									class="rounded p-1 text-fg-dim hover:bg-bg-3 hover:text-fg"
+									class="mdsh-tree-action"
 									data-project-action="new-document"
 									aria-label={t('projects.newDocumentHere')}
 									onclick={() => void newDocument(project.id)}
 								>
-									<FilePlus size={12} aria-hidden="true" />
+									<FilePlus size={14} aria-hidden="true" />
 								</button>
 								<button
 									type="button"
-									class="rounded p-1 text-fg-dim hover:bg-bg-3 hover:text-fg"
+									class="mdsh-tree-action"
 									data-project-action="rename-project"
 									aria-label={t('projects.renameProject')}
 									onclick={() => void renameProjectPrompt(project.id)}
 								>
-									<FolderCog size={12} aria-hidden="true" />
+									<FolderCog size={14} aria-hidden="true" />
 								</button>
 								{#if onManageProjects}
 									<button
 										type="button"
-										class="rounded p-1 text-fg-dim hover:bg-bg-3 hover:text-fg"
+										class="mdsh-tree-action"
 										data-project-action="manage-projects"
 										aria-label={t('projects.manage')}
 										onclick={onManageProjects}
 									>
-										<Settings2 size={12} aria-hidden="true" />
+										<Settings2 size={14} aria-hidden="true" />
 									</button>
 								{/if}
 							</li>
@@ -605,3 +605,104 @@
 	onClose={() => (moveOpen = false)}
 	onDone={handleMoveDone}
 />
+
+<style>
+	/* Tree rows (op/common.jsx Row, as the sidebar rows of the shell lot):
+	   32 high (48 on a coarse pointer), r 4, icon 16 Muted, label 13. The
+	   current document is Selected and medium. Behavior does not change. */
+	.mdsh-tree-row {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		min-width: 0;
+		min-height: var(--row-h, 32px);
+		padding: 0 8px;
+		border: 0;
+		border-radius: var(--radius-control);
+		background: transparent;
+		color: var(--color-ink);
+		font-size: var(--text-ui);
+		line-height: 1.4;
+		text-align: left;
+	}
+	.mdsh-tree-row:hover {
+		background: var(--color-hover);
+	}
+	.mdsh-tree-row:focus-visible {
+		outline-offset: -2px;
+	}
+	.mdsh-tree-summary {
+		cursor: pointer;
+		list-style: none;
+	}
+	.mdsh-tree-summary::-webkit-details-marker {
+		display: none;
+	}
+	.mdsh-tree-root {
+		font-weight: 500;
+	}
+	.mdsh-tree-document {
+		flex: 1;
+	}
+	.mdsh-tree-document:disabled {
+		opacity: 0.55;
+	}
+	.mdsh-tree-document[aria-current='true'] {
+		background: var(--color-selected);
+		font-weight: 500;
+	}
+	.mdsh-tree-row :global(.mdsh-tree-icon) {
+		flex: none;
+		color: var(--color-muted);
+	}
+	.mdsh-tree-document[aria-current='true'] :global(.mdsh-tree-icon) {
+		color: var(--color-ink);
+	}
+	.mdsh-tree-more {
+		width: 100%;
+		color: var(--color-muted);
+		font-size: 12px;
+	}
+	.mdsh-tree-children {
+		margin: 0 0 0 16px;
+		padding: 0 0 0 4px;
+		border-left: 1px solid var(--color-line);
+		list-style: none;
+	}
+	.mdsh-tree-action {
+		display: inline-grid;
+		place-items: center;
+		width: 24px;
+		height: 24px;
+		padding: 0;
+		border: 0;
+		border-radius: var(--radius-control);
+		background: transparent;
+		color: var(--color-dim);
+	}
+	.mdsh-tree-action:hover {
+		background: var(--color-hover);
+		color: var(--color-ink);
+	}
+	.mdsh-tree-action--danger:hover {
+		color: var(--color-danger);
+	}
+	:global(:root[data-touch-capable='true']) .mdsh-tree-row {
+		font-size: 16px;
+	}
+	/* Fine pointer: the document actions show over the end of the row on
+	   hover or focus, so the name uses the full row width (frame Row). A
+	   touch screen has no hover, so the actions keep their own space. */
+	:global(:root:not([data-touch-capable='true'])) .mdsh-project-document-actions {
+		position: absolute;
+		inset-block: 0;
+		right: 0;
+		gap: 2px;
+		padding: 0 4px;
+		border-radius: var(--radius-control);
+		background: var(--color-hover);
+	}
+	:global(:root:not([data-touch-capable='true'])) .mdsh-file-row:hover .mdsh-tree-document {
+		background: var(--color-hover);
+	}
+</style>

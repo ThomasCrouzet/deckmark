@@ -517,54 +517,73 @@
 		min-height: 0;
 		overflow: hidden;
 	}
-	.mdsh-split-source {
-		background: color-mix(in oklab, var(--color-bg) 97%, var(--color-bg-1));
-	}
+	.mdsh-split-source,
 	.mdsh-split-preview {
-		border-left: 1px solid var(--color-border);
+		background: var(--color-page);
 	}
+	/* The 12 px track is the pointer target. It draws a 1 px Line divider
+	   and shows the grip only on hover and focus. */
 	.mdsh-split-separator {
 		position: relative;
 		z-index: var(--z-raised);
 		cursor: col-resize;
 		touch-action: none;
-		background: var(--color-bg-1);
-		border-inline: 1px solid var(--color-border);
+		background: var(--color-page);
+	}
+	.mdsh-split-separator::before {
+		content: '';
+		position: absolute;
+		inset: 0 auto 0 50%;
+		width: 1px;
+		background: var(--color-line);
+		transform: translateX(-50%);
 	}
 	.mdsh-split-separator::after {
 		content: '';
 		position: absolute;
 		top: 50%;
 		left: 50%;
-		width: 3px;
+		width: 4px;
 		height: 48px;
 		border-radius: 2px;
-		background: var(--color-border-strong);
+		background: var(--color-edge);
 		transform: translate(-50%, -50%);
+		opacity: 0;
+		transition: opacity 0.12s ease;
 	}
 	.mdsh-split-separator:hover::after,
 	.mdsh-split-separator:focus-visible::after {
 		background: var(--color-accent);
+		opacity: 1;
 	}
 	.mdsh-split-separator:focus-visible {
-		outline: 2px solid var(--color-accent);
+		outline: 2px solid var(--color-focus);
 		outline-offset: -2px;
+	}
+	@media (pointer: coarse) {
+		.mdsh-split-separator::after {
+			opacity: 1;
+		}
 	}
 	.mdsh-split-view.narrow {
 		grid-template-columns: minmax(0, 1fr);
 		grid-template-rows: minmax(0, var(--source-size)) 12px minmax(0, 1fr);
 	}
-	.narrow .mdsh-split-preview {
-		border-top: 1px solid var(--color-border);
-		border-left: 0;
-	}
 	.narrow .mdsh-split-separator {
 		cursor: row-resize;
-		border-block: 1px solid var(--color-border);
-		border-inline: 0;
+	}
+	.narrow .mdsh-split-separator::before {
+		inset: 50% 0 auto 0;
+		width: auto;
+		height: 1px;
+		transform: translateY(-50%);
 	}
 	.narrow .mdsh-split-separator::after {
 		width: 48px;
-		height: 3px;
+		height: 4px;
+	}
+	/* The preview column of the Split frame: 32 px top, 40 px sides. */
+	.mdsh-split-preview :global(.mdsh-preview) {
+		padding: 32px 40px 15vh;
 	}
 </style>

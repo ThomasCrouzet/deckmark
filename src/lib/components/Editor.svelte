@@ -16,9 +16,19 @@
 	import { i18n, t } from '#lib/i18n/index.js';
 	import { ensureKatexCss } from '#lib/render/katex-stylesheet.js';
 	import { hasMath } from '#lib/render/markdown-source.js';
-	import { blockEditLabels, toolbarLabels } from '#lib/editor-labels.js';
+	import {
+		blockEditLabels,
+		codeBlockIcons,
+		editorIcon,
+		tableIcons,
+		themedHighlightSpecs,
+		toolbarLabels,
+		LINK_SHORTCUT
+	} from '#lib/editor-labels.js';
 	import { notify } from '#lib/notify.svelte.js';
 	import { filesStore } from '#lib/files.svelte.js';
+	import KeyboardBar, { type KeyboardBarItem } from './KeyboardBar.svelte';
+	import type { EditorIconName } from '#lib/editor-labels.js';
 	import {
 		ImageMarkdownRoundTrip,
 		normalizeImageTitlesForMilkdown
@@ -64,6 +74,9 @@
 	let imageObserver: MutationObserver | null = null;
 	let imageResizeObserver: ResizeObserver | null = null;
 	let slashAriaObserver: MutationObserver | null = null;
+	// Close button of the phone insert sheet, kept to remove its listeners.
+	let slashCloseButton: HTMLButtonElement | null = null;
+	const keepEditorSelection = (event: Event) => event.preventDefault();
 	let slashMenuFinder: MutationObserver | null = null;
 	let loadError = $state(false);
 	let retryVersion = $state(0);
@@ -88,6 +101,196 @@
 	let refreshMountedLocale: (() => void) | null = null;
 	let saveMountedPosition: (() => void) | null = null;
 	let refreshMountedDiagrams: (() => void) | null = null;
+
+	// Keyboard bar (O4). The bar runs the Crepe toolbar and slash menu items.
+	// Crepe hands each item to `buildToolbar` and `buildMenu`; keep the latest
+	// item for each key.
+	interface CrepeMenuItem {
+		key: string;
+		onRun?: (ctx: never) => void;
+		active?: (ctx: never) => boolean;
+	}
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- nonreactive registry of Crepe items
+	const crepeItems = new Map<string, CrepeMenuItem>();
+	function captureCrepeItems(builder: { build: () => { items: object[] }[] }) {
+		for (const group of builder.build()) {
+			for (const item of group.items as CrepeMenuItem[]) crepeItems.set(item.key, item);
+		}
+	}
+	// Slash menu items that make a new block. The bar runs them in an empty
+	// paragraph, as the block handle "+" does, so no text is lost.
+	const BLOCK_ITEMS = new Set([
+		'h2',
+		'bullet-list',
+		'ordered-list',
+		'task-list',
+		'quote',
+		'divider',
+		'table',
+		'image'
+	]);
+	const FORMAT_ITEMS: [string, EditorIconName, string][] = [
+		['bold', 'bold', 'editor.bold'],
+		['italic', 'italic', 'editor.italic'],
+		['strikethrough', 'strikethrough', 'editor.strikethrough'],
+		['code', 'code', 'editor.codeBlock'],
+		['link', 'link', 'editor.link'],
+		['latex', 'sigma', 'editor.math']
+	];
+	const TABLET_BLOCK_ITEMS: [string, EditorIconName, string][] = [
+		['bullet-list', 'list', 'editor.bulletList'],
+		['ordered-list', 'list-ordered', 'editor.orderedList'],
+		['task-list', 'list-checks', 'editor.taskList'],
+		['quote', 'text-quote', 'editor.quote'],
+		['divider', 'minus', 'editor.divider'],
+		['table', 'table', 'editor.table'],
+		['image', 'image', 'editor.image']
+	];
+	let barFocused = $state(false);
+	let barInset = $state(0);
+	let barTouch = $state(false);
+	let barPhone = $state(false);
+	let barSelection = $state(false);
+	let barActive = $state<Record<string, boolean>>({});
+	// The bar spans the editor pane, not the sidebar or the panels beside it.
+	let barLeft = $state(0);
+	let barWidth = $state(0);
+	const showKeyboardBar = $derived(barTouch && barFocused && barInset > 0 && !readonly);
+	const keyboardBarItems = $derived.by((): KeyboardBarItem[] => {
+		void i18n.locale;
+		const items: KeyboardBarItem[] = [];
+		const label = (key: string) => t(key as Parameters<typeof t>[0]);
+		// The phone selection variant drops Add block.
+		if (!(barPhone && barSelection)) {
+			items.push({ key: 'add', label: t('editor.blockAdd'), icon: 'plus' });
+		}
+		if (!barPhone) {
+			items.push({ key: 'h2', label: t('editor.heading', { n: 2 }), icon: 'heading-2' });
+		}
+		for (const [key, icon, text] of FORMAT_ITEMS) {
+			items.push({ key, label: label(text), icon, active: barActive[key] ?? false });
+		}
+		if (!barPhone) {
+			for (const [key, icon, text] of TABLET_BLOCK_ITEMS) {
+				items.push({ key, label: label(text), icon });
+			}
+		}
+		return items;
+	});
+
+	/** Hides the Crepe slash menu (the Escape path) and keeps the caret. */
+	async function closeSlashMenu() {
+		if (!crepe) return;
+		const { editorViewCtx } = await import('#lib/milkdown-editor-plugins.js');
+		crepe.editor.action((ctx) => {
+			// Crepe registers its menu API under this slice name and does not export it.
+			(ctx.get('menuAPICtx' as never) as { hide?: () => void } | undefined)?.hide?.();
+			ctx.get(editorViewCtx).focus();
+		});
+	}
+
+	function readKeyboardBarState() {
+		const root = document.documentElement;
+		barTouch = root.dataset.touchCapable === 'true';
+		barPhone = window.innerWidth < 600;
+		barInset =
+			Number.parseFloat(getComputedStyle(root).getPropertyValue('--mdsh-keyboard-inset')) || 0;
+		const rect = container?.getBoundingClientRect();
+		barLeft = rect ? Math.round(rect.left) : 0;
+		barWidth = rect ? Math.round(rect.width) : 0;
+	}
+
+	async function refreshKeyboardBarActive() {
+		if (!crepe || !showKeyboardBar) return;
+		const { editorViewCtx } = await import('#lib/milkdown-editor-plugins.js');
+		crepe.editor.action((ctx) => {
+			const view = ctx.get(editorViewCtx);
+			barSelection = !view.state.selection.empty;
+			const next: Record<string, boolean> = {};
+			for (const [key] of FORMAT_ITEMS) {
+				const item = crepeItems.get(key);
+				try {
+					next[key] = item?.active ? item.active(ctx as never) : false;
+				} catch {
+					next[key] = false;
+				}
+			}
+			barActive = next;
+		});
+	}
+
+	async function runKeyboardBarItem(key: string) {
+		if (!crepe || readonly) return;
+		const { editorViewCtx, TextSelection } = await import('#lib/milkdown-editor-plugins.js');
+		crepe.editor.action((ctx) => {
+			const view = ctx.get(editorViewCtx);
+			const isBlock = key === 'add' || BLOCK_ITEMS.has(key);
+			if (isBlock) {
+				// Use the current paragraph when it is empty. Else add an empty
+				// paragraph after the current block.
+				const from = view.state.selection.$from;
+				const parent = from.parent;
+				const empty = parent.type.name === 'paragraph' && parent.content.size === 0;
+				if (!empty) {
+					// At depth 0 (a node or gap selection between blocks) there is
+					// no parent block to insert after, so insert at the selection.
+					const pos = from.depth === 0 ? from.pos : from.after(from.depth);
+					const tr = view.state.tr.insert(pos, view.state.schema.nodes.paragraph!.create());
+					tr.setSelection(TextSelection.near(tr.doc.resolve(pos + 1)));
+					view.dispatch(tr.scrollIntoView());
+				}
+				if (key === 'add') {
+					// Open the slash menu, as a typed "/" does.
+					view.dispatch(view.state.tr.insertText('/'));
+					view.focus();
+					return;
+				}
+			}
+			const item = crepeItems.get(key);
+			item?.onRun?.(ctx as never);
+			view.focus();
+		});
+		void refreshKeyboardBarActive();
+	}
+
+	$effect(() => {
+		readKeyboardBarState();
+		let frame = 0;
+		const onResize = () => {
+			cancelAnimationFrame(frame);
+			frame = requestAnimationFrame(readKeyboardBarState);
+		};
+		window.addEventListener('resize', onResize);
+		return () => {
+			cancelAnimationFrame(frame);
+			window.removeEventListener('resize', onResize);
+		};
+	});
+
+	// Follow the software keyboard only while a touch editor has focus. The
+	// layout holds the only visual-viewport listener and publishes the inset as
+	// `--mdsh-keyboard-inset` on the root element. The editor reads that value
+	// when the root style changes, so a note holds no visual-viewport listener.
+	$effect(() => {
+		if (!barTouch || !barFocused) return;
+		let frame = 0;
+		const onInset = () => {
+			cancelAnimationFrame(frame);
+			frame = requestAnimationFrame(readKeyboardBarState);
+		};
+		const onSelection = () => void refreshKeyboardBarActive();
+		const insetObserver = new MutationObserver(onInset);
+		insetObserver.observe(document.documentElement, {
+			attributes: true,
+			attributeFilter: ['style']
+		});
+		document.addEventListener('selectionchange', onSelection);
+		return () => {
+			cancelAnimationFrame(frame);
+			insetObserver.disconnect();
+			document.removeEventListener('selectionchange', onSelection);
+		};
+	});
 
 	// Safari and WKWebView can keep an editable content-visibility subtree blank
 	// until a forced layout. Vendor is an engine-family gate, not a version
@@ -346,14 +549,17 @@
 				liftListItem
 			},
 			{ editorImageSource, embedImageFile, ImageFileError, MAX_IMAGE_BYTES },
-			{ configureByteFaithfulTextWhitespace }
+			{ configureByteFaithfulTextWhitespace },
+			{ HighlightStyle, defaultHighlightStyle, syntaxHighlighting }
 		] = await Promise.all([
 			loadCrepeModule(),
 			import('#lib/milkdown-editor-plugins.js'),
 			import('#lib/render/image-media.js'),
 			// The handler touches the Milkdown serializer, so it stays in the
 			// dynamically loaded group with the other Milkdown modules.
-			import('#lib/milkdown-text-whitespace.js')
+			import('#lib/milkdown-text-whitespace.js'),
+			// Crepe already bundles CodeMirror's language package.
+			import('@codemirror/language')
 		]);
 		if (token !== mountToken) return;
 		// A note may not become a presentation while the visual editor holds it.
@@ -797,8 +1003,25 @@
 			}, 200);
 		};
 		cancelPendingMarkdown = cancelPendingWork;
-		const blockEditConfig = blockEditLabels();
-		const toolbarConfig = toolbarLabels();
+		const blockEditConfig = { ...blockEditLabels(), buildMenu: captureCrepeItems };
+		const toolbarConfig = {
+			...toolbarLabels(),
+			// Mod+Shift+K inserts a link in Edit mode (installToolbarKeyboardFix).
+			// Show the chord in the Link item title, as Crepe does for its keymaps.
+			buildToolbar: (builder: {
+				getGroup: (key: string) => unknown;
+				build: () => { items: object[] }[];
+			}) => {
+				captureCrepeItems(builder);
+				const group = builder.getGroup('function') as {
+					group?: { items: { key: string; shortcut?: string; ariaKeyshortcuts?: string }[] };
+				};
+				const link = group.group?.items.find((item) => item.key === 'link');
+				if (!link) return;
+				link.shortcut = LINK_SHORTCUT.display();
+				link.ariaKeyshortcuts = LINK_SHORTCUT.aria();
+			}
+		};
 		const linkTooltipConfig = { inputPlaceholder: t('editor.linkPlaceholder') };
 		const imageBlockConfig = {
 			blockUploadButton: t('editor.imageUpload'),
@@ -806,6 +1029,7 @@
 			blockUploadPlaceholderText: t('editor.imageLinkPlaceholder'),
 			inlineUploadPlaceholderText: t('editor.imageLinkPlaceholder'),
 			blockCaptionPlaceholderText: t('editor.imageCaption'),
+			blockCaptionIcon: editorIcon('captions'),
 			blockConfirmButton: t('prompt.confirm'),
 			inlineConfirmButton: t('prompt.confirm'),
 			proxyDomURL: (source: string) => {
@@ -859,6 +1083,15 @@
 			{ language: string; content: string }
 		>();
 		const codeMirrorConfig = {
+			...codeBlockIcons(),
+			// Crepe applies One Dark when no theme is set. Its light gray
+			// punctuation fails 4.5:1 on Paper. Use no palette theme: the
+			// tokens below and milkdown.css color the block.
+			theme: [],
+			// Syn token colors for code blocks; plain code text keeps Ink.
+			extensions: [
+				syntaxHighlighting(HighlightStyle.define(themedHighlightSpecs(defaultHighlightStyle.specs)))
+			],
 			previewLabel: t('editor.previewLabel'),
 			previewLoading: t('editor.previewLoading'),
 			renderPreview: (...args: Parameters<typeof renderMermaidPreview>) => {
@@ -1215,6 +1448,7 @@
 				[Crepe.Feature.LinkTooltip]: linkTooltipConfig,
 				[Crepe.Feature.ImageBlock]: imageBlockConfig,
 				[Crepe.Feature.Placeholder]: placeholderConfig,
+				[Crepe.Feature.Table]: tableIcons(),
 				// Mermaid live-preview: we hook into the Crepe code-block's
 				// `renderPreview` (cf. @milkdown/components/src/code-block/config.ts).
 				// Latex already uses this hook (chained via `prev.renderPreview`);
@@ -1571,6 +1805,27 @@
 			const menu = container.querySelector<HTMLElement>('.milkdown-slash-menu');
 			if (!menu) return;
 			const open = menu.dataset.show === 'true';
+			// Title of the phone insert sheet (milkdown.css), an existing label.
+			menu.dataset.sheetTitle = t('editor.blockAdd');
+			// Close button of the phone insert sheet (C19). CSS shows it only on a
+			// phone with a coarse pointer. Crepe clears the menu once when it
+			// mounts its content, so the observer adds the button again.
+			let close = menu.querySelector<HTMLButtonElement>(':scope > .mdsh-slash-close');
+			if (!close) {
+				close = document.createElement('button');
+				close.type = 'button';
+				close.className = 'mdsh-slash-close';
+				close.innerHTML = editorIcon('x');
+				// Keep the editor focus and selection, as the menu rows do.
+				close.addEventListener('pointerdown', keepEditorSelection);
+				close.addEventListener('click', closeSlashMenu);
+				menu.prepend(close);
+				slashCloseButton = close;
+			}
+			const closeLabel = t('prompt.close');
+			if (close.getAttribute('aria-label') !== closeLabel) {
+				close.setAttribute('aria-label', closeLabel);
+			}
 			menu.querySelector<HTMLElement>('.tab-group')?.setAttribute('aria-hidden', 'true');
 			const listbox = menu.querySelector<HTMLElement>('.menu-groups');
 			if (!listbox) return;
@@ -1783,6 +2038,9 @@
 		imageResizeObserver = null;
 		slashAriaObserver?.disconnect();
 		slashAriaObserver = null;
+		slashCloseButton?.removeEventListener('pointerdown', keepEditorSelection);
+		slashCloseButton?.removeEventListener('click', closeSlashMenu);
+		slashCloseButton = null;
 		slashMenuFinder?.disconnect();
 		slashMenuFinder = null;
 		releaseVisualPreviews();
@@ -1873,16 +2131,47 @@
 	class="mdsh-editor"
 	class:mdsh-long-document={paintContainment}
 	class:mdsh-webkit-engine={webkitEngine}
+	class:mdsh-has-keyboard-bar={showKeyboardBar}
 	role="region"
 	aria-label={t('editor.ariaLabel')}
 	tabindex="0"
+	onfocusin={(event) => {
+		barFocused = (event.target as HTMLElement).closest('.ProseMirror') !== null;
+		readKeyboardBarState();
+		void refreshKeyboardBarActive();
+	}}
+	onfocusout={(event) => {
+		const next = event.relatedTarget as HTMLElement | null;
+		if (!next?.closest('.ProseMirror')) barFocused = false;
+	}}
 ></div>
+{#if showKeyboardBar}
+	<KeyboardBar
+		items={keyboardBarItems}
+		left={barLeft}
+		width={barWidth}
+		onRun={(key) => void runKeyboardBarItem(key)}
+	/>
+{/if}
 
 <style>
 	.mdsh-editor {
 		height: 100%;
 		width: 100%;
 		overflow-y: auto;
+		background: var(--color-page);
+	}
+	/* Keep the caret above the keyboard bar. */
+	.mdsh-editor.mdsh-has-keyboard-bar {
+		padding-bottom: 52px;
+		scroll-padding-bottom: 60px;
+	}
+	/* On a phone the keyboard bar holds the formatting tools, so the
+	   floating selection toolbar does not cover the text (C19 selection). */
+	@media (max-width: 599px) {
+		.mdsh-editor.mdsh-has-keyboard-bar :global(.milkdown-toolbar) {
+			display: none !important;
+		}
 	}
 	.mdsh-editor-error {
 		margin: 1rem;

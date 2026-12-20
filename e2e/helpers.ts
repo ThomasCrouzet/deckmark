@@ -114,13 +114,38 @@ export async function openPalette(page: Page, timeout = 5_000) {
 /** Open the labeled Actions menu from the toolbar. */
 export async function openActions(page: Page) {
 	await page.locator('[data-actions-trigger]').click();
-	await expect(page.getByRole('dialog', { name: 'Actions', exact: true })).toBeVisible();
+	await expect(actionsMenu(page)).toBeVisible();
 }
 
-/** Run one labeled command from the Actions menu. */
+/** The Actions menu of the top bar (decision O2): an anchored menu, not a dialog. */
+export function actionsMenu(page: Page) {
+	return page.getByRole('menu', { name: 'Actions', exact: true });
+}
+
+/** Run one command from the Actions menu. `id` is the command palette id. */
 export async function runAction(page: Page, id: string) {
 	await openActions(page);
-	await page.getByTestId(`action-${id}`).click();
+	await actionsMenu(page).locator(`[data-menu-item="${id}"]`).click();
+}
+
+/**
+ * Download the active document from the top bar. The Export button opens the
+ * "Save and export" menu (decision O2); its Download item writes the file.
+ */
+export async function exportFromToolbar(page: Page) {
+	await page.locator('#app-toolbar .export-action').click();
+	await page.locator('#export-menu [data-menu-item="export-md"]').click();
+}
+
+/**
+ * Open the row menu of the active document in the sidebar (decision D6). It
+ * replaces the former "Actions du document" disclosure.
+ */
+export async function openRowMenu(page: Page) {
+	await page.locator('#files-panel [data-row-menu][data-active="true"]').click();
+	const menu = page.locator('[role="menu"][id^="row-menu-"]');
+	await expect(menu).toBeVisible();
+	return menu;
 }
 
 /** Select source mode from the toolbar for deterministic CodeMirror behavior. */

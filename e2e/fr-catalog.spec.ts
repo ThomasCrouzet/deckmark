@@ -14,6 +14,7 @@ test('French Settings names the product and the capabilities in French', async (
 	await page.keyboard.press('Control+,');
 	const settings = page.getByRole('dialog', { name: 'Réglages', exact: true });
 	await expect(settings).toBeVisible();
+	await settings.locator('[data-settings-section="about"]').click();
 	await expect(settings.getByRole('heading', { name: 'À propos de DeckMark' })).toBeVisible();
 	const capabilities = settings.getByTestId('edition-capabilities');
 	await expect(capabilities).toHaveText(

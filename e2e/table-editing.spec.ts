@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
-import { createFirstFile, resetAppState, writeSourceContent } from './helpers';
+import { createFirstFile, exportFromToolbar, resetAppState, writeSourceContent } from './helpers';
 
 const fixture =
 	'# Before\n\n| HEADING | OTHER |\n| --- | --- |\n| ALPHA | BETA |\n| GAMMA | DELTA |\n\nAfter table.\n';
@@ -550,7 +550,7 @@ for (const key of ['Enter', 'Shift+Enter']) {
 				await expect(cell.locator('br[data-type="hardbreak"]')).toHaveCount(3);
 				await expect.poll(() => savedContent(page)).toBe(evidence.saved);
 				const pending = page.waitForEvent('download');
-				await page.getByRole('button', { name: 'Exporter', exact: true }).click();
+				await exportFromToolbar(page);
 				const download = await pending;
 				const path = info.outputPath('table.md');
 				await download.saveAs(path);

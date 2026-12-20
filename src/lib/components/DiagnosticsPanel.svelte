@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import { i18n } from '#lib/i18n/index.js';
+	import { ChevronDown, Download, TriangleAlert } from '@lucide/svelte';
 	import { diagnosticsEn, type DiagnosticsMessageKey } from '#lib/i18n/messages/diagnostics-en.js';
 	import { diagnosticsFr } from '#lib/i18n/messages/diagnostics-fr.js';
 	import { version } from '../../../package.json';
@@ -159,7 +160,10 @@
 	onMount(() => {
 		const showReport = () => {
 			open = true;
-			void tick().then(() => section?.scrollIntoView({ block: 'start' }));
+			// Settings shows the Diagnostics section. Scroll its heading into view.
+			void tick().then(() =>
+				(section?.closest('section') ?? section)?.scrollIntoView({ block: 'start' })
+			);
 		};
 		window.addEventListener('mdsh:report-problem', showReport);
 		return () => {
@@ -169,74 +173,75 @@
 	});
 </script>
 
-<section
-	class="mt-5 border-t border-border pt-3 text-xs text-fg-muted"
-	data-testid="diagnostics-section"
-	bind:this={section}
->
-	<h3 class="mb-2 font-medium text-fg">{td('settings.diagnostics')}</h3>
-	<p class="mb-2">{td('settings.diagnosticsHint')}</p>
-	<button
-		type="button"
-		class="min-h-11 rounded-md border border-border px-3 py-1.5 text-xs text-fg-muted hover:bg-bg-2"
-		data-testid="diagnostics-open"
-		onclick={() => (open = !open)}
-	>
-		{td('settings.reportProblem')}
-	</button>
+<!-- The settings panel draws the section heading and the lead text
+     (settings.diagnostics, settings.diagnosticsHint). -->
+<div class="set-flow" data-testid="diagnostics-section" bind:this={section}>
+	<div class="set-actions">
+		<button
+			type="button"
+			class="ui-btn"
+			aria-expanded={open}
+			data-testid="diagnostics-open"
+			onclick={() => (open = !open)}
+		>
+			<ChevronDown aria-hidden="true" />
+			<span>{td('settings.reportProblem')}</span>
+		</button>
+	</div>
 	{#if open}
-		<div class="mt-2 grid gap-2">
-			<label class="grid gap-1">
-				<span>{td('settings.diagnosticsDescription')}</span>
-				<textarea
-					class="min-h-20 rounded-md border border-border bg-bg-2 p-2 text-fg"
-					bind:value={description}
-					data-testid="diagnostics-description"></textarea>
-			</label>
-			<label class="flex items-center gap-2">
-				<input
-					type="checkbox"
-					bind:checked={includeStats}
-					data-testid="diagnostics-include-stats"
-				/>
-				<span>{td('settings.diagnosticsIncludeStats')}</span>
-			</label>
-			<p class="text-warning" role="note">{td('settings.diagnosticsPrivacy')}</p>
-			<div class="flex flex-wrap gap-2">
-				<button
-					type="button"
-					class="min-h-11 rounded-md border border-border px-3 py-1.5 text-xs text-fg-muted hover:bg-bg-2"
-					data-testid="diagnostics-build"
-					onclick={() => void buildPreview()}
-				>
-					{td('settings.diagnosticsBuild')}
-				</button>
-				<button
-					type="button"
-					class="min-h-11 rounded-md border border-border px-3 py-1.5 text-xs text-fg-muted hover:bg-bg-2"
-					data-testid="diagnostics-download"
-					disabled={!preview}
-					onclick={download}
-				>
-					{td('settings.diagnosticsDownload')}
-				</button>
-				<button
-					type="button"
-					class="min-h-11 rounded-md border border-border px-3 py-1.5 text-xs text-fg-muted hover:bg-bg-2"
-					data-testid="diagnostics-cancel"
-					onclick={cancel}
-				>
-					{td('settings.diagnosticsCancel')}
-				</button>
-			</div>
-			{#if status}
-				<p role="status" data-testid="diagnostics-status">{status}</p>
-			{/if}
-			{#if preview}
-				<pre
-					class="max-h-64 overflow-auto rounded-md border border-border bg-bg-2 p-2 text-[11px] whitespace-pre-wrap"
-					data-testid="diagnostics-preview">{preview}</pre>
-			{/if}
+		<label class="block">
+			<span class="ui-field-label">{td('settings.diagnosticsDescription')}</span>
+			<textarea
+				class="ui-field set-diagnostics-text"
+				bind:value={description}
+				data-testid="diagnostics-description"></textarea>
+		</label>
+		<label class="set-check-line">
+			<input
+				type="checkbox"
+				class="ui-check"
+				bind:checked={includeStats}
+				data-testid="diagnostics-include-stats"
+			/>
+			<span>{td('settings.diagnosticsIncludeStats')}</span>
+		</label>
+		<p class="set-note set-note--warning" role="note">
+			<TriangleAlert aria-hidden="true" />
+			<span>{td('settings.diagnosticsPrivacy')}</span>
+		</p>
+		<div class="set-actions">
+			<button
+				type="button"
+				class="ui-btn"
+				data-testid="diagnostics-build"
+				onclick={() => void buildPreview()}
+			>
+				{td('settings.diagnosticsBuild')}
+			</button>
+			<button
+				type="button"
+				class="ui-btn ui-btn--primary"
+				data-testid="diagnostics-download"
+				disabled={!preview}
+				onclick={download}
+			>
+				<Download aria-hidden="true" />
+				<span>{td('settings.diagnosticsDownload')}</span>
+			</button>
+			<button
+				type="button"
+				class="ui-btn ui-btn--ghost"
+				data-testid="diagnostics-cancel"
+				onclick={cancel}
+			>
+				{td('settings.diagnosticsCancel')}
+			</button>
 		</div>
+		{#if status}
+			<p class="set-status" role="status" data-testid="diagnostics-status">{status}</p>
+		{/if}
+		{#if preview}
+			<pre class="set-card set-preview" data-testid="diagnostics-preview">{preview}</pre>
+		{/if}
 	{/if}
-</section>
+</div>

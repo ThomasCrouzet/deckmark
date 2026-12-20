@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { resetAppState, seedFiles } from './helpers';
+import { openRowMenu, resetAppState, seedFiles } from './helpers';
 
 // §6.5 - Sidebar multi-selection: Cmd+click toggle, Shift+click range,
 // and grouped actions for ZIP export, close, and deselect.
@@ -91,10 +91,10 @@ test.describe('§6.5 - Sidebar multi-selection', () => {
 		await expect(fileButtons).toHaveAttribute('data-file-id', restoredId!);
 		await expect(page.locator('.cm-content')).toHaveText('# C');
 
-		await page.locator('aside summary').filter({ hasText: 'Actions du document' }).click();
-		await page
-			.locator('aside')
-			.getByRole('button', { name: 'Déplacer le document dans la corbeille', exact: true })
+		await (
+			await openRowMenu(page)
+		)
+			.getByRole('menuitem', { name: 'Déplacer le document dans la corbeille', exact: true })
 			.click();
 		await page
 			.getByRole('dialog', { name: 'Déplacer ce document dans la corbeille ?', exact: true })

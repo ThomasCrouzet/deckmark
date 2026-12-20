@@ -10,6 +10,7 @@
 	import { normalizeRename } from '#lib/file-utils.js';
 	import { CODE_LANGUAGES } from '#lib/code/languages.js';
 	import { captureErrorMessage, hideCaptureWindow, onCaptureReset } from '#lib/capture.js';
+	import { CircleAlert, Clipboard, X } from '@lucide/svelte';
 
 	type CaptureKind = 'note' | 'snippet';
 
@@ -27,6 +28,11 @@
 	let textarea = $state<HTMLTextAreaElement | null>(null);
 	let titleInput = $state<HTMLInputElement | null>(null);
 	let unlisten: (() => void) | undefined;
+	// Only the two note errors mark the note field. A save failure or a
+	// template failure is not a fault of the field.
+	const fieldError = $derived(
+		!!error && (error === t('capture.contentRequired') || error === t('capture.clipboardFailed'))
+	);
 	// A template read must not publish into a newer capture session or a newer
 	// template choice. Each reset, save, cancel, and selection increments one
 	// counter. Only the latest request may change the form.
@@ -231,54 +237,54 @@
 
 <main
 	data-testid="quick-capture"
-	class="flex h-[100dvh] w-full flex-col overflow-hidden bg-bg text-fg"
+	class="capture-window flex h-[100dvh] w-full flex-col overflow-hidden bg-raised text-ink"
 	aria-labelledby="quick-capture-title"
 >
-	<header class="flex items-center justify-between border-b border-border px-4 py-2.5">
-		<div>
-			<h1 id="quick-capture-title" class="text-sm font-medium text-fg">
+	<header class="capture-head">
+		<div class="min-w-0 flex-1">
+			<h1 id="quick-capture-title" class="truncate text-ui font-semibold text-ink">
 				{t('capture.title')}
 			</h1>
-			<p class="text-xs text-fg-dim">{t('capture.hint')}</p>
+			<p class="truncate text-xs text-dim">{t('capture.hint')}</p>
 		</div>
 		<button
 			type="button"
-			class="rounded px-2 py-1 text-xs text-fg-dim transition hover:bg-bg-2 hover:text-fg"
+			class="ui-icon-btn"
 			onclick={() => void cancel()}
 			disabled={busy}
+			aria-label={t('capture.cancel')}
 			data-testid="capture-cancel-icon"
 		>
-			{t('capture.cancel')}
+			<X aria-hidden="true" />
 		</button>
 	</header>
 
-	<div class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-3">
-		<label class="block text-xs text-fg-muted">
-			<span>{t('capture.titleLabel')}</span>
-			<input
-				bind:this={titleInput}
-				bind:value={title}
-				oninput={() => {
-					templateRequest += 1;
-				}}
-				type="text"
-				class="mt-1 w-full rounded border border-border bg-bg-2 px-2 py-1.5 text-sm text-fg"
-				placeholder={t('capture.titlePlaceholder')}
-				disabled={busy}
-				data-testid="capture-title"
-			/>
-		</label>
-
-		<div class="flex flex-wrap gap-3">
-			<label class="block min-w-32 flex-1 text-xs text-fg-muted">
-				<span>{t('capture.kind')}</span>
+	<div class="capture-form">
+		<div class="capture-row">
+			<label class="capture-field capture-field--grow">
+				<span class="ui-field-label">{t('capture.titleLabel')}</span>
+				<input
+					bind:this={titleInput}
+					bind:value={title}
+					oninput={() => {
+						templateRequest += 1;
+					}}
+					type="text"
+					class="ui-field"
+					placeholder={t('capture.titlePlaceholder')}
+					disabled={busy}
+					data-testid="capture-title"
+				/>
+			</label>
+			<label class="capture-field capture-field--select">
+				<span class="ui-field-label">{t('capture.kind')}</span>
 				<select
 					bind:value={kind}
 					onchange={() => {
 						templateRequest += 1;
 						templateId = '';
 					}}
-					class="mt-1 w-full rounded border border-border bg-bg-2 px-2 py-1.5 text-sm text-fg"
+					class="ui-select"
 					disabled={busy}
 					data-testid="capture-kind"
 				>
@@ -286,30 +292,43 @@
 					<option value="snippet">{t('capture.kindSnippet')}</option>
 				</select>
 			</label>
-			{#if kind === 'snippet'}
-				<label class="block min-w-32 flex-1 text-xs text-fg-muted">
-					<span>{t('capture.language')}</span>
-					<select
-						bind:value={language}
-						class="mt-1 w-full rounded border border-border bg-bg-2 px-2 py-1.5 text-sm text-fg"
-						disabled={busy}
-						data-testid="capture-language"
-					>
-						{#each CODE_LANGUAGES as entry (entry.id)}
-							<option value={entry.id}>{entry.label}</option>
-						{/each}
-					</select>
-				</label>
-			{/if}
+			<label class="capture-field capture-field--select">
+				<span class="ui-field-label">{t('capture.project')}</span>
+				<select
+					bind:value={projectId}
+					class="ui-select"
+					disabled={busy}
+					data-testid="capture-project"
+				>
+					<option value="">{t('capture.library')}</option>
+					{#each projects as project (project.id)}
+						<option value={project.id}>{project.name}</option>
+					{/each}
+				</select>
+			</label>
 		</div>
 
-		{#if kind === 'note' && templates.length > 0}
-			<label class="block text-xs text-fg-muted">
-				<span>{t('capture.template')}</span>
+		{#if kind === 'snippet'}
+			<label class="capture-field">
+				<span class="ui-field-label">{t('capture.language')}</span>
+				<select
+					bind:value={language}
+					class="ui-select"
+					disabled={busy}
+					data-testid="capture-language"
+				>
+					{#each CODE_LANGUAGES as entry (entry.id)}
+						<option value={entry.id}>{entry.label}</option>
+					{/each}
+				</select>
+			</label>
+		{:else if templates.length > 0}
+			<label class="capture-field">
+				<span class="ui-field-label">{t('capture.template')}</span>
 				<select
 					bind:value={templateId}
 					onchange={() => void applyTemplate()}
-					class="mt-1 w-full rounded border border-border bg-bg-2 px-2 py-1.5 text-sm text-fg"
+					class="ui-select"
 					disabled={busy || !!body.trim()}
 					data-testid="capture-template"
 				>
@@ -321,72 +340,64 @@
 			</label>
 		{/if}
 
-		<label class="block text-xs text-fg-muted">
-			<span>{t('capture.project')}</span>
-			<select
-				bind:value={projectId}
-				class="mt-1 w-full rounded border border-border bg-bg-2 px-2 py-1.5 text-sm text-fg"
-				disabled={busy}
-				data-testid="capture-project"
-			>
-				<option value="">{t('capture.library')}</option>
-				{#each projects as project (project.id)}
-					<option value={project.id}>{project.name}</option>
-				{/each}
-			</select>
-		</label>
-
-		<label class="flex min-h-0 flex-1 flex-col text-xs text-fg-muted">
-			<span>{t('capture.content')}</span>
-			<textarea
-				bind:this={textarea}
-				bind:value={body}
-				oninput={() => {
-					templateRequest += 1;
-				}}
-				class="mt-1 min-h-32 flex-1 resize-none rounded border border-border bg-bg-2 px-2 py-1.5 font-mono text-sm text-fg"
-				placeholder={kind === 'snippet'
-					? t('capture.codePlaceholder')
-					: t('capture.contentPlaceholder')}
-				disabled={busy}
-				data-testid="capture-content"></textarea>
-		</label>
-
-		<div class="flex items-center gap-2">
+		<div class="capture-note-label">
+			<label for="capture-content-field" class="text-ui font-medium text-ink">
+				{t('capture.content')}
+			</label>
 			<button
 				type="button"
-				class="rounded border border-border px-2.5 py-1 text-xs text-fg-muted transition hover:bg-bg-2"
+				class="ui-btn ui-btn--ghost"
 				onclick={() => void pasteFromClipboard()}
 				disabled={busy}
 				data-testid="capture-paste"
 			>
-				{t('capture.paste')}
+				<Clipboard aria-hidden="true" />
+				<span>{t('capture.paste')}</span>
 			</button>
-			<span class="text-xs text-fg-dim">{t('capture.keyboardHint')}</span>
 		</div>
+		<textarea
+			id="capture-content-field"
+			bind:this={textarea}
+			bind:value={body}
+			oninput={() => {
+				templateRequest += 1;
+			}}
+			class="ui-field capture-note"
+			class:capture-note--code={kind === 'snippet'}
+			placeholder={kind === 'snippet'
+				? t('capture.codePlaceholder')
+				: t('capture.contentPlaceholder')}
+			disabled={busy}
+			aria-invalid={fieldError ? 'true' : undefined}
+			aria-describedby={fieldError ? 'capture-error' : undefined}
+			data-testid="capture-content"></textarea>
 
 		{#if error}
-			<p class="text-xs text-danger" role="alert" data-testid="capture-error">{error}</p>
+			<p id="capture-error" class="capture-error" role="alert" data-testid="capture-error">
+				<CircleAlert aria-hidden="true" /><span>{error}</span>
+			</p>
 		{/if}
 		<div class="sr-only" role="status" aria-live="polite">{status}</div>
 		{#if status}
-			<p class="text-xs text-fg-muted" data-testid="capture-status">{status}</p>
+			<p class="text-xs text-muted" data-testid="capture-status">{status}</p>
 		{/if}
 	</div>
 
-	<footer class="flex justify-end gap-2 border-t border-border px-4 py-2.5">
+	<footer class="capture-actions">
+		<span class="min-w-0 flex-1 text-xs text-muted">{t('capture.keyboardHint')}</span>
 		<button
 			type="button"
-			class="rounded border border-border px-3 py-1 text-xs text-fg-muted transition hover:bg-bg-2"
+			class="ui-btn"
 			onclick={() => void cancel()}
 			disabled={busy}
 			data-testid="capture-cancel"
 		>
-			{t('capture.cancel')}
+			<span>{t('capture.cancel')}</span>
+			<kbd class="ui-btn-kbd capture-kbd" aria-hidden="true">Esc</kbd>
 		</button>
 		<button
 			type="button"
-			class="rounded border border-accent bg-accent px-3 py-1 text-xs text-white transition disabled:opacity-50"
+			class="ui-btn ui-btn--primary capture-save"
 			onclick={() => void save()}
 			disabled={busy || !body.trim()}
 			data-testid="capture-save"
@@ -395,3 +406,107 @@
 		</button>
 	</footer>
 </main>
+
+<style>
+	/* D16: the window keeps its native shape (capture.rs). The content takes the
+	   frame of op/screens/desktop/_lib.jsx CapWin: Chrome header and footer, a
+	   Raised form. */
+	.capture-head {
+		display: flex;
+		flex: none;
+		align-items: center;
+		gap: 8px;
+		min-height: 52px;
+		padding: 0 8px 0 16px;
+		border-bottom: 1px solid var(--color-line);
+		background: var(--color-chrome);
+		line-height: 1.4;
+	}
+	.capture-form {
+		display: flex;
+		flex: 1 1 auto;
+		flex-direction: column;
+		gap: 8px;
+		min-height: 0;
+		padding: 10px 16px;
+		overflow-y: auto;
+	}
+	.capture-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		gap: 8px;
+	}
+	.capture-field {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+	}
+	.capture-field--grow {
+		flex: 1 1 120px;
+	}
+	/* The frame selects are 168 wide. They grow when a French label needs it. */
+	.capture-field--select {
+		flex: 0 1 168px;
+		min-width: 120px;
+	}
+	.capture-note-label {
+		display: flex;
+		flex: none;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+		min-height: 32px;
+	}
+	.capture-note {
+		flex: 1 1 auto;
+		min-height: 96px;
+		padding: 10px;
+		font-size: 14px;
+		line-height: 1.5;
+		resize: none;
+	}
+	/* The frame draws the error border even while the field has focus. */
+	.capture-note[aria-invalid='true'] {
+		border-color: var(--color-danger);
+		box-shadow: inset 0 0 0 1px var(--color-danger);
+	}
+	/* A code snippet keeps the monospace face of 3.1.0. */
+	.capture-note--code {
+		font-family: var(--font-mono);
+	}
+	.capture-error {
+		display: flex;
+		align-items: flex-start;
+		gap: 6px;
+		color: var(--color-danger);
+		font-size: 12px;
+		line-height: 1.4;
+	}
+	.capture-error :global(svg) {
+		flex: none;
+		width: 16px;
+		height: 16px;
+	}
+	.capture-actions {
+		display: flex;
+		flex: none;
+		align-items: center;
+		gap: 8px;
+		min-height: 56px;
+		padding: 0 16px;
+		border-top: 1px solid var(--color-line);
+		background: var(--color-chrome);
+	}
+	/* Primary button: 112 in the frame, wider for "Enregistrer la note". */
+	.capture-save {
+		min-width: 112px;
+	}
+	/* The window is 560 wide, under the global 768 px rule that hides key
+	   hints. Show the Esc hint on a fine pointer only (D15). */
+	@media not (any-pointer: coarse) {
+		.capture-kbd {
+			display: inline;
+		}
+	}
+</style>

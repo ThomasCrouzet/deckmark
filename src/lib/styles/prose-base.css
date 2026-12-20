@@ -13,81 +13,80 @@
    h1 at weight 400 with `.milkdown .ProseMirror h1`. The reading view would
    otherwise keep 32px/700 while Edit used 44.6px/400 (issue #743). */
 :is(html .milkdown .ProseMirror, .mdsh-preview) h1 {
-	font-size: 2rem;
-	font-weight: 700;
-	margin: 1.6em 0 0.5em;
-	letter-spacing: -0.02em;
+	font-size: 30px;
+	font-weight: 600;
+	margin: 1.6em 0 0.4em;
+	letter-spacing: -0.4px;
 	line-height: 1.2;
-	color: var(--color-fg);
+	color: var(--color-ink);
 }
 
 :is(html .milkdown .ProseMirror, .mdsh-preview) h2 {
-	font-size: 1.5rem;
+	font-size: 20px;
 	font-weight: 600;
-	margin: 1.4em 0 0.45em;
-	letter-spacing: -0.015em;
-	line-height: 1.25;
-	color: color-mix(in oklab, var(--color-fg) 94%, var(--color-accent));
+	margin: 1.6em 0 0.6em;
+	letter-spacing: -0.2px;
+	line-height: 1.3;
+	color: var(--color-ink);
 }
 
 :is(html .milkdown .ProseMirror, .mdsh-preview) h3 {
-	font-size: 1.2rem;
+	font-size: 17px;
 	font-weight: 600;
-	margin: 1.3em 0 0.4em;
+	margin: 1.4em 0 0.5em;
 	line-height: 1.3;
+	color: var(--color-ink);
 }
 
 :is(html .milkdown .ProseMirror, .mdsh-preview) :is(h4, h5, h6) {
+	font-size: 1em;
 	font-weight: 600;
-	margin: 1.2em 0 0.3em;
+	margin: 1.2em 0 0.4em;
+	color: var(--color-ink);
+}
+
+/* Touch frames (phone and tablet): H1 26 / 120 %, H2 20 / 130 %. */
+:root[data-touch-capable='true'] :is(html .milkdown .ProseMirror, .mdsh-preview) h1 {
+	font-size: 26px;
+	letter-spacing: -0.3px;
 }
 
 :where(.milkdown .ProseMirror, .mdsh-preview) p {
-	margin: 0.6em 0;
+	margin: 0.75em 0;
 	/* Do not justify text (WCAG 1.4.8 F88). Wrap URLs and long words to prevent overflow. */
 	text-align: left;
 	hyphens: auto;
 	overflow-wrap: break-word;
 }
 
-/* Use weight 620 instead of 700 to offset halation: bold text appears heavier on dark surfaces. */
 :where(.milkdown .ProseMirror, .mdsh-preview) :is(strong, b) {
-	font-weight: 620;
+	font-weight: 600;
 }
 
 :where(.milkdown .ProseMirror, .mdsh-preview) a {
 	color: var(--color-accent);
 	text-underline-offset: 3px;
 	text-decoration: underline;
-	text-decoration-color: color-mix(in oklab, var(--color-accent) 35%, transparent);
-	transition: text-decoration-color 0.15s ease;
+	text-decoration-color: currentColor;
 }
 
-:where(.milkdown .ProseMirror, .mdsh-preview) a:hover {
-	text-decoration-color: var(--color-accent);
-}
-
+/* Inline code: mono 14 in the text color, with no box. */
 :where(.milkdown .ProseMirror, .mdsh-preview) code {
 	font-family: var(--font-mono);
-	font-size: 0.9em;
-	background: var(--color-bg-2);
-	color: var(--color-accent);
-	padding: 0.1em 0.4em;
-	border-radius: var(--radius-xs);
-	border: 1px solid var(--color-border);
+	font-size: 0.875em;
+	color: inherit;
 }
 
 :where(.milkdown .ProseMirror, .mdsh-preview) blockquote {
-	border-left: 3px solid var(--color-border-strong);
-	padding: 0.25em 1.1em;
-	margin: 1em 0;
-	color: var(--color-fg-muted);
-	font-style: italic;
+	border-left: 2px solid var(--color-edge);
+	padding: 0 0 0 14px;
+	margin: 0.75em 0;
+	color: var(--color-muted);
 }
 
 :where(.milkdown .ProseMirror, .mdsh-preview) hr {
 	border: none;
-	border-top: 1px solid var(--color-border);
+	border-top: 1px solid var(--color-line);
 	margin: 2em 0;
 }
 
@@ -99,27 +98,47 @@
 	margin: 0.25em 0;
 }
 
+/* Tables: a rounded Line box, a Chrome header row and row dividers only. */
 :where(.milkdown .ProseMirror, .mdsh-preview) table {
-	border-collapse: collapse;
+	border-collapse: separate;
+	border-spacing: 0;
 	width: 100%;
-	margin: 1em 0;
-	font-size: 0.95em;
+	margin: 0.75em 0;
+	overflow: hidden;
+	border: 1px solid var(--color-line);
+	border-radius: var(--radius-surface);
+	font-size: 14px;
+	line-height: 1.4;
 }
 
 :where(.milkdown .ProseMirror, .mdsh-preview) :is(th, td) {
-	border: 1px solid var(--color-border);
-	padding: 0.5em 0.75em;
+	height: 36px;
+	border: none;
+	border-bottom: 1px solid var(--color-line);
+	padding: 8px 12px;
 	text-align: left;
 }
 
+/* Touch: Read mode tables use the touch cell of the editor, 16 px text in
+   48 px rows (op/screens/tablet/wide-content.jsx). */
+:root[data-touch-capable='true'] .mdsh-preview :is(th, td) {
+	height: 48px;
+	font-size: 16px;
+}
+
+:where(.milkdown .ProseMirror, .mdsh-preview) tr:last-child > :is(th, td) {
+	border-bottom: none;
+}
+
 :where(.milkdown .ProseMirror, .mdsh-preview) th {
-	background: var(--color-bg-1);
+	background: var(--color-chrome);
+	font-size: 13px;
 	font-weight: 600;
 }
 
 :where(.milkdown .ProseMirror, .mdsh-preview) img {
 	max-width: 100%;
-	border-radius: var(--radius-md);
+	border-radius: var(--radius-surface);
 	display: block;
 	margin: 1em auto;
 }

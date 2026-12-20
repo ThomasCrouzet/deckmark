@@ -21,7 +21,7 @@
 
 {#if request}
 	<div
-		class="fixed inset-0 z-[var(--z-dialog-top)] flex items-start justify-center bg-black/70 px-4 pb-4 backdrop-blur-sm pt-[max(env(safe-area-inset-top),5vh)]"
+		class="conflict-backdrop panel-sheet-host"
 		style:padding-left="max(env(safe-area-inset-left), 1rem)"
 		style:padding-right="max(env(safe-area-inset-right), 1rem)"
 		onkeydown={(event) => {
@@ -38,28 +38,26 @@
 		tabindex="-1"
 		use:focusTrap
 	>
-		<div
-			class="mdsh-dialog-panel flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-lg border border-border bg-bg-1 shadow-2xl animate-fade-in"
-		>
-			<header class="flex items-start gap-3 border-b border-border px-4 py-3">
-				<div class="min-w-0 flex-1">
-					<h2 id="disk-conflict-title" class="truncate text-sm font-medium text-fg">
-						{message('diskConflict.title', { name: request.name })}
-					</h2>
-					<p id="disk-conflict-description" class="mt-1 text-xs text-fg-muted">
-						{message('diskConflict.description')}
-					</p>
-				</div>
+		<div class="mdsh-dialog-panel conflict-panel panel-sheet animate-fade-in">
+			<span class="panel-grabber" aria-hidden="true"></span>
+			<header class="ui-dialog-head conflict-head">
+				<h2 id="disk-conflict-title" class="ui-dialog-title conflict-title">
+					{message('diskConflict.title', { name: request.name })}
+				</h2>
 				<button
 					bind:this={cancelButton}
-					class="rounded p-1 text-fg-dim transition hover:bg-bg-2 hover:text-fg"
+					type="button"
+					class="ui-icon-btn"
 					onclick={() => diskConflictStore.choose('cancel')}
 					aria-label={message('diskConflict.cancel')}
 				>
-					<X size={16} />
+					<X aria-hidden="true" />
 				</button>
 			</header>
-			<div class="min-h-0 flex-1 overflow-auto p-4">
+			<div class="ui-dialog-body conflict-body">
+				<p id="disk-conflict-description" class="conflict-description">
+					{message('diskConflict.description')}
+				</p>
 				<DiffView
 					before={request.localContent}
 					after={request.diskContent}
@@ -69,28 +67,86 @@
 					maxHeight="55vh"
 				/>
 			</div>
-			<footer class="flex flex-wrap justify-end gap-2 border-t border-border px-4 py-3">
+			<footer class="ui-dialog-actions conflict-actions">
 				<button
-					class="rounded-md border border-border px-3 py-2 text-xs text-fg-muted transition hover:bg-bg-2 hover:text-fg"
+					type="button"
+					class="ui-btn ui-btn--ghost"
 					onclick={() => diskConflictStore.choose('cancel')}
 				>
 					{message('diskConflict.cancel')}
 				</button>
-				<button
-					class="flex items-center gap-1.5 rounded-md border border-border px-3 py-2 text-xs text-fg-muted transition hover:bg-bg-2 hover:text-fg"
-					onclick={() => diskConflictStore.choose('reload')}
-				>
-					<Download size={14} aria-hidden="true" />
+				<button type="button" class="ui-btn" onclick={() => diskConflictStore.choose('reload')}>
+					<Download aria-hidden="true" />
 					{message('diskConflict.reload')}
 				</button>
-				<button
-					class="flex items-center gap-1.5 rounded-md bg-danger px-3 py-2 text-xs text-on-danger transition hover:opacity-90"
-					onclick={() => diskConflictStore.choose('overwrite')}
-				>
-					<Upload size={14} aria-hidden="true" />
+				<button type="button" class="ui-btn" onclick={() => diskConflictStore.choose('overwrite')}>
+					<Upload aria-hidden="true" />
 					{message('diskConflict.overwrite')}
 				</button>
 			</footer>
 		</div>
 	</div>
 {/if}
+
+<style>
+	/* DeckMark 4 disk conflict (op/screens/panels/disk-conflict.jsx): a 760 px
+	   dialog with the description, the line comparison and three choices. */
+	.conflict-backdrop {
+		position: fixed;
+		inset: 0;
+		z-index: var(--z-dialog-top);
+		display: flex;
+		align-items: flex-start;
+		justify-content: center;
+		padding-top: max(env(safe-area-inset-top), 5vh);
+		padding-bottom: 1rem;
+		background: var(--color-scrim);
+	}
+	.conflict-panel {
+		display: flex;
+		width: 100%;
+		max-width: 760px;
+		max-height: 90vh;
+		flex-direction: column;
+		overflow: hidden;
+	}
+	.conflict-head {
+		flex: none;
+	}
+	.conflict-title {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.conflict-body {
+		min-height: 0;
+		flex: 1;
+		overflow: auto;
+	}
+	.conflict-description {
+		margin: 0;
+		color: var(--color-muted);
+		font-size: 14px;
+		line-height: 1.5;
+	}
+	.conflict-actions {
+		flex: none;
+	}
+	@media (max-width: 599.98px) {
+		:global(:root[data-touch-capable='true']) .conflict-backdrop {
+			padding-right: 0 !important;
+			padding-left: 0 !important;
+		}
+		:global(:root[data-touch-capable='true']) .conflict-title {
+			white-space: normal;
+		}
+		:global(:root[data-touch-capable='true']) .conflict-body {
+			padding: 0 16px 16px;
+		}
+		:global(:root[data-touch-capable='true']) .conflict-actions {
+			flex-direction: column-reverse;
+			align-items: stretch;
+			padding: 8px 16px calc(8px + var(--mdsh-safe-bottom));
+		}
+	}
+</style>

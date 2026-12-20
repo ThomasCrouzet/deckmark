@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { resetAppState } from './helpers';
+import { openRowMenu, resetAppState, runAction } from './helpers';
 
 /**
  * Simulated safe-area geometry.
@@ -178,7 +178,7 @@ test('mobile drawer stays inside simulated safe areas', async ({ page }, testInf
 	expect(evidence.left).toBeGreaterThanOrEqual(INSETS.left - 0.5);
 });
 
-test('zero insets add no top or bottom gap', async ({ page }) => {
+test('zero insets add no top or bottom gap', async ({ page }, testInfo) => {
 	await resetAppState(page);
 	await createNote(page);
 	await setInsets(page, ZERO);
@@ -193,7 +193,18 @@ test('zero insets add no top or bottom gap', async ({ page }) => {
 		expect(padding).toBe('0px');
 	}
 	expect(evidence.toolbar.top).toBeLessThanOrEqual(0.5);
-	expect(evidence.statusBar.bottom).toBeGreaterThanOrEqual(evidence.innerHeight - 0.5);
+	// On a phone the document bar (decision O5) is the lowest band, directly
+	// below the status bar.
+	let bottom = evidence.statusBar.bottom;
+	if (testInfo.project.name.startsWith('mobile-')) {
+		const bar = page.getByTestId('phone-document-bar');
+		await expect(bar).toBeVisible();
+		const documentBar = await bar.boundingBox();
+		expect(documentBar).not.toBeNull();
+		expect(documentBar!.y).toBeGreaterThanOrEqual(evidence.statusBar.bottom - 0.5);
+		bottom = documentBar!.y + documentBar!.height;
+	}
+	expect(bottom).toBeGreaterThanOrEqual(evidence.innerHeight - 0.5);
 });
 
 /**
@@ -229,15 +240,18 @@ test('storage recovery banner stays inside simulated safe areas', async ({ page 
 	});
 
 	await setInsets(page, ZERO);
-	const zeroEvidence = await expectInsideSafeBox(page, banner, ZERO);
-	expect(zeroEvidence.box.y).toBeLessThanOrEqual(0.5);
+	// The load error is one centred message (op/screens/shell/load-error.jsx),
+	// not a banner at the top edge. It stays inside the box without insets too.
+	await expectInsideSafeBox(page, banner, ZERO);
 });
 
 test('focus exit control stays inside simulated safe areas', async ({ page }, info) => {
 	await resetAppState(page);
 	await createNote(page);
 	await page.locator('[data-mode="read"]').click();
-	await page.getByTestId('focus-toggle').click();
+	// The phone top bar keeps Focus in Actions (op/screens/phone/more-sheet.jsx).
+	if ((page.viewportSize()?.width ?? 1280) < 600) await runAction(page, 'focus');
+	else await page.getByTestId('focus-toggle').click();
 	const exit = page.getByRole('button', { name: 'Quitter le mode focus' });
 	await expect(exit).toBeVisible();
 	await setInsets(page, INSETS);
@@ -267,10 +281,10 @@ test('undo toast stays inside simulated safe areas', async ({ page }, info) => {
 		await page.getByRole('button', { name: 'Menu' }).click();
 	}
 	await setInsets(page, INSETS);
-	await page.locator('aside summary').filter({ hasText: 'Actions du document' }).click();
-	await page
-		.locator('aside')
-		.getByRole('button', { name: 'Déplacer le document dans la corbeille', exact: true })
+	await (
+		await openRowMenu(page)
+	)
+		.getByRole('menuitem', { name: 'Déplacer le document dans la corbeille', exact: true })
 		.click();
 	await page
 		.getByRole('dialog', { name: 'Déplacer ce document dans la corbeille ?', exact: true })
@@ -291,8 +305,19 @@ test('undo toast stays inside simulated safe areas', async ({ page }, info) => {
 
 	await setInsets(page, ZERO);
 	const zeroEvidence = await expectInsideSafeBox(page, container, ZERO);
-	expect(zeroEvidence.viewport.height - (zeroEvidence.box.y + zeroEvidence.box.height)).toBeCloseTo(
-		16,
-		1
-	);
+	// DeckMark 4 stacks toasts above the status bar or the phone bottom bar
+	// (op/screens/overlays/toasts.jsx): 16 px above the status bar, 12 px above
+	// the bottom bar, or 16 px above the window edge without a bar.
+	const anchor = await page.evaluate(() => {
+		const visible = (selector: string) => {
+			const box = document.querySelector(selector)?.getBoundingClientRect();
+			return box && box.width > 0 && box.height > 0 ? box : null;
+		};
+		const bar = visible('[data-bottom-bar]');
+		if (bar) return { top: bar.top, gap: 12 };
+		const status = visible('#app-statusbar');
+		if (status) return { top: status.top, gap: 16 };
+		return { top: window.innerHeight, gap: 16 };
+	});
+	expect(anchor.top - (zeroEvidence.box.y + zeroEvidence.box.height)).toBeCloseTo(anchor.gap, 1);
 });

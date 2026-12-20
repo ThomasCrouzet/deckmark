@@ -71,7 +71,7 @@ test('lists supported writing shortcuts with localized mode and platform labels'
 	page
 }, testInfo) => {
 	const dialog = await openSettings(page);
-	await dialog.getByText('Raccourcis clavier', { exact: true }).click();
+	await dialog.locator('[data-settings-section="shortcuts"]').click();
 
 	const writing = dialog.getByRole('region', { name: 'Raccourcis d’écriture' });
 	await expect(writing).toContainText('mode Éditer');
@@ -79,6 +79,7 @@ test('lists supported writing shortcuts with localized mode and platform labels'
 	await expect(writing.locator('dt')).toHaveText([
 		'Gras',
 		'Italique',
+		'Lien',
 		'Code en ligne',
 		'Barré',
 		'Paragraphe',
@@ -118,6 +119,7 @@ test('lists supported writing shortcuts with localized mode and platform labels'
 		const mac = /Mac|iPhone|iPad|iPod/i.test(navigator.platform);
 		return {
 			bold: mac ? '⌘B' : 'Ctrl+B',
+			link: mac ? '⌘⇧K' : 'Ctrl+Shift+K',
 			heading: mac ? '⌘⌥2' : 'Ctrl+Alt+2',
 			bulletList: mac ? '⌘⌥8' : 'Ctrl+Alt+8',
 			indentList: mac ? ['Tab', '⌘]'] : ['Tab', 'Ctrl+]'],
@@ -127,6 +129,8 @@ test('lists supported writing shortcuts with localized mode and platform labels'
 		};
 	});
 	await expect(writing.locator('[data-writing-shortcut="bold"] kbd')).toHaveText(expected.bold);
+	await expect(writing.locator('[data-writing-shortcut="link"] kbd')).toHaveText(expected.link);
+	await expect(writing.locator('[data-writing-shortcut="link"]')).toContainText('Mode Éditer');
 	await expect(writing.locator('[data-writing-shortcut="heading-2"] kbd')).toHaveText(
 		expected.heading
 	);
@@ -142,14 +146,19 @@ test('lists supported writing shortcuts with localized mode and platform labels'
 	await expect(writing.locator('[data-writing-shortcut="undo"] kbd')).toHaveText(expected.undo);
 	await expect(writing.locator('[data-writing-shortcut="redo"] kbd')).toHaveText(expected.redo);
 
+	// The language control is on the Appearance page. Go back to the
+	// Shortcuts page after the change.
+	await dialog.locator('[data-settings-section="appearance"]').click();
 	await dialog.getByRole('button', { name: 'English', exact: true }).click();
 	const englishDialog = page.getByRole('dialog', { name: 'Settings', exact: true });
+	await englishDialog.locator('[data-settings-section="shortcuts"]').click();
 	const englishWriting = englishDialog.getByRole('region', { name: 'Writing shortcuts' });
 	await expect(englishWriting).toContainText('Edit mode');
 	await expect(englishWriting).toContainText('Source mode');
 	await expect(englishWriting.locator('dt')).toHaveText([
 		'Bold',
 		'Italic',
+		'Link',
 		'Inline code',
 		'Strikethrough',
 		'Paragraph',
@@ -347,10 +356,8 @@ test('reports the real owner of a shortcut conflict and accepts the default Save
 	page
 }, testInfo) => {
 	const dialog = await openSettings(page);
-	await dialog.getByText('Raccourcis clavier', { exact: true }).click();
-	const shortcuts = dialog
-		.locator('details')
-		.filter({ has: page.locator('summary', { hasText: 'Raccourcis clavier' }) });
+	await dialog.locator('[data-settings-section="shortcuts"]').click();
+	const shortcuts = dialog.getByTestId('shortcut-settings');
 	const save = dialog.getByRole('textbox', {
 		name: 'Raccourci pour Enregistrer',
 		exact: true
@@ -404,7 +411,7 @@ test('persists a customized shortcut and executes it once after reload', async (
 	page
 }, testInfo) => {
 	let dialog = await openSettings(page);
-	await dialog.getByText('Raccourcis clavier', { exact: true }).click();
+	await dialog.locator('[data-settings-section="shortcuts"]').click();
 	const binding = dialog.getByRole('textbox', {
 		name: 'Raccourci pour Nouveau fichier',
 		exact: true
@@ -429,7 +436,7 @@ test('persists a customized shortcut and executes it once after reload', async (
 	await page.getByRole('button', { name: 'Palette de commandes', exact: true }).focus();
 	await page.keyboard.press('ControlOrMeta+,');
 	await expect(dialog).toBeVisible();
-	await dialog.getByText('Raccourcis clavier', { exact: true }).click();
+	await dialog.locator('[data-settings-section="shortcuts"]').click();
 	await expect(
 		dialog.getByRole('textbox', { name: 'Raccourci pour Nouveau fichier', exact: true })
 	).toHaveValue(expectedShortcut);
@@ -491,4 +498,65 @@ test('the Source shortcut leaves a code block unchanged and switches to Source',
 		}),
 		contentType: 'application/json'
 	});
+});
+
+// Review B7: the link chord reservation (Mod+Shift+K) is newer than the
+// desktop shortcut rules, which accepted that chord. A stored desktop binding
+// must survive load, and setting the chord again must still be refused.
+test('keeps a stored desktop link chord and refuses it when set again', async ({ page }) => {
+	test.skip(
+		(globalThis as { process?: { env?: Record<string, string> } }).process?.env?.E2E_EDITION !==
+			'desktop',
+		'requires a desktop edition build'
+	);
+	await page.addInitScript(() => {
+		// The desktop rules apply only with the native bridge. The calls of the
+		// shell boot get empty answers, so it boots without a desktop backend.
+		Object.defineProperty(window, '__TAURI_EVENT_PLUGIN_INTERNALS__', {
+			value: { unregisterListener: () => {} }
+		});
+		let nextCallback = 0;
+		Object.defineProperty(window, '__TAURI_INTERNALS__', {
+			value: {
+				transformCallback: () => ++nextCallback,
+				invoke: async (command: string) => {
+					if (command === 'desktop_capture_status') return { registered: false, shortcut: null };
+					if (command === 'take_pending_open_paths')
+						return { grants: [], rejected: [], remaining: 0 };
+					if (command === 'vault_status') return false;
+					return null;
+				}
+			}
+		});
+		localStorage.setItem(
+			'mdsh:shortcuts:desktop',
+			JSON.stringify({ palette: { key: 'k', shift: true } })
+		);
+	});
+	const pageErrors: string[] = [];
+	page.on('pageerror', (error) => pageErrors.push(error.message));
+	await resetAppState(page);
+	// The stored chord replaces the palette shortcut, so open Settings with its
+	// own shortcut instead of the palette.
+	await page.keyboard.press('ControlOrMeta+,');
+	const dialog = page.getByRole('dialog', { name: 'Réglages', exact: true });
+	await dialog.locator('[data-settings-section="shortcuts"]').click();
+	const shortcuts = dialog.getByTestId('shortcut-settings');
+	const palette = dialog.getByRole('textbox', { name: 'Raccourci pour Commandes', exact: true });
+	const feedback = shortcuts.getByRole('status');
+
+	// The stored binding survives load.
+	await expect(palette).toHaveValue(/^(Ctrl\+Shift\+K|⌘⇧K)$/);
+
+	// Setting the chord again is refused as reserved, and the field keeps the
+	// disabled state that the Disable button gave it.
+	await dialog.getByRole('button', { name: 'Désactiver le raccourci pour Commandes' }).click();
+	const disabled = await palette.inputValue();
+	await palette.focus();
+	await page.keyboard.press('ControlOrMeta+Shift+k');
+	await expect(feedback).toHaveText(
+		'Cette combinaison est réservée par le navigateur, le système ou l’éditeur de texte. Choisissez-en une autre.'
+	);
+	await expect(palette).toHaveValue(disabled);
+	expect(pageErrors).toEqual([]);
 });

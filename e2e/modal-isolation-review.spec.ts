@@ -28,6 +28,7 @@ for (const modal of ['creation', 'settings', 'projects', 'palette', 'prompt'] as
 	test(`keeps a file drop outside the ${modal} dialog`, async ({ page }, info) => {
 		if (modal === 'prompt') {
 			await page.keyboard.press('ControlOrMeta+,');
+			await page.locator('[data-settings-section="data"]').click();
 			await page.getByRole('button', { name: 'Export (encrypted)...', exact: true }).click();
 		} else if (modal === 'projects') await page.getByTestId('projects-open').click();
 		else

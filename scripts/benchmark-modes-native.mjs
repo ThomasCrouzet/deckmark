@@ -1114,15 +1114,19 @@ async function runAnnotationCase(driver, entry, report, options) {
 		);
 		for (let index = 0; index < options.runs; index++) {
 			const box = await driver.execute(
-				'const canvas = document.querySelector(\'[data-testid="annotation-canvas"]\'); const rect = canvas.getBoundingClientRect(); return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };'
+				'const canvas = document.querySelector(\'[data-testid="annotation-canvas"]\'); const rect = canvas.getBoundingClientRect(); const bar = document.querySelector(".annotation-bar")?.getBoundingClientRect(); return { x: rect.x, y: rect.y, width: rect.width, height: rect.height, barBottom: bar ? bar.bottom : 0 };'
 			);
 			if (!box || !(box.width > 0)) throw new Error('Missing annotation canvas bounds.');
 			await driver.execute(
 				'const [delay] = arguments; const canvas = document.querySelector(\'[data-testid="annotation-canvas"]\'); const state = { started: null, dispatch: null, frame: null, trusted: false }; window.__modeInput = state; canvas.addEventListener("pointerdown", (event) => { state.started = performance.now(); state.trusted = event.isTrusted; while (performance.now() - state.started < delay) {} queueMicrotask(() => { state.dispatch = performance.now() - state.started; }); requestAnimationFrame(() => requestAnimationFrame(() => { state.frame = performance.now() - state.started; })); }, { capture: true, once: true }); return true;',
 				[options.injectedDelayMs]
 			);
+			// The annotation bar floats over the top of the canvas and, with its
+			// tools open, spans most of the pane. Start the stroke grid below it so
+			// each pointerdown reaches the canvas.
+			const top = Math.max(box.y + 40, box.barBottom + 24);
 			const x = box.x + 40 + (index % 10) * 20;
-			const y = box.y + 40 + Math.floor(index / 10) * 20;
+			const y = top + Math.floor(index / 10) * 20;
 			await driver.actions([
 				{
 					type: 'pointer',

@@ -58,7 +58,39 @@
 	import type { createEditorWidth, EditorWidth } from '#lib/ui/editor-width.svelte.js';
 	import type { createUiPrefs } from '#lib/ui/prefs.svelte.js';
 	import type { ThemePref } from '#lib/theme.js';
-	import { Settings, X, Download, Upload, Check, Lock } from '@lucide/svelte';
+	import { asset } from '$app/paths';
+	import { currentLayoutClass, layoutClass, type LayoutClass } from '#lib/ui/breakpoints.js';
+	import { diagnosticsEn } from '#lib/i18n/messages/diagnostics-en.js';
+	import { diagnosticsFr } from '#lib/i18n/messages/diagnostics-fr.js';
+	import {
+		Activity,
+		Archive,
+		ArrowLeft,
+		Check,
+		ChevronLeft,
+		ChevronRight,
+		Clipboard,
+		Download,
+		ExternalLink,
+		FileCheck,
+		Globe,
+		HardDrive,
+		Info,
+		Keyboard,
+		LayoutTemplate,
+		Lock,
+		Monitor,
+		Palette,
+		Pencil,
+		RotateCcw,
+		ShieldCheck,
+		Sparkles,
+		SquarePen,
+		Trash2,
+		TriangleAlert,
+		Upload,
+		X
+	} from '@lucide/svelte';
 	import SettingsAiSection from './SettingsAiSection.svelte';
 
 	interface Props {
@@ -93,6 +125,148 @@
 		}
 		promptWasOpen = promptOpen;
 	});
+	// DeckMark 4 (decision O3): a full view with one section on screen. The
+	// layout follows the design classes of `#lib/ui/breakpoints.js`:
+	//   desktop  navigation column 264 and a 720 content column
+	//   tablet   section list 320 (290 below 1000) and a section page
+	//   phone    section list, then one section page (two levels)
+	// Every section stays mounted. The sections that are not on screen are
+	// `hidden`, so their state and listeners stay the same as in 3.1.0.
+	type SectionId =
+		| 'appearance'
+		| 'ai'
+		| 'capture'
+		| 'editor'
+		| 'shortcuts'
+		| 'display'
+		| 'templates'
+		| 'data'
+		| 'diagnostics'
+		| 'host'
+		| 'about';
+	let layout = $state<LayoutClass>(currentLayoutClass());
+	let current = $state<SectionId | null>(null);
+	let contentEl = $state<HTMLDivElement | null>(null);
+	const navRows: Partial<Record<SectionId, HTMLButtonElement>> = $state({});
+	const sectionHeadings: Partial<Record<SectionId, HTMLElement>> = $state({});
+	const shown = $derived<SectionId | null>(current ?? (layout === 'phone' ? null : 'appearance'));
+	const diagnosticsTitle = $derived(
+		(i18n.locale === 'fr' ? diagnosticsFr : diagnosticsEn)['settings.diagnostics']
+	);
+	// Product order (desktop frames). The phone and tablet frames move AI
+	// connection after Data.
+	const PRODUCT_ORDER: SectionId[] = [
+		'appearance',
+		'ai',
+		'capture',
+		'editor',
+		'shortcuts',
+		'display',
+		'templates',
+		'data',
+		'diagnostics',
+		'host',
+		'about'
+	];
+	const TOUCH_ORDER: SectionId[] = [
+		'appearance',
+		'editor',
+		'shortcuts',
+		'display',
+		'templates',
+		'data',
+		'ai',
+		'capture',
+		'diagnostics',
+		'host',
+		'about'
+	];
+	const SECTION_ICONS: Record<SectionId, typeof Palette> = {
+		appearance: Palette,
+		ai: Sparkles,
+		capture: Clipboard,
+		editor: SquarePen,
+		shortcuts: Keyboard,
+		display: Monitor,
+		templates: LayoutTemplate,
+		data: Archive,
+		diagnostics: Activity,
+		host: Globe,
+		about: Info
+	};
+	function sectionLabel(id: SectionId): string {
+		switch (id) {
+			case 'appearance':
+				return t('settings.appearance');
+			case 'ai':
+				return t('settings.ai');
+			case 'capture':
+				return t('settings.capture');
+			case 'editor':
+				return t('settings.editor');
+			case 'shortcuts':
+				return t('settings.shortcuts');
+			case 'display':
+				return t('settings.display');
+			case 'templates':
+				return t('templates.manage');
+			case 'data':
+				return t('settings.data');
+			case 'diagnostics':
+				return diagnosticsTitle;
+			case 'host':
+				return hc.title;
+			case 'about':
+				return t('settings.about');
+		}
+	}
+	const sectionIds = $derived(
+		(layout === 'desktop' ? PRODUCT_ORDER : TOUCH_ORDER).filter(
+			(id) => id !== 'capture' || IS_DESKTOP_EDITION
+		)
+	);
+	function showSection(id: SectionId): void {
+		current = id;
+		if (contentEl) contentEl.scrollTop = 0;
+		// The phone shows one level at a time: move focus to the section
+		// heading. The other layouts keep focus on the navigation row.
+		if (layout === 'phone') void tick().then(() => sectionHeadings[id]?.focus());
+	}
+	function backToSections(): void {
+		const from = shown;
+		current = null;
+		void tick().then(() => (from ? navRows[from]?.focus() : closeButton?.focus()));
+	}
+	$effect(() => {
+		if (!browser) return;
+		const update = () => {
+			const next = layoutClass(window.innerWidth);
+			if (next === layout) return;
+			// The phone list is level 1 only. A wider layout always shows a section.
+			if (next !== 'phone' && current === null) current = 'appearance';
+			layout = next;
+		};
+		window.addEventListener('resize', update);
+		// The palette command "Report a problem" opens Settings, then asks for
+		// the diagnostics form. Show its section.
+		const report = () => (current = 'diagnostics');
+		window.addEventListener('mdsh:report-problem', report);
+		return () => {
+			window.removeEventListener('resize', update);
+			window.removeEventListener('mdsh:report-problem', report);
+		};
+	});
+	const showDesktopLink = !IS_DESKTOP_EDITION && !isDesktop();
+	const DESKTOP_RELEASES_URL = 'https://github.com/ThomasCrouzet/deckmark/releases/latest';
+	const GITHUB_URL = 'https://github.com/ThomasCrouzet/deckmark';
+	const editionLine = $derived(
+		`${t('brand.name')} ${version} · ${
+			editionManifest().edition === 'desktop'
+				? t('settings.editionDesktop')
+				: t('settings.editionWeb')
+		}`
+	);
+
 	let importInput: HTMLInputElement | null = $state(null);
 	let shortcutFeedback = $state('');
 	const host = $derived(publicHostInfo(location.hostname));
@@ -191,11 +365,10 @@
 	let templateName = $state('');
 	let templateContent = $state('');
 	let templateBusy = $state(false);
-	let templateSummary = $state<HTMLElement | null>(null);
 	let templateNameInput = $state<HTMLInputElement | null>(null);
 	function finishTemplateEdit() {
 		editingTemplate = null;
-		void tick().then(() => templateSummary?.focus());
+		void tick().then(() => sectionHeadings.templates?.focus());
 	}
 	async function editTemplate(template: TemplateRow) {
 		editingTemplate = template.id;
@@ -217,7 +390,7 @@
 		if (await promptStore.confirm({ title: t('templates.deleteConfirm'), danger: true })) {
 			await templatesStore.delete(id);
 			await tick();
-			templateSummary?.focus();
+			sectionHeadings.templates?.focus();
 		}
 	}
 	async function runBackupAction(action: () => Promise<void>) {
@@ -286,6 +459,15 @@
 		})
 	);
 
+	const capabilitiesText = $derived(
+		t('settings.editionCapabilities', {
+			features: editionManifest()
+				.features.slice(0, 6)
+				.map((id) => t(`settings.feature.${id}` as MessageKey))
+				.join(', ')
+		})
+	);
+
 	const captureStatusText = $derived(
 		captureSettings.status.registered
 			? t('settings.captureRegistered', {
@@ -306,6 +488,12 @@
 			label: t('editor.italic'),
 			context: t('settings.shortcutEditMode'),
 			shortcuts: [formatKbd('⌘I')]
+		},
+		{
+			id: 'link',
+			label: t('editor.link'),
+			context: t('settings.shortcutEditMode'),
+			shortcuts: [formatKbd('⌘⇧K')]
 		},
 		{
 			id: 'inline-code',
@@ -688,13 +876,8 @@
 {#if open}
 	<div
 		bind:this={dialogEl}
-		class="fixed inset-0 z-[var(--z-dialog)] flex items-start justify-center bg-black/60 px-4 pb-4 backdrop-blur-sm
-		       pt-[max(env(safe-area-inset-top),10vh)]"
-		style:padding-left="max(env(safe-area-inset-left), 1rem)"
-		style:padding-right="max(env(safe-area-inset-right), 1rem)"
-		onclick={(e) => {
-			if (e.target === e.currentTarget) onClose();
-		}}
+		class="mdsh-settings fixed inset-0 z-[var(--z-dialog)] flex bg-page animate-fade-in"
+		data-layout={layout}
 		onkeydown={(e) => {
 			if (isComposingKey(e) || e.defaultPrevented) return;
 			if (isClosingEscape(e)) onClose();
@@ -708,541 +891,775 @@
 		use:focusTrap
 		use:visualViewportPanel
 	>
-		<div
-			class="mdsh-dialog-panel flex max-h-[80vh] w-full max-w-lg flex-col overflow-hidden rounded-lg border border-border
-			       bg-bg-1 shadow-2xl animate-fade-in"
-		>
-			<header class="flex items-center gap-2 border-b border-border px-4 py-2.5">
-				<Settings size={16} class="text-fg-dim" aria-hidden="true" />
-				<h2 id="settings-title" class="flex-1 text-sm font-medium text-fg">
-					{t('settings.title')}
-				</h2>
-				<button
-					bind:this={closeButton}
-					class="rounded p-1 text-fg-dim transition hover:bg-bg-2 hover:text-fg"
-					onclick={onClose}
-					aria-label={t('settings.close')}
-				>
-					<X size={14} />
-				</button>
-			</header>
-
-			<div class="flex-1 overflow-y-auto px-4 py-3">
-				<!-- Appearance: theme -->
-				<section class="mb-5">
-					<h3 class="mb-2 text-xs font-semibold uppercase tracking-wide text-fg-dim">
-						{t('settings.appearance')}
-					</h3>
-					<div class="flex flex-wrap items-center justify-between gap-3">
-						<span class="text-sm text-fg-muted">{t('settings.theme')}</span>
-						<div
-							class="mdsh-segmented flex flex-wrap gap-1 rounded-md border border-border p-0.5"
-							role="group"
-							aria-label={t('settings.themeChoice')}
-						>
-							{#each themeOptions as opt (opt.value)}
-								<button
-									class="rounded px-2.5 py-1 text-xs transition"
-									class:bg-bg-3={themeStore.pref === opt.value}
-									class:text-fg={themeStore.pref === opt.value}
-									class:text-fg-dim={themeStore.pref !== opt.value}
-									aria-pressed={themeStore.pref === opt.value}
-									onclick={() => themeStore.set(opt.value)}
-								>
-									{opt.label}
-								</button>
-							{/each}
-						</div>
-					</div>
-					<div class="mt-3 flex flex-wrap items-center justify-between gap-3">
-						<span class="text-sm text-fg-muted">{t('settings.language')}</span>
-						<div
-							class="mdsh-segmented flex flex-wrap gap-1 rounded-md border border-border p-0.5"
-							role="group"
-							aria-label={t('settings.language')}
-						>
-							{#each LOCALES as loc (loc)}
-								<button
-									class="rounded px-2.5 py-1 text-xs transition"
-									class:bg-bg-3={i18n.locale === loc}
-									class:text-fg={i18n.locale === loc}
-									class:text-fg-dim={i18n.locale !== loc}
-									aria-pressed={i18n.locale === loc}
-									onclick={() => i18n.set(loc)}
-								>
-									{LOCALE_LABELS[loc]}
-								</button>
-							{/each}
-						</div>
-					</div>
-				</section>
-
-				<SettingsAiSection />
-
-				<!-- Quick capture: opt-in global shortcut (Desktop Complete only) -->
-				{#if IS_DESKTOP_EDITION}
-					<details
-						class="mb-5 rounded border border-border p-3 text-sm"
-						data-testid="capture-settings"
-					>
-						<summary class="cursor-pointer">{t('settings.capture')}</summary>
-						<p class="mt-2 text-xs text-fg-muted">{t('settings.captureHelp')}</p>
-						<label class="mt-3 flex items-center justify-between gap-3">
-							<span>{t('settings.captureEnable')}</span>
-							<input
-								type="checkbox"
-								checked={captureSettings.enabled}
-								disabled={captureSettings.busy}
-								onchange={(event) => void captureSettings.setEnabled(event.currentTarget.checked)}
-								data-testid="capture-enabled"
-							/>
-						</label>
-						<label class="mt-2 block text-xs text-fg-muted">
-							<span>{t('settings.captureShortcut')}</span>
-							<input
-								type="text"
-								class="mt-1 w-full rounded border border-border bg-bg-2 px-2 py-1 text-sm text-fg"
-								value={captureSettings.shortcut}
-								disabled={captureSettings.busy}
-								aria-describedby="capture-shortcut-help"
-								onchange={(event) => void captureSettings.setShortcut(event.currentTarget.value)}
-								data-testid="capture-shortcut"
-							/>
-						</label>
-						<p id="capture-shortcut-help" class="mt-1 text-xs text-fg-muted">
-							{t('settings.captureShortcutHelp')}
-						</p>
+		<div class="mdsh-dialog-panel set-panel">
+			{#if layout === 'phone'}
+				<header class="set-phone-top">
+					{#if shown}
 						<button
 							type="button"
-							class="mt-2 rounded border border-border px-2.5 py-1 text-xs text-fg-muted transition hover:bg-bg-2"
-							disabled={captureSettings.busy}
-							onclick={() => void captureSettings.openWindow()}
-							data-testid="capture-open"
+							class="ui-icon-btn"
+							aria-label={t('settings.title')}
+							onclick={backToSections}
 						>
-							{t('settings.captureOpen')}
+							<ChevronLeft aria-hidden="true" />
 						</button>
-						<p
-							class="mt-2 text-xs"
-							class:text-accent={captureSettings.status.registered}
-							role="status"
-							data-testid="capture-settings-status"
-						>
-							{captureStatusText}
-						</p>
-						{#if captureSettings.error}
-							<p class="mt-1 text-xs text-danger" role="alert" data-testid="capture-settings-error">
-								{captureSettings.error}
-							</p>
-						{/if}
-					</details>
-				{/if}
-
-				<!-- Editor: width -->
-				<section class="mb-5">
-					<h3 class="mb-2 text-xs font-semibold uppercase tracking-wide text-fg-dim">
-						{t('settings.editor')}
-					</h3>
-					<div class="flex flex-wrap items-center justify-between gap-3">
-						<span class="text-sm text-fg-muted">{t('settings.width')}</span>
-						<div
-							class="mdsh-segmented flex flex-wrap justify-end gap-1 rounded-md border border-border p-0.5"
-							role="group"
-							aria-label={t('settings.editorWidth')}
-						>
-							{#each widthPresets as preset (preset.key)}
-								<button
-									class="rounded px-2.5 py-1 text-xs transition"
-									class:bg-bg-3={editorWidth.isActiveWidth(preset.value)}
-									class:text-fg={editorWidth.isActiveWidth(preset.value)}
-									class:text-fg-dim={!editorWidth.isActiveWidth(preset.value)}
-									aria-pressed={editorWidth.isActiveWidth(preset.value)}
-									aria-describedby={preset.key === 'pdf' && editorWidth.isActiveWidth(preset.value)
-										? 'editor-width-pdf-help'
-										: undefined}
-									onclick={() => editorWidth.setEditorWidth(preset.value)}
-								>
-									{preset.label}
-								</button>
-							{/each}
-						</div>
-					</div>
-					{#if editorWidth.isActiveWidth(EDITOR.widthPresets.pdf)}
-						<p id="editor-width-pdf-help" class="mt-2 text-xs text-fg-muted">{pdfWidthHelp}</p>
+					{:else}
+						<span class="set-phone-inset" aria-hidden="true"></span>
 					{/if}
-				</section>
-
-				<details class="mb-5 rounded border border-border p-3 text-sm">
-					<summary class="cursor-pointer">{t('settings.shortcuts')}</summary>
-					<section class="mt-3" aria-labelledby="writing-shortcuts-title">
-						<h4 id="writing-shortcuts-title" class="text-xs font-semibold text-fg">
-							{t('settings.writingShortcuts')}
-						</h4>
-						<p class="my-2 text-xs text-fg-muted">{t('settings.writingShortcutsHelp')}</p>
-						<dl class="space-y-2 text-xs">
-							{#each writingShortcuts as shortcut (shortcut.id)}
-								<div
-									class="flex flex-wrap items-center justify-between gap-2"
-									data-writing-shortcut={shortcut.id}
-								>
-									<dt>{shortcut.label}</dt>
-									<dd class="flex items-center gap-2">
-										<span class="text-fg-muted">{shortcut.context}</span>
-										{#each shortcut.shortcuts as binding (binding)}
-											<kbd
-												class="min-w-20 rounded border border-border bg-bg px-2 py-1 text-center"
-											>
-												{binding}
-											</kbd>
-										{/each}
-									</dd>
-								</div>
-							{/each}
-						</dl>
-					</section>
-
-					<section
-						class="mt-4 border-t border-border pt-3"
-						aria-labelledby="application-shortcuts-title"
+					<h2 id="settings-title" class="set-phone-title">{t('settings.title')}</h2>
+					<button
+						bind:this={closeButton}
+						type="button"
+						class="ui-icon-btn"
+						aria-label={t('settings.close')}
+						onclick={onClose}
 					>
-						<h4 id="application-shortcuts-title" class="text-xs font-semibold text-fg">
-							{t('settings.applicationShortcuts')}
-						</h4>
-						<p class="my-2 text-xs text-fg-muted">
-							{t(isDesktop() ? 'settings.shortcutsDesktop' : 'settings.shortcutsWeb')}
-						</p>
-						<p class="my-2 text-xs text-fg-muted">{t('settings.shortcutInstructions')}</p>
-						<p class="my-2 text-xs text-fg-muted">{t('settings.fileNavigation')}</p>
-						<p class="my-2 text-xs text-accent" role="status">{shortcutFeedback}</p>
-						<button
-							class="mb-2 rounded border border-border px-2 py-1 text-xs"
-							onclick={() => showShortcutResult(keyboardStore.reset())}
-						>
-							{t('settings.shortcutReset')}
-						</button>
-						<dl class="space-y-2 text-xs">
-							{#each coreCommands as command (command.id)}
-								<div class="flex flex-wrap items-center justify-between gap-2">
-									<dt>{t(command.label)}</dt>
-									<dd class="flex items-center gap-1">
-										<input
-											class="w-28 rounded border border-border bg-bg px-2 py-1"
-											readonly
-											value={keyboardStore.label(command.id) ?? t('settings.shortcutDisabled')}
-											aria-label={t('settings.shortcutFor', { command: t(command.label) })}
-											data-shortcut-capture
-											onkeydown={(event) => captureShortcut(event, command.id)}
-										/><button
-											class="p-1 underline"
-											onclick={() => showShortcutResult(keyboardStore.set(command.id, null))}
-											aria-label={t('settings.disableShortcutFor', { command: t(command.label) })}
-										>
-											{t('settings.shortcutDisable')}
-										</button>
-									</dd>
-								</div>
-							{/each}
-						</dl>
-					</section>
-				</details>
+						<X aria-hidden="true" />
+					</button>
+				</header>
+			{/if}
 
-				<!-- Display: toggles -->
-				<section class="mb-5">
-					<h3 class="mb-2 text-xs font-semibold uppercase tracking-wide text-fg-dim">
-						{t('settings.display')}
-					</h3>
-					<div class="flex flex-col gap-1.5">
-						{@render toggleRow(t('settings.focusMode'), prefs.focusMode, prefs.toggleFocusMode)}
+			<nav class="set-nav" aria-labelledby="settings-title" hidden={layout === 'phone' && !!shown}>
+				{#if layout === 'desktop'}
+					<header class="set-nav-back">
+						<button
+							bind:this={closeButton}
+							type="button"
+							class="ui-btn ui-btn--ghost"
+							onclick={onClose}
+						>
+							<ArrowLeft aria-hidden="true" />
+							<span>{t('settings.close')}</span>
+							<kbd class="ui-btn-kbd" aria-hidden="true">Esc</kbd>
+						</button>
+					</header>
+					<h2 id="settings-title" class="set-nav-label">{t('settings.title')}</h2>
+				{:else if layout === 'tablet'}
+					<header class="set-nav-head">
+						<h2 id="settings-title" class="set-nav-heading">{t('settings.title')}</h2>
+						<button
+							bind:this={closeButton}
+							type="button"
+							class="ui-icon-btn"
+							aria-label={t('settings.close')}
+							onclick={onClose}
+						>
+							<X aria-hidden="true" />
+						</button>
+					</header>
+				{/if}
+				<ul class="set-nav-list">
+					{#each sectionIds as id (id)}
+						{@const Icon = SECTION_ICONS[id]}
+						<li>
+							<button
+								bind:this={navRows[id]}
+								type="button"
+								class="ui-row set-nav-row"
+								aria-current={layout !== 'phone' && shown === id ? 'page' : undefined}
+								data-settings-section={id}
+								onclick={() => showSection(id)}
+							>
+								<Icon aria-hidden="true" />
+								<span class="set-nav-row-label">{sectionLabel(id)}</span>
+								{#if layout === 'phone'}
+									<ChevronRight class="set-nav-chevron" aria-hidden="true" />
+								{/if}
+							</button>
+						</li>
+					{/each}
+				</ul>
+				{#if layout !== 'tablet'}
+					<div class="set-nav-edition">
+						<p class="set-nav-version" class:is-desktop={IS_DESKTOP_EDITION}>{editionLine}</p>
+						{#if !(layout === 'desktop' && IS_DESKTOP_EDITION)}
+							<p class="set-nav-privacy">{t('welcome.privacy')}</p>
+						{/if}
+					</div>
+				{/if}
+			</nav>
+
+			<div class="set-content" bind:this={contentEl} hidden={layout === 'phone' && !shown}>
+				<div class="set-column">
+					<!-- Appearance -->
+					<section
+						class="set-section"
+						hidden={shown !== 'appearance'}
+						aria-labelledby="set-title-appearance"
+					>
+						{@render sectionHead('appearance')}
+						<div class="set-row set-row--stack-phone">
+							<span class="set-row-text">
+								<span class="set-row-label">{t('settings.theme')}</span>
+							</span>
+							<div
+								class="mdsh-segmented ui-seg"
+								role="group"
+								aria-label={t('settings.themeChoice')}
+							>
+								{#each themeOptions as opt (opt.value)}
+									<button
+										aria-pressed={themeStore.pref === opt.value}
+										onclick={() => themeStore.set(opt.value)}
+									>
+										{opt.label}
+									</button>
+								{/each}
+							</div>
+						</div>
+						<div class="set-row set-row--stack-phone">
+							<span class="set-row-text">
+								<span class="set-row-label">{t('settings.language')}</span>
+							</span>
+							<div class="mdsh-segmented ui-seg" role="group" aria-label={t('settings.language')}>
+								{#each LOCALES as loc (loc)}
+									<button aria-pressed={i18n.locale === loc} onclick={() => i18n.set(loc)}>
+										{LOCALE_LABELS[loc]}
+									</button>
+								{/each}
+							</div>
+						</div>
+					</section>
+
+					<!-- AI connection -->
+					<section class="set-section" hidden={shown !== 'ai'} aria-labelledby="set-title-ai">
+						{@render sectionHead('ai', t('settings.aiHelp'))}
+						<SettingsAiSection />
+					</section>
+
+					<!-- Quick capture: opt-in global shortcut (Desktop Complete only) -->
+					{#if IS_DESKTOP_EDITION}
+						<section
+							class="set-section"
+							hidden={shown !== 'capture'}
+							aria-labelledby="set-title-capture"
+							data-testid="capture-settings"
+						>
+							{@render sectionHead('capture')}
+							<label class="set-row">
+								<span class="set-row-text">
+									<span class="set-row-label">{t('settings.captureEnable')}</span>
+									<span class="set-row-desc">{t('settings.captureHelp')}</span>
+								</span>
+								<input
+									type="checkbox"
+									class="ui-switch"
+									checked={captureSettings.enabled}
+									disabled={captureSettings.busy}
+									onchange={(event) => void captureSettings.setEnabled(event.currentTarget.checked)}
+									data-testid="capture-enabled"
+								/>
+							</label>
+							<label class="set-row">
+								<span class="set-row-text">
+									<span class="set-row-label">{t('settings.captureShortcut')}</span>
+									<span id="capture-shortcut-help" class="set-row-desc">
+										{t('settings.captureShortcutHelp')}
+									</span>
+								</span>
+								<input
+									type="text"
+									class="ui-field set-mono set-capture-field"
+									value={captureSettings.shortcut}
+									disabled={captureSettings.busy}
+									aria-describedby="capture-shortcut-help"
+									onchange={(event) => void captureSettings.setShortcut(event.currentTarget.value)}
+									data-testid="capture-shortcut"
+								/>
+							</label>
+							<div class="set-row">
+								<span class="set-row-text">
+									<span class="set-row-label" role="status" data-testid="capture-settings-status">
+										{captureStatusText}
+									</span>
+									{#if captureSettings.error}
+										<span
+											class="set-row-desc text-danger"
+											role="alert"
+											data-testid="capture-settings-error"
+										>
+											{captureSettings.error}
+										</span>
+									{/if}
+								</span>
+								<button
+									type="button"
+									class="ui-btn"
+									disabled={captureSettings.busy}
+									onclick={() => void captureSettings.openWindow()}
+									data-testid="capture-open"
+								>
+									{t('settings.captureOpen')}
+								</button>
+							</div>
+						</section>
+					{/if}
+
+					<!-- Editor: width -->
+					<section
+						class="set-section"
+						hidden={shown !== 'editor'}
+						aria-labelledby="set-title-editor"
+					>
+						{@render sectionHead('editor')}
+						<div class="set-stack">
+							<span class="set-row-label">{t('settings.width')}</span>
+							<div
+								class="mdsh-segmented ui-seg set-seg-wide"
+								role="group"
+								aria-label={t('settings.editorWidth')}
+							>
+								{#each widthPresets as preset (preset.key)}
+									<button
+										aria-pressed={editorWidth.isActiveWidth(preset.value)}
+										aria-describedby={preset.key === 'pdf' &&
+										editorWidth.isActiveWidth(preset.value)
+											? 'editor-width-pdf-help'
+											: undefined}
+										onclick={() => editorWidth.setEditorWidth(preset.value)}
+									>
+										{preset.label}
+									</button>
+								{/each}
+							</div>
+							{#if editorWidth.isActiveWidth(EDITOR.widthPresets.pdf)}
+								<p id="editor-width-pdf-help" class="set-hint">{pdfWidthHelp}</p>
+							{/if}
+						</div>
+					</section>
+
+					<!-- Keyboard shortcuts -->
+					<section
+						class="set-section"
+						hidden={shown !== 'shortcuts'}
+						aria-labelledby="set-title-shortcuts"
+						data-testid="shortcut-settings"
+					>
+						{@render sectionHead('shortcuts', t('settings.shortcutInstructions'))}
+						<section aria-labelledby="application-shortcuts-title">
+							<div class="set-list-head">
+								<h4 id="application-shortcuts-title" class="set-group-title">
+									{t('settings.applicationShortcuts')}
+								</h4>
+								<button
+									type="button"
+									class="ui-btn"
+									onclick={() => showShortcutResult(keyboardStore.reset())}
+								>
+									<RotateCcw aria-hidden="true" />
+									<span>{t('settings.shortcutReset')}</span>
+								</button>
+							</div>
+							<p class="set-hint">
+								{t(isDesktop() ? 'settings.shortcutsDesktop' : 'settings.shortcutsWeb')}
+							</p>
+							<p class="set-hint">{t('settings.fileNavigation')}</p>
+							<p class="set-feedback" role="status">{shortcutFeedback}</p>
+							<dl class="set-shortcuts">
+								{#each coreCommands as command (command.id)}
+									<div class="set-shortcut-row">
+										<dt>{t(command.label)}</dt>
+										<dd>
+											<input
+												class="ui-field set-mono set-shortcut-field"
+												readonly
+												value={keyboardStore.label(command.id) ?? t('settings.shortcutDisabled')}
+												aria-label={t('settings.shortcutFor', { command: t(command.label) })}
+												data-shortcut-capture
+												onkeydown={(event) => captureShortcut(event, command.id)}
+											/><button
+												type="button"
+												class="ui-btn ui-btn--ghost"
+												onclick={() => showShortcutResult(keyboardStore.set(command.id, null))}
+												aria-label={t('settings.disableShortcutFor', { command: t(command.label) })}
+											>
+												{t('settings.shortcutDisable')}
+											</button>
+										</dd>
+									</div>
+								{/each}
+							</dl>
+						</section>
+
+						<section class="set-group" aria-labelledby="writing-shortcuts-title">
+							<h4 id="writing-shortcuts-title" class="set-group-title">
+								{t('settings.writingShortcuts')}
+							</h4>
+							<p class="set-hint">{t('settings.writingShortcutsHelp')}</p>
+							<dl class="set-writing">
+								{#each writingShortcuts as shortcut (shortcut.id)}
+									<div class="set-writing-row" data-writing-shortcut={shortcut.id}>
+										<dt>{shortcut.label}</dt>
+										<dd>
+											<span class="set-writing-context">{shortcut.context}</span>
+											<span class="set-keys">
+												{#each shortcut.shortcuts as binding (binding)}
+													<kbd class="set-key">{binding}</kbd>
+												{/each}
+											</span>
+										</dd>
+									</div>
+								{/each}
+							</dl>
+						</section>
+					</section>
+
+					<!-- Display: toggles -->
+					<!-- The phone frame shows Display on the Appearance page too. -->
+					<section
+						class="set-section"
+						hidden={shown !== 'display' && !(layout === 'phone' && shown === 'appearance')}
+						aria-labelledby="set-title-display"
+					>
+						{@render sectionHead('display')}
 						{@render toggleRow(
+							'focus',
+							t('settings.focusMode'),
+							t('palette.focusModeHint'),
+							prefs.focusMode,
+							prefs.toggleFocusMode
+						)}
+						{@render toggleRow(
+							'typewriter',
 							t('settings.typewriterMode'),
+							t('palette.typewriterHint'),
 							prefs.typewriterMode,
 							prefs.toggleTypewriterMode
 						)}
-						{@render toggleRow(t('settings.tableOfContents'), prefs.tocVisible, prefs.toggleToc)}
-					</div>
-				</section>
+						{@render toggleRow(
+							'toc',
+							t('settings.tableOfContents'),
+							t('palette.tocHint'),
+							prefs.tocVisible,
+							prefs.toggleToc
+						)}
+					</section>
 
-				<details class="mb-5 rounded border border-border p-3 text-sm">
-					<summary bind:this={templateSummary} class="cursor-pointer">
-						{t('templates.manage')}
-					</summary>
-					<p class="my-2 text-xs text-fg-muted">{t('templates.help')}</p>
-					{#if editingTemplate}
-						<label class="my-2 block text-xs">
-							{t('templates.name')}<input
-								bind:value={templateName}
-								bind:this={templateNameInput}
-								disabled={templateBusy}
-								class="mt-1 w-full rounded border border-border bg-bg p-2 text-sm"
-							/>
-						</label>
-						<label class="my-2 block text-xs">
-							{t('templates.content')}<textarea
-								bind:value={templateContent}
-								disabled={templateBusy}
-								rows="8"
-								class="mt-1 w-full rounded border border-border bg-bg p-2 font-mono text-xs"
-							></textarea>
-						</label>
-						<div class="flex gap-2">
-							<button
-								class="rounded border border-border px-3 py-2"
-								disabled={templateBusy || !templateName.trim()}
-								onclick={() => void saveTemplate()}
-							>
-								{t('templates.save')}
-							</button><button
-								class="px-3 py-2"
-								disabled={templateBusy}
-								onclick={finishTemplateEdit}
-							>
-								{t('prompt.cancel')}
-							</button>
-						</div>
-					{:else}
-						{#each templatesStore.userTemplates as template (template.id)}
-							<div class="flex flex-wrap items-center gap-2 border-t border-border py-2">
-								<span class="min-w-0 flex-1 break-words">{template.name}</span><button
-									class="rounded border border-border px-2 py-1"
-									onclick={() => void editTemplate(template)}
-								>
-									{t('templates.edit')}
-								</button><button
-									class="rounded border border-border px-2 py-1 text-danger"
-									onclick={() => void deleteTemplate(template.id)}
-								>
-									{t('templates.delete')}
-								</button>
+					<!-- Manage templates -->
+					<section
+						class="set-section"
+						hidden={shown !== 'templates'}
+						aria-labelledby="set-title-templates"
+					>
+						{@render sectionHead('templates', t('templates.help'))}
+						<ul class="set-templates">
+							{#each templatesStore.userTemplates as template (template.id)}
+								<li class="set-template-row" class:is-selected={editingTemplate === template.id}>
+									<LayoutTemplate aria-hidden="true" />
+									<span class="set-template-name">{template.name}</span><button
+										type="button"
+										class="ui-btn ui-btn--ghost"
+										onclick={() => void editTemplate(template)}
+									>
+										<Pencil aria-hidden="true" />
+										<span>{t('templates.edit')}</span>
+									</button><button
+										type="button"
+										class="ui-btn ui-btn--danger-ghost"
+										onclick={() => void deleteTemplate(template.id)}
+									>
+										<Trash2 aria-hidden="true" />
+										<span>{t('templates.delete')}</span>
+									</button>
+								</li>
+							{:else}<li class="set-hint">{t('templates.none')}</li>{/each}
+						</ul>
+						{#if editingTemplate}
+							<div class="set-form">
+								<label class="block">
+									<span class="ui-field-label">{t('templates.name')}</span><input
+										bind:value={templateName}
+										bind:this={templateNameInput}
+										disabled={templateBusy}
+										class="ui-field"
+									/>
+								</label>
+								<label class="block">
+									<span class="ui-field-label">{t('templates.content')}</span><textarea
+										bind:value={templateContent}
+										disabled={templateBusy}
+										rows="8"
+										class="ui-field set-mono set-template-content"></textarea>
+								</label>
+								<div class="set-actions">
+									<button
+										type="button"
+										class="ui-btn ui-btn--primary"
+										disabled={templateBusy || !templateName.trim()}
+										onclick={() => void saveTemplate()}
+									>
+										{t('templates.save')}
+									</button><button
+										type="button"
+										class="ui-btn"
+										disabled={templateBusy}
+										onclick={finishTemplateEdit}
+									>
+										{t('prompt.cancel')}
+									</button>
+								</div>
 							</div>
-						{:else}<p class="text-xs text-fg-muted">{t('templates.none')}</p>{/each}
-					{/if}
-				</details>
-
-				<!-- Data: backup / restore -->
-				<section>
-					<h3 class="mb-2 text-xs font-semibold uppercase tracking-wide text-fg-dim">
-						{t('settings.data')}
-					</h3>
-					<p class="mb-2 text-xs text-fg-dim">
-						{t('settings.backupProjectScope')}
-					</p>
-					<div class="mb-3 rounded-md border border-border bg-bg px-3 py-2" aria-live="polite">
-						<h4 class="mb-1 text-xs font-medium text-fg">{t('settings.storageHealth')}</h4>
-						{#if storageHealth}
-							<ul class="space-y-0.5 text-xs text-fg-dim">
-								<li>
-									{storageHealth.persistence === 'persistent'
-										? t('settings.storagePersistent')
-										: storageHealth.persistence === 'best-effort'
-											? t('settings.storageBestEffort')
-											: t('settings.storageUnavailable')}
-								</li>
-								<li>
-									{storageHealth.usage !== null && storageHealth.quota !== null
-										? t('settings.storageUsage', {
-												usage: formatStorageBytes(storageHealth.usage),
-												quota: formatStorageBytes(storageHealth.quota)
-											})
-										: t('settings.storageUsageUnavailable')}
-								</li>
-								{#if storageHealth.projectAssetCount !== null && storageHealth.projectAssetBytes !== null}
-									<li>
-										{t('settings.projectAssetUsage', {
-											count: storageHealth.projectAssetCount,
-											usage: formatStorageBytes(storageHealth.projectAssetBytes)
-										})}
-									</li>
-								{/if}
-								<li>
-									{storageHealth.lastExternalBackupAt
-										? t('settings.lastBackup', {
-												date: formatBackupDate(storageHealth.lastExternalBackupAt)
-											})
-										: t('settings.noBackup')}
-								</li>
-							</ul>
-							{#if storageHealth.lastBackupErrorAt}
-								<p class="mt-1 text-xs text-danger" role="alert">
-									{t('settings.backupHealthError')}
-								</p>
-							{/if}
-							{#if storageHealth.backupReminderDue}
-								<p class="mt-1 text-xs text-fg-muted">{t('settings.backupReminder')}</p>
-							{/if}
-						{:else}
-							<p class="text-xs text-fg-dim">{t('settings.storageUnavailable')}</p>
-						{/if}
-					</div>
-					<div class="flex flex-wrap gap-2">
-						<button
-							class="flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs text-fg-muted transition hover:bg-bg-2 hover:text-fg"
-							aria-disabled={backupBusy}
-							onclick={() => void runBackupAction(handleExportBackup)}
-						>
-							<Download size={13} aria-hidden="true" />
-							<span>{t('settings.exportBackup')}</span>
-						</button>
-						<button
-							class="flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs text-fg-muted transition hover:bg-bg-2 hover:text-fg"
-							aria-disabled={backupBusy}
-							onclick={() => void runBackupAction(handleExportEncrypted)}
-						>
-							<Lock size={13} aria-hidden="true" />
-							<span>{t('settings.exportEncrypted')}</span>
-						</button>
-						<button
-							class="flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs text-fg-muted transition hover:bg-bg-2 hover:text-fg"
-							aria-disabled={backupBusy}
-							onclick={() => chooseBackup(false)}
-						>
-							<Upload size={13} aria-hidden="true" />
-							<span>{t('settings.importBackup')}</span>
-						</button>
-						<button
-							class="rounded-md border border-border px-3 py-1.5 text-xs text-fg-muted hover:bg-bg-2"
-							aria-disabled={backupBusy}
-							onclick={() => chooseBackup(true)}
-						>
-							{t('settings.verifyBackup')}
-						</button>
-					</div>
-					<p class="mt-2 text-xs text-fg-muted">{t('settings.backupDownloadHint')}</p>
-				</section>
-				{#if IS_DESKTOP_EDITION}
-					<section class="mt-5 border-t border-border pt-3" data-testid="desktop-backup-section">
-						{#if DesktopBackupPanel}
-							<DesktopBackupPanel onRestore={restoreBackupText} />
-						{:else}
-							<p class="text-xs text-fg-muted">{t('settings.desktopBackupLoading')}</p>
 						{/if}
 					</section>
-				{/if}
 
-				{#if DiagnosticsPanel}
-					<DiagnosticsPanel />
-				{/if}
-
-				<section
-					class="mt-5 border-t border-border pt-3 text-xs text-fg-muted"
-					data-testid="host-section"
-				>
-					<h3 class="mb-2 font-medium text-fg">{hc.title}</h3>
-					<p data-testid="host-identity">
-						{hc.current(host.hostname, hc[host.role])}
-					</p>
-					<p class="mt-1">{hc.relationship}</p>
-					<p class="mt-1 text-warning" role="note">{hc.originLocal}</p>
-					<p class="mt-1">{hc.backupHint}</p>
-					<div class="mt-2 flex flex-wrap gap-2">
-						<button
-							type="button"
-							class="rounded-md border border-border px-3 py-1.5 text-xs text-fg-muted hover:bg-bg-2"
-							data-testid="host-export"
-							aria-disabled={backupBusy}
-							onclick={() => void runBackupAction(handleExportBackup)}
-						>
-							{hc.export}
-						</button>
-						<button
-							type="button"
-							class="rounded-md border border-border px-3 py-1.5 text-xs text-fg-muted hover:bg-bg-2"
-							data-testid="host-import"
-							aria-disabled={backupBusy}
-							onclick={() => chooseBackup(false)}
-						>
-							{hc.import}
-						</button>
-						{#if host.otherUrl}
+					<!-- Data: backup / restore -->
+					<section class="set-section" hidden={shown !== 'data'} aria-labelledby="set-title-data">
+						{@render sectionHead('data', t('settings.backupProjectScope'))}
+						<div class="set-card set-health" aria-live="polite">
+							<HardDrive class="set-health-icon" aria-hidden="true" />
+							<div class="set-health-text">
+								<h4 class="set-health-title">{t('settings.storageHealth')}</h4>
+								{#if storageHealth}
+									<ul>
+										<li class="set-health-main">
+											{storageHealth.persistence === 'persistent'
+												? t('settings.storagePersistent')
+												: storageHealth.persistence === 'best-effort'
+													? t('settings.storageBestEffort')
+													: t('settings.storageUnavailable')}
+										</li>
+										<li>
+											{storageHealth.usage !== null && storageHealth.quota !== null
+												? t('settings.storageUsage', {
+														usage: formatStorageBytes(storageHealth.usage),
+														quota: formatStorageBytes(storageHealth.quota)
+													})
+												: t('settings.storageUsageUnavailable')}
+										</li>
+										{#if storageHealth.projectAssetCount !== null && storageHealth.projectAssetBytes !== null}
+											<li>
+												{t('settings.projectAssetUsage', {
+													count: storageHealth.projectAssetCount,
+													usage: formatStorageBytes(storageHealth.projectAssetBytes)
+												})}
+											</li>
+										{/if}
+										<li>
+											{storageHealth.lastExternalBackupAt
+												? t('settings.lastBackup', {
+														date: formatBackupDate(storageHealth.lastExternalBackupAt)
+													})
+												: t('settings.noBackup')}
+										</li>
+									</ul>
+									{#if storageHealth.lastBackupErrorAt}
+										<p class="set-health-alert text-danger" role="alert">
+											{t('settings.backupHealthError')}
+										</p>
+									{/if}
+									{#if storageHealth.backupReminderDue}
+										<p class="set-health-alert">
+											<TriangleAlert class="text-warning" aria-hidden="true" />
+											<span>{t('settings.backupReminder')}</span>
+										</p>
+									{/if}
+								{:else}
+									<p class="set-health-main">{t('settings.storageUnavailable')}</p>
+								{/if}
+							</div>
+						</div>
+						<div class="set-backup-actions">
 							<button
 								type="button"
-								class="rounded-md border border-border px-3 py-1.5 text-xs text-fg-muted hover:bg-bg-2"
-								data-testid="host-other"
-								onclick={() => window.open(host.otherUrl!, '_blank', 'noopener,noreferrer')}
+								class="ui-btn ui-btn--primary"
+								aria-disabled={backupBusy}
+								onclick={() => void runBackupAction(handleExportBackup)}
 							>
-								{hc.openOther}
+								<Download aria-hidden="true" />
+								<span>{t('settings.exportBackup')}</span>
 							</button>
+							<button
+								type="button"
+								class="ui-btn"
+								aria-disabled={backupBusy}
+								onclick={() => void runBackupAction(handleExportEncrypted)}
+							>
+								{#if layout !== 'desktop'}<Lock aria-hidden="true" />{/if}
+								<span>{t('settings.exportEncrypted')}</span>
+							</button>
+							<button
+								type="button"
+								class="ui-btn"
+								aria-disabled={backupBusy}
+								onclick={() => chooseBackup(false)}
+							>
+								{#if layout !== 'desktop'}<Upload aria-hidden="true" />{/if}
+								<span>{t('settings.importBackup')}</span>
+							</button>
+							<button
+								type="button"
+								class="ui-btn"
+								aria-disabled={backupBusy}
+								onclick={() => chooseBackup(true)}
+							>
+								{#if layout !== 'desktop'}<FileCheck aria-hidden="true" />{/if}
+								<span>{t('settings.verifyBackup')}</span>
+							</button>
+						</div>
+						<p class="set-hint set-hint--wide">{t('settings.backupDownloadHint')}</p>
+						{#if IS_DESKTOP_EDITION}
+							<div class="set-group" data-testid="desktop-backup-section">
+								{#if DesktopBackupPanel}
+									<DesktopBackupPanel onRestore={restoreBackupText} />
+								{:else}
+									<p class="set-hint">{t('settings.desktopBackupLoading')}</p>
+								{/if}
+							</div>
 						{/if}
-					</div>
-				</section>
-				<section class="mt-5 border-t border-border pt-3 text-xs text-fg-muted">
-					<h3 class="mb-2 font-medium text-fg">{t('settings.about')}</h3>
-					<p data-testid="about-version">
-						{t('brand.name')}
-						{version} ·
-						{editionManifest().edition === 'desktop'
-							? t('settings.editionDesktop')
-							: t('settings.editionWeb')}
-					</p>
-					<p class="mt-1 text-xs text-fg-muted" data-testid="edition-capabilities">
-						{t('settings.editionCapabilities', {
-							features: editionManifest()
-								.features.slice(0, 6)
-								.map((id) => t(`settings.feature.${id}` as MessageKey))
-								.join(', ')
-						})}
-					</p>
-					<p class="mt-1" data-testid="about-author">{t('settings.authorCredit')}</p>
-					{#if pwaInstall.canInstall}
-						<button
-							type="button"
-							class="mt-2 rounded-md border border-border px-3 py-1.5 text-xs text-fg-muted hover:bg-bg-2"
-							data-testid="install-app"
-							onclick={() => void pwaInstall.promptInstall()}
-						>
-							{t('settings.installApp')}
-						</button>
-					{/if}
-					{#if isDesktop()}
-						<p class="mt-1" data-testid="installed-version">
-							{t('settings.installedVersion', { version })}
-						</p>
-						<a
-							class="mt-1 inline-block underline"
-							href="https://github.com/ThomasCrouzet/deckmark/releases?q=desktop&expanded=true"
-							target="_blank"
-							rel="noopener noreferrer"
-							data-testid="release-link"
-						>
-							{t('settings.releaseLink')}
-						</a>
-					{/if}
-					<a
-						class="mt-1 inline-block underline"
-						href="https://github.com/ThomasCrouzet"
-						target="_blank"
-						rel="noopener noreferrer"
-						data-testid="about-github"
+					</section>
+
+					<!-- Diagnostics -->
+					<section
+						class="set-section"
+						hidden={shown !== 'diagnostics'}
+						aria-labelledby="set-title-diagnostics"
 					>
-						{t('settings.githubProfile')}
-					</a>
-					<p class="mt-1" role="status">
-						{t(
-							offlineState.status === 'ready'
-								? 'pwa.ready'
-								: offlineState.status === 'preparing'
-									? 'pwa.preparing'
-									: 'pwa.unavailable'
+						{@render sectionHead(
+							'diagnostics',
+							(i18n.locale === 'fr' ? diagnosticsFr : diagnosticsEn)['settings.diagnosticsHint']
 						)}
-					</p>
-					{#if offlineState.status !== 'ready'}
-						<button
-							type="button"
-							class="mt-1 underline"
-							data-testid="retry-offline"
-							onclick={retryOfflineSetup}
-						>
-							{t('pwa.retry')}
-						</button>
-					{/if}
-					<p class="mt-1">{t('welcome.privacy')}</p>
-					<a
-						class="mt-2 inline-block underline"
-						href="https://github.com/ThomasCrouzet/deckmark/blob/main/docs/USER_GUIDE.md"
-						target="_blank"
-						rel="noopener noreferrer"
+						{#if DiagnosticsPanel}
+							<DiagnosticsPanel />
+						{/if}
+					</section>
+
+					<!-- Host and local data -->
+					<section
+						class="set-section"
+						hidden={shown !== 'host'}
+						aria-labelledby="set-title-host"
+						data-testid="host-section"
 					>
-						{t('settings.userGuide')}
-					</a>
-				</section>
+						{@render sectionHead('host')}
+						<div class="set-flow">
+							<p class="set-lead set-lead--host" data-testid="host-identity">
+								{hc.current(host.hostname, hc[host.role])}
+							</p>
+							<p class="set-body-text">{hc.relationship}</p>
+							<p class="set-note set-note--warning" role="note">
+								<TriangleAlert aria-hidden="true" />
+								<span>{hc.originLocal}</span>
+							</p>
+							<p class="set-body-text set-body-text--muted">{hc.backupHint}</p>
+							<div class="set-actions">
+								<button
+									type="button"
+									class="ui-btn"
+									data-testid="host-export"
+									aria-disabled={backupBusy}
+									onclick={() => void runBackupAction(handleExportBackup)}
+								>
+									<Download aria-hidden="true" />
+									<span>{hc.export}</span>
+								</button>
+								<button
+									type="button"
+									class="ui-btn"
+									data-testid="host-import"
+									aria-disabled={backupBusy}
+									onclick={() => chooseBackup(false)}
+								>
+									<Upload aria-hidden="true" />
+									<span>{hc.import}</span>
+								</button>
+							</div>
+							{#if host.otherUrl}
+								<div class="set-actions">
+									<button
+										type="button"
+										class="ui-btn"
+										data-testid="host-other"
+										onclick={() => window.open(host.otherUrl!, '_blank', 'noopener,noreferrer')}
+									>
+										<ExternalLink aria-hidden="true" />
+										<span>{hc.openOther}</span>
+									</button>
+								</div>
+							{/if}
+						</div>
+					</section>
+
+					<!-- About -->
+					<section class="set-section" hidden={shown !== 'about'} aria-labelledby="set-title-about">
+						{@render sectionHead('about')}
+						<div class="set-about-identity" class:set-about-identity--desktop={IS_DESKTOP_EDITION}>
+							<span class="set-relay" aria-hidden="true">
+								<img class="set-relay-dark" src={asset('brand/symbol-dark.svg')} alt="" />
+								<img class="set-relay-light" src={asset('brand/symbol-light.svg')} alt="" />
+							</span>
+							<span class="set-about-text">
+								<span class="set-about-version" data-testid="about-version">{editionLine}</span>
+								{#if !IS_DESKTOP_EDITION}
+									<span class="set-about-author" data-testid="about-author">
+										{t('settings.authorCredit')}
+									</span>
+								{/if}
+							</span>
+							{#if pwaInstall.canInstall}
+								<button
+									type="button"
+									class="ui-btn"
+									data-testid="install-app"
+									onclick={() => void pwaInstall.promptInstall()}
+								>
+									<Download aria-hidden="true" />
+									<span>{t('settings.installApp')}</span>
+								</button>
+							{/if}
+						</div>
+						{#if IS_DESKTOP_EDITION}
+							<p class="set-card set-card--text" data-testid="edition-capabilities">
+								{capabilitiesText}
+							</p>
+							<div class="set-about-rows">
+								{#if isDesktop()}
+									<div class="set-row">
+										<span class="set-row-text">
+											<span class="set-row-label" data-testid="installed-version">
+												{t('settings.installedVersion', { version })}
+											</span>
+										</span>
+										<a
+											class="set-link"
+											href="https://github.com/ThomasCrouzet/deckmark/releases?q=desktop&expanded=true"
+											target="_blank"
+											rel="noopener noreferrer"
+											data-testid="release-link"
+										>
+											<span>{t('settings.releaseLink')}</span><ExternalLink aria-hidden="true" />
+										</a>
+									</div>
+								{/if}
+								<div class="set-row">
+									<span class="set-row-text">
+										<span class="set-row-label" data-testid="about-author">
+											{t('settings.authorCredit')}
+										</span>
+									</span>
+									<a
+										class="set-link"
+										href="https://github.com/ThomasCrouzet"
+										target="_blank"
+										rel="noopener noreferrer"
+										data-testid="about-github"
+									>
+										<span>{t('settings.githubProfile')}</span><ExternalLink aria-hidden="true" />
+									</a>
+								</div>
+								<div class="set-row">
+									<span class="set-row-text">{@render offlineStatus()}</span>
+									{#if offlineState.status === 'ready'}
+										<Check class="text-success" aria-hidden="true" />
+									{/if}
+								</div>
+								<div class="set-row">
+									<span class="set-row-text">
+										<span class="set-row-label">{t('welcome.privacy')}</span>
+									</span>
+									<a
+										class="set-link"
+										href="https://github.com/ThomasCrouzet/deckmark/blob/main/docs/USER_GUIDE.md"
+										target="_blank"
+										rel="noopener noreferrer"
+									>
+										<span>{t('settings.userGuide')}</span><ExternalLink aria-hidden="true" />
+									</a>
+								</div>
+								<div class="set-row">
+									<span class="set-row-text">
+										<span class="set-row-label">{t('brand.name')}</span>
+									</span>
+									<a
+										class="set-link"
+										href={GITHUB_URL}
+										target="_blank"
+										rel="noopener noreferrer"
+										data-testid="about-source"
+									>
+										<span>{t('landing.githubLink')}</span><ExternalLink aria-hidden="true" />
+									</a>
+								</div>
+							</div>
+						{:else}
+							<div class="set-fact">
+								<Info aria-hidden="true" />
+								<p data-testid="edition-capabilities">{capabilitiesText}</p>
+							</div>
+							<div class="set-fact">
+								{#if offlineState.status === 'ready'}
+									<Check class="text-success" aria-hidden="true" />
+								{:else}
+									<Info aria-hidden="true" />
+								{/if}
+								<div class="set-fact-text">{@render offlineStatus()}</div>
+							</div>
+							<div class="set-fact">
+								<ShieldCheck aria-hidden="true" />
+								<p>{t('welcome.privacy')}</p>
+							</div>
+							<div class="set-actions set-about-links">
+								{#if isDesktop()}
+									<p class="set-about-installed" data-testid="installed-version">
+										{t('settings.installedVersion', { version })}
+									</p>
+									<a
+										class="ui-btn"
+										href="https://github.com/ThomasCrouzet/deckmark/releases?q=desktop&expanded=true"
+										target="_blank"
+										rel="noopener noreferrer"
+										data-testid="release-link"
+									>
+										<ExternalLink aria-hidden="true" />
+										<span>{t('settings.releaseLink')}</span>
+									</a>
+								{/if}
+								<a
+									class="ui-btn"
+									href="https://github.com/ThomasCrouzet"
+									target="_blank"
+									rel="noopener noreferrer"
+									data-testid="about-github"
+								>
+									<ExternalLink aria-hidden="true" />
+									<span>{t('settings.githubProfile')}</span>
+								</a>
+								<a
+									class="ui-btn"
+									href="https://github.com/ThomasCrouzet/deckmark/blob/main/docs/USER_GUIDE.md"
+									target="_blank"
+									rel="noopener noreferrer"
+								>
+									<ExternalLink aria-hidden="true" />
+									<span>{t('settings.userGuide')}</span>
+								</a>
+								{#if showDesktopLink}
+									<a
+										class="ui-btn"
+										href={DESKTOP_RELEASES_URL}
+										target="_blank"
+										rel="noopener noreferrer"
+										aria-describedby="about-desktop-hint"
+										data-testid="about-desktop-link"
+									>
+										<Download aria-hidden="true" />
+										<span>{t('landing.desktopLink')}</span>
+									</a>
+									<span id="about-desktop-hint" class="sr-only">{t('landing.desktopHint')}</span>
+								{/if}
+								<a
+									class="ui-btn"
+									href={GITHUB_URL}
+									target="_blank"
+									rel="noopener noreferrer"
+									data-testid="about-source"
+								>
+									<ExternalLink aria-hidden="true" />
+									<span>{t('landing.githubLink')}</span>
+								</a>
+							</div>
+						{/if}
+					</section>
+				</div>
 			</div>
 		</div>
 	</div>
@@ -1256,42 +1673,62 @@
 	/>
 {/if}
 
-{#snippet toggleRow(label: string, active: boolean, onToggle: () => void)}
+{#snippet sectionHead(id: SectionId, lead?: string)}
+	<div class="set-head">
+		<h3 id="set-title-{id}" class="set-title" tabindex="-1" bind:this={sectionHeadings[id]}>
+			{sectionLabel(id)}
+		</h3>
+	</div>
+	{#if lead}<p class="set-lead">{lead}</p>{/if}
+{/snippet}
+
+{#snippet toggleRow(
+	id: string,
+	label: string,
+	description: string,
+	active: boolean,
+	onToggle: () => void
+)}
 	<button
-		class="flex items-center justify-between rounded-md px-2 py-1.5 text-left text-sm text-fg-muted transition hover:bg-bg-2"
+		type="button"
+		class="set-row set-toggle"
 		aria-pressed={active}
+		aria-labelledby="set-toggle-{id}"
+		aria-describedby="set-toggle-{id}-desc"
 		onclick={onToggle}
 	>
-		<span>{label}</span>
-		<span
-			class="flex h-5 w-9 items-center rounded-full border px-0.5 transition"
-			class:border-accent={active}
-			class:bg-accent={active}
-			class:border-border={!active}
-			aria-hidden="true"
-		>
-			<span
-				class="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-bg transition"
-				class:translate-x-4={active}
-			>
-				{#if active}<Check size={9} class="text-accent" />{/if}
-			</span>
+		<span class="set-row-text">
+			<span id="set-toggle-{id}" class="set-row-label">{label}</span>
+			<span id="set-toggle-{id}-desc" class="set-row-desc set-toggle-desc">{description}</span>
 		</span>
+		<span class="set-switch" class:is-on={active} aria-hidden="true"></span>
 	</button>
+{/snippet}
+
+{#snippet offlineStatus()}
+	<span class="set-row-label" role="status">
+		{t(
+			offlineState.status === 'ready'
+				? 'pwa.ready'
+				: offlineState.status === 'preparing'
+					? 'pwa.preparing'
+					: 'pwa.unavailable'
+		)}
+	</span>
+	{#if offlineState.status !== 'ready'}
+		<button
+			type="button"
+			class="ui-btn ui-btn--ghost set-retry"
+			data-testid="retry-offline"
+			onclick={retryOfflineSetup}
+		>
+			{t('pwa.retry')}
+		</button>
+	{/if}
 {/snippet}
 
 <style>
 	[role='dialog'][aria-hidden='true'] {
 		display: none;
-	}
-	@media (max-width: 639px), (pointer: coarse) {
-		button {
-			min-width: 44px;
-			min-height: 44px;
-		}
-		header button {
-			display: grid;
-			place-items: center;
-		}
 	}
 </style>

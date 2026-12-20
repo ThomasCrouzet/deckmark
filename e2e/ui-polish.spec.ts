@@ -88,7 +88,8 @@ test('Read and Edit share one content column and one heading scale', async ({
 	expect(read.paragraphX).toBe(edit.paragraphX);
 	expect(read.headingSize).toBe(edit.headingSize);
 	expect(read.headingWeight).toBe(edit.headingWeight);
-	expect(Number.parseFloat(read.headingSize!)).toBeGreaterThanOrEqual(32);
+	// DeckMark 4 frames: H1 30 px semibold on a fine pointer.
+	expect(Number.parseFloat(read.headingSize!)).toBeGreaterThanOrEqual(30);
 	expect(Number.parseFloat(read.headingSize!)).toBeLessThanOrEqual(36);
 	expect(Number(read.headingWeight)).toBeGreaterThanOrEqual(600);
 
@@ -124,16 +125,17 @@ test('the empty state promotes New file and hides shortcut chips on a phone', as
 		parseRgb(colors.newFile.color),
 		parseRgb(colors.newFile.background)
 	);
-	expect(colors.newFile.background).toBe('rgb(199, 154, 85)');
+	// Decision O1 (op/screens/shell/welcome-first-run.jsx): the first choice is
+	// a Raised row with an Edge border; the other choices have no fill.
 	expect(colors.newFile.background).not.toBe(colors.importMd.background);
-	expect(colors.importMd.borderWidth).toBe('1px');
+	expect(colors.newFile.borderWidth).toBe('1px');
+	expect(colors.importMd.background).toBe('rgba(0, 0, 0, 0)');
 	expect(primaryContrast).toBeGreaterThanOrEqual(4.5);
 	await page.screenshot({ path: 'test-results/ui-polish-empty-1920.png' });
 
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.waitForTimeout(200);
 	await expect(page.locator('kbd:visible')).toHaveCount(0);
-	await expect(page.locator('.welcome-shortcuts')).toBeHidden();
 
 	await info.attach('empty-primary.json', {
 		body: JSON.stringify({ colors, primaryContrast: Number(primaryContrast.toFixed(2)) }, null, 2),
@@ -176,11 +178,13 @@ test('every dialog family uses the same surface tokens and fits 768 px', async (
 	await page.keyboard.press('Escape');
 
 	expect(newfile.radius).toBe(palette.radius);
-	expect(palette.radius).toBe(settings.radius);
 	expect(newfile.shadow).toBe(palette.shadow);
-	expect(palette.shadow).toBe(settings.shadow);
 	expect(newfile.border).toBe(palette.border);
-	expect(palette.border).toBe(settings.border);
+	// DeckMark 4 (decision O3): Settings is a full view, not a floating panel.
+	// It has no radius, no shadow and no outer border.
+	expect(settings.radius).toBe('0px');
+	expect(settings.shadow).toBe('none');
+	expect(settings.border.startsWith('0px')).toBe(true);
 
 	await info.attach('dialog-surfaces.json', {
 		body: JSON.stringify({ newfile, palette, settings }, null, 2),

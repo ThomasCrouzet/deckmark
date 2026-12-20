@@ -343,9 +343,17 @@ export async function newCapturePage(
 		page.locator('#welcome-title').getByRole('img', { name: 'DeckMark', exact: true })
 	).toBeVisible();
 	await expect(page.locator(`#welcome-title .brand-logo-${theme}`)).toBeVisible();
-	await expect(page.locator('.mdsh-local-indicator')).toHaveText('Ready offline', {
-		timeout: 60_000
-	});
+	// The offline indicator is in the status bar, which shows only with a
+	// document. Wait for the same state: an active service worker.
+	await expect
+		.poll(
+			() =>
+				page.evaluate(() =>
+					navigator.serviceWorker.ready.then((registration) => registration.active?.state)
+				),
+			{ timeout: 60_000 }
+		)
+		.toBe('activated');
 	// Let the real offline notification close before the first capture.
 	await expect(page.getByRole('button', { name: 'Close notification', exact: true })).toHaveCount(
 		0,
@@ -414,7 +422,7 @@ export async function createDocument(page, name) {
 	} else {
 		await page
 			.locator('aside')
-			.getByRole('button', { name: /^New file, shortcut / })
+			.getByRole('button', { name: /^New file, / })
 			.click();
 	}
 	await page.getByTestId('create-note').click();

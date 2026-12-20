@@ -196,6 +196,36 @@ async function resources(page) {
 	}));
 }
 
+// Large documents ask for confirmation before Read renders them. Wait for the
+// tail or for that prompt in one check, so a document without the prompt keeps
+// the same span. On the prompt, confirm it; a timed sample restarts its clock
+// at the confirm click, as the native runner does
+// (benchmark-modes-native.mjs acceptRenderPrompt).
+async function waitReadTail(page, { restartClock = false } = {}) {
+	const gate = await page.waitForFunction(
+		() => {
+			if (document.querySelector('#prompt-modal-title')) return 'prompt';
+			return document.querySelector('.mdsh-preview')?.textContent?.includes('Read tail sentinel')
+				? 'tail'
+				: false;
+		},
+		undefined,
+		{ timeout: 120_000 }
+	);
+	if ((await gate.jsonValue()) !== 'prompt') return;
+	await page.evaluate((restart) => {
+		const dialog = document.querySelector('#prompt-modal-title')?.closest('[role="dialog"]');
+		const buttons = [...(dialog?.querySelectorAll('button') ?? [])];
+		if (restart) window.__modeRead.started = performance.now();
+		buttons[buttons.length - 1]?.click();
+	}, restartClock);
+	await page.waitForFunction(
+		() => document.querySelector('.mdsh-preview')?.textContent?.includes('Read tail sentinel'),
+		undefined,
+		{ timeout: 120_000 }
+	);
+}
+
 async function readSample(page, entry, index) {
 	const fixture = modeFixture(entry.fixture);
 	const expected = entry.fixture === 'read-rich-30' ? 30 : 0;
@@ -206,11 +236,7 @@ async function readSample(page, entry, index) {
 		window.__modeRead = { started: performance.now(), first: null, full: null };
 	});
 	await page.locator('[data-mode=read]').click();
-	await page.waitForFunction(
-		() => document.querySelector('.mdsh-preview')?.textContent?.includes('Read tail sentinel'),
-		undefined,
-		{ timeout: 120_000 }
-	);
+	await waitReadTail(page, { restartClock: true });
 	const first = await page.evaluate(() => {
 		const state = window.__modeRead;
 		state.first = performance.now() - state.started;
@@ -413,11 +439,7 @@ async function runReadCase(browser, url, entry, report, options) {
 		await page.reload();
 		await shell(page);
 		await page.locator('[data-mode=read]').click();
-		await page.waitForFunction(
-			() => document.querySelector('.mdsh-preview')?.textContent?.includes('Read tail sentinel'),
-			undefined,
-			{ timeout: 120_000 }
-		);
+		await waitReadTail(page);
 		result.reload = {
 			articleSha256: hash(await page.locator('.mdsh-preview').innerText()),
 			storedSha256: hash(await stored(page)),
@@ -895,8 +917,13 @@ async function runAnnotationCase(browser, url, entry, report, options) {
 					{ capture: true, once: true }
 				);
 			}, options.injectedDelayMs);
+			// The annotation bar floats over the top of the canvas and, with its
+			// tools open, spans most of the pane. Start the stroke grid below it so
+			// each pointerdown reaches the canvas.
+			const bar = await page.locator('.annotation-bar').boundingBox();
+			const top = Math.max(box.y + 40, bar ? bar.y + bar.height + 24 : 0);
 			const x = box.x + 40 + (index % 10) * 20;
-			const y = box.y + 40 + Math.floor(index / 10) * 20;
+			const y = top + Math.floor(index / 10) * 20;
 			await page.mouse.move(x, y);
 			await page.mouse.down();
 			await page.mouse.move(x + 60, y + 20, { steps: 3 });

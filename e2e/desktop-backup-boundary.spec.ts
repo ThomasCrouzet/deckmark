@@ -11,6 +11,7 @@ test('Web edition keeps the desktop backup panel out of Settings', async ({ page
 
 	const settings = page.getByRole('dialog', { name: 'Réglages', exact: true });
 	await expect(settings).toBeVisible();
+	await settings.locator('[data-settings-section="data"]').click();
 	await expect(settings.getByTestId('desktop-backup-section')).toHaveCount(0);
 	await expect(settings.getByTestId('desktop-backup-panel')).toHaveCount(0);
 	await expect(

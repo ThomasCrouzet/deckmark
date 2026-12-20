@@ -505,6 +505,23 @@ async function saveLinkedFile(label) {
 	passed(label);
 }
 
+// The Settings close button has the "Fermer" aria-label on the phone and tablet layouts.
+// On the desktop layout it is the labeled back button at the top of the navigation.
+const settingsClose =
+	'[role="dialog"][aria-labelledby="settings-title"] :is(button[aria-label="Fermer"], .set-nav-back button)';
+
+// The More menu holds the actions that left the top bar in the redesign.
+async function openMoreMenu() {
+	await click('#app-toolbar [data-actions-trigger]');
+	await until(
+		() =>
+			execute(
+				'const menu = document.querySelector(\'[data-testid="more-menu"]\'); return !!menu && menu.getClientRects().length > 0;'
+			),
+		'native more menu open'
+	);
+}
+
 /** @param {string} selector @param {string} text @param {boolean} [prefix] */
 async function clickText(selector, text, prefix = false) {
 	await until(
@@ -666,8 +683,11 @@ try {
 	);
 	passed('native source editor');
 	const themeBefore = await execute('return document.documentElement.dataset.theme ?? "";');
+	// The theme toggle is an item of the More menu (decision D4). The timer starts
+	// at the item click, as it started at the former top bar button.
+	await openMoreMenu();
 	const themeStartedAt = performance.now();
-	await click('[data-testid="theme-toggle"]');
+	await click('[data-testid="more-menu"] [data-menu-item="theme-toggle"]');
 	await until(
 		() =>
 			execute('return (document.documentElement.dataset.theme ?? "") !== arguments[0];', [
@@ -677,7 +697,8 @@ try {
 	);
 	timings.themeToggleMs = Number((performance.now() - themeStartedAt).toFixed(1));
 	const themeAfter = await execute('return document.documentElement.dataset.theme ?? "";');
-	await click('[data-testid="theme-toggle"]');
+	await openMoreMenu();
+	await click('[data-testid="more-menu"] [data-menu-item="theme-toggle"]');
 	await until(
 		() =>
 			execute('return (document.documentElement.dataset.theme ?? "") !== arguments[0];', [
@@ -714,7 +735,8 @@ try {
 	passed('native focus mode toggles without a restart');
 
 	const templateStartedAt = performance.now();
-	await clickText('aside button', 'Nouveau fichier', true);
+	// The sidebar New file button shows an icon only; its accessible name starts with the label.
+	await click('aside button[aria-label^="Nouveau fichier"]');
 	await until(
 		() =>
 			execute('return !!document.querySelector(`[data-testid="create-template-builtin:todo"]`)'),
@@ -779,7 +801,7 @@ try {
 			() => execute(`return !!document.querySelector('[role="dialog"]')`),
 			'native settings shortcut'
 		);
-		await click('[role="dialog"] button[aria-label="Fermer"]');
+		await click(settingsClose);
 		await nativeShortcut('n');
 		await click('[data-testid="create-note"]');
 		await until(
@@ -1159,7 +1181,9 @@ try {
 	};
 	const treeScreenshot = await request(`/session/${session}/screenshot`, undefined, 'GET');
 	writeFileSync(join(output, 'project-tree.png'), Buffer.from(treeScreenshot, 'base64'));
-	await click('[role="dialog"][aria-labelledby="projects-title"] header button');
+	await click(
+		'[role="dialog"][aria-labelledby="projects-title"] header button[aria-label="Fermer les projets"]'
+	);
 	await until(
 		() => execute('return !document.getElementById("projects-title")'),
 		'native project tree closed'
@@ -1357,7 +1381,7 @@ try {
 		false,
 		'Update delivery must stay on standby'
 	);
-	await click('[role="dialog"][aria-labelledby="settings-title"] button[aria-label="Fermer"]');
+	await click(settingsClose);
 	await until(
 		() => execute('return !document.getElementById("settings-title")'),
 		'native settings closed after the standby check'

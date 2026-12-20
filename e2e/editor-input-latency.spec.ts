@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { expect, test, type CDPSession, type Page, type TestInfo } from '@playwright/test';
 import { MIXED_MARKERS, mixedNote } from '../scripts/benchmark-fixtures/mixed.mjs';
-import { resetAppState } from './helpers';
+import { exportFromToolbar, resetAppState } from './helpers';
 import { enableTypewriter, installTypewriterProbe } from './typewriter-helpers';
 
 const counterKey = 'deckmark:editor-perf-counters';
@@ -1390,7 +1390,7 @@ test('issue 326 keeps a huge fence editable and restores Markdown syntax', async
 	await expect(status).toBeVisible();
 
 	const downloadPromise = page.waitForEvent('download');
-	await page.getByRole('button', { name: 'Export', exact: true }).click();
+	await exportFromToolbar(page);
 	const download = await downloadPromise;
 	const exported = await readFile((await download.path())!, 'utf8');
 	expect(exported).toBe(initial);

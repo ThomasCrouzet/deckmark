@@ -8,6 +8,7 @@
 	import { consumeEditorFocus } from '#lib/ui/editor-focus.js';
 	import { documentKind } from '#lib/document-kind.js';
 	import { notify } from '#lib/notify.svelte.js';
+	import { themedHighlightSpecs } from '#lib/editor-labels.js';
 	import type { SourceText } from '#lib/code/source-text.js';
 	import {
 		createNativeChanges,
@@ -241,7 +242,7 @@
 		keymap: typeof import('@codemirror/view').keymap;
 		lineNumbers: typeof import('@codemirror/view').lineNumbers;
 		highlightActiveLine: typeof import('@codemirror/view').highlightActiveLine;
-		markdown: typeof import('@codemirror/lang-markdown').markdown;
+		markdown: typeof import('../source-extensions').markdown;
 		indentWithTab: typeof import('@codemirror/commands').indentWithTab;
 		defaultKeymap: typeof import('@codemirror/commands').defaultKeymap;
 		history: typeof import('@codemirror/commands').history;
@@ -394,26 +395,9 @@
 					undo: cmds.undo,
 					redo: cmds.redo,
 					syntaxHighlighting: language.syntaxHighlighting,
+					// Syn token colors, shared with Edit mode code blocks and code files.
 					defaultHighlightStyle: language.HighlightStyle.define(
-						language.defaultHighlightStyle.specs.map((spec) => {
-							const colors: Record<string, string> = {
-								'#404740': 'var(--syntax-comment)',
-								'#708': 'var(--syntax-keyword)',
-								'#219': 'var(--syntax-literal)',
-								'#164': 'var(--syntax-string)',
-								'#a11': 'var(--syntax-name)',
-								'#e40': 'var(--syntax-number)',
-								'#940': 'var(--syntax-comment)',
-								'#f00': 'var(--color-danger)'
-							};
-							return {
-								...spec,
-								color:
-									typeof spec.color === 'string'
-										? (colors[spec.color] ?? 'var(--syntax-title)')
-										: 'var(--color-fg)'
-							};
-						})
+						themedHighlightSpecs(language.defaultHighlightStyle.specs)
 					),
 					search: searchMod.search,
 					openSearchPanel: searchMod.openSearchPanel,
@@ -954,6 +938,13 @@
 		max-width: none;
 		margin: 0;
 	}
+	/* Below 600 px the column fills the pane, as Edit and Read do: the width
+	   setting margin (EDITOR.margin) put it 48 px in at 577 to 599 px. */
+	@media (max-width: 599px) {
+		.mdsh-source-cm {
+			max-width: none;
+		}
+	}
 	.mdsh-source-error {
 		display: flex;
 		flex-direction: column;
@@ -985,8 +976,8 @@
 	.mdsh-source-cm :global(.mdsh-long-line-status) {
 		padding: 0.35rem 0.65rem;
 		border-bottom: 1px solid var(--color-border);
-		background: color-mix(in oklab, var(--color-warning, #d19a66) 12%, transparent);
-		color: var(--color-warning, #d19a66);
+		background: color-mix(in oklab, var(--color-warning) 12%, transparent);
+		color: var(--color-warning);
 		font: 500 12px/1.4 var(--font-mono);
 	}
 	.mdsh-source-cm :global(.cm-editor) {
@@ -1001,22 +992,17 @@
 		-webkit-font-smoothing: antialiased;
 		-moz-osx-font-smoothing: grayscale;
 	}
-	/* Markdown tokens - muted colors aligned with the dark theme. */
 	.mdsh-source-cm :global(.cm-line) {
 		padding-inline: 0;
 	}
-	.mdsh-source-cm :global(.tok-heading1),
-	.mdsh-source-cm :global(.tok-heading2),
-	.mdsh-source-cm :global(.tok-heading3),
-	.mdsh-source-cm :global(.tok-heading4),
-	.mdsh-source-cm :global(.tok-heading5),
-	.mdsh-source-cm :global(.tok-heading6) {
-		color: var(--color-fg);
-		font-weight: 600;
-	}
-	@media (max-width: 640px) {
+	/* Phone frame: a 36 px gutter, 12 px from the top bar and the right edge. */
+	@media (max-width: 599px) {
 		.mdsh-source-cm :global(.cm-content) {
-			padding: 1.25rem 1rem 30vh !important;
+			padding: 12px 12px 30vh 0 !important;
+		}
+		.mdsh-source-cm :global(.cm-gutter.cm-lineNumbers .cm-gutterElement) {
+			min-width: 36px;
+			padding: 0 10px 0 4px;
 		}
 	}
 </style>

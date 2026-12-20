@@ -103,6 +103,7 @@ async function exportBackup(page: Page, encrypted = false) {
 	await settings(page);
 	const pending = page.waitForEvent('download', { timeout: 15000 });
 	if (encrypted) {
+		await page.locator('[data-settings-section="data"]').click();
 		await page.getByRole('button', { name: 'Exporter (chiffré)…', exact: true }).click();
 		for (const name of ['Chiffrer la sauvegarde', 'Confirmer la phrase secrète']) {
 			const prompt = page.getByRole('dialog', { name, exact: true });
@@ -110,6 +111,7 @@ async function exportBackup(page: Page, encrypted = false) {
 			await prompt.getByRole('button', { name: 'OK', exact: true }).click();
 		}
 	} else {
+		await page.locator('[data-settings-section="data"]').click();
 		await page.getByRole('button', { name: 'Exporter une sauvegarde', exact: true }).click();
 	}
 	const result = await bytes(await pending);
@@ -1032,10 +1034,12 @@ for (const schema of [1, 2]) {
 				}),
 			original.projects[0]!.id
 		);
-		await page.locator('aside summary').filter({ hasText: 'Actions du document' }).click();
+		// The active document is a project document. The project tree holds its
+		// delete action; the former "Document actions" disclosure is gone (D6).
+		const active = await page.locator('#app-toolbar input').inputValue();
 		await page
 			.locator('aside')
-			.getByRole('button', { name: 'Déplacer le document dans la corbeille', exact: true })
+			.getByRole('button', { name: `Déplacer ${active}.md dans la corbeille`, exact: true })
 			.click();
 		await page
 			.getByRole('dialog', { name: 'Déplacer ce document dans la corbeille ?', exact: true })

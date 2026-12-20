@@ -280,6 +280,13 @@
 		flex-direction: column;
 		gap: 0.25rem;
 	}
+	/* The Source find panel fills the pane bottom (editor/find-replace.jsx)
+	   and has its own next and previous, so the scroll buttons step aside.
+	   The :has() subject is the one content column: an unanchored :has()
+	   slowed style updates in Firefox (offline-review.spec.ts:279). */
+	:global(.mdsh-content-col:has(.cm-panels-bottom)) .mdsh-scroll-nav {
+		display: none;
+	}
 	.mdsh-scroll-nav button {
 		display: flex;
 		align-items: center;
@@ -290,8 +297,7 @@
 		border-radius: var(--radius-sm);
 		background: color-mix(in oklab, var(--color-bg-1) 88%, transparent);
 		color: var(--color-fg-muted);
-		box-shadow: 0 2px 6px rgb(0 0 0 / 0.18);
-		backdrop-filter: blur(4px);
+		box-shadow: var(--shadow-float);
 		cursor: pointer;
 	}
 	.mdsh-scroll-nav button:hover:not(:disabled) {
@@ -310,7 +316,7 @@
 		background-size: var(--scroll-progress, 0%) 2px;
 	}
 	.mdsh-scroll-nav button:focus-visible {
-		outline: 2px solid var(--color-accent);
+		outline: 2px solid var(--color-focus);
 		outline-offset: 2px;
 	}
 	.mdsh-scroll-nav button:disabled {

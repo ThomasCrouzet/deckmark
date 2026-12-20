@@ -76,8 +76,13 @@
 	data-sync={status.sync}
 	data-testid={`storage-status-${file.id}`}
 >
-	<Icon size={showLabel ? 12 : 10} aria-hidden="true" />
+	<Icon size={showLabel ? 16 : 12} aria-hidden="true" />
 	{#if showLabel}<span class="file-status-label">{t(originKey)}</span>{/if}
+	{#if showLabel && status.sync !== 'saved'}
+		<!-- op/shell.jsx SaveState: the state in words after the origin. -->
+		<span class="file-status-label file-status-sep" aria-hidden="true">·</span>
+		<span class="file-status-label file-status-sync">{t(syncKey)}</span>
+	{/if}
 	{#if status.sync !== 'saved'}
 		<span class="file-status-dot" aria-hidden="true"></span>
 	{/if}
@@ -89,7 +94,7 @@
 		flex-shrink: 0;
 		align-items: center;
 		gap: 3px;
-		color: var(--color-fg-dim);
+		color: var(--color-dim);
 	}
 	.file-status.active {
 		color: var(--color-accent);
@@ -97,13 +102,35 @@
 	.file-status.alarming {
 		color: var(--color-danger);
 	}
+	/* Save state of the top bar (op/shell.jsx SaveState): icon 16 in the
+	   tone, the origin in 12 Dim, then a dot and the state in 12 medium in
+	   the tone. Tone: Dim when saved, Accent for pending changes, Danger for
+	   an error, a conflict or a broken link. */
 	.file-status.labelled {
-		gap: 4px;
-		padding: 1px 5px;
-		border: 1px solid currentColor;
-		border-radius: var(--radius-xs);
-		font-size: 10px;
-		line-height: 1.6;
+		--file-status-tone: var(--color-dim);
+		gap: 6px;
+		color: var(--color-dim);
+		font-size: 12px;
+		line-height: 1.4;
+		white-space: nowrap;
+	}
+	.file-status.labelled.active {
+		--file-status-tone: var(--color-accent);
+	}
+	.file-status.labelled.alarming {
+		--file-status-tone: var(--color-danger);
+	}
+	.file-status.labelled > :global(svg),
+	.file-status-sync {
+		color: var(--file-status-tone);
+	}
+	.file-status-sync {
+		font-weight: 500;
+	}
+	/* The words replace the dot. The top bar shows the dot again when a
+	   narrow bar hides the words (Toolbar.svelte). */
+	.file-status.labelled .file-status-dot {
+		display: none;
 	}
 	.file-status-dot {
 		width: 5px;

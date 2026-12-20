@@ -1,4 +1,4 @@
-import { expect, test, type TestInfo } from '@playwright/test';
+import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { resetAppState } from './helpers';
@@ -66,28 +66,38 @@ const status = {
 	]
 };
 
-test('reviews the final hunk of a 2600-line diff and reports the native size limit', async ({
-	page,
-	context
-}, info: TestInfo) => {
-	test.skip(
-		process.env.GIT_REVIEW_DESKTOP !== '1',
-		'Requires a DeckMark Desktop build and GIT_REVIEW_DESKTOP=1.'
-	);
-	// Two 2600-line fixtures and two paging round trips need more than the default.
-	test.setTimeout(90_000);
+type DiffPair = { worktree: string; staged: string };
+
+// Mock the native commands that the Git panel and the Projects panel call.
+// `diffs['*']` answers any path without its own entry.
+async function mockNativeGit(
+	page: Page,
+	{
+		status,
+		diffs,
+		errors = {},
+		log = []
+	}: {
+		status: unknown;
+		diffs: Record<string, DiffPair>;
+		errors?: Record<string, { code: string; detail: string }>;
+		log?: unknown[];
+	}
+) {
 	await page.addInitScript(
-		({ diff, stagedDiff, status, rootId }) => {
+		({ diffs, errors, status, log, rootId }) => {
 			const invoke = async (command: string, args: Record<string, unknown> = {}) => {
 				switch (command) {
 					case 'git_status':
 						return status;
 					case 'git_log':
-						return [];
-					case 'git_diff':
-						if (args.path === 'huge.md') throw 'Git output exceeds the 1 MiB limit';
-						if (args.path === 'error.md') throw 'Git permission denied';
-						return args.staged === true ? stagedDiff : diff;
+						return log;
+					case 'git_diff': {
+						const path = String(args.path);
+						if (errors[path]) throw errors[path];
+						const pair = diffs[path] ?? diffs['*'];
+						return args.staged === true ? pair.staged : pair.worktree;
+					}
 					case 'project_open_root':
 						return {
 							rootId,
@@ -121,9 +131,12 @@ test('reviews the final hunk of a 2600-line diff and reports the native size lim
 				configurable: true
 			});
 		},
-		{ diff: diffFixture, stagedDiff: stagedDiffFixture, status, rootId }
+		{ diffs, errors, status, log, rootId }
 	);
+}
 
+// Seed one project linked to the mocked native root, then open its Git panel.
+async function openGitPanel(page: Page) {
 	await resetAppState(page);
 	await page.evaluate(
 		({ projectId, rootId }) =>
@@ -160,6 +173,29 @@ test('reviews the final hunk of a 2600-line diff and reports the native size lim
 	const gitButton = panel.getByTestId('project-git');
 	await expect(gitButton).toBeVisible();
 	await gitButton.click();
+}
+
+test('reviews the final hunk of a 2600-line diff and reports the native size limit', async ({
+	page,
+	context
+}, info: TestInfo) => {
+	test.skip(
+		process.env.GIT_REVIEW_DESKTOP !== '1',
+		'Requires a DeckMark Desktop build and GIT_REVIEW_DESKTOP=1.'
+	);
+	// Two 2600-line fixtures and two paging round trips need more than the default.
+	test.setTimeout(90_000);
+	await mockNativeGit(page, {
+		status,
+		diffs: { '*': { worktree: diffFixture, staged: stagedDiffFixture } },
+		errors: {
+			// The native commands reject with a typed error (src-tauri/src/native_error.rs).
+			[hugePath]: { code: 'git_output_too_large', detail: 'Git output exceeds the 1 MiB limit' },
+			[errorPath]: { code: 'git_command_failed', detail: 'Git permission denied' }
+		}
+	});
+
+	await openGitPanel(page);
 
 	const gitPanel = page.getByTestId('git-panel');
 	await expect(gitPanel).toBeVisible({ timeout: 15_000 });
@@ -317,7 +353,9 @@ test('reviews the final hunk of a 2600-line diff and reports the native size lim
 	await gitPanel.getByRole('button', { name: new RegExp(errorPath.replace('.', '\\.')) }).click();
 	const genericError = gitPanel.getByTestId('git-operation-error');
 	await expect(genericError).toBeVisible();
-	await expect(genericError).toContainText('Git permission denied');
+	// The panel shows the message for the typed code, not the native detail.
+	await expect(genericError).toContainText("Git n'a pas pu terminer l'opération.");
+	await expect(genericError).not.toContainText('Git permission denied');
 	await expect(gitPanel.getByTestId('git-diff-too-large')).toHaveCount(0);
 
 	await gitPanel.getByRole('button', { name: new RegExp(longPath.replace('.', '\\.')) }).click();
@@ -397,5 +435,116 @@ test('reviews the final hunk of a 2600-line diff and reports the native size lim
 	await info.attach('git-diff-review.png', {
 		body: await page.screenshot(),
 		contentType: 'image/png'
+	});
+});
+
+// A real git diff starts with header lines, so the first change sits below
+// them. native-git.mjs failed on Windows (run 50569440509): in a 992x593 window
+// the list showed nine 24 px rows and the first staged change was row ten.
+const headedDiff = (path: string, title: string[], kind: string) =>
+	[
+		`diff --git a/${path} b/${path}`,
+		'index 1111111..2222222 100644',
+		`--- a/${path}`,
+		`+++ b/${path}`,
+		'@@ -1,3 +1,2602 @@',
+		...title,
+		' ',
+		'-Base body.',
+		...Array.from(
+			{ length: 2600 },
+			(_, index) => `+${kind} line ${String(index + 1).padStart(4, '0')}`
+		)
+	].join('\n') + '\n';
+
+test('a newly selected file opens at its first row after another diff was scrolled', async ({
+	page
+}) => {
+	test.skip(
+		process.env.GIT_REVIEW_DESKTOP !== '1',
+		'Requires a DeckMark Desktop build and GIT_REVIEW_DESKTOP=1.'
+	);
+	test.setTimeout(90_000);
+	// The client area of the 1280x800 window on the Windows runner screen.
+	await page.setViewportSize({ width: 992, height: 593 });
+	const file = (path: string, index: string, worktree: string) => ({
+		path,
+		originalPath: null,
+		index,
+		worktree,
+		untracked: false,
+		conflicted: false
+	});
+	await mockNativeGit(page, {
+		status: {
+			...status,
+			files: [file('staged.md', 'M', '.'), file('worktree.md', '.', 'M')]
+		},
+		diffs: {
+			'worktree.md': {
+				worktree: headedDiff('worktree.md', [' # Native Git review'], 'worktree'),
+				staged: ''
+			},
+			'staged.md': {
+				worktree: '',
+				staged: headedDiff(
+					'staged.md',
+					['-# Native Git review', '+# Native Git staged review'],
+					'staged'
+				)
+			}
+		},
+		log: [
+			{ hash: 'c'.repeat(40), subject: 'fixture base', author: 'smoke', timestamp: 1_700_000_000 }
+		]
+	});
+	await openGitPanel(page);
+
+	const gitPanel = page.getByTestId('git-panel');
+	await expect(gitPanel).toBeVisible({ timeout: 15_000 });
+	const list = gitPanel.locator('section[aria-labelledby="git-diff-title"] ol');
+	const view = (marker: string) =>
+		list.evaluate((ol, text) => {
+			const rows = [...ol.querySelectorAll('li')];
+			const line = rows.find((node) => node.textContent?.includes(text));
+			const box = ol.getBoundingClientRect();
+			const inside = (node: Element | undefined) => {
+				if (!node) return false;
+				const rect = node.getBoundingClientRect();
+				return rect.top >= box.top - 1 && rect.bottom <= box.bottom + 1;
+			};
+			return { scrollTop: ol.scrollTop, firstRow: inside(rows[0]), firstChange: inside(line) };
+		}, marker);
+
+	await gitPanel.getByRole('button', { name: /worktree\.md/ }).click();
+	await expect(list.locator('li')).toHaveCount(2000);
+	expect(await view('+worktree line 0001')).toEqual({
+		scrollTop: 0,
+		firstRow: true,
+		firstChange: true
+	});
+	// Scroll the first file away from its start: Last, First, then a manual scroll.
+	await gitPanel.getByTestId('git-diff-last').click();
+	await expect(gitPanel.getByTestId('git-diff-range')).toHaveAttribute(
+		'data-review-state',
+		'complete'
+	);
+	await gitPanel.getByTestId('git-diff-first').click();
+	await expect(gitPanel.getByTestId('git-diff-range')).toHaveAttribute(
+		'data-review-state',
+		'partial'
+	);
+	await list.evaluate((ol) => {
+		ol.scrollTop = 1200;
+	});
+	await expect.poll(() => list.evaluate((ol) => ol.scrollTop)).toBeGreaterThan(0);
+
+	await gitPanel.getByRole('button', { name: /staged\.md/ }).click();
+	await expect(list.locator('li').first()).toHaveText('diff --git a/staged.md b/staged.md');
+	await expect(list.locator('li')).toHaveCount(2000);
+	expect(await view('+staged line 0001')).toEqual({
+		scrollTop: 0,
+		firstRow: true,
+		firstChange: true
 	});
 });

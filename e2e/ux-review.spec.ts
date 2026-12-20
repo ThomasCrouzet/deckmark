@@ -293,9 +293,11 @@ for (const locale of ['en', 'fr'] as const) {
 			name: locale === 'en' ? 'Export (encrypted)...' : 'Exporter (chiffré)…',
 			exact: true
 		});
-		const details = settings.locator('details').first();
-		await details.locator('summary').click();
-		await expect(details).toHaveAttribute('open', '');
+		// The backup controls are on the Data page of Settings. That page must
+		// stay the current page after each prompt.
+		const dataPage = settings.locator('[data-settings-section="data"]');
+		await dataPage.click();
+		await expect(dataPage).toHaveAttribute('aria-current', 'page');
 		await exportButton.click();
 		await expect(prompt).toBeVisible();
 		await info.attach('backup-first-prompt.png', {
@@ -310,7 +312,7 @@ for (const locale of ['en', 'fr'] as const) {
 		await page.keyboard.press('Escape');
 		await expect(settings).toBeVisible();
 		await expect(page.locator('[role="dialog"]:visible')).toHaveCount(1);
-		await expect(details).toHaveAttribute('open', '');
+		await expect(dataPage).toHaveAttribute('aria-current', 'page');
 		await expect(exportButton).toBeFocused();
 		await exportButton.click();
 		await prompt.locator('input').fill('Local test passphrase');
@@ -330,7 +332,7 @@ for (const locale of ['en', 'fr'] as const) {
 			.getByRole('button', { name: locale === 'en' ? 'Cancel' : 'Annuler', exact: true })
 			.click();
 		await expect(settings).toBeVisible();
-		await expect(details).toHaveAttribute('open', '');
+		await expect(dataPage).toHaveAttribute('aria-current', 'page');
 		await expect(exportButton).toBeFocused();
 		await expect(page.locator('[role="dialog"]:visible')).toHaveCount(1);
 		await page.keyboard.press('Tab');
@@ -376,6 +378,8 @@ for (const locale of ['en', 'fr'] as const) {
 		await page.keyboard.press('Control+,');
 		const settings = page.getByRole('dialog', { name: labels[locale].settings, exact: true });
 		await expect(settings).toBeVisible();
+		// At 320 px the section list shows first. Open the Editor page.
+		await settings.locator('[data-settings-section="editor"]').click();
 		await expect(settings.locator('#editor-width-pdf-help')).toBeHidden();
 		await settings.getByRole('button', { name: 'PDF (A4)', exact: true }).click();
 		await expect(settings.locator('#editor-width-pdf-help')).toBeVisible();
@@ -390,8 +394,8 @@ for (const locale of ['en', 'fr'] as const) {
 		await note(page);
 		await page.getByRole('button', { name: 'Actions', exact: true }).click();
 		await page
-			.getByRole('dialog', { name: 'Actions', exact: true })
-			.getByRole('button', { name: labels[locale].search, exact: true })
+			.getByRole('menu', { name: 'Actions', exact: true })
+			.locator(`[role="menuitem"][data-label="${labels[locale].search}"]`)
 			.click();
 		const search = page.getByRole('dialog', { name: labels[locale].search, exact: true });
 		await expect(search).toBeVisible();

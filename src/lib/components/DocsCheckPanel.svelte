@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { ChevronRight, Download, Minus, X } from '@lucide/svelte';
 	import { db, type ProjectRow } from '#lib/db.js';
 	import { filesStore } from '#lib/files.svelte.js';
 	import { i18n } from '#lib/i18n/index.js';
@@ -168,11 +169,12 @@
 </script>
 
 <div
-	class="fixed inset-0 z-[var(--z-dialog)] flex items-center justify-center bg-black/50 p-3"
+	class="mdsh-sheet-host fixed inset-0 z-[var(--z-dialog)] flex items-center justify-center bg-scrim p-3"
 	role="presentation"
 >
+	<!-- op/screens/panels/docs-check.jsx inside the product dialog (O6). -->
 	<div
-		class="flex max-h-[90dvh] w-full max-w-4xl flex-col overflow-hidden rounded-lg border border-border bg-bg-1 text-fg shadow-xl"
+		class="mdsh-dialog-panel mdsh-sheet docs-check flex max-h-[90dvh] w-full max-w-4xl flex-col overflow-hidden bg-raised text-ink"
 		role="dialog"
 		aria-modal="true"
 		aria-labelledby="docs-check-title"
@@ -186,80 +188,89 @@
 			}
 		}}
 	>
-		<header class="flex items-center gap-3 border-b border-border p-4">
-			<h2 id="docs-check-title" class="flex-1 font-semibold">{td('docsCheck.title')}</h2>
+		<span class="mdsh-sheet-grabber" aria-hidden="true"></span>
+		<header class="ui-dialog-head">
+			<h2 id="docs-check-title" class="ui-dialog-title">{td('docsCheck.title')}</h2>
 			<button
 				bind:this={closeButton}
 				type="button"
+				class="ui-icon-btn"
 				onclick={close}
 				aria-label={td('docsCheck.close')}
-				class="rounded border border-border px-3 py-1"
 			>
-				×
+				<X size={16} aria-hidden="true" />
 			</button>
 		</header>
 
-		<div class="flex flex-wrap items-end gap-3 border-b border-border p-3">
-			<label class="flex min-w-48 flex-1 flex-col gap-1 text-xs text-fg-muted">
-				{td('docsCheck.project')}
+		<!-- Tab order follows the visual order: project, export, run, cancel. -->
+		<div class="docs-toolbar">
+			<label class="docs-project">
+				<span class="docs-project-label">{td('docsCheck.project')}</span>
 				<select
 					data-testid="docs-check-project"
 					bind:value={selected}
 					onchange={resetReport}
 					disabled={busy}
-					class="min-w-0 rounded border border-border bg-bg px-2 py-2 text-sm text-fg"
+					class="ui-select"
 				>
 					{#each projects as project (project.id)}<option value={project.id}>
 							{project.name}
 						</option>{/each}
 				</select>
 			</label>
-			<button
-				data-testid="docs-check-run"
-				type="button"
-				disabled={busy || !selected}
-				onclick={runCheck}
-			>
-				{td('docsCheck.run')}
-			</button>
-			{#if busy}
-				<button data-testid="docs-check-cancel" type="button" onclick={cancel}>
-					{td('docsCheck.cancel')}
+			<div class="docs-toolbar-actions">
+				<button
+					data-testid="docs-check-export"
+					type="button"
+					class="ui-btn"
+					disabled={busy || !report}
+					onclick={exportReport}
+				>
+					<Download size={16} aria-hidden="true" />
+					{td('docsCheck.export')}
 				</button>
-			{/if}
-			<button
-				data-testid="docs-check-export"
-				type="button"
-				disabled={busy || !report}
-				onclick={exportReport}
-			>
-				{td('docsCheck.export')}
-			</button>
+				<button
+					data-testid="docs-check-run"
+					type="button"
+					class="ui-btn ui-btn--primary docs-run"
+					disabled={busy || !selected}
+					onclick={runCheck}
+				>
+					{td('docsCheck.run')}
+				</button>
+				{#if busy}
+					<button data-testid="docs-check-cancel" type="button" class="ui-btn" onclick={cancel}>
+						{td('docsCheck.cancel')}
+					</button>
+				{/if}
+			</div>
 		</div>
 
-		<div class="min-h-0 flex-1 overflow-auto p-3">
+		<div class="docs-scroll">
 			{#if error}
-				<p role="alert" class="text-sm text-danger">{td('docsCheck.failed')}</p>
+				<p role="alert" class="docs-message docs-message--error">{td('docsCheck.failed')}</p>
 			{/if}
 			{#if !projects.length}
-				<p class="py-6 text-sm text-fg-muted">{td('docsCheck.empty')}</p>
+				<p class="docs-message">{td('docsCheck.empty')}</p>
 			{:else if busy}
-				<p role="status" class="py-6 text-sm text-fg-muted">{td('docsCheck.running')}</p>
+				<p role="status" class="docs-message">{td('docsCheck.running')}</p>
 			{:else if report}
-				<p data-testid="docs-check-report-origin" class="text-xs text-fg-muted">
-					{reportBinding?.projectName}
-				</p>
-				<p data-docs-check-summary data-testid="docs-check-summary" class="text-sm text-fg-muted">
-					{td('docsCheck.summary', {
-						documents: report.documents,
-						errors: report.summary.errors,
-						warnings: report.summary.warnings
-					})}
-				</p>
+				<div class="docs-summary">
+					<p data-testid="docs-check-report-origin" class="docs-summary-origin">
+						{reportBinding?.projectName}
+					</p>
+					<p data-docs-check-summary data-testid="docs-check-summary" class="docs-summary-text">
+						{td('docsCheck.summary', {
+							documents: report.documents,
+							errors: report.summary.errors,
+							warnings: report.summary.warnings
+						})}
+					</p>
+				</div>
 				{#if !report.issues.length}
-					<p class="py-6 text-sm text-fg-muted">{td('docsCheck.noIssues')}</p>
+					<p class="docs-message">{td('docsCheck.noIssues')}</p>
 				{:else}
-					<ul data-docs-check-issues class="mt-3 space-y-1">
+					<ul data-docs-check-issues class="docs-issues space-y-1">
 						{#each report.issues as issue, index (index)}
 							<li>
 								<button
@@ -272,37 +283,44 @@
 										path: issue.path,
 										line: issue.line
 									})}
-									class="flex w-full flex-wrap items-baseline gap-2 rounded border border-border px-2 py-2 text-left text-sm hover:bg-bg-2"
+									class="docs-issue"
 									onclick={() => openIssue(issue)}
 								>
-									<span
-										class="rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide"
-										class:bg-danger={issue.severity === 'error'}
-										class:text-on-accent={issue.severity === 'error'}
-										class:bg-bg-2={issue.severity === 'warning'}
-										class:text-fg-muted={issue.severity === 'warning'}
-									>
-										{td(
-											issue.severity === 'error'
-												? 'docsCheck.severity.error'
-												: 'docsCheck.severity.warning'
-										)}
+									<span class="docs-issue-severity">
+										<span
+											class="ui-badge"
+											class:ui-badge--danger={issue.severity === 'error'}
+											class:ui-badge--warning={issue.severity === 'warning'}
+										>
+											{td(
+												issue.severity === 'error'
+													? 'docsCheck.severity.error'
+													: 'docsCheck.severity.warning'
+											)}
+										</span>
 									</span>
-									<span class="font-mono text-xs text-fg-muted">
+									<span class="docs-issue-where">
 										{issue.path}:{issue.line}:{issue.column}
 									</span>
-									<span class="min-w-0 flex-1 break-words">{issueMessage(issue)}</span>
+									<span class="docs-issue-text">{issueMessage(issue)}</span>
 								</button>
 							</li>
 						{/each}
 					</ul>
 				{/if}
 				{#if report.skipped.length}
-					<details class="mt-4 text-sm text-fg-muted">
-						<summary>{td('docsCheck.skipped')}</summary>
-						<ul class="mt-2 list-disc space-y-1 pl-5">
+					<details class="docs-skipped">
+						<summary>
+							<ChevronRight size={16} class="docs-chevron" aria-hidden="true" />{td(
+								'docsCheck.skipped'
+							)}
+						</summary>
+						<ul>
 							{#each report.skipped as entry (entry.check)}
-								<li>{skippedMessage(entry.check)}</li>
+								<li>
+									<Minus size={16} class="docs-minus" aria-hidden="true" />
+									<span>{skippedMessage(entry.check)}</span>
+								</li>
 							{/each}
 						</ul>
 					</details>
@@ -310,28 +328,196 @@
 			{/if}
 		</div>
 
-		<footer class="border-t border-border p-3 text-xs text-fg-muted">
+		<footer class="docs-foot">
 			<p>{td('docsCheck.limits')}</p>
 		</footer>
 	</div>
 </div>
 
 <style>
-	button {
-		border: 1px solid var(--color-border);
-		border-radius: 4px;
-		padding: 0.5rem 0.75rem;
-		font-size: 0.8rem;
+	.docs-toolbar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 12px;
+		min-height: 64px;
+		padding: 12px 24px;
+		border-top: 1px solid var(--color-line);
+		border-bottom: 1px solid var(--color-line);
 	}
-	button:hover:enabled {
-		background: var(--color-bg-2);
+	.docs-project {
+		display: flex;
+		min-width: 0;
+		flex: 1 1 16rem;
+		align-items: center;
+		gap: 12px;
 	}
-	button:disabled {
-		opacity: 0.5;
+	.docs-project-label {
+		flex: none;
+		color: var(--color-muted);
+		font-size: var(--text-ui);
 	}
-	button:focus-visible,
-	select:focus-visible {
-		outline: 2px solid var(--color-accent);
-		outline-offset: 2px;
+	.docs-project select {
+		min-width: 0;
+		max-width: 280px;
+		flex: 1;
+	}
+	.docs-toolbar-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+	/* French labels are long: a button label can wrap before the row overflows. */
+	.docs-toolbar-actions :global(.ui-btn) {
+		flex-shrink: 1;
+		height: auto;
+		white-space: normal;
+		text-align: center;
+	}
+	.docs-run {
+		min-width: 104px;
+	}
+	.docs-scroll {
+		min-height: 0;
+		flex: 1;
+		overflow: auto;
+	}
+	.docs-message {
+		margin: 0;
+		padding: 24px;
+		color: var(--color-muted);
+		font-size: var(--text-ui);
+	}
+	.docs-message--error {
+		padding-bottom: 0;
+		color: var(--color-danger);
+	}
+	.docs-summary {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 4px 12px;
+		min-height: 48px;
+		padding: 8px 24px;
+		border-bottom: 1px solid var(--color-line);
+		background: var(--color-chrome);
+		font-size: var(--text-ui);
+	}
+	.docs-summary p {
+		margin: 0;
+	}
+	.docs-summary-origin {
+		font-weight: 500;
+	}
+	.docs-summary-text {
+		color: var(--color-muted);
+	}
+	.docs-issues {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.docs-issue {
+		display: grid;
+		grid-template-columns: 72px minmax(0, 280px) minmax(0, 1fr);
+		align-items: center;
+		gap: 12px;
+		width: 100%;
+		min-height: 44px;
+		padding: 6px 24px;
+		border: 0;
+		border-bottom: 1px solid var(--color-line);
+		background: transparent;
+		color: var(--color-ink);
+		font-size: var(--text-ui);
+		text-align: left;
+	}
+	.docs-issue:hover {
+		background: var(--color-hover);
+	}
+	.docs-issue:focus-visible {
+		outline: 2px solid var(--color-focus);
+		outline-offset: -2px;
+	}
+	.docs-issue-where {
+		overflow-wrap: anywhere;
+		color: var(--color-muted);
+		font-family: var(--font-mono);
+		font-size: 12px;
+	}
+	.docs-issue-text {
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+	.docs-skipped {
+		padding: 12px 24px;
+		font-size: var(--text-ui);
+	}
+	.docs-skipped summary {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		min-height: 28px;
+		cursor: pointer;
+		list-style: none;
+		font-weight: 500;
+	}
+	.docs-skipped summary::-webkit-details-marker {
+		display: none;
+	}
+	.docs-skipped :global(.docs-chevron) {
+		flex: none;
+		color: var(--color-dim);
+		transition: transform 120ms ease;
+	}
+	.docs-skipped[open] :global(.docs-chevron) {
+		transform: rotate(90deg);
+	}
+	.docs-skipped ul {
+		margin: 2px 0 0;
+		padding: 0;
+		list-style: none;
+	}
+	.docs-skipped li {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		min-height: 28px;
+		color: var(--color-muted);
+		font-size: 12px;
+	}
+	.docs-skipped :global(.docs-minus) {
+		flex: none;
+		color: var(--color-dim);
+	}
+	.docs-foot {
+		flex: none;
+		padding: 12px 24px;
+		border-top: 1px solid var(--color-line);
+		color: var(--color-dim);
+		font-size: 12px;
+	}
+	.docs-foot p {
+		margin: 0;
+	}
+	:global(:root[data-touch-capable='true']) .docs-skipped summary {
+		min-height: 44px;
+	}
+	@media (max-width: 640px) {
+		.docs-toolbar,
+		.docs-summary,
+		.docs-skipped,
+		.docs-foot {
+			padding-right: 16px;
+			padding-left: 16px;
+		}
+		.docs-issue {
+			grid-template-columns: minmax(0, 1fr);
+			gap: 4px;
+			padding: 8px 16px;
+		}
+		.docs-issue-severity {
+			display: flex;
+		}
 	}
 </style>

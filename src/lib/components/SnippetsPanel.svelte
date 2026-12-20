@@ -25,7 +25,7 @@
 	import { promptStore } from '#lib/prompt.svelte.js';
 	import { reportError } from '#lib/report.js';
 	import { IMPORT_LIMITS } from '#lib/config.js';
-	import { Copy, Download, Pencil, Search, Star, Trash2, Upload, X } from '@lucide/svelte';
+	import { Copy, Download, Pencil, Plus, Search, Star, Trash2, Upload, X } from '@lucide/svelte';
 
 	interface Props {
 		open: boolean;
@@ -133,9 +133,13 @@
 			if (!scroller || !row || !scroller.contains(row)) return;
 			const rowRect = row.getBoundingClientRect();
 			const boxRect = scroller.getBoundingClientRect();
-			if (rowRect.top < boxRect.top) scroller.scrollTop += rowRect.top - boxRect.top;
-			else if (rowRect.bottom > boxRect.bottom)
-				scroller.scrollTop += rowRect.bottom - boxRect.bottom;
+			// The list has an inner padding: keep it visible around the active row,
+			// so the first row scrolls the list back to the top.
+			const style = getComputedStyle(scroller);
+			const top = boxRect.top + parseFloat(style.paddingTop || '0');
+			const bottom = boxRect.bottom - parseFloat(style.paddingBottom || '0');
+			if (rowRect.top < top) scroller.scrollTop += rowRect.top - top;
+			else if (rowRect.bottom > bottom) scroller.scrollTop += rowRect.bottom - bottom;
 		});
 		return () => cancelAnimationFrame(frame);
 	});
@@ -368,7 +372,7 @@
 
 {#if open}
 	<div
-		class="fixed inset-0 z-[var(--z-dialog)] flex items-stretch justify-center bg-black/60 p-2 sm:items-start sm:p-4 sm:pt-[max(env(safe-area-inset-top),6vh)]"
+		class="mdsh-sheet-host fixed inset-0 z-[var(--z-dialog)] flex items-stretch justify-center bg-scrim p-2 sm:items-start sm:p-4 sm:pt-[max(env(safe-area-inset-top),6vh)]"
 		style:padding-left="max(env(safe-area-inset-left), 0.5rem)"
 		style:padding-right="max(env(safe-area-inset-right), 0.5rem)"
 		role="dialog"
@@ -394,440 +398,669 @@
 			}
 		}}
 	>
+		<!-- op/screens/panels/snippets.jsx inside the product dialog (O6): one
+		     header band with the tools, a 420 list column and the detail. -->
 		<section
-			class="mdsh-dialog-panel flex h-full max-h-[96dvh] w-full max-w-5xl flex-col overflow-hidden border border-border bg-bg-1 text-fg shadow-xl sm:h-auto sm:max-h-[86dvh] md:flex-row"
+			class="mdsh-dialog-panel mdsh-sheet flex h-full max-h-[96dvh] w-full max-w-5xl flex-col overflow-hidden bg-raised text-ink sm:h-auto sm:max-h-[86dvh]"
 			aria-busy={loading}
 		>
-			<div class="flex min-h-0 min-w-0 flex-col md:w-[46%] md:border-r md:border-border">
-				<header class="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
-					<h2 id="snippets-title" class="min-w-0 w-full text-sm font-medium sm:w-auto sm:flex-1">
-						{t('snippets.title')}
-						<span class="text-fg-muted">({snippetsStore.rows.length})</span>
-					</h2>
-					<button
-						type="button"
-						class="min-h-10 rounded border border-border px-2 text-xs"
-						onclick={startNew}
-						data-testid="snippet-new"
-					>
-						{t('snippets.new')}
-					</button>
-					<button
-						type="button"
-						class="min-h-10 rounded border border-border px-2 text-xs"
-						onclick={() => importInput?.click()}
-						data-testid="snippet-import"
-						title={t('snippets.importHint')}
-						aria-label={t('snippets.import')}
-					>
-						<Upload size={14} />
-					</button>
-					<button
-						type="button"
-						class="min-h-10 rounded border border-border px-2 text-xs"
-						onclick={() => void exportSnippets()}
-						data-testid="snippet-export"
-						title={t('snippets.exportHint')}
-						aria-label={t('snippets.export')}
-					>
-						<Download size={14} />
-					</button>
-					<button
-						type="button"
-						class="min-h-10 rounded p-2"
-						onclick={onClose}
-						aria-label={t('snippets.close')}
-					>
-						<X size={16} />
-					</button>
-					<input
-						bind:this={importInput}
-						type="file"
-						accept="application/json,.json"
-						class="hidden"
-						onchange={importSnippets}
-					/>
-				</header>
-
-				{#if loadError}
-					<div class="border-b border-border p-3 text-xs text-danger" role="alert">
-						{t('snippets.loadError')}
-						<button type="button" class="underline" onclick={() => void loadData()}>
-							{t('snippets.loading')}
-						</button>
-					</div>
-				{/if}
-
-				<div class="border-b border-border p-3">
-					<label class="flex items-center gap-2">
-						<Search size={16} aria-hidden="true" />
-						<input
-							bind:this={inputEl}
-							bind:value={query}
-							onkeydown={handleSearchKey}
-							type="text"
-							class="min-w-0 flex-1 rounded border border-border bg-bg px-3 py-2 text-sm"
-							placeholder={t('snippets.search')}
-							aria-label={t('snippets.searchLabel')}
-							role="combobox"
-							aria-controls="snippet-listbox"
-							aria-expanded={result.rows.length > 0}
-							aria-autocomplete="list"
-							aria-activedescendant={selected ? `snippet-opt-${selected.id}` : undefined}
-							autocomplete="off"
-							spellcheck="false"
-							data-testid="snippet-search"
-						/>
-					</label>
-					<p class="mt-1 text-[11px] text-fg-muted">{t('snippets.keyboardHint')}</p>
-				</div>
-
-				<div
-					class="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2"
-					role="group"
-					aria-label={t('snippets.filters')}
+			<span class="mdsh-sheet-grabber" aria-hidden="true"></span>
+			<header class="ui-dialog-head snippets-head">
+				<h2 id="snippets-title" class="ui-dialog-title">
+					{t('snippets.title')}
+					<span class="snippets-count">({snippetsStore.rows.length})</span>
+				</h2>
+				<button
+					type="button"
+					class="ui-icon-btn"
+					onclick={() => importInput?.click()}
+					data-testid="snippet-import"
+					title={t('snippets.importHint')}
+					aria-label={t('snippets.import')}
 				>
-					<button
-						type="button"
-						class="min-h-9 rounded border border-border px-2 text-xs"
-						class:text-accent={favoritesOnly}
-						aria-pressed={favoritesOnly}
-						onclick={() => (favoritesOnly = !favoritesOnly)}
-						data-testid="snippet-favorites-filter"
-						aria-label={t('snippets.favoritesOnly')}
-					>
-						<Star size={14} aria-hidden="true" />
+					<Upload size={16} aria-hidden="true" />
+				</button>
+				<button
+					type="button"
+					class="ui-icon-btn"
+					onclick={() => void exportSnippets()}
+					data-testid="snippet-export"
+					title={t('snippets.exportHint')}
+					aria-label={t('snippets.export')}
+				>
+					<Download size={16} aria-hidden="true" />
+				</button>
+				<button type="button" class="ui-btn" onclick={startNew} data-testid="snippet-new">
+					<Plus size={16} aria-hidden="true" />
+					{t('snippets.new')}
+				</button>
+				<button
+					type="button"
+					class="ui-icon-btn"
+					onclick={onClose}
+					aria-label={t('snippets.close')}
+				>
+					<X size={16} aria-hidden="true" />
+				</button>
+				<input
+					bind:this={importInput}
+					type="file"
+					accept="application/json,.json"
+					class="hidden"
+					onchange={importSnippets}
+				/>
+			</header>
+
+			{#if loadError}
+				<div class="snippets-error" role="alert">
+					{t('snippets.loadError')}
+					<button type="button" class="underline" onclick={() => void loadData()}>
+						{t('snippets.loading')}
 					</button>
-					<select
-						bind:value={folderFilter}
-						class="min-h-9 min-w-0 rounded border border-border bg-bg px-2 text-xs"
-						aria-label={t('snippets.folderFilter')}
-						data-testid="snippet-folder-filter"
-					>
-						<option value="">{t('snippets.allFolders')}</option>
-						{#each folders as folder (folder)}
-							<option value={folder}>{folder}</option>
-						{/each}
-					</select>
-					<select
-						bind:value={projectFilter}
-						class="min-h-9 min-w-0 rounded border border-border bg-bg px-2 text-xs"
-						aria-label={t('snippets.projectFilter')}
-						data-testid="snippet-project-filter"
-					>
-						<option value="">{t('snippets.allProjects')}</option>
-						{#each projects as project (project.id)}
-							<option value={project.id}>{project.name}</option>
-						{/each}
-					</select>
-					<select
-						bind:value={sort}
-						class="min-h-9 min-w-0 rounded border border-border bg-bg px-2 text-xs"
-						aria-label={t('snippets.sort')}
-						data-testid="snippet-sort"
-					>
-						<option value="updated">{t('snippets.sortUpdated')}</option>
-						<option value="title">{t('snippets.sortTitle')}</option>
-						<option value="language">{t('snippets.sortLanguage')}</option>
-					</select>
 				</div>
+			{/if}
 
-				<div bind:this={listEl} class="min-h-0 flex-1 overflow-y-auto">
-					{#if snippetsStore.rows.length === 0 && !loading}
-						<p class="p-6 text-center text-sm text-fg-muted" data-testid="snippet-empty">
-							{t('snippets.empty')}
-						</p>
-					{:else if result.rows.length === 0}
-						<p class="p-6 text-center text-sm text-fg-muted" data-testid="snippet-no-match">
-							{t('snippets.noMatch')}
-						</p>
-					{:else}
-						<ul id="snippet-listbox" role="listbox" aria-label={t('snippets.listLabel')}>
-							{#each result.rows as row, index (row.id)}
-								<li
-									id={`snippet-opt-${row.id}`}
-									role="option"
-									aria-selected={selected?.id === row.id}
-									tabindex="-1"
-									class="snippet-row flex cursor-pointer items-start gap-2 border-b border-border px-3 py-2"
-									class:bg-bg-2={selected?.id === row.id}
-									data-testid="snippet-row"
-									onclick={() => (selectedId = row.id)}
-									onkeydown={(event) => {
-										if (event.key === 'Enter') {
-											event.preventDefault();
-											selectedId = row.id;
-											void copySelected();
-										}
-									}}
-									onmouseenter={() => (selectedId = row.id)}
-								>
-									<span
-										class="w-5 shrink-0 pt-0.5 font-mono text-[9px] text-fg-dim"
-										aria-hidden="true"
-									>
-										{(index + 1).toString().padStart(2, '0')}
-									</span>
-									<span class="min-w-0 flex-1">
-										<span class="flex items-center gap-1.5">
-											<span class="min-w-0 truncate text-sm font-medium">{row.title}</span>
-											{#if row.favorite}
-												<Star
-													size={12}
-													class="shrink-0 text-accent"
-													aria-label={t('snippets.favorite')}
-												/>
-											{/if}
-										</span>
-										<span class="mt-0.5 flex flex-wrap gap-1 text-[11px] text-fg-muted">
-											<span>{languageName(row.language)}</span>
-											{#if row.folder}<span>· {row.folder}</span>{/if}
-											{#if projectLabel(row)}<span>· {projectLabel(row)}</span>{/if}
-											{#each row.tags as tag (tag)}<span>· #{tag}</span>{/each}
-										</span>
-									</span>
-								</li>
-							{/each}
-						</ul>
-					{/if}
-				</div>
-				<p class="border-t border-border px-3 py-1.5 text-[11px] text-fg-muted" role="status">
-					{t('snippets.resultCount', { shown: result.rows.length, total: result.total })}
-				</p>
-			</div>
-
-			<div class="flex min-h-0 min-w-0 flex-1 flex-col md:w-[54%]">
-				{#if mode === 'create'}
-					<form
-						class="flex min-h-0 flex-1 flex-col overflow-y-auto"
-						onsubmit={(event) => {
-							event.preventDefault();
-							void saveForm();
-						}}
-						data-testid="snippet-form"
-					>
-						<div class="grid gap-2 border-b border-border p-3 sm:grid-cols-2">
-							<label class="flex flex-col gap-1 text-xs sm:col-span-2">
-								<span>{t('snippets.titleLabel')}</span>
+			<div class="flex min-h-0 flex-1 flex-col md:flex-row">
+				<div class="snippets-list-column flex min-h-0 min-w-0 flex-col">
+					<div class="snippets-filters">
+						<div class="snippets-search-row">
+							<label class="snippets-search">
+								<Search size={16} aria-hidden="true" />
 								<input
-									bind:this={titleEl}
-									bind:value={formTitle}
-									class="min-h-10 rounded border border-border bg-bg px-3 py-2 text-sm"
-									placeholder={t('snippets.titlePlaceholder')}
-									aria-label={t('snippets.titleLabel')}
-									data-testid="snippet-title"
+									bind:this={inputEl}
+									bind:value={query}
+									onkeydown={handleSearchKey}
+									type="text"
+									class="ui-field"
+									placeholder={t('snippets.search')}
+									aria-label={t('snippets.searchLabel')}
+									role="combobox"
+									aria-controls="snippet-listbox"
+									aria-expanded={result.rows.length > 0}
+									aria-autocomplete="list"
+									aria-activedescendant={selected ? `snippet-opt-${selected.id}` : undefined}
+									autocomplete="off"
+									spellcheck="false"
+									data-testid="snippet-search"
 								/>
 							</label>
-							<label class="flex flex-col gap-1 text-xs">
-								<span>{t('snippets.language')}</span>
-								<select
-									bind:value={formLanguage}
-									class="min-h-10 rounded border border-border bg-bg px-2 text-sm"
-									aria-label={t('snippets.language')}
-									data-testid="snippet-language"
-								>
-									{#each CODE_LANGUAGES as language (language.id)}
-										<option value={language.id}>{language.label}</option>
-									{/each}
-								</select>
-							</label>
-							<label class="flex flex-col gap-1 text-xs">
-								<span>{t('snippets.tags')}</span>
-								<input
-									bind:value={formTags}
-									class="min-h-10 rounded border border-border bg-bg px-3 py-2 text-sm"
-									placeholder={t('snippets.tagsPlaceholder')}
-									aria-label={t('snippets.tags')}
-									data-testid="snippet-tags"
-								/>
-							</label>
-							<label class="flex flex-col gap-1 text-xs">
-								<span>{t('snippets.folder')}</span>
-								<input
-									bind:value={formFolder}
-									class="min-h-10 rounded border border-border bg-bg px-3 py-2 text-sm"
-									placeholder={t('snippets.folderPlaceholder')}
-									aria-label={t('snippets.folder')}
-									data-testid="snippet-folder"
-								/>
-							</label>
-							<label class="flex flex-col gap-1 text-xs">
-								<span>{t('snippets.project')}</span>
-								<select
-									bind:value={formProjectId}
-									class="min-h-10 rounded border border-border bg-bg px-2 text-sm"
-									aria-label={t('snippets.project')}
-									data-testid="snippet-project"
-								>
-									<option value="">{t('snippets.noProject')}</option>
-									{#each projects as project (project.id)}
-										<option value={project.id}>{project.name}</option>
-									{/each}
-								</select>
-							</label>
-						</div>
-						<div class="flex min-h-0 flex-1 flex-col p-3">
-							<span class="mb-1 text-xs">{t('snippets.code')}</span>
-							<div
-								class="min-h-[220px] flex-1 overflow-hidden rounded border border-border"
-								data-testid="snippet-code"
-							>
-								{#key `${editingId ?? 'new'}-${formLanguage}`}
-									{#await import('./CodeEditor.svelte') then module}
-										<module.default
-											fileId={`snippet-form-${editingId ?? 'new'}`}
-											name={snippetLanguageFileName(formLanguage)}
-											content={formCode}
-											onChange={(text) => (formCode = text)}
-										/>
-									{:catch}
-										<p class="p-3 text-sm text-danger" role="alert">
-											{t('source.loadErrorTitle')}
-										</p>
-									{/await}
-								{/key}
-							</div>
-							{#if formError || duplicate}
-								<p class="mt-2 text-xs text-danger" role="alert" data-testid="snippet-form-error">
-									{formError || t('snippets.duplicate', { title: duplicate?.title ?? '' })}
-								</p>
-							{/if}
-						</div>
-						<div class="flex flex-wrap gap-2 border-t border-border p-3">
-							<button
-								type="submit"
-								class="min-h-10 rounded border border-accent bg-accent px-3 text-sm text-bg"
-								data-testid="snippet-save"
-							>
-								{editingId ? t('snippets.update') : t('snippets.save')}
-							</button>
 							<button
 								type="button"
-								class="min-h-10 rounded border border-border px-3 text-sm"
-								onclick={() => void cancelEdit()}
-								data-testid="snippet-cancel"
+								class="ui-icon-btn snippets-favorites"
+								aria-pressed={favoritesOnly}
+								onclick={() => (favoritesOnly = !favoritesOnly)}
+								data-testid="snippet-favorites-filter"
+								aria-label={t('snippets.favoritesOnly')}
 							>
-								{t('snippets.cancel')}
+								<Star size={16} aria-hidden="true" />
 							</button>
 						</div>
-					</form>
-				{:else if selected}
-					<div class="flex min-h-0 flex-1 flex-col overflow-y-auto" data-testid="snippet-detail">
-						<header class="flex flex-wrap items-start gap-2 border-b border-border p-3">
-							<div class="min-w-0 flex-1">
-								<h3 class="truncate text-base font-medium" data-testid="snippet-detail-title">
-									{selected.title}
-								</h3>
-								<p class="mt-0.5 flex flex-wrap gap-1 text-xs text-fg-muted">
-									<span>{languageName(selected.language)}</span>
-									{#if selected.folder}<span>· {selected.folder}</span>{/if}
-									{#if projectLabel(selected)}<span>· {projectLabel(selected)}</span>{/if}
-									{#if selected.tags.length === 0}<span>· {t('snippets.tagsNone')}</span>{/if}
-									{#each selected.tags as tag (tag)}<span>· #{tag}</span>{/each}
-								</p>
-							</div>
-							<div class="flex flex-wrap gap-1">
-								<button
-									type="button"
-									class="min-h-10 rounded border border-border px-2"
-									class:text-accent={selected.favorite}
-									aria-pressed={selected.favorite}
-									aria-label={t(selected.favorite ? 'snippets.unfavorite' : 'snippets.favorite')}
-									onclick={() => void toggleFavorite(selected)}
-									data-testid="snippet-favorite"
-								>
-									<Star size={16} aria-hidden="true" />
-								</button>
-								<button
-									type="button"
-									class="min-h-10 rounded border border-border px-2"
-									aria-label={t('snippets.edit')}
-									onclick={() => startEdit(selected)}
-									data-testid="snippet-edit"
-								>
-									<Pencil size={16} />
-								</button>
-								<button
-									type="button"
-									class="min-h-10 rounded border border-border px-2 text-danger"
-									aria-label={t('snippets.delete')}
-									onclick={() => void removeSelected()}
-									data-testid="snippet-delete"
-								>
-									<Trash2 size={16} />
-								</button>
-								<button
-									type="button"
-									class="min-h-10 rounded border border-accent bg-accent px-3 text-sm text-bg"
-									onclick={() => void copySelected()}
-									data-testid="snippet-copy"
-								>
-									<Copy size={14} class="inline" aria-hidden="true" />
-									{t('snippets.copy')}
-								</button>
-							</div>
-						</header>
-						<div class="flex min-h-[220px] flex-1 flex-col p-3">
-							<div class="min-h-0 flex-1 overflow-hidden rounded border border-border">
-								{#key selected.id}
-									{#await import('./CodeEditor.svelte') then module}
-										<module.default
-											fileId={`snippet-preview-${selected.id}`}
-											name={snippetLanguageFileName(selected.language)}
-											content={selected.code}
-											readonly
-											onChange={() => {}}
-										/>
-									{:catch}
-										<p class="p-3 text-sm text-danger" role="alert">
-											{t('source.loadErrorTitle')}
-										</p>
-									{/await}
-								{/key}
-							</div>
-							<h4 class="mb-1 mt-3 text-xs font-medium">{t('snippets.placeholderPreview')}</h4>
-							<pre
-								class="max-h-40 overflow-auto rounded border border-border bg-bg p-2 font-mono text-xs whitespace-pre-wrap"
-								data-testid="snippet-resolved">{resolved.text}</pre>
-							<p class="mt-1 text-[11px] text-fg-muted">{t('snippets.variables')}</p>
-							{#if resolved.unresolved.length > 0}
-								<p class="mt-1 text-[11px] text-danger" role="status">
-									{t('snippets.unresolved', { names: resolved.unresolved.join(', ') })}
-								</p>
-							{/if}
-							<p class="mt-1 text-[11px] text-fg-muted">{t('snippets.escapeHint')}</p>
-							{#if status}
-								<p class="mt-2 text-xs text-accent" role="status" data-testid="snippet-status">
-									{status}
-								</p>
-							{/if}
+						<div class="snippets-selects" role="group" aria-label={t('snippets.filters')}>
+							<select
+								bind:value={folderFilter}
+								class="ui-select"
+								aria-label={t('snippets.folderFilter')}
+								data-testid="snippet-folder-filter"
+							>
+								<option value="">{t('snippets.allFolders')}</option>
+								{#each folders as folder (folder)}
+									<option value={folder}>{folder}</option>
+								{/each}
+							</select>
+							<select
+								bind:value={projectFilter}
+								class="ui-select"
+								aria-label={t('snippets.projectFilter')}
+								data-testid="snippet-project-filter"
+							>
+								<option value="">{t('snippets.allProjects')}</option>
+								{#each projects as project (project.id)}
+									<option value={project.id}>{project.name}</option>
+								{/each}
+							</select>
+							<select
+								bind:value={sort}
+								class="ui-select snippets-sort"
+								aria-label={t('snippets.sort')}
+								data-testid="snippet-sort"
+							>
+								<option value="updated">{t('snippets.sortUpdated')}</option>
+								<option value="title">{t('snippets.sortTitle')}</option>
+								<option value="language">{t('snippets.sortLanguage')}</option>
+							</select>
 						</div>
 					</div>
-				{:else}
-					<p class="p-6 text-center text-sm text-fg-muted" data-testid="snippet-detail-empty">
-						{t('snippets.empty')}
+
+					<div bind:this={listEl} class="snippets-scroller min-h-0 flex-1 overflow-y-auto">
+						{#if snippetsStore.rows.length === 0 && !loading}
+							<p class="snippets-note" data-testid="snippet-empty">
+								{t('snippets.empty')}
+							</p>
+						{:else if result.rows.length === 0}
+							<p class="snippets-note" data-testid="snippet-no-match">
+								{t('snippets.noMatch')}
+							</p>
+						{:else}
+							<ul id="snippet-listbox" role="listbox" aria-label={t('snippets.listLabel')}>
+								{#each result.rows as row, index (row.id)}
+									<li
+										id={`snippet-opt-${row.id}`}
+										role="option"
+										aria-selected={selected?.id === row.id}
+										tabindex="-1"
+										class="snippet-row"
+										data-testid="snippet-row"
+										onclick={() => (selectedId = row.id)}
+										onkeydown={(event) => {
+											if (event.key === 'Enter') {
+												event.preventDefault();
+												selectedId = row.id;
+												void copySelected();
+											}
+										}}
+										onmouseenter={() => (selectedId = row.id)}
+									>
+										<span class="snippet-index" aria-hidden="true">
+											{(index + 1).toString().padStart(2, '0')}
+										</span>
+										<span class="min-w-0 flex-1">
+											<span class="snippet-title">
+												<span class="min-w-0 truncate">{row.title}</span>
+												{#if row.favorite}
+													<Star
+														size={16}
+														class="shrink-0 text-accent"
+														aria-label={t('snippets.favorite')}
+													/>
+												{/if}
+											</span>
+											<span class="snippet-meta">
+												<span>{languageName(row.language)}</span>
+												{#if row.folder}<span>· {row.folder}</span>{/if}
+												{#if projectLabel(row)}<span>· {projectLabel(row)}</span>{/if}
+												{#each row.tags as tag (tag)}<span>· #{tag}</span>{/each}
+											</span>
+										</span>
+									</li>
+								{/each}
+							</ul>
+						{/if}
+					</div>
+					<p class="snippets-result-count" role="status">
+						{t('snippets.resultCount', { shown: result.rows.length, total: result.total })}
 					</p>
-				{/if}
+				</div>
+
+				<div class="snippets-detail-column flex min-h-0 min-w-0 flex-1 flex-col">
+					{#if mode === 'create'}
+						<form
+							class="flex min-h-0 flex-1 flex-col overflow-y-auto"
+							onsubmit={(event) => {
+								event.preventDefault();
+								void saveForm();
+							}}
+							data-testid="snippet-form"
+						>
+							<div class="snippets-form-grid grid gap-3 sm:grid-cols-2">
+								<label class="snippets-form-field sm:col-span-2">
+									<span>{t('snippets.titleLabel')}</span>
+									<input
+										bind:this={titleEl}
+										bind:value={formTitle}
+										class="ui-field"
+										placeholder={t('snippets.titlePlaceholder')}
+										aria-label={t('snippets.titleLabel')}
+										data-testid="snippet-title"
+									/>
+								</label>
+								<label class="snippets-form-field">
+									<span>{t('snippets.language')}</span>
+									<select
+										bind:value={formLanguage}
+										class="ui-select"
+										aria-label={t('snippets.language')}
+										data-testid="snippet-language"
+									>
+										{#each CODE_LANGUAGES as language (language.id)}
+											<option value={language.id}>{language.label}</option>
+										{/each}
+									</select>
+								</label>
+								<label class="snippets-form-field">
+									<span>{t('snippets.tags')}</span>
+									<input
+										bind:value={formTags}
+										class="ui-field"
+										placeholder={t('snippets.tagsPlaceholder')}
+										aria-label={t('snippets.tags')}
+										data-testid="snippet-tags"
+									/>
+								</label>
+								<label class="snippets-form-field">
+									<span>{t('snippets.folder')}</span>
+									<input
+										bind:value={formFolder}
+										class="ui-field"
+										placeholder={t('snippets.folderPlaceholder')}
+										aria-label={t('snippets.folder')}
+										data-testid="snippet-folder"
+									/>
+								</label>
+								<label class="snippets-form-field">
+									<span>{t('snippets.project')}</span>
+									<select
+										bind:value={formProjectId}
+										class="ui-select"
+										aria-label={t('snippets.project')}
+										data-testid="snippet-project"
+									>
+										<option value="">{t('snippets.noProject')}</option>
+										{#each projects as project (project.id)}
+											<option value={project.id}>{project.name}</option>
+										{/each}
+									</select>
+								</label>
+							</div>
+							<div class="snippets-form-code flex min-h-0 flex-1 flex-col">
+								<span class="ui-field-label">{t('snippets.code')}</span>
+								<div
+									class="snippets-code-box min-h-[220px] flex-1 overflow-hidden"
+									data-testid="snippet-code"
+								>
+									{#key `${editingId ?? 'new'}-${formLanguage}`}
+										{#await import('./CodeEditor.svelte') then module}
+											<module.default
+												fileId={`snippet-form-${editingId ?? 'new'}`}
+												name={snippetLanguageFileName(formLanguage)}
+												content={formCode}
+												onChange={(text) => (formCode = text)}
+											/>
+										{:catch}
+											<p class="p-3 text-sm text-danger" role="alert">
+												{t('source.loadErrorTitle')}
+											</p>
+										{/await}
+									{/key}
+								</div>
+								{#if formError || duplicate}
+									<p class="ui-field-error" role="alert" data-testid="snippet-form-error">
+										{formError || t('snippets.duplicate', { title: duplicate?.title ?? '' })}
+									</p>
+								{/if}
+							</div>
+							<div class="ui-dialog-actions snippets-form-actions">
+								<button
+									type="button"
+									class="ui-btn ui-btn--ghost"
+									onclick={() => void cancelEdit()}
+									data-testid="snippet-cancel"
+								>
+									{t('snippets.cancel')}
+								</button>
+								<button type="submit" class="ui-btn ui-btn--primary" data-testid="snippet-save">
+									{editingId ? t('snippets.update') : t('snippets.save')}
+								</button>
+							</div>
+						</form>
+					{:else if selected}
+						<div class="flex min-h-0 flex-1 flex-col overflow-y-auto" data-testid="snippet-detail">
+							<header class="snippets-detail-head">
+								<div class="min-w-0 flex-1">
+									<h3 class="snippets-detail-title" data-testid="snippet-detail-title">
+										{selected.title}
+									</h3>
+									<p class="snippet-meta">
+										<span>{languageName(selected.language)}</span>
+										{#if selected.folder}<span>· {selected.folder}</span>{/if}
+										{#if projectLabel(selected)}<span>· {projectLabel(selected)}</span>{/if}
+										{#if selected.tags.length === 0}<span>· {t('snippets.tagsNone')}</span>{/if}
+										{#each selected.tags as tag (tag)}<span>· #{tag}</span>{/each}
+									</p>
+								</div>
+								<div class="snippets-detail-tools">
+									<button
+										type="button"
+										class="ui-icon-btn snippets-favorite"
+										aria-pressed={selected.favorite}
+										aria-label={t(selected.favorite ? 'snippets.unfavorite' : 'snippets.favorite')}
+										onclick={() => void toggleFavorite(selected)}
+										data-testid="snippet-favorite"
+									>
+										<Star size={16} aria-hidden="true" />
+									</button>
+									<button
+										type="button"
+										class="ui-icon-btn"
+										aria-label={t('snippets.edit')}
+										onclick={() => startEdit(selected)}
+										data-testid="snippet-edit"
+									>
+										<Pencil size={16} aria-hidden="true" />
+									</button>
+									<button
+										type="button"
+										class="ui-icon-btn"
+										aria-label={t('snippets.delete')}
+										onclick={() => void removeSelected()}
+										data-testid="snippet-delete"
+									>
+										<Trash2 size={16} aria-hidden="true" />
+									</button>
+									<button
+										type="button"
+										class="ui-btn"
+										onclick={() => void copySelected()}
+										data-testid="snippet-copy"
+									>
+										<Copy size={16} aria-hidden="true" />
+										{t('snippets.copy')}
+									</button>
+								</div>
+							</header>
+							<div class="snippets-detail-body flex min-h-[220px] flex-1 flex-col">
+								<div class="snippets-code-box min-h-0 flex-1 overflow-hidden">
+									{#key selected.id}
+										{#await import('./CodeEditor.svelte') then module}
+											<module.default
+												fileId={`snippet-preview-${selected.id}`}
+												name={snippetLanguageFileName(selected.language)}
+												content={selected.code}
+												readonly
+												onChange={() => {}}
+											/>
+										{:catch}
+											<p class="p-3 text-sm text-danger" role="alert">
+												{t('source.loadErrorTitle')}
+											</p>
+										{/await}
+									{/key}
+								</div>
+								<h4 class="snippets-resolved-title">{t('snippets.placeholderPreview')}</h4>
+								<pre class="snippets-resolved" data-testid="snippet-resolved">{resolved.text}</pre>
+								<p class="snippets-help">{t('snippets.variables')}</p>
+								{#if resolved.unresolved.length > 0}
+									<p class="snippets-help text-danger" role="status">
+										{t('snippets.unresolved', { names: resolved.unresolved.join(', ') })}
+									</p>
+								{/if}
+								<p class="snippets-help">{t('snippets.escapeHint')}</p>
+								{#if status}
+									<p class="snippets-status" role="status" data-testid="snippet-status">
+										{status}
+									</p>
+								{/if}
+							</div>
+						</div>
+					{:else}
+						<p class="snippets-note" data-testid="snippet-detail-empty">
+							{t('snippets.empty')}
+						</p>
+					{/if}
+					<p class="snippets-hint">{t('snippets.keyboardHint')}</p>
+				</div>
 			</div>
 		</section>
 	</div>
 {/if}
 
 <style>
-	.snippet-row {
-		min-height: 44px;
+	/* op/screens/panels/snippets.jsx inside the product dialog (O6). */
+	.snippets-head {
+		flex-wrap: wrap;
+		padding-bottom: 12px;
+		border-bottom: 1px solid var(--color-line);
 	}
-	.snippet-row:hover,
+	.snippets-head .ui-dialog-title {
+		flex-basis: 12rem;
+	}
+	/* On a phone the title has its own line and the tools share the next one. */
+	@media (max-width: 599.98px) {
+		.snippets-head .ui-dialog-title {
+			flex-basis: 100%;
+		}
+	}
+	.snippets-count {
+		color: var(--color-muted);
+		font-weight: 400;
+	}
+	.snippets-error {
+		padding: 8px 24px;
+		border-bottom: 1px solid var(--color-line);
+		background: var(--color-danger-tint);
+		color: var(--color-danger);
+		font-size: 12px;
+	}
+	.snippets-list-column {
+		border-bottom: 1px solid var(--color-line);
+	}
+	@media (min-width: 768px) {
+		.snippets-list-column {
+			flex: none;
+			width: 420px;
+			border-right: 1px solid var(--color-line);
+			border-bottom: 0;
+		}
+	}
+	.snippets-filters {
+		display: flex;
+		flex: none;
+		flex-direction: column;
+		gap: 8px;
+		padding: 12px;
+		border-bottom: 1px solid var(--color-line);
+	}
+	.snippets-search-row,
+	.snippets-selects {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+	}
+	.snippets-search {
+		position: relative;
+		display: flex;
+		min-width: 0;
+		flex: 1;
+		align-items: center;
+		color: var(--color-dim);
+	}
+	.snippets-search :global(svg) {
+		position: absolute;
+		left: 10px;
+		pointer-events: none;
+	}
+	.snippets-search input {
+		padding-left: 32px;
+	}
+	/* Each select is as wide as its longest choice, so no label is cut.
+	   On a narrow panel the row wraps. */
+	.snippets-selects {
+		flex-wrap: wrap;
+	}
+	.snippets-selects select {
+		width: auto;
+		min-width: 0;
+		flex: 1 0 auto;
+		padding-inline: 8px 28px;
+		background-position: right 8px center;
+	}
+	.snippets-favorites[aria-pressed='true'] {
+		color: var(--color-accent);
+	}
+	.snippets-scroller {
+		padding: 8px;
+	}
+	.snippets-scroller ul {
+		display: flex;
+		flex-direction: column;
+		gap: 1px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.snippet-row {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		min-height: 48px;
+		padding: 4px 8px;
+		border-radius: var(--radius-control);
+		cursor: pointer;
+	}
+	.snippet-row:hover {
+		background: var(--color-hover);
+	}
 	.snippet-row[aria-selected='true'] {
-		background: var(--color-bg-2);
+		background: var(--color-selected);
 	}
 	.snippet-row:focus-visible {
-		outline: 2px solid var(--color-accent);
+		outline: 2px solid var(--color-focus);
 		outline-offset: -2px;
 	}
+	.snippet-index {
+		flex: none;
+		color: var(--color-dim);
+		font-family: var(--font-mono);
+		font-size: 12px;
+		font-variant-numeric: tabular-nums;
+	}
+	.snippet-title {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		color: var(--color-ink);
+		font-weight: 500;
+	}
+	.snippet-meta {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px;
+		margin: 0;
+		color: var(--color-dim);
+		font-size: 12px;
+	}
+	.snippets-note {
+		margin: 0;
+		padding: 24px;
+		color: var(--color-muted);
+		text-align: center;
+	}
+	.snippets-result-count {
+		display: flex;
+		flex: none;
+		align-items: center;
+		min-height: 36px;
+		margin: 0;
+		padding: 0 16px;
+		border-top: 1px solid var(--color-line);
+		color: var(--color-muted);
+		font-size: 12px;
+	}
+	.snippets-detail-head {
+		display: flex;
+		flex: none;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 4px;
+		min-height: 64px;
+		padding: 8px 16px 8px 24px;
+		border-bottom: 1px solid var(--color-line);
+	}
+	.snippets-detail-head > div:first-child {
+		min-width: 0;
+		flex: 1 1 12rem;
+	}
+	.snippets-detail-title {
+		overflow: hidden;
+		margin: 0;
+		color: var(--color-ink);
+		font-size: 16px;
+		font-weight: 600;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.snippets-detail-tools {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 4px;
+	}
+	.snippets-favorite[aria-pressed='true'] {
+		background: transparent;
+		color: var(--color-accent);
+	}
+	.snippets-detail-body {
+		gap: 6px;
+		padding: 24px;
+	}
+	.snippets-code-box {
+		border: 1px solid var(--color-edge);
+		border-radius: var(--radius-control);
+		background: var(--color-raised);
+	}
+	.snippets-resolved-title {
+		margin: 6px 0 0;
+		color: var(--color-ink);
+		font-size: var(--text-ui);
+		font-weight: 500;
+	}
+	.snippets-resolved {
+		max-height: 10rem;
+		overflow: auto;
+		margin: 0;
+		padding: 12px;
+		border: 1px solid var(--color-line);
+		border-radius: var(--radius-control);
+		background: var(--color-chrome);
+		color: var(--color-muted);
+		font-family: var(--font-mono);
+		font-size: 13px;
+		line-height: 1.6;
+		white-space: pre-wrap;
+	}
+	.snippets-help {
+		margin: 0;
+		color: var(--color-dim);
+		font-size: 12px;
+	}
+	.snippets-status {
+		margin: 0;
+		color: var(--color-success);
+		font-size: 12px;
+	}
+	.snippets-hint {
+		flex: none;
+		margin: 0;
+		padding: 8px 24px 12px;
+		color: var(--color-dim);
+		font-size: 12px;
+	}
+	.snippets-form-grid {
+		padding: 16px 24px;
+		border-bottom: 1px solid var(--color-line);
+	}
+	.snippets-form-field {
+		display: flex;
+		min-width: 0;
+		flex-direction: column;
+		gap: 6px;
+		color: var(--color-ink);
+		font-weight: 500;
+	}
+	.snippets-form-field :global(:is(input, select)) {
+		font-weight: 400;
+	}
+	.snippets-form-code {
+		padding: 16px 24px;
+	}
+	.snippets-form-code .ui-field-label {
+		margin-bottom: 6px;
+	}
+	.snippets-form-actions {
+		flex: none;
+	}
 	@media (max-width: 767px) {
-		.snippet-row {
-			min-height: 48px;
+		.snippets-detail-body {
+			padding: 16px;
 		}
 	}
 </style>

@@ -116,7 +116,7 @@ export async function nativeProjects({
 		const state = await until(
 			() =>
 				execute(`const panel = document.querySelector('[role="dialog"][aria-labelledby="projects-title"]');
-					const close = panel?.querySelector('header button');
+					const close = panel?.querySelector('header button[aria-label="Fermer les projets"]');
 					if (!panel || panel.closest('[inert]') || panel.querySelector('[data-testid="projects-busy"]') ||
 						!close || close.disabled || !close.getClientRects().length) return false;
 					return { failure: panel.querySelector('[role="alert"]')?.textContent?.trim() ?? null };`),

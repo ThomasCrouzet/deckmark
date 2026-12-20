@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
-	import { X } from '@lucide/svelte';
+	import { CircleAlert, Sparkles, X } from '@lucide/svelte';
 	import { focusTrap, visualViewportPanel } from '#lib/a11y/focusTrap.js';
 	import { isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
@@ -517,23 +517,17 @@
 			}}
 			data-testid="ai-panel"
 		>
-			<header class="ai-header">
-				<div>
-					<h2 id="ai-panel-title">{t('ai.title')}</h2>
-					<p class="ai-provider" data-testid="ai-provider">
-						{t('ai.provider', {
-							host: aiStore.providerHost,
-							model: aiStore.settings.model || t('ai.noModel')
-						})}
-					</p>
-				</div>
+			<header class="ui-dialog-head ai-header">
+				<Sparkles class="ai-title-icon" aria-hidden="true" />
+				<h2 id="ai-panel-title" class="ui-dialog-title">{t('ai.title')}</h2>
 				<button
 					type="button"
+					class="ui-icon-btn"
 					onclick={onClose}
 					aria-label={t('settings.close')}
 					disabled={streaming}
 				>
-					<X size={16} />
+					<X aria-hidden="true" />
 				</button>
 			</header>
 
@@ -542,12 +536,19 @@
 			</span>
 
 			<div class="ai-body">
+				<p class="ai-provider" data-testid="ai-provider">
+					{t('ai.provider', {
+						host: aiStore.providerHost,
+						model: aiStore.settings.model || t('ai.noModel')
+					})}
+				</p>
 				<section aria-labelledby="ai-context-title">
 					<h3 id="ai-context-title">{t('ai.context')}</h3>
 					<div class="ai-scopes" role="group" aria-label={t('ai.contextScope')}>
 						{#each scopes as [value, label] (value)}
 							<button
 								type="button"
+								class="ai-scope"
 								aria-pressed={scope === value}
 								onclick={() => selectScope(value as AiContextScope)}
 								disabled={value === 'project' && !projectSelected}
@@ -559,7 +560,12 @@
 					</div>
 					{#if scope === 'selection'}
 						<div class="ai-selection">
-							<button type="button" onclick={refreshSelection} data-testid="ai-refresh-selection">
+							<button
+								type="button"
+								class="ui-btn ui-btn--ghost"
+								onclick={refreshSelection}
+								data-testid="ai-refresh-selection"
+							>
 								{t('ai.refreshSelection')}
 							</button>
 							<span>{t('ai.selectionSize', { n: selectionText.length })}</span>
@@ -571,6 +577,7 @@
 								<label>
 									<input
 										type="checkbox"
+										class="ui-check"
 										checked={selectedIds.includes(file.id)}
 										onchange={() => toggleFile(file.id)}
 									/>
@@ -581,7 +588,7 @@
 					{/if}
 					<label class="ai-ignore">
 						<span>{t('ai.ignorePatterns')}</span>
-						<input type="text" bind:value={ignore} />
+						<input type="text" class="ui-field" bind:value={ignore} />
 					</label>
 					<div class="ai-manifest" data-testid="ai-manifest">
 						<p>
@@ -625,6 +632,7 @@
 						{#each actions as action (action.id)}
 							<button
 								type="button"
+								class="ai-chip"
 								disabled={streaming}
 								onclick={() => void run(action.prompt)}
 								data-testid={`ai-action-${action.id}`}
@@ -636,32 +644,48 @@
 					<label class="ai-prompt">
 						<span>{t('ai.prompt')}</span>
 						<textarea
+							class="ui-field"
 							bind:value={prompt}
-							rows="4"
+							rows="3"
 							placeholder={t('ai.promptPlaceholder')}
 							data-testid="ai-prompt"></textarea>
 					</label>
 					<div class="ai-run">
+						{#if streaming}
+							<button
+								type="button"
+								class="ui-btn ui-btn--ghost"
+								onclick={stop}
+								data-testid="ai-stop"
+							>
+								{t('ai.stop')}
+							</button>
+						{:else if lastPrompt}
+							<button
+								type="button"
+								class="ui-btn ui-btn--ghost"
+								onclick={() => void run(lastPrompt)}
+								data-testid="ai-retry"
+							>
+								{t('ai.retry')}
+							</button>
+						{/if}
 						<button
 							type="button"
+							class="ui-btn ui-btn--primary ai-send"
 							disabled={streaming || !prompt.trim()}
 							onclick={() => void run(prompt)}
 							data-testid="ai-send"
 						>
 							{t('ai.send')}
 						</button>
-						{#if streaming}
-							<button type="button" onclick={stop} data-testid="ai-stop">{t('ai.stop')}</button>
-						{:else if lastPrompt}
-							<button type="button" onclick={() => void run(lastPrompt)} data-testid="ai-retry">
-								{t('ai.retry')}
-							</button>
-						{/if}
 					</div>
 				</section>
 
 				{#if error}
-					<p class="ai-error" role="alert" data-testid="ai-error">{error}</p>
+					<p class="ai-error" role="alert" data-testid="ai-error">
+						<CircleAlert aria-hidden="true" /><span>{error}</span>
+					</p>
 				{/if}
 				{#if output}
 					<section aria-labelledby="ai-output-title">
@@ -677,6 +701,7 @@
 								<label class="patch-path">
 									<input
 										type="checkbox"
+										class="ui-check"
 										disabled={file.status !== 'ready'}
 										checked={approvedPaths.includes(file.path)}
 										onchange={() => togglePath(file.path)}
@@ -690,6 +715,7 @@
 											<label>
 												<input
 													type="checkbox"
+													class="ui-check"
 													checked={(selectedHunks[file.path] ?? []).includes(hunk.index)}
 													onchange={() => toggleHunk(file.path, hunk.index)}
 												/>
@@ -703,11 +729,15 @@
 						{/each}
 						{#each patchPlan.rejected as rejected (rejected.path)}
 							<p class="ai-error" role="status">
-								{t('ai.patchRejected', { path: rejected.path, reason: rejected.reason })}
+								<CircleAlert aria-hidden="true" /><span>
+									{t('ai.patchRejected', { path: rejected.path, reason: rejected.reason })}
+								</span>
 							</p>
 						{/each}
 						{#if patchError}
-							<p class="ai-error" role="alert" data-testid="ai-patch-error">{patchError}</p>
+							<p class="ai-error" role="alert" data-testid="ai-patch-error">
+								<CircleAlert aria-hidden="true" /><span>{patchError}</span>
+							</p>
 						{/if}
 						{#if appliedMessage}
 							<p class="ai-applied" role="status" data-testid="ai-patch-applied">
@@ -717,6 +747,7 @@
 						<div class="ai-run">
 							<button
 								type="button"
+								class="ui-btn ui-btn--primary"
 								disabled={approvedPaths.length === 0}
 								onclick={() => void applyPatch()}
 								data-testid="ai-patch-apply"
@@ -726,6 +757,7 @@
 							{#if appliedAfter.length > 0}
 								<button
 									type="button"
+									class="ui-btn"
 									onclick={() => void revertPatch()}
 									data-testid="ai-patch-revert"
 								>
@@ -750,11 +782,16 @@
 {/if}
 
 <style>
+	/* DeckMark 4 AI assistant (op/screens/panels/assistant.jsx and
+	   assistant-off.jsx). The product keeps its right drawer (560 px, fluid);
+	   it takes the inspector design: Chrome with a left Line, 12 px padding,
+	   16 px between sections, 12 px Dim section titles, a 2 x 2 scope grid,
+	   28 px action chips, a primary Send and a DangerTint error box. */
 	.ai-backdrop {
 		position: fixed;
 		inset: 0;
 		z-index: var(--z-dialog-top);
-		background: rgb(0 0 0 / 0.45);
+		background: var(--color-scrim);
 	}
 	.ai-panel {
 		position: absolute;
@@ -764,74 +801,98 @@
 		height: 100dvh;
 		width: min(100%, 560px);
 		flex-direction: column;
-		border-left: 1px solid var(--color-border);
-		background: var(--color-bg-1);
-		color: var(--color-fg);
-		box-shadow: var(--shadow-lg);
+		border-left: 1px solid var(--color-line);
+		background: var(--color-chrome);
+		color: var(--color-ink);
+		box-shadow: var(--shadow-float);
 	}
 	.ai-header {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: flex-start;
-		justify-content: space-between;
-		gap: 8px;
-		padding: 12px 16px;
-		border-bottom: 1px solid var(--color-border);
+		flex: none;
+		min-height: 48px;
+		padding: 8px 8px 8px 16px;
+		border-bottom: 1px solid var(--color-line);
 	}
-	h2 {
-		margin: 0;
-		font-size: 15px;
-		font-weight: 600;
+	.ai-header :global(.ai-title-icon) {
+		flex: none;
+		width: 16px;
+		height: 16px;
+		color: var(--color-ink);
 	}
 	h3 {
-		margin: 14px 0 6px;
-		font-size: 11px;
-		font-weight: 600;
-		letter-spacing: 0.05em;
-		text-transform: uppercase;
-		color: var(--color-fg-dim);
+		margin: 0 0 8px;
+		color: var(--color-dim);
+		font-size: 12px;
+		font-weight: 500;
+		line-height: 1.4;
 	}
 	.ai-provider {
-		margin: 2px 0 0;
+		margin: 0;
+		overflow: hidden;
+		color: var(--color-dim);
 		font-family: var(--font-mono);
-		font-size: 10px;
-		color: var(--color-fg-muted);
-	}
-	.ai-header button {
-		min-width: 36px;
-		min-height: 36px;
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-xs);
-		background: transparent;
-		color: var(--color-fg);
+		font-size: 12px;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 	.ai-body {
+		display: flex;
 		min-height: 0;
 		flex: 1;
+		flex-direction: column;
+		gap: 16px;
 		overflow-y: auto;
-		padding: 0 16px 20px;
+		padding: 12px 12px 20px;
 	}
-	.ai-scopes,
+	.ai-body > section {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+	.ai-body > section > h3 {
+		margin: 0;
+	}
+	.ai-scopes {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 4px;
+	}
+	.ai-scope {
+		min-height: 32px;
+		padding: 0 8px;
+		overflow: hidden;
+		border: 1px solid transparent;
+		border-radius: var(--radius-control);
+		background: var(--color-hover);
+		color: var(--color-ink);
+		font-size: 12px;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.ai-scope[aria-pressed='true'] {
+		border-color: var(--color-accent);
+		background: var(--color-accent-tint);
+		font-weight: 500;
+		text-decoration: none;
+	}
+	.ai-scope:disabled {
+		opacity: 0.5;
+	}
 	.ai-actions {
 		display: flex;
 		flex-wrap: wrap;
 		gap: 6px;
 	}
-	.ai-scopes button,
-	.ai-actions button,
-	.ai-run button,
-	.ai-selection button {
-		min-height: 32px;
-		padding: 4px 9px;
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-xs);
-		background: var(--color-bg-2);
-		color: var(--color-fg);
-		font-size: 11px;
+	.ai-chip {
+		min-height: 28px;
+		padding: 0 10px;
+		border: 1px solid var(--color-edge);
+		border-radius: var(--radius-control);
+		background: var(--color-raised);
+		color: var(--color-ink);
+		font-size: 12px;
 	}
-	.ai-scopes button[aria-pressed='true'] {
-		border-color: var(--color-accent);
-		color: var(--color-accent);
+	.ai-chip:hover:not(:disabled) {
+		background: var(--color-hover);
 	}
 	.ai-file-list {
 		display: flex;
@@ -839,132 +900,186 @@
 		flex-direction: column;
 		gap: 2px;
 		overflow-y: auto;
-		margin-top: 8px;
 		font-size: 12px;
 	}
 	.ai-file-list label {
 		display: flex;
+		min-height: 28px;
 		align-items: center;
-		gap: 6px;
+		gap: 8px;
+		padding: 0 4px;
+		font-family: var(--font-mono);
 	}
 	.ai-ignore {
 		display: flex;
-		align-items: center;
-		gap: 8px;
-		margin-top: 8px;
-		font-size: 11px;
-		color: var(--color-fg-muted);
+		flex-direction: column;
+		gap: 6px;
+		color: var(--color-ink);
+		font-size: 13px;
+		font-weight: 500;
 	}
 	.ai-ignore input {
-		min-width: 0;
-		flex: 1;
-		min-height: 30px;
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-xs);
-		background: var(--color-bg-2);
-		color: var(--color-fg);
-		padding: 2px 6px;
+		font-weight: 400;
 	}
 	.ai-manifest {
-		margin-top: 8px;
-		font-size: 11px;
-		color: var(--color-fg-muted);
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		color: var(--color-muted);
+		font-size: 12px;
+	}
+	.ai-manifest p {
+		margin: 0;
 	}
 	.ai-manifest ul {
-		margin: 4px 0;
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		margin: 0;
 		padding: 0;
 		list-style: none;
 	}
 	.ai-manifest li {
 		display: flex;
+		min-height: 28px;
+		align-items: center;
 		justify-content: space-between;
 		gap: 8px;
-		padding: 2px 0;
+		padding: 0 8px;
+		border: 1px solid var(--color-line);
+		border-radius: var(--radius-control);
+		background: var(--color-raised);
+		font-family: var(--font-mono);
+	}
+	.ai-manifest li span {
+		min-width: 0;
+		overflow: hidden;
+		color: var(--color-ink);
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.ai-manifest li em {
+		flex: none;
+		color: var(--color-dim);
+		font-style: normal;
 	}
 	.ai-manifest li[data-included='false'] {
 		opacity: 0.6;
+	}
+	.ai-manifest .ai-destination {
+		color: var(--color-dim);
+		line-height: 1.5;
 	}
 	.ai-selection {
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		margin-top: 6px;
-		font-size: 11px;
-		color: var(--color-fg-muted);
+		color: var(--color-muted);
+		font-size: 12px;
+	}
+	.ai-selection .ui-btn {
+		padding-inline: 8px;
 	}
 	.ai-prompt {
-		display: block;
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
 		margin-top: 8px;
-		font-size: 11px;
-		color: var(--color-fg-muted);
+		color: var(--color-ink);
+		font-size: 13px;
+		font-weight: 500;
 	}
 	.ai-prompt textarea {
-		display: block;
-		width: 100%;
-		margin-top: 4px;
-		padding: 8px;
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-xs);
-		background: var(--color-bg-2);
-		color: var(--color-fg);
+		min-height: 64px;
 		font: inherit;
+		font-weight: 400;
+		line-height: 1.5;
+		resize: vertical;
 	}
 	.ai-run {
 		display: flex;
-		gap: 6px;
-		margin-top: 6px;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: flex-end;
+		gap: 8px;
 	}
-	.ai-run button[data-testid='ai-send'] {
-		border-color: var(--color-accent);
-		color: var(--color-accent);
+	.ai-send {
+		min-width: 88px;
 	}
 	.ai-output {
 		max-height: 300px;
+		margin: 0;
+		padding: 10px;
 		overflow: auto;
+		border: 1px solid var(--color-line);
+		border-radius: var(--radius-control);
+		background: var(--color-raised);
+		font-family: var(--font-sans);
+		font-size: 13px;
+		line-height: 1.5;
 		white-space: pre-wrap;
-		padding: 8px;
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-xs);
-		background: var(--color-bg);
-		font-family: var(--font-mono);
-		font-size: 12px;
+		overflow-wrap: anywhere;
 	}
 	.ai-error {
-		margin-top: 8px;
-		padding: 8px;
-		border: 1px solid var(--color-danger);
-		border-radius: var(--radius-xs);
+		display: flex;
+		align-items: flex-start;
+		gap: 8px;
+		margin: 0;
+		padding: 12px;
+		border-radius: var(--radius-surface);
+		background: var(--color-danger-tint);
+		color: var(--color-ink);
+		font-size: 13px;
+		line-height: 1.5;
+		overflow-wrap: anywhere;
+	}
+	.ai-error :global(svg) {
+		flex: none;
+		width: 16px;
+		height: 16px;
+		margin-top: 2px;
 		color: var(--color-danger);
-		font-size: 12px;
 	}
 	.ai-history {
-		margin-top: 10px;
-		font-size: 11px;
-		color: var(--color-fg-muted);
+		color: var(--color-muted);
+		font-size: 12px;
+	}
+	.ai-history summary {
+		color: var(--color-dim);
+		font-weight: 500;
 	}
 	.ai-history pre {
 		white-space: pre-wrap;
 	}
 	.ai-patch {
-		margin-top: 10px;
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
 	}
 	.patch-file {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
 		margin-bottom: 8px;
-		padding: 6px;
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-xs);
+		padding: 8px;
+		border: 1px solid var(--color-line);
+		border-radius: var(--radius-surface);
+		background: var(--color-raised);
 	}
 	.patch-path,
 	.patch-hunks label {
 		display: flex;
 		align-items: center;
-		gap: 6px;
-		font-size: 11px;
+		gap: 8px;
+		font-size: 12px;
+	}
+	.patch-path span {
+		font-family: var(--font-mono);
 	}
 	.patch-path em {
 		margin-left: auto;
 		font-style: normal;
-		color: var(--color-fg-muted);
+		color: var(--color-muted);
 	}
 	.patch-file[data-status='stale'] .patch-path em,
 	.patch-file[data-status='ambiguous'] .patch-path em,
@@ -975,11 +1090,18 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 8px;
-		margin: 4px 0;
 	}
 	.ai-applied {
-		margin-top: 6px;
-		color: var(--color-accent);
+		margin: 0;
+		color: var(--color-success);
 		font-size: 12px;
+	}
+	:global(:root[data-touch-capable='true']) .ai-chip,
+	:global(:root[data-touch-capable='true']) .ai-scope {
+		min-height: 44px;
+		font-size: 15px;
+	}
+	:global(:root[data-touch-capable='true']) .ai-panel {
+		padding-bottom: var(--mdsh-safe-bottom);
 	}
 </style>

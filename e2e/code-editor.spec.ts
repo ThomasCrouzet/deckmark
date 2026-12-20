@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
-import { resetAppState } from './helpers';
+import { exportFromToolbar, resetAppState } from './helpers';
 import { holdReplies, installJsonProbe, probeState } from './json-worker-probe';
 
 test.use({ locale: 'en-US', reducedMotion: 'reduce' });
@@ -275,7 +275,7 @@ test('reports and converts line endings without changing the extension', async (
 	await page.waitForTimeout(600);
 
 	const downloadPromise = page.waitForEvent('download');
-	await page.getByRole('button', { name: 'Exporter', exact: true }).click();
+	await exportFromToolbar(page);
 	const download = await downloadPromise;
 	expect(download.suggestedFilename()).toBe('crlf.py');
 	const text = await readFile((await download.path())!, 'utf8');
@@ -468,7 +468,7 @@ test('issue 326 keeps a 1 MB single line editable without changing bytes', async
 	await expect(page.getByTestId('code-highlight-status')).toBeVisible();
 
 	const downloadPromise = page.waitForEvent('download');
-	await page.getByRole('button', { name: 'Exporter', exact: true }).click();
+	await exportFromToolbar(page);
 	const download = await downloadPromise;
 	expect(download.suggestedFilename()).toBe('single-line.js');
 	const exported = await readFile((await download.path())!, 'utf8');

@@ -216,6 +216,7 @@ test('large library quota failures retain drafts and roll back replacement', asy
 		await expect(page.locator('#app-statusbar')).toContainText('Non enregistré localement');
 		expect((await measure('failed-save')).drafts).toEqual(initial.drafts);
 		await page.keyboard.press('ControlOrMeta+,');
+		await page.locator('[data-settings-section="data"]').click();
 		let downloads = 0;
 		page.on('download', () => downloads++);
 		await page.getByRole('button', { name: 'Exporter une sauvegarde', exact: true }).click();

@@ -285,7 +285,7 @@ test('updates virtual row and column windows on container scroll', async ({
 	const body = page.locator('.collection-body');
 
 	await body.evaluate((element) => {
-		element.scrollTop = 150 * 30;
+		element.scrollTop = 150 * 40;
 	});
 	await expect(table).toContainText('Note 150');
 	await expect(table).not.toContainText('Note 0');
@@ -332,7 +332,7 @@ test('updates virtual row and column windows on container scroll', async ({
 	await writeArtifact('collection-scroll.json', {
 		fixture: { notes: 300, fields: 60 },
 		result: {
-			rowHeight: 30,
+			rowHeight: 40,
 			middleDom,
 			bottomDom,
 			topHeaders,

@@ -112,6 +112,7 @@ for (const stage of ['debounce', 'transaction', 'backup', 'workspace', 'conflict
 				}
 			} else if (stage === 'backup') {
 				await page.keyboard.press('ControlOrMeta+,');
+				await page.locator('[data-settings-section="data"]').click();
 				const download = page.waitForEvent('download');
 				await page.getByRole('button', { name: 'Exporter une sauvegarde', exact: true }).click();
 				const path = info.outputPath('durable-backup.json');

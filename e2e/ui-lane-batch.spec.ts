@@ -2,7 +2,9 @@ import { expect, test, type Page } from '@playwright/test';
 import {
 	createFirstFile,
 	openPalette,
+	openRowMenu,
 	resetAppState,
+	runAction,
 	seedFiles,
 	writeSourceContent
 } from './helpers';
@@ -39,7 +41,7 @@ test('settings changed in one tab reach another open tab', async ({ page, contex
 	await waitReady(other);
 	await expect(other.locator('html')).toHaveAttribute('data-theme', 'dark');
 
-	await page.getByTestId('theme-toggle').click();
+	await runAction(page, 'theme-toggle');
 	await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 	await expect(other.locator('html')).toHaveAttribute('data-theme', 'light');
 
@@ -102,6 +104,7 @@ test('focus and table of contents persist while another tab switches mode', asyn
 
 	await openSettings(page);
 	const settings = page.getByRole('dialog', { name: 'Réglages' });
+	await settings.locator('[data-settings-section="display"]').click();
 	const tocToggle = settings.getByRole('button', { name: 'Table des matières' });
 	await expect(tocToggle).toHaveAttribute('aria-pressed', 'true');
 	await tocToggle.click();
@@ -260,11 +263,10 @@ test('the trash toast action is labelled Undo in English', async ({ page }) => {
 	await page.evaluate(() => localStorage.setItem('mdsh:locale', 'en'));
 	await page.reload();
 	await waitReady(page);
-	const summary = page.locator('aside summary').filter({ hasText: 'Document actions' });
-	await summary.click();
-	await page
-		.locator('aside')
-		.getByRole('button', { name: 'Move document to trash', exact: true })
+	await (
+		await openRowMenu(page)
+	)
+		.getByRole('menuitem', { name: 'Move document to trash', exact: true })
 		.click();
 	const confirm = page.getByRole('dialog', { name: 'Move this document to trash?' });
 	await confirm.getByRole('button', { name: 'Confirm', exact: true }).click();
@@ -335,7 +337,7 @@ test('a presentation view also has one document heading', async ({ page }) => {
 	await expect(editor).toBeVisible();
 	const heading = page.getByRole('heading', { level: 1 });
 	await expect(heading).toHaveCount(1);
-	await editor.getByTestId('slide-present').click();
+	await editor.page().getByTestId('slide-present').click();
 	await expect(editor).toHaveAttribute('aria-modal', 'true');
 	const dialog = page.getByRole('dialog', { name: 'Éditeur de présentations' });
 	await expect(dialog).toBeVisible();
@@ -387,6 +389,7 @@ test('a rejected install prompt removes the entry without an unhandled rejection
 	});
 	await openSettings(page);
 	const settings = page.getByRole('dialog', { name: 'Réglages' });
+	await settings.locator('[data-settings-section="about"]').click();
 	const install = settings.getByTestId('install-app');
 	await expect(install).toBeVisible();
 	await install.click();

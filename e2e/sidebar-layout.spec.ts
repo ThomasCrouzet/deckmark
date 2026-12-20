@@ -42,11 +42,20 @@ for (const touch of [false, true]) {
 			}, touch);
 			await page.reload();
 			const sidebar = page.locator('#files-panel');
+			// A touch tablet in portrait shows the sidebar as a drawer
+			// (op/screens/tablet/workspace-portrait.jsx). Open it first.
+			if (touch) {
+				await page.locator('.mdsh-shell[aria-busy="false"]:not([inert])').waitFor();
+				await page.locator('#app-toolbar button[aria-controls="files-panel"]').click();
+				await expect(sidebar).not.toHaveAttribute('aria-hidden', 'true');
+			}
 			const rows = sidebar.locator('.mdsh-file-row');
 			await expect(rows.first()).toBeVisible();
 			const scroll = sidebar.locator('div.overflow-y-auto').first();
 			const firstHeight = await rows.first().evaluate((row) => row.getBoundingClientRect().height);
-			expect(firstHeight).toBeGreaterThanOrEqual(touch ? 52 : 48);
+			// Rows follow op/common.jsx Row: 48 on touch, 32 on a fine pointer.
+			// Project documents are tree rows without a path line.
+			expect(firstHeight).toBeGreaterThanOrEqual(touch ? 48 : 32);
 			await expect
 				.poll(() => scroll.evaluate((element) => element.scrollHeight))
 				.toBeGreaterThanOrEqual(firstHeight * 120);

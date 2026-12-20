@@ -94,7 +94,7 @@ async function captureTheme(session, theme) {
 		}
 		await page
 			.locator('aside')
-			.getByRole('button', { name: /^New file, shortcut / })
+			.getByRole('button', { name: /^New file, / })
 			.click();
 		await expect(page.getByTestId('create-presentation')).toBeVisible();
 		await capturePNG('new-document.png');

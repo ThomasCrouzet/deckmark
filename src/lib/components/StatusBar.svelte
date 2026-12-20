@@ -14,6 +14,8 @@
 		subscribeBackupReminder
 	} from '#lib/storage.js';
 	import type { DocumentKind } from '#lib/document-kind.js';
+	import { offlineState } from '#lib/ui/offline.svelte.js';
+	import { Archive, X } from '@lucide/svelte';
 	let { kind = 'note', onOpenSettings }: { kind?: DocumentKind; onOpenSettings?: () => void } =
 		$props();
 	let backupDue = $state(false);
@@ -261,34 +263,30 @@
 </script>
 
 {#if filesStore.active || filesStore.saveErrorIds.length > 0}
-	<!-- One line always. A wrapped second line moves every view above the bar, so the
-	     notes and canvas shift under the user's pointer when the save label changes
-	     length, for example in French. Long text truncates and keeps its full value
-	     in the accessible name and in the title. -->
+	<!-- Status bar (op/shell.jsx StatusBar): 28 high, Chrome, hairline top, px 12,
+	     gap 16, mono 12 uppercase micro labels. One line always. A wrapped second
+	     line moves every view above the bar, so the notes and canvas shift under
+	     the user's pointer when the save label changes length, for example in
+	     French. Long text truncates and keeps its full value in the accessible
+	     name and in the title. -->
 	<footer
 		id="app-statusbar"
-		class="flex min-h-6 flex-shrink-0 flex-nowrap items-center justify-between gap-3 overflow-hidden
-		       border-t border-border bg-bg px-3 font-mono text-xs text-fg-muted"
+		class="mdsh-statusbar flex flex-shrink-0 flex-nowrap items-center justify-between overflow-hidden"
 	>
 		{#if kind === 'note'}<div
-				class="hidden min-w-0 flex-nowrap items-center gap-3 overflow-hidden sm:flex"
+				class="mdsh-status-group hidden min-w-0 flex-nowrap items-center overflow-hidden sm:flex"
 				data-testid="document-stats"
 			>
 				{#if selectionStats}
 					<span class="text-accent" data-testid="selection-stats">{t('statusBar.selection')}</span>
 					<span>{t('statusBar.words', { n: selectionStats.words })}</span>
-					<span class="text-fg-dim/60">·</span>
 					<span>{t('statusBar.chars', { n: selectionStats.chars })}</span>
-					<span class="hidden sm:inline text-fg-dim/60">·</span>
 					<span class="hidden sm:inline">{t('statusBar.lines', { n: selectionStats.lines })}</span>
 				{:else if stats}
 					<span>{t('statusBar.words', { n: stats.words })}</span>
-					<span class="text-fg-dim/60">·</span>
 					<span>{t('statusBar.chars', { n: stats.chars })}</span>
-					<span class="hidden sm:inline text-fg-dim/60">·</span>
 					<span class="hidden sm:inline">{t('statusBar.lines', { n: stats.lines })}</span>
-					<span class="hidden md:inline text-fg-dim/60">·</span>
-					<span class="hidden md:inline">
+					<span class="mdsh-status-read hidden md:inline">
 						{t('statusBar.readMinutes', { n: stats.readMinutes })}
 					</span>
 				{:else}
@@ -300,28 +298,44 @@
 		<!-- §B3.2 - Ephemeral "saving" state during the debounce + IDB write.
 		     Without this, the "saved Xs ago" label only moves every 10 s
 		     (setInterval), with no feedback that typing has been saved. -->
-		<div class="flex min-w-0 flex-nowrap items-center gap-2 overflow-hidden">
+		<div
+			class="mdsh-status-group mdsh-status-end ml-auto flex flex-nowrap items-center overflow-hidden"
+		>
 			{#if backupDue && onOpenSettings && filesStore.library.some((file) => file.contentDeferred || file.content.trim())}
-				<button
-					class="min-w-0 truncate text-accent underline"
-					title={t('statusBar.backupDue')}
-					onclick={() => {
-						backupDue = false;
-						onOpenSettings?.();
-					}}
-				>
-					{t('statusBar.backupDue')}
-				</button>
-				<button
-					class="shrink-0 px-1 text-fg-muted"
-					onclick={dismissReminder}
-					aria-label={t('statusBar.dismissReminder')}
-				>
-					×
-				</button>
+				<span class="mdsh-backup-reminder">
+					<Archive size={16} aria-hidden="true" class="shrink-0 text-accent" />
+					<button
+						class="mdsh-backup-open min-w-0 truncate"
+						title={t('statusBar.backupDue')}
+						onclick={() => {
+							backupDue = false;
+							onOpenSettings?.();
+						}}
+					>
+						{t('statusBar.backupDue')}
+					</button>
+					<button
+						class="mdsh-backup-dismiss ui-icon-btn"
+						onclick={dismissReminder}
+						aria-label={t('statusBar.dismissReminder')}
+						title={t('statusBar.dismissReminder')}
+					>
+						<X size={16} aria-hidden="true" />
+					</button>
+				</span>
 			{/if}
+			<!-- Decision D4: the offline status moves from the top bar to here. -->
+			<span class="mdsh-local-indicator hidden min-w-0 truncate lg:inline" role="status">
+				{t(
+					offlineState.status === 'ready'
+						? 'pwa.ready'
+						: offlineState.status === 'preparing'
+							? 'pwa.preparing'
+							: 'pwa.unavailable'
+				)}
+			</span>
 			{#if filesStore.active?.linkedToDisk}<span
-					class="hidden min-w-0 truncate text-fg-muted lg:inline"
+					class="hidden shrink-0 lg:inline"
 					title={t('statusBar.diskManual')}
 				>
 					{t('statusBar.diskManual')}
@@ -330,11 +344,14 @@
 				<span role="status" class="min-w-0 truncate text-danger" title={t('statusBar.saveFailed')}>
 					{t('statusBar.saveFailed')}
 				</span>
-				<button class="ml-2 shrink-0 underline text-danger" onclick={() => void retrySave()}>
+				<button
+					class="shrink-0 font-medium text-danger underline underline-offset-2"
+					onclick={() => void retrySave()}
+				>
 					{t('statusBar.retrySave')}
 				</button>
 			{:else if filesStore.hasPendingSave}
-				<span class="min-w-0 truncate text-accent" aria-live="off" title={t('statusBar.saving')}>
+				<span class="min-w-0 truncate" aria-live="off" title={t('statusBar.saving')}>
 					{t('statusBar.saving')}
 				</span>
 			{:else}
@@ -350,4 +367,105 @@
 			{/if}
 		</div>
 	</footer>
+{:else}
+	<!-- Review A2: the status bar needs a document, so the start view keeps
+	     the offline state in a live region. The frames show no offline line
+	     on the start view. -->
+	<p class="sr-only" role="status" data-testid="offline-status">
+		{t(
+			offlineState.status === 'ready'
+				? 'pwa.ready'
+				: offlineState.status === 'preparing'
+					? 'pwa.preparing'
+					: 'pwa.unavailable'
+		)}
+	</p>
 {/if}
+
+<style>
+	.mdsh-statusbar {
+		gap: 16px;
+		min-height: var(--statusbar-h, 28px);
+		padding: 0 12px;
+		border-top: 1px solid var(--color-line);
+		background: var(--color-chrome);
+		color: var(--color-dim);
+		font-family: var(--font-mono);
+		font-size: 12px;
+		letter-spacing: 0.4px;
+		text-transform: uppercase;
+		font-variant-numeric: tabular-nums;
+	}
+	.mdsh-status-group {
+		gap: 16px;
+		white-space: nowrap;
+	}
+	/* Priority on a narrow bar: the counts give way first. The disk and save
+	   states never truncate (op/screens/desktop/disk-save-failed.jsx), the
+	   backup reminder truncates its label, and the offline state hides. */
+	.mdsh-statusbar {
+		container: statusbar / inline-size;
+	}
+	/* The counts take the shrink first. The end group can then shrink too,
+	   so on a phone the backup label truncates and the save state stays. */
+	.mdsh-status-group:not(.mdsh-status-end) {
+		flex-shrink: 1000;
+	}
+	.mdsh-status-end {
+		flex: 0 1 auto;
+		min-width: 0;
+	}
+	@container statusbar (max-width: 1099px) {
+		.mdsh-local-indicator {
+			display: none;
+		}
+	}
+	@container statusbar (max-width: 899px) {
+		.mdsh-status-read {
+			display: none;
+		}
+		/* On a tablet bar the backup label shortens, so the counts stay whole
+		   (op/screens/tablet/palette.jsx). */
+		.mdsh-backup-open {
+			max-width: 12ch;
+		}
+	}
+	/* From 560 px the counts, the shortest reminder (icon and close button)
+	   and the save state fit together, so the counts keep their width and the
+	   backup label truncates. Below 560 px the phone rule above stays: the
+	   counts shrink first, so the end group never clips the save state. */
+	@container statusbar (min-width: 560px) and (max-width: 899px) {
+		.mdsh-status-group:not(.mdsh-status-end) {
+			flex-shrink: 0;
+		}
+	}
+	.mdsh-statusbar button {
+		border: 0;
+		background: transparent;
+		color: inherit;
+		font: inherit;
+		letter-spacing: inherit;
+		text-transform: inherit;
+	}
+	.mdsh-backup-reminder {
+		display: inline-flex;
+		flex: 0 1 auto;
+		min-width: 0;
+		align-items: center;
+		gap: 6px;
+	}
+	.mdsh-backup-open {
+		color: var(--color-ink);
+	}
+	.mdsh-backup-open:hover {
+		text-decoration: underline;
+	}
+	.mdsh-statusbar .mdsh-backup-dismiss {
+		width: 24px;
+		height: 24px;
+		color: var(--color-dim);
+	}
+	.mdsh-local-indicator::before {
+		display: none;
+	}
+</style>

@@ -173,12 +173,15 @@ function assertFits(label, geometry) {
 	);
 }
 
+// The redesign removed the toolbar Save button (save-document). The document
+// title field renders exactly while a main document is active, at every width.
+const ACTIVE_DOCUMENT = '#app-toolbar .document-title input[type="text"]';
+
 async function checkMainControls(label) {
-	const saveState = await execute(
-		`const node = document.querySelector('[data-testid=save-document]');
-		return node ? { present: true, disabled: node.hasAttribute('disabled') } : { present: false };`
-	);
-	if (!saveState.present || saveState.disabled) {
+	const documentOpen = await execute(`return !!document.querySelector(arguments[0]);`, [
+		ACTIVE_DOCUMENT
+	]);
+	if (!documentOpen) {
 		const demoClicked = await execute(
 			`const node = document.querySelector('[data-testid=welcome-demo]');
 			if (!node) return false;
@@ -196,11 +199,7 @@ async function checkMainControls(label) {
 			await execute(`document.querySelector('[data-testid=create-note]').click(); return true;`);
 		}
 		await until(
-			() =>
-				execute(
-					`const node = document.querySelector('[data-testid=save-document]');
-					return !!node && !node.hasAttribute('disabled');`
-				),
+			() => execute(`return !!document.querySelector(arguments[0]);`, [ACTIVE_DOCUMENT]),
 			`${label}: main document opens`,
 			45_000
 		);
@@ -359,7 +358,7 @@ async function checkCaptureControls(label) {
 	// scroll area must still bring it fully into view.
 	const scrolled =
 		await execute(`const node = document.querySelector('[data-testid=capture-content]');
-		const scroller = node?.closest('.overflow-y-auto');
+		const scroller = node?.closest('.capture-form');
 		if (!node || !scroller) return null;
 		scroller.scrollTop = node.offsetTop;
 		const box = node.getBoundingClientRect();

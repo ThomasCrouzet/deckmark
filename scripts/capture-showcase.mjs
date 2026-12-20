@@ -419,7 +419,7 @@ async function hideOutline(page) {
 async function createDeck(page) {
 	await page
 		.locator('aside')
-		.getByRole('button', { name: /^New file, shortcut / })
+		.getByRole('button', { name: /^New file, / })
 		.click();
 	await page.getByTestId('create-presentation').click();
 	const nameInput = page.locator('#app-toolbar input[aria-label^="File name"]');
@@ -618,7 +618,7 @@ async function captureTheme(session, theme) {
 		await shot('present');
 		await page.getByTestId('slide-present').click();
 		await expect(page.getByTestId('slide-present-exit')).toBeVisible();
-		await expect(slides.locator('.present-count')).toHaveText('2 / 3');
+		await expect(slides.locator('.present-position')).toHaveText('2 / 3');
 		await page.waitForTimeout(800);
 		await shot('present-mode');
 		await page.keyboard.press('Escape');

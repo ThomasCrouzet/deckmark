@@ -199,7 +199,7 @@ test('keeps Settings open for composing Escape', async ({ page }, info) => {
 	await expect(settings).toBeVisible();
 	const field = settings.getByTestId('ai-model');
 	await expect(settings.getByRole('button', { name: 'Fermer' })).toBeFocused();
-	await settings.getByTestId('ai-settings').locator('summary').click();
+	await settings.locator('[data-settings-section="ai"]').click();
 	await field.click();
 	await expect(field).toBeFocused();
 
@@ -223,7 +223,7 @@ test('keeps the Library open for composing Enter and activates once after compos
 	const toolbar = page.locator('#app-toolbar input');
 	await expect(toolbar).toHaveValue('beta-library');
 	await page.getByRole('button', { name: 'Actions', exact: true }).click();
-	await page.getByRole('button', { name: 'Bibliothèque de documents', exact: true }).click();
+	await page.getByRole('menuitem', { name: 'Bibliothèque de documents', exact: true }).click();
 	const library = page.getByRole('dialog', { name: 'Bibliothèque de documents', exact: true });
 	const input = library.getByRole('textbox');
 	await expect(input).toBeFocused();

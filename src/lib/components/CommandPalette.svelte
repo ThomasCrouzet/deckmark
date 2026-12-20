@@ -44,7 +44,8 @@
 		Pencil,
 		Code2,
 		Braces,
-		FileOutput,
+		CodeXml,
+		Globe,
 		Files,
 		PanelLeft,
 		Printer,
@@ -74,7 +75,6 @@
 		Workflow,
 		Copy,
 		Save,
-		CopyPlus,
 		HardDriveDownload,
 		Archive,
 		Trash2,
@@ -102,7 +102,6 @@
 		mode: EditMode;
 		onCreate: (kind: DocumentKind) => Promise<void>;
 		onOpenOutline?: () => void;
-		initialView?: 'commands' | 'actions';
 		/** Text typed in the pending dialog while this module loaded. */
 		initialQuery?: string;
 		/** Runs the selected command on open (Enter pressed while loading). */
@@ -159,7 +158,6 @@
 		mode,
 		onCreate,
 		onOpenOutline,
-		initialView = 'commands',
 		initialQuery = '',
 		initialSubmit = false,
 		onOpenLibrary,
@@ -210,8 +208,6 @@
 	}: Props = $props();
 
 	let query = $state('');
-	let view = $derived(initialView);
-	let closeButton: HTMLButtonElement | null = $state(null);
 	let selected = $state(0);
 	let inputEl: HTMLInputElement | null = $state(null);
 
@@ -436,7 +432,7 @@
 			label: t('palette.saveAs'),
 			keywords: t('palette.saveAsKeywords'),
 			kbd: formatKbd('⌘⇧S'),
-			icon: CopyPlus,
+			icon: Save,
 			enabled: () => filesStore.active !== null,
 			run: onSaveAs
 		},
@@ -490,7 +486,7 @@
 		{
 			id: 'export-html',
 			label: t('palette.exportHtml'),
-			icon: FileOutput,
+			icon: CodeXml,
 			run: onExportHtml
 		},
 
@@ -673,7 +669,7 @@
 			id: 'docs-site',
 			label: td('docsSite.command'),
 			hint: td('docsSite.commandHint'),
-			icon: FileOutput,
+			icon: Globe,
 			run: onOpenDocsSite
 		},
 		{
@@ -837,16 +833,9 @@
 			label: t('palette.reopenFile', { name: file.name }),
 			keywords: filesStore.documentTitle(file.id),
 			hint: t(documentKindLabelKey(documentKindForFile(file))),
-			icon:
-				documentKindForFile(file) === 'note'
-					? FileText
-					: documentKindForFile(file) === 'presentation'
-						? Presentation
-						: documentKindForFile(file) === 'code'
-							? Code2
-							: documentKindForFile(file) === 'image'
-								? ImageIcon
-								: FileText,
+			// A reopen row shows the history icon; the hint names the kind
+			// (op/screens/overlays/palette-documents.jsx).
+			icon: RotateCcw,
 			run: () => {
 				filesStore.openDocument(file.id);
 			}
@@ -949,52 +938,6 @@
 		return [...filterCommands(all, query)];
 	});
 	const filtered: Command[] = $derived(matches.slice(0, visibleLimit));
-	const actionGroups = $derived(
-		[
-			{
-				label: t('actions.documents'),
-				ids: [
-					'new',
-					'import',
-					'open-local',
-					'edit-original',
-					'edit-copy',
-					'library',
-					'snippets',
-					'snippet-save-selection',
-					'snippet-save-file',
-					'search',
-					'search-in-file',
-					'outline',
-					'history'
-				]
-			},
-			{
-				label: t('actions.export'),
-				ids: [
-					'save',
-					'save-as',
-					'save-disk',
-					'export-md',
-					'export-pdf',
-					'export-html',
-					'export-all',
-					'backup'
-				]
-			},
-			{
-				label: t('actions.workspace'),
-				ids: ['workspaces-open', 'graph', 'focus', 'toc', 'settings']
-			}
-		].map((group) => ({
-			...group,
-			commands: group.ids.flatMap((id) => {
-				const command = filtered.find((entry) => entry.id === id);
-				return command ? [command] : [];
-			})
-		}))
-	);
-
 	let loadError = $state(false);
 	let loading = $state(false);
 	async function loadSavedCommands() {
@@ -1017,11 +960,10 @@
 			// Load workspaces + templates on first open so that
 			// the direct commands appear in the list.
 			void untrack(loadSavedCommands);
-			const submit = untrack(() => initialSubmit) && untrack(() => view) !== 'actions';
+			const submit = untrack(() => initialSubmit);
 			tick().then(() => {
 				const command = submit ? filtered[selected] : undefined;
 				if (command && isAvailable(command)) runCommand(command);
-				else if (view === 'actions') closeButton?.focus();
 				else inputEl?.focus();
 			});
 		}
@@ -1072,8 +1014,8 @@
 
 {#if open}
 	<div
-		class="fixed inset-0 z-[var(--z-dialog)] flex items-start justify-center bg-black/60 px-4 pb-4 backdrop-blur-sm
-		       pt-[max(env(safe-area-inset-top),12vh)]"
+		class="palette-overlay fixed inset-0 z-[var(--z-dialog)] flex items-start justify-center bg-scrim px-4 pb-4
+		       pt-[max(env(safe-area-inset-top),min(96px,12vh))]"
 		style:padding-left="max(env(safe-area-inset-left), 1rem)"
 		style:padding-right="max(env(safe-area-inset-right), 1rem)"
 		onclick={(e) => {
@@ -1091,68 +1033,26 @@
 		use:visualViewportPanel
 	>
 		<div
-			class="mdsh-dialog-panel flex max-h-[80dvh] w-full max-w-xl flex-col overflow-hidden rounded-lg border border-border
-			       bg-bg-1 shadow-2xl animate-fade-in"
+			class="mdsh-dialog-panel palette-panel flex max-h-[80dvh] w-full max-w-[640px] flex-col overflow-hidden bg-raised animate-fade-in"
 		>
 			{#if loadError}
 				<LoadError onRetry={() => void loadSavedCommands()} busy={loading} />
 			{/if}
-			{#if view === 'actions'}
-				<header class="flex items-center justify-between border-b border-border px-4 py-2">
-					<h2 id="cmd-palette-title" class="text-sm font-medium">{t('actions.title')}</h2>
-					<button
-						bind:this={closeButton}
-						class="p-2"
-						onclick={onClose}
-						aria-label={t('palette.close')}
-					>
-						<X size={16} />
-					</button>
-				</header>
-				<div class="min-h-0 overflow-y-auto p-3">
-					{#each actionGroups as group (group.label)}
-						<h3 class="mb-2 mt-2 text-xs font-medium text-fg-muted">{group.label}</h3>
-						<div class="mb-4 grid grid-cols-2 gap-2">
-							{#each group.commands as command (command.id)}
-								<button
-									data-testid={`action-${command.id}`}
-									class="flex min-h-11 items-center gap-2 rounded border border-border px-3 py-2 text-left text-sm hover:bg-bg-2"
-									disabled={!isAvailable(command)}
-									onclick={() => runCommand(command)}
-								>
-									<command.icon size={16} class="shrink-0" />
-									<span>{command.label}</span>
-								</button>
-							{/each}
-						</div>
-					{/each}
-					<button
-						class="w-full rounded border border-border p-3 text-sm text-accent"
-						onclick={() => {
-							view = 'commands';
-							void tick().then(() => inputEl?.focus());
-						}}
-					>
-						{t('actions.allCommands')}
-					</button>
-				</div>
-			{:else}
-				<h2 id="cmd-palette-title" class="sr-only">{t('palette.dialogLabel')}</h2>
-				<!-- §B1.5 - ARIA combobox + listbox pattern: the input drives the listbox
-			     via aria-activedescendant. Before: no role nor announcement of
-			     the highlighted item, the SR saw just a text field without context. -->
+			<h2 id="cmd-palette-title" class="sr-only">{t('palette.dialogLabel')}</h2>
+			<!-- §B1.5 - ARIA combobox + listbox pattern: the input drives the listbox
+		     via aria-activedescendant. Before: no role nor announcement of
+		     the highlighted item, the SR saw just a text field without context. -->
 
-				<div class="palette-input-row flex items-center gap-2 border-b border-border px-3 py-3">
-					<span class="font-mono text-xs text-accent" aria-hidden="true">>_</span>
-
-					<Search size={15} class="text-fg-dim" />
+			<div class="palette-input-row">
+				<span class="palette-field">
+					<Search class="palette-search-icon" aria-hidden="true" />
 					<input
 						bind:this={inputEl}
 						bind:value={query}
 						onkeydown={handleKey}
 						type="text"
 						placeholder={t('palette.inputPlaceholder')}
-						class="min-w-0 flex-1 bg-transparent font-mono text-sm text-fg outline-none placeholder:text-fg-dim"
+						class="palette-input"
 						spellcheck="false"
 						autocapitalize="off"
 						autocomplete="off"
@@ -1165,121 +1065,231 @@
 							: undefined}
 						aria-label={t('palette.inputLabel')}
 					/>
+				</span>
+				<button type="button" class="ui-icon-btn" onclick={onClose} aria-label={t('palette.close')}>
+					<X aria-hidden="true" />
+				</button>
+			</div>
+			<div class="palette-meta">
+				<span class="palette-meta-label">{t('palette.commandIndex')}</span>
+				<span class="palette-meta-count">
+					{t('palette.availableCount', { n: filtered.filter(isAvailable).length })}
+				</span>
+			</div>
+
+			<p id="cmd-palette-pagination-status" class="sr-only" role="status" aria-live="polite">
+				{paginationStatus}
+			</p>
+			<ul
+				id="cmd-palette-listbox"
+				role="listbox"
+				aria-label={t('palette.listboxLabel')}
+				class="palette-list"
+			>
+				{#if filtered.length === 0}
+					<li class="palette-empty" role="option" aria-disabled="true" aria-selected="false">
+						{t('palette.noCommand')}
+					</li>
+				{:else}
+					{#each filtered as cmd, i (cmd.id)}
+						{@const documentRow = cmd.id.startsWith('file-') || cmd.id.startsWith('reopen-')}
+						<li
+							role="option"
+							id={`cmd-palette-opt-${cmd.id}`}
+							aria-selected={i === selected}
+							aria-disabled={!isAvailable(cmd) ? 'true' : undefined}
+							title={!isAvailable(cmd)
+								? filesStore.active
+									? t('palette.unavailable')
+									: t('palette.requiresDocument')
+								: cmd.hint}
+							aria-label={cmd.kbd
+								? t('palette.commandWithShortcut', { label: cmd.label, kbd: cmd.kbd })
+								: cmd.label}
+							class="palette-command"
+							class:is-unavailable={!isAvailable(cmd)}
+							onclick={() => {
+								runCommand(cmd);
+							}}
+							onkeydown={(event) => {
+								if (event.key === 'Enter' || event.key === ' ') {
+									event.preventDefault();
+									runCommand(cmd);
+								}
+							}}
+							onmousedown={(event) => event.preventDefault()}
+							onmousemove={() => {
+								// Only a moving pointer selects. A row that opens under a
+								// resting pointer must not take the keyboard selection.
+								if (selected !== i) selected = i;
+							}}
+						>
+							<cmd.icon class="palette-command-icon" aria-hidden="true" />
+							<span class="palette-command-text">
+								<span class="palette-command-label">{cmd.label}</span>
+								{#if cmd.hint && !documentRow}
+									<span class="palette-command-sub" aria-hidden="true">{cmd.hint}</span>
+								{/if}
+							</span>
+							{#if cmd.hint && documentRow}
+								<span class="palette-command-note" aria-hidden="true">{cmd.hint}</span>
+							{/if}
+							{#if cmd.kbd}
+								<kbd
+									class="ui-kbd palette-command-kbd"
+									class:ui-kbd--plain={i !== selected}
+									aria-hidden="true"
+								>
+									{cmd.kbd}
+								</kbd>
+							{/if}
+						</li>
+					{/each}
+				{/if}
+			</ul>
+			{#if filtered.length > 0 && filtered.length < matches.length}
+				<div class="palette-more">
 					<button
-						class="rounded p-1 text-fg-dim transition hover:bg-bg-2 hover:text-fg"
-						onclick={onClose}
-						aria-label={t('palette.close')}
+						type="button"
+						class="ui-btn ui-btn--ghost"
+						aria-controls="cmd-palette-listbox"
+						onclick={showMoreCommands}
 					>
-						<X size={14} />
+						{t('palette.showMore', { n: matches.length - filtered.length })}
 					</button>
 				</div>
-				<div
-					class="palette-meta flex items-center justify-between border-b border-border px-3 py-1.5"
-				>
-					<span>{t('palette.commandIndex')}</span>
-					<span>{t('palette.availableCount', { n: filtered.filter(isAvailable).length })}</span>
-				</div>
-
-				<p id="cmd-palette-pagination-status" class="sr-only" role="status" aria-live="polite">
-					{paginationStatus}
-				</p>
-				<ul
-					id="cmd-palette-listbox"
-					role="listbox"
-					aria-label={t('palette.listboxLabel')}
-					class="max-h-80 overflow-y-auto py-1.5"
-				>
-					{#if filtered.length === 0}
-						<li
-							class="px-4 py-6 text-center text-xs text-fg-dim"
-							role="option"
-							aria-disabled="true"
-							aria-selected="false"
-						>
-							{t('palette.noCommand')}
-						</li>
-					{:else}
-						{#each filtered as cmd, i (cmd.id)}
-							<li
-								role="option"
-								id={`cmd-palette-opt-${cmd.id}`}
-								aria-selected={i === selected}
-								aria-disabled={!isAvailable(cmd) ? 'true' : undefined}
-								title={!isAvailable(cmd)
-									? filesStore.active
-										? t('palette.unavailable')
-										: t('palette.requiresDocument')
-									: cmd.hint}
-								aria-label={cmd.kbd
-									? t('palette.commandWithShortcut', { label: cmd.label, kbd: cmd.kbd })
-									: cmd.label}
-								class="palette-command flex w-full cursor-pointer items-center gap-3 px-3 py-2 text-left text-sm transition"
-								class:bg-bg-2={i === selected}
-								class:text-fg={i === selected}
-								class:text-fg-muted={i !== selected}
-								class:opacity-50={!isAvailable(cmd)}
-								onclick={() => {
-									runCommand(cmd);
-								}}
-								onkeydown={(event) => {
-									if (event.key === 'Enter' || event.key === ' ') {
-										event.preventDefault();
-										runCommand(cmd);
-									}
-								}}
-								onmousedown={(event) => event.preventDefault()}
-								onmouseenter={() => (selected = i)}
-							>
-								<span
-									class="palette-command-index"
-									aria-hidden="true"
-									data-index={(i + 1).toString().padStart(2, '0')}
-								></span>
-								<cmd.icon size={14} class="flex-shrink-0 text-fg-dim" aria-hidden="true" />
-								<span class="palette-command-label flex-1">{cmd.label}</span>
-								{#if cmd.kbd}
-									<kbd class="flex-shrink-0 text-xs text-fg-dim" aria-hidden="true">{cmd.kbd}</kbd>
-								{/if}
-							</li>
-						{/each}
-					{/if}
-				</ul>
-				{#if filtered.length > 0 && filtered.length < matches.length}
-					<div class="border-t border-border px-4 py-2 text-center text-xs">
-						<button
-							type="button"
-							class="text-fg-muted underline"
-							aria-controls="cmd-palette-listbox"
-							onclick={showMoreCommands}
-						>
-							{t('palette.showMore', { n: matches.length - filtered.length })}
-						</button>
-					</div>
-				{/if}
 			{/if}
 		</div>
 	</div>
 {/if}
 
 <style>
+	/* DeckMark 4 palette (op/screens/overlays/_lib.jsx Palette and PRow):
+   panel 640, input row 52, index row 32, rows 36 with radius 4. */
 	.palette-input-row {
-		background: color-mix(in oklab, var(--color-bg-2) 58%, transparent);
+		display: flex;
+		flex: none;
+		align-items: center;
+		gap: 12px;
+		min-height: 52px;
+		padding: 0 10px 0 16px;
+		border-bottom: 1px solid var(--color-line);
+	}
+	.palette-field {
+		display: flex;
+		flex: 1;
+		align-items: center;
+		gap: 12px;
+		min-width: 0;
+	}
+	.palette-field :global(.palette-search-icon) {
+		flex: none;
+		width: 16px;
+		height: 16px;
+		color: var(--color-dim);
+	}
+	.palette-input {
+		flex: 1;
+		min-width: 0;
+		border: 0;
+		background: transparent;
+		color: var(--color-ink);
+		caret-color: var(--color-accent);
+		font-family: var(--font-sans);
+		font-size: 16px;
+		line-height: 1.4;
+		outline: none;
+	}
+	.palette-input::placeholder {
+		color: var(--color-dim);
+		opacity: 1;
 	}
 	.palette-meta {
+		display: flex;
+		flex: none;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		min-height: 32px;
+		padding: 4px 18px 0;
+		color: var(--color-dim);
+	}
+	.palette-meta-label {
+		font-size: 12px;
+		font-weight: 500;
+	}
+	.palette-meta-count {
 		font-family: var(--font-mono);
-		font-size: 9px;
-		letter-spacing: 0.14em;
-		color: var(--color-fg-dim);
+		font-size: 12px;
+		font-variant-numeric: tabular-nums;
+		letter-spacing: 0.4px;
+		text-transform: uppercase;
+	}
+	.palette-list {
+		display: flex;
+		flex: 1 1 auto;
+		flex-direction: column;
+		gap: 1px;
+		min-height: 0;
+		margin: 0;
+		padding: 0 6px 6px;
+		overflow-y: auto;
+		list-style: none;
 	}
 	.palette-command {
-		position: relative;
-		border-block: 1px solid transparent;
+		display: flex;
+		flex: none;
+		align-items: center;
+		gap: 12px;
+		min-height: 36px;
+		padding: 0 12px;
+		border-radius: var(--radius-control);
+		color: var(--color-ink);
+		font-size: var(--text-ui);
+		line-height: 1.4;
+		cursor: pointer;
+	}
+	.palette-command[aria-selected='true'] {
+		background: var(--color-selected);
+		font-weight: 500;
+	}
+	.palette-command.is-unavailable {
+		opacity: 0.6;
+	}
+	.palette-command :global(.palette-command-icon) {
+		flex: none;
+		width: 16px;
+		height: 16px;
+		color: var(--color-muted);
+	}
+	.palette-command[aria-selected='true'] :global(.palette-command-icon) {
+		color: var(--color-ink);
+	}
+	.palette-command-text {
+		display: flex;
+		flex: 0 1 auto;
+		flex-direction: column;
+		min-width: 0;
 	}
 	.palette-command-label {
 		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+	}
+	.palette-command-sub {
+		display: none;
+	}
+	.palette-command-note {
+		flex: none;
+		color: var(--color-dim);
+		font-size: 12px;
+		font-weight: 400;
+	}
+	.palette-command-kbd {
+		flex: none;
+		margin-left: auto;
+		font-weight: 400;
 	}
 	@media (max-width: 480px) {
 		.palette-command-label {
@@ -1291,37 +1301,134 @@
 			line-clamp: 2;
 		}
 	}
-	.palette-command:hover,
-	.palette-command[aria-selected='true'] {
-		border-block-color: var(--color-border);
-		background: linear-gradient(
-			90deg,
-			color-mix(in oklab, var(--color-accent) 13%, var(--color-bg-2)),
-			var(--color-bg-2) 62%
-		);
+	.palette-empty {
+		display: flex;
+		align-items: center;
+		min-height: 44px;
+		padding: 0 12px;
+		color: var(--color-muted);
+		font-size: var(--text-ui);
 	}
-	.palette-command[aria-selected='true']::before {
-		content: '';
-		position: absolute;
-		inset-block: -1px;
-		left: 0;
-		width: 2px;
-		background: var(--color-accent);
-	}
-	.palette-command-index {
-		width: 1.6rem;
+	.palette-more {
+		display: flex;
 		flex: none;
-		font-family: var(--font-mono);
-		font-size: 9px;
-		letter-spacing: 0.08em;
-		color: var(--color-fg-dim);
+		justify-content: center;
+		padding: 6px;
+		border-top: 1px solid var(--color-line);
 	}
-	/* The row number is a visual cue only. Keep it out of the text content so
-	   that it does not join the visible text of the option. */
-	.palette-command-index::before {
-		content: attr(data-index);
+
+	/* Touch, tablet and wider (op/screens/tablet/palette.jsx): input row 56,
+	   icon 20, text 17, index row 36, rows 48 with icon 20 and label 16. */
+	:global(:root[data-touch-capable='true']) .palette-input-row {
+		gap: 10px;
+		min-height: 56px;
+		padding-right: 6px;
 	}
-	.palette-command[aria-selected='true'] .palette-command-index {
-		color: var(--color-accent);
+	:global(:root[data-touch-capable='true']) .palette-field :global(.palette-search-icon) {
+		width: 20px;
+		height: 20px;
+		color: var(--color-muted);
+	}
+	:global(:root[data-touch-capable='true']) .palette-input {
+		font-size: 17px;
+	}
+	:global(:root[data-touch-capable='true']) .palette-meta {
+		min-height: 36px;
+		padding: 0 16px;
+	}
+	:global(:root[data-touch-capable='true']) .palette-meta-label {
+		font-size: 13px;
+	}
+	:global(:root[data-touch-capable='true']) .palette-list {
+		gap: 0;
+		padding: 0 4px 4px;
+	}
+	:global(:root[data-touch-capable='true']) .palette-command {
+		gap: 8px;
+		min-height: 48px;
+		padding: 0 8px;
+		font-size: 16px;
+	}
+	:global(:root[data-touch-capable='true']) .palette-command :global(.palette-command-icon) {
+		width: 20px;
+		height: 20px;
+	}
+	:global(:root[data-touch-capable='true']) .palette-empty {
+		min-height: 56px;
+		padding: 0 16px 8px;
+		font-size: 15px;
+	}
+
+	/* Phone (below 600 px on a coarse pointer, op/screens/phone/palette.jsx):
+	   a full-height sheet under the safe area, the query in a touch field,
+	   one count line, rows 48 with the hint as a second line. */
+	@media (max-width: 599.98px) {
+		:global(:root[data-touch-capable='true']) .palette-overlay {
+			padding: var(--mdsh-safe-top) var(--mdsh-safe-right) 0 var(--mdsh-safe-left) !important;
+		}
+		:global(:root[data-touch-capable='true']) .palette-panel {
+			max-width: none;
+			height: 100%;
+			max-height: none;
+			border-bottom-right-radius: 0 !important;
+			border-bottom-left-radius: 0 !important;
+		}
+		:global(:root[data-touch-capable='true']) .palette-input-row {
+			gap: 4px;
+			min-height: 0;
+			padding: 12px 4px 8px 12px;
+		}
+		:global(:root[data-touch-capable='true']) .palette-field {
+			gap: 8px;
+			min-height: 44px;
+			padding: 0 10px;
+			border: 1px solid var(--color-edge);
+			border-radius: var(--radius-control);
+			background: var(--color-raised);
+		}
+		:global(:root[data-touch-capable='true']) .palette-field:focus-within {
+			border-color: var(--color-focus);
+			box-shadow: inset 0 0 0 1px var(--color-focus);
+		}
+		:global(:root[data-touch-capable='true']) .palette-field :global(.palette-search-icon) {
+			width: 16px;
+			height: 16px;
+			color: var(--color-dim);
+		}
+		:global(:root[data-touch-capable='true']) .palette-input {
+			font-size: 16px;
+			caret-color: auto;
+		}
+		:global(:root[data-touch-capable='true']) .palette-meta {
+			min-height: 32px;
+			padding: 0 16px;
+		}
+		:global(:root[data-touch-capable='true']) .palette-meta-label {
+			display: none;
+		}
+		:global(:root[data-touch-capable='true']) .palette-meta-count {
+			font-family: var(--font-sans);
+			font-size: 13px;
+			letter-spacing: normal;
+			text-transform: none;
+		}
+		:global(:root[data-touch-capable='true']) .palette-list {
+			padding: 0 8px calc(8px + var(--mdsh-keyboard-inset, 0px));
+		}
+		:global(:root[data-touch-capable='true']) .palette-command-text {
+			flex: 1 1 auto;
+		}
+		:global(:root[data-touch-capable='true']) .palette-command-sub {
+			display: block;
+			color: var(--color-dim);
+			font-size: 13px;
+			font-weight: 400;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
+		:global(:root[data-touch-capable='true']) .palette-command-note {
+			font-family: var(--font-mono);
+		}
 	}
 </style>

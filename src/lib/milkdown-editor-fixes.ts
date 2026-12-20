@@ -1,4 +1,4 @@
-import { SerializerReady, serializerCtx, type Editor } from '@milkdown/kit/core';
+import { SerializerReady, commandsCtx, serializerCtx, type Editor } from '@milkdown/kit/core';
 import type { MilkdownPlugin } from '@milkdown/kit/ctx';
 import {
 	Plugin,
@@ -11,9 +11,12 @@ import { ReplaceStep } from '@milkdown/kit/prose/transform';
 import type { EditorView } from '@milkdown/kit/prose/view';
 import { linkSchema } from '@milkdown/kit/preset/commonmark';
 import { imageBlockSchema } from '@milkdown/kit/component/image-block';
+import { toggleLinkCommand } from '@milkdown/kit/component/link-tooltip';
+import { keymap } from '@milkdown/kit/prose/keymap';
 import { $prose as prosePlugin } from '@milkdown/kit/utils';
 import { t } from '#lib/i18n/index.js';
 import { isClosingEscape } from '#lib/ui/keyboard-escape.js';
+import { LINK_SHORTCUT } from '#lib/editor-labels.js';
 
 /**
  * Schema overrides that keep generated Markdown faithful to the source text.
@@ -426,6 +429,20 @@ export function installToolbarKeyboardFix(editor: Editor): void {
 		}
 		return false;
 	};
+
+	// Mod+Shift+K runs the link insertion of the toolbar Link item. The key
+	// map belongs to the ProseMirror view only: a code block keeps the
+	// CodeMirror `Shift-Mod-k` binding (delete line).
+	editor.use(
+		prosePlugin((ctx) =>
+			keymap({
+				[LINK_SHORTCUT.key]: (state) => {
+					if (state.selection.empty) return true;
+					return ctx.get(commandsCtx).call(toggleLinkCommand.key);
+				}
+			})
+		)
+	);
 
 	editor.use(
 		prosePlugin(

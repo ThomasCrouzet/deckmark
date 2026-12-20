@@ -30,6 +30,9 @@ test('returns focus to Settings after a prompt closes', async ({ page }, info) =
 	const close = settings.getByRole('button', { name: 'Fermer', exact: true });
 	await expect(close).toBeFocused();
 
+	// The backup controls are on the Data page of Settings.
+	await settings.locator('[data-settings-section="data"]').click();
+
 	// Keyboard activation of the encrypted export opens a passphrase prompt.
 	const encrypted = settings.getByRole('button', { name: /Exporter \(chiffré\)/ });
 	await encrypted.focus();

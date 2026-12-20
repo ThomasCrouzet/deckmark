@@ -3,7 +3,11 @@ import { createFirstFile, resetAppState, writeSourceContent } from './helpers';
 
 test.use({ locale: 'fr-FR', reducedMotion: 'reduce' });
 
-const actionsDialog = (page: Page) => page.getByRole('dialog', { name: 'Actions', exact: true });
+// Decision D4 and O2: Save left the top bar. Export opens the "Save and
+// export" menu, and Actions is an anchored menu.
+const actionsDialog = (page: Page) => page.getByRole('menu', { name: 'Actions', exact: true });
+const exportMenu = (page: Page) =>
+	page.getByRole('menu', { name: 'Enregistrer et exporter', exact: true });
 
 async function openActions(page: Page) {
 	await page.locator('[data-actions-trigger]').click();
@@ -12,7 +16,12 @@ async function openActions(page: Page) {
 
 async function clickAction(page: Page, name: string) {
 	await openActions(page);
-	await actionsDialog(page).getByRole('button', { name, exact: true }).click();
+	await actionsDialog(page).locator(`[role="menuitem"][data-label="${name}"]`).click();
+}
+
+async function clickExport(page: Page, name: string) {
+	await page.locator('#app-toolbar').getByRole('button', { name: 'Exporter', exact: true }).click();
+	await exportMenu(page).locator(`[role="menuitem"][data-label="${name}"]`).click();
 }
 
 async function mockSavePicker(page: Page, name: string) {
@@ -40,20 +49,24 @@ async function glyphs(buttons: Locator) {
 		elements
 			.filter((element) => element.getClientRects().length > 0 && element.querySelector('svg'))
 			.map((element) => ({
-				name: element.getAttribute('aria-label') ?? element.textContent?.trim() ?? '',
+				name:
+					element.getAttribute('data-label') ??
+					element.getAttribute('aria-label') ??
+					element.textContent?.trim() ??
+					'',
 				glyph: element.querySelector('svg')!.innerHTML.replace(/\s+/g, ' ')
 			}))
 	);
 }
 
-test('the toolbar keeps Save and Export, and labels the disk writes in Actions', async ({
+test('the toolbar keeps Export, and labels the disk writes in Export and Actions', async ({
 	page
 }, info) => {
 	await resetAppState(page);
 	await createFirstFile(page);
 	const toolbar = page.locator('#app-toolbar');
 
-	await expect(toolbar.getByTestId('save-document')).toBeVisible();
+	await expect(toolbar.getByTestId('save-document')).toHaveCount(0);
 	await expect(toolbar.getByRole('button', { name: 'Exporter', exact: true })).toBeVisible();
 	// Issue #721: these actions moved to the labeled Actions menu.
 	await expect(toolbar.getByTestId('save-as')).toHaveCount(0);
@@ -72,17 +85,24 @@ test('the toolbar keeps Save and Export, and labels the disk writes in Actions',
 	];
 	for (const label of labels)
 		await expect(
-			actionsDialog(page).getByRole('button', { name: label, exact: true })
+			actionsDialog(page).locator(`[role="menuitem"][data-label="${label}"]`)
+		).toBeVisible();
+	await page.keyboard.press('Escape');
+
+	await toolbar.getByRole('button', { name: 'Exporter', exact: true }).click();
+	for (const label of labels)
+		await expect(
+			exportMenu(page).locator(`[role="menuitem"][data-label="${label}"]`)
 		).toBeVisible();
 
 	await info.attach('actions-menu.json', {
-		body: JSON.stringify({ toolbar: ['Enregistrer', 'Exporter'], actions: labels }, null, 2),
+		body: JSON.stringify({ toolbar: ['Exporter'], actions: labels, export: labels }, null, 2),
 		contentType: 'application/json'
 	});
 	await info.attach('actions-menu.png', { body: await page.screenshot() });
 });
 
-test('toolbar Save, menu Save As, menu Save to disk and toolbar Export still work', async ({
+test('Export menu Save, menu Save As, menu Save to disk and Download still work', async ({
 	page
 }, info) => {
 	await resetAppState(page);
@@ -94,9 +114,9 @@ test('toolbar Save, menu Save As, menu Save to disk and toolbar Export still wor
 	await clickAction(page, 'Enregistrer sur le disque');
 	await expect.poll(() => readOpfs(page, 'disk-copy.md')).toContain('First body');
 
-	// The toolbar Save writes the linked file in place.
+	// Save in the Export menu writes the linked file in place.
 	await writeSourceContent(page, '# Actions\n\nSecond body');
-	await page.getByTestId('save-document').click();
+	await clickExport(page, 'Enregistrer');
 	await expect.poll(() => readOpfs(page, 'disk-copy.md')).toContain('Second body');
 
 	// Save As writes a second file and keeps the link unchanged.
@@ -105,9 +125,9 @@ test('toolbar Save, menu Save As, menu Save to disk and toolbar Export still wor
 	await expect.poll(() => readOpfs(page, 'actions-copy.md')).toContain('Second body');
 	expect(await readOpfs(page, 'disk-copy.md')).toContain('Second body');
 
-	// Export stays on the toolbar.
+	// Export stays on the toolbar. It opens the menu; Download writes the file.
 	const pending = page.waitForEvent('download');
-	await page.locator('#app-toolbar').getByRole('button', { name: 'Exporter', exact: true }).click();
+	await clickExport(page, 'Télécharger');
 	const download = await pending;
 	expect(download.suggestedFilename()).toMatch(/\.md$/);
 
@@ -138,14 +158,11 @@ test('Save and Export use distinct glyphs in the toolbar and the Actions menu', 
 	);
 	expect(toolbarGlyphs.length).toBeGreaterThan(4);
 	expect(toolbarDuplicates).toEqual([]);
-	const toolbarSave = toolbarGlyphs.find((entry) => entry.name === 'Enregistrer');
 	const toolbarExport = toolbarGlyphs.find((entry) => entry.name === 'Exporter');
-	expect(toolbarSave).toBeDefined();
 	expect(toolbarExport).toBeDefined();
-	expect(toolbarSave!.glyph).not.toBe(toolbarExport!.glyph);
 
 	await openActions(page);
-	const actionGlyphs = await glyphs(actionsDialog(page).locator('button'));
+	const actionGlyphs = await glyphs(actionsDialog(page).locator('[role="menuitem"]'));
 	const names = ['Enregistrer', 'Enregistrer sous', 'Enregistrer sur le disque', 'Télécharger'];
 	const cluster = actionGlyphs.filter((entry) => names.includes(entry.name));
 	expect(cluster).toHaveLength(names.length);

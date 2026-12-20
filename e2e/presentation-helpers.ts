@@ -28,8 +28,8 @@ export async function importMarkdown(
 }
 
 export async function openPresentationSource(editor: Locator): Promise<void> {
-	await editor.getByTestId('slide-advanced').click();
-	await editor.getByTestId('slide-source').click();
+	await editor.page().getByTestId('slide-advanced').click();
+	await editor.page().getByTestId('slide-source').click();
 	await expect(editor.getByTestId('slide-source-editor')).toBeVisible();
 }
 
@@ -37,8 +37,8 @@ export async function exportPresentation(
 	editor: Locator,
 	kind: 'md' | 'html' | 'pdf'
 ): Promise<void> {
-	await editor.getByTestId('slide-export').click();
-	await editor.getByTestId(`slide-export-${kind}`).click();
+	await editor.page().getByTestId('slide-export').click();
+	await editor.page().getByTestId(`slide-export-${kind}`).click();
 }
 
 export function presentationTitle(page: Page): Locator {

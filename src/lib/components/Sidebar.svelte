@@ -6,7 +6,6 @@
 	import { focusTrap } from '#lib/a11y/focusTrap.js';
 	import { isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import {
-		FilePlus,
 		FileText,
 		Presentation,
 		Code2,
@@ -18,12 +17,16 @@
 		CornerDownLeft,
 		Tag,
 		Archive,
-		FilterX,
-		Copy,
-		Link2
+		Library,
+		Search,
+		Settings,
+		SquarePen,
+		FolderCog,
+		ListChecks
 	} from '@lucide/svelte';
+	import type { LayoutClass } from '#lib/ui/breakpoints.js';
+	import RowMenu from './RowMenu.svelte';
 	import { keyboardStore } from '#lib/ui/keyboard.svelte.js';
-	import { isDiskLinkingAvailable } from '#lib/disk-linking.js';
 	import { spinnerStore } from '#lib/spinner.svelte.js';
 	import { t } from '#lib/i18n/index.js';
 	import { promptStore } from '#lib/prompt.svelte.js';
@@ -34,29 +37,41 @@
 	import { projectExplorer, folderKey, rootKey } from '#lib/project-explorer.svelte.js';
 	import { createProject } from '#lib/projects.js';
 	import { PROJECT_DRAG_TYPE } from '#lib/projects.js';
-	import { ArrowUp, ArrowDown, FolderPlus } from '@lucide/svelte';
+	import { FolderPlus } from '@lucide/svelte';
 	import { notify } from '#lib/notify.svelte.js';
 	import { reportError } from '#lib/report.js';
 
 	interface Props {
 		open: boolean;
+		/** The panel is an overlay drawer (phone, touch tablet in portrait). */
+		drawer?: boolean;
+		layout?: LayoutClass;
+		/** Phone with no document: the Files panel is the page, above the bottom bar. */
+		pageMode?: boolean;
 		focusMode?: boolean;
 		onClose: () => void;
 		onNew: () => void;
 		onImport: () => Promise<void> | void;
 		onOpenLibrary?: () => void;
 		onOpenProjects?: () => void;
+		onOpenSearch?: () => void;
+		onOpenSettings?: () => void;
 		onHome?: () => void;
 	}
 
 	let {
 		open,
+		drawer = false,
+		layout = 'desktop',
+		pageMode = false,
 		focusMode = false,
 		onClose,
 		onNew,
 		onImport,
 		onOpenLibrary,
 		onOpenProjects,
+		onOpenSearch,
+		onOpenSettings,
 		onHome
 	}: Props = $props();
 
@@ -129,7 +144,9 @@
 	const hasExplorer = $derived(projectRoots.length > 0);
 
 	const rowHeights = $derived(
-		filteredFiles.map((file) => (touchCapable || file.relativePath ? 52 : 36))
+		filteredFiles.map((file) =>
+			touchCapable ? (file.relativePath ? 56 : 48) : file.relativePath ? 48 : 32
+		)
 	);
 	const rowOffsets = $derived.by(() => {
 		const offsets = [0];
@@ -294,7 +311,7 @@
 		filesStore.selectionClear();
 		filesStore.setActive(id);
 		lastClickedId = id;
-		if (window.innerWidth < 768) onClose();
+		if (isMobile) onClose();
 	}
 
 	// Variant used by the Backlinks panel and other simple internal
@@ -303,7 +320,7 @@
 		filesStore.selectionClear();
 		filesStore.openDocument(id);
 		lastClickedId = id;
-		if (window.innerWidth < 768) onClose();
+		if (isMobile) onClose();
 	}
 
 	function moveFile(id: string, direction: number) {
@@ -436,37 +453,45 @@
 	// small screen. On desktop (md:) it is always visible and part of
 	// the linear navigation - no trap. `isMobile` is derived from the window
 	// width, recomputed on resize (rAF-throttled to avoid thrash).
-	let isMobile = $state(false);
-	onMount(() => {
-		if (!browser) return;
-		let raf = 0;
-		const update = () => {
-			const nextMobile = window.innerWidth < 768;
-			const focusWasInDrawer = isMobile && !nextMobile && document.activeElement === closeButton;
-			isMobile = nextMobile;
-			if (focusWasInDrawer)
-				void tick().then(() => {
-					const toggles = document.querySelectorAll<HTMLButtonElement>(
-						'#app-toolbar button[aria-controls="files-panel"]'
-					);
-					Array.from(toggles)
-						.find((button) => button.getClientRects().length > 0)
-						?.focus();
-				});
-		};
-		update();
-		const onResize = () => {
-			if (raf) return;
-			raf = requestAnimationFrame(() => {
-				raf = 0;
-				update();
+	const isMobile = $derived(drawer);
+	// Leaving the drawer layout with focus on the close button moves focus to
+	// the visible panel toggle of the top bar.
+	let previousDrawer = false;
+	$effect(() => {
+		const nextMobile = drawer;
+		const focusWasInDrawer =
+			previousDrawer && !nextMobile && document.activeElement === closeButton;
+		previousDrawer = nextMobile;
+		if (focusWasInDrawer)
+			void tick().then(() => {
+				const toggles = document.querySelectorAll<HTMLButtonElement>(
+					'#app-toolbar button[aria-controls="files-panel"]'
+				);
+				Array.from(toggles)
+					.find((button) => button.getClientRects().length > 0)
+					?.focus();
 			});
-		};
-		window.addEventListener('resize', onResize);
-		return () => {
-			window.removeEventListener('resize', onResize);
-			if (raf) cancelAnimationFrame(raf);
-		};
+	});
+	// The phone library page has no focus trap, so nothing restores focus when
+	// it closes. Move focus from the closed panel to the visible top bar toggle.
+	let previousOpen = false;
+	$effect(() => {
+		const nextOpen = open;
+		const closedPage = previousOpen && !nextOpen && pageMode;
+		previousOpen = nextOpen;
+		if (!closedPage) return;
+		void tick().then(() => {
+			const panel = document.getElementById('files-panel');
+			const focused = document.activeElement;
+			if (focused && focused !== document.body && !panel?.contains(focused)) return;
+			Array.from(
+				document.querySelectorAll<HTMLButtonElement>(
+					'#app-toolbar button[aria-controls="files-panel"]'
+				)
+			)
+				.find((button) => button.getClientRects().length > 0)
+				?.focus();
+		});
 	});
 	const trapActive = $derived(isMobile && open && !focusMode);
 	$effect(() => {
@@ -487,7 +512,8 @@
 			if (!isMobile || !open) return;
 			const panel = document.getElementById('files-panel');
 			if (panel?.contains(document.activeElement)) return;
-			closeButton?.focus();
+			// The phone library page has no close button. Use its home control.
+			(closeButton ?? panel?.querySelector<HTMLElement>('[data-testid="home-logo"]'))?.focus();
 		});
 	});
 
@@ -524,95 +550,146 @@
 	});
 </script>
 
-<!-- Mobile overlay - real <button>: click to close, natively operable via
+<!-- Drawer overlay - real <button>: click to close, natively operable via
      keyboard (Escape is handled at the window level, cf. effect above). -->
-{#if open}
+{#if open && drawer && !pageMode}
 	<button
 		type="button"
-		class="fixed inset-0 z-[var(--z-overlay)] bg-black/60 backdrop-blur-sm md:hidden"
+		class="mdsh-sidebar-scrim fixed inset-0 z-[var(--z-overlay)] bg-scrim"
 		onclick={onClose}
 		aria-label={t('sidebar.closePanel')}
 	></button>
 {/if}
 
+{#snippet selectionButtons(touch: boolean)}
+	<button
+		type="button"
+		class="ui-btn"
+		onclick={() => void filesStore.exportSelectedZip()}
+		disabled={spinnerStore.visible || (touch && filesStore.selectedIds.size < 2)}
+		aria-label={t('sidebar.exportSelectionZip')}
+		title={t('sidebar.exportSelectionZip')}
+	>
+		<Archive size={16} aria-hidden="true" />{t('sidebar.exportZip')}
+	</button>
+	<button
+		type="button"
+		class="ui-btn"
+		onclick={() => filesStore.closeSelected()}
+		disabled={touch && filesStore.selectedIds.size < 2}
+		aria-label={t('sidebar.closeSelection')}
+		title={t('sidebar.closeSelection')}
+	>
+		{t('sidebar.close')}
+	</button>
+	<button
+		type="button"
+		class="ui-btn ui-btn--ghost"
+		onclick={() => {
+			filesStore.selectionClear();
+			lastClickedId = null;
+		}}
+		disabled={filesStore.selectedIds.size === 0}
+		aria-label={t('sidebar.deselectAll')}
+		title={t('sidebar.deselectAll')}
+	>
+		{t('sidebar.deselect')}
+	</button>
+{/snippet}
+
 <aside
 	id="files-panel"
-	class="mdsh-sidebar fixed inset-y-0 left-0 z-[var(--z-drawer)] flex w-64 flex-col border-r border-border bg-bg-1
-	       transform transition-transform duration-200 ease-out
-	       md:static md:w-60 md:translate-x-0"
-	class:-translate-x-full={!open}
-	class:translate-x-0={open}
+	class="mdsh-sidebar flex flex-col bg-chrome {drawer && !open ? '-translate-x-full' : ''}"
+	class:is-drawer={drawer}
+	class:is-page={pageMode}
+	class:is-touch={touchCapable}
+	class:is-closed={!open}
+	data-layout={layout}
 	aria-label={t('sidebar.filesPanel')}
 	inert={!open || focusMode}
 	aria-hidden={!open || focusMode ? 'true' : undefined}
-	use:focusTrap={{ active: trapActive, restoreOnDeactivate: true }}
+	use:focusTrap={{ active: trapActive && !pageMode, restoreOnDeactivate: true }}
 >
-	<!-- Header -->
-	<div
-		class="mdsh-sidebar-head flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border px-4"
-	>
+	<!-- Header (op/shell.jsx Sidebar): 48 high (52 touch), mark, product name,
+	     New file. No accent tick. -->
+	<div class="mdsh-sidebar-head">
 		<button
 			type="button"
-			class="mdsh-sidebar-brand min-h-10 rounded text-left"
+			class="mdsh-sidebar-brand"
 			onclick={() => {
 				if (isMobile) onClose();
 				onHome?.();
 			}}
-			aria-label={`${t('brand.localWorkspace')}, ${t('sidebar.homeLabel')}`}
+			aria-label={`${t('brand.name')}, ${t('brand.localWorkspace')}, ${t('sidebar.homeLabel')}`}
 			title={t('sidebar.homeLabel')}
 			data-testid="home-logo"
 		>
-			<BrandLogo />
-			<span class="mdsh-sidebar-label">{t('brand.localWorkspace')}</span>
+			<BrandLogo variant="symbol" size={touchCapable ? 18 : 16} />
+			<span class="mdsh-sidebar-label" aria-hidden="true">
+				{touchCapable ? t('brand.localWorkspace') : t('brand.name')}
+			</span>
 		</button>
 		<button
-			bind:this={closeButton}
-			class="shrink-0 text-fg-subtle hover:text-fg md:hidden"
-			onclick={onClose}
-			aria-label={t('sidebar.closePanel')}
+			type="button"
+			class="ui-icon-btn"
+			onclick={() => void handleImportFromSidebar()}
+			aria-label={t('sidebar.importFileWithShortcut', {
+				shortcut: keyboardStore.label('import') ?? ''
+			})}
+			title={t('sidebar.importMd')}
 		>
-			<X size={16} />
+			<Upload size={touchCapable ? 20 : 16} aria-hidden="true" />
 		</button>
+		<button
+			type="button"
+			class="ui-icon-btn"
+			onclick={handleNewFromSidebar}
+			aria-label={t('sidebar.newFileWithShortcut', { shortcut: keyboardStore.label('new') ?? '' })}
+			title={t('sidebar.newFile')}
+		>
+			<SquarePen size={touchCapable ? 20 : 16} aria-hidden="true" />
+		</button>
+		{#if drawer && !pageMode}
+			<button
+				bind:this={closeButton}
+				type="button"
+				class="ui-icon-btn"
+				onclick={onClose}
+				aria-label={t('sidebar.closePanel')}
+			>
+				<X size={touchCapable ? 20 : 16} aria-hidden="true" />
+			</button>
+		{/if}
 	</div>
 
-	{#if onOpenLibrary}
-		<button
-			class="mx-2 mt-2 rounded border border-border px-3 py-2 text-left text-sm text-fg-muted hover:bg-bg-2"
-			data-testid="projects-open"
-			onclick={() => {
-				if (isMobile) onClose();
-				onOpenProjects?.();
-			}}
-		>
-			{t('projects.manage')}
-		</button>
-		<button
-			bind:this={libraryButton}
-			class="m-2 rounded border border-border px-3 py-2 text-left text-sm text-fg-muted hover:bg-bg-2"
-			onclick={(event) => {
-				event.currentTarget.focus({ preventScroll: true });
-				if (isMobile) onClose();
-				onOpenLibrary?.();
-			}}
-		>
-			{t('library.title')} ({filesStore.library.length})
-		</button>
+	{#if onOpenSearch}
+		<!-- Decision D6: the search field opens the cross-file search dialog. -->
+		<div class="mdsh-sidebar-search">
+			<button
+				type="button"
+				class="ui-field mdsh-sidebar-search-field"
+				onclick={() => {
+					if (isMobile) onClose();
+					onOpenSearch?.();
+				}}
+				aria-keyshortcuts={keyboardStore.aria('search')}
+			>
+				<Search size={16} aria-hidden="true" />
+				<span class="min-w-0 flex-1 truncate">{t('search.placeholder')}</span>
+				{#if keyboardStore.label('search')}
+					<kbd class="ui-kbd" aria-hidden="true">{keyboardStore.label('search')}</kbd>
+				{/if}
+			</button>
+		</div>
 	{/if}
+
 	<!-- §5.1 - Tag filter (chips). Visible only if at least 1 tag
 	     in the corpus. The "All" button resets the filter. -->
 	{#if tags.length > 0}
-		<div
-			class="flex flex-wrap gap-1 border-b border-border px-2 py-2"
-			role="group"
-			aria-label={t('sidebar.tagFilters')}
-		>
+		<div class="mdsh-sidebar-tags" role="group" aria-label={t('sidebar.tagFilters')}>
 			<button
 				type="button"
-				class="mdsh-tag px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider transition-colors"
-				class:bg-accent={activeTag === null}
-				class:text-on-accent={activeTag === null}
-				class:bg-bg-2={activeTag !== null}
-				class:text-fg-muted={activeTag !== null}
+				class="mdsh-tag ui-chip"
 				onclick={() => selectTag(null)}
 				aria-pressed={activeTag === null}
 			>
@@ -621,150 +698,37 @@
 			{#each tags as tag (tag)}
 				<button
 					type="button"
-					class="mdsh-tag flex items-center gap-1 px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider transition-colors"
-					class:bg-accent={activeTag === tag}
-					class:text-on-accent={activeTag === tag}
-					class:bg-bg-2={activeTag !== tag}
-					class:text-fg-muted={activeTag !== tag}
-					class:hover:bg-bg-3={activeTag !== tag}
+					class="mdsh-tag ui-chip"
 					onclick={() => selectTag(tag)}
 					aria-pressed={activeTag === tag}
 					aria-label={t('sidebar.filterByTag', { tag })}
 				>
-					<Tag size={10} aria-hidden="true" />
+					<Tag size={12} aria-hidden="true" />
 					<span>{tag}</span>
 				</button>
 			{/each}
 		</div>
 	{/if}
 
-	<!-- Touch-only selection: an explicit mode replaces the modifier keys.
-	     Tapping a row toggles its selection instead of opening the file. -->
-	{#if touchCapable && filteredFiles.length > 0}
-		<div
-			class="flex flex-wrap items-center gap-1 border-b border-border bg-bg-2 px-3 py-2 text-xs"
-			role="group"
-			aria-label={t('sidebar.selectionMode')}
-		>
-			<button
-				type="button"
-				class="rounded border border-border px-2 py-1 text-fg transition hover:bg-bg-3"
-				aria-pressed={selectionMode}
-				data-testid="selection-mode-toggle"
-				onclick={() => (selectionMode ? exitSelectionMode() : enterSelectionMode())}
-			>
-				{selectionMode ? t('sidebar.selectionModeDone') : t('sidebar.selectionModeStart')}
-			</button>
-			{#if selectionMode || filesStore.selectedIds.size >= 2}
-				<span class="ml-auto text-fg" aria-live="polite" data-testid="selection-count">
-					{t('sidebar.selectedCount', { n: filesStore.selectedIds.size })}
-				</span>
-				<div class="flex gap-1">
-					<button
-						type="button"
-						class="rounded p-1 text-fg-muted transition hover:bg-bg-3 hover:text-fg
-						       disabled:cursor-not-allowed disabled:opacity-50"
-						onclick={() => void filesStore.exportSelectedZip()}
-						disabled={spinnerStore.visible || filesStore.selectedIds.size < 2}
-						aria-label={t('sidebar.exportSelectionZip')}
-						title={t('sidebar.exportZip')}
-					>
-						<Archive size={12} />
-					</button>
-					<button
-						type="button"
-						class="rounded p-1 text-fg-muted transition hover:bg-bg-3 hover:text-fg
-						       disabled:cursor-not-allowed disabled:opacity-50"
-						onclick={() => filesStore.closeSelected()}
-						disabled={filesStore.selectedIds.size < 2}
-						aria-label={t('sidebar.closeSelection')}
-						title={t('sidebar.close')}
-					>
-						<X size={12} />
-					</button>
-					<button
-						type="button"
-						class="rounded p-1 text-fg-muted transition hover:bg-bg-3 hover:text-fg
-						       disabled:cursor-not-allowed disabled:opacity-50"
-						onclick={() => {
-							filesStore.selectionClear();
-							lastClickedId = null;
-						}}
-						disabled={filesStore.selectedIds.size === 0}
-						aria-label={t('sidebar.deselectAll')}
-						title={t('sidebar.deselect')}
-					>
-						<FilterX size={12} />
-					</button>
-				</div>
-			{/if}
-		</div>
-	{/if}
-
-	<!-- §6.5 - Bulk actions bar: visible as soon as 2+ files are selected.
-	     Allows exporting to ZIP, closing in batch, or clearing the selection. -->
-	{#if !touchCapable && filesStore.selectedIds.size >= 2}
-		<div
-			class="flex items-center justify-between gap-2 border-b border-border bg-bg-2 px-3 py-2 text-xs"
-			role="group"
-			aria-label={t('sidebar.selectionActions')}
-		>
-			<span class="text-fg">{t('sidebar.selectedCount', { n: filesStore.selectedIds.size })}</span>
-			<div class="flex gap-1">
-				<button
-					type="button"
-					class="rounded p-1 text-fg-muted transition hover:bg-bg-3 hover:text-fg
-					       disabled:cursor-not-allowed disabled:opacity-50"
-					onclick={() => void filesStore.exportSelectedZip()}
-					disabled={spinnerStore.visible}
-					aria-label={t('sidebar.exportSelectionZip')}
-					title={t('sidebar.exportZip')}
-				>
-					<Archive size={12} />
-				</button>
-				<button
-					type="button"
-					class="rounded p-1 text-fg-muted transition hover:bg-bg-3 hover:text-fg"
-					onclick={() => filesStore.closeSelected()}
-					aria-label={t('sidebar.closeSelection')}
-					title={t('sidebar.close')}
-				>
-					<X size={12} />
-				</button>
-				<button
-					type="button"
-					class="rounded p-1 text-fg-muted transition hover:bg-bg-3 hover:text-fg"
-					onclick={() => filesStore.selectionClear()}
-					aria-label={t('sidebar.deselectAll')}
-					title={t('sidebar.deselect')}
-				>
-					<FilterX size={12} />
-				</button>
-			</div>
-		</div>
-	{/if}
-
-	<!-- File list -->
-	<div bind:this={scrollContainer} class="flex-1 overflow-y-auto py-1" onscroll={handleListScroll}>
+	<!-- Library -->
+	<div
+		bind:this={scrollContainer}
+		class="mdsh-sidebar-library overflow-y-auto"
+		onscroll={handleListScroll}
+	>
 		{#if hasExplorer}
-			<section
-				class="mb-1 border-b border-border pb-1"
-				data-sidebar-projects
-				aria-label={t('projects.explorer')}
-			>
-				<div class="flex items-center gap-1 px-2 py-1">
-					<span class="flex-1 text-[11px] uppercase tracking-wide text-fg-dim">
-						{t('projects.explorer')}
-					</span>
+			<section class="mdsh-sidebar-group" data-sidebar-projects aria-label={t('projects.explorer')}>
+				<div class="ui-group-title mdsh-sidebar-group-title">
+					<span class="min-w-0 flex-1 truncate">{t('projects.explorer')}</span>
 					<button
 						type="button"
-						class="rounded p-1 text-fg-dim hover:bg-bg-2 hover:text-fg"
+						class="ui-icon-btn mdsh-group-action"
 						data-testid="sidebar-new-project"
 						aria-label={t('projects.newProject')}
 						title={t('projects.newProject')}
 						onclick={() => void createProjectFromSidebar()}
 					>
-						<FolderPlus size={12} aria-hidden="true" />
+						<FolderPlus size={16} aria-hidden="true" />
 					</button>
 				</div>
 				<ProjectTree
@@ -784,362 +748,623 @@
 			</section>
 		{/if}
 		{#if filesStore.files.length === 0 && !hasExplorer}
-			<div class="px-4 py-8 text-center text-xs text-fg-subtle">
+			<div class="mdsh-sidebar-empty">
 				{#if firstVisit}
-					<!-- The home area holds the pitch and the start actions on a first
-					     visit. This panel only says what it is for. -->
+					<!-- The home area holds the start actions on a first visit. This
+					     panel only says what it is for. -->
 					{t('landing.sidebarEmpty')}
 				{:else}
 					{t('sidebar.noFileOpen')}<br />
-					<span class="text-fg-dim">{t('sidebar.createOrImportHint')}</span>
+					<span>{t('sidebar.createOrImportHint')}</span>
 				{/if}
 			</div>
 		{:else if filteredFiles.length === 0}
 			{#if libraryFiles.length > 0}
-				<div class="px-4 py-8 text-center text-xs text-fg-subtle">
+				<div class="mdsh-sidebar-empty">
 					{t('sidebar.noFileWithTag')} <span class="font-mono">{activeTag}</span>.
 				</div>
 			{/if}
 		{:else}
-			{#if topSpacerHeight > 0}
-				<div style:height={`${topSpacerHeight}px`} aria-hidden="true"></div>
-			{/if}
-			<ul bind:this={fileList} class="flex flex-col" aria-label={t('sidebar.openFilesReorderHint')}>
-				{#each visibleFiles as file, fileIndex (file.id)}
-					{@const isActive = file.id === filesStore.activeId}
-					{@const dirtyHint = file.dirty ? t('sidebar.unexportedChangesHint') : ''}
-					{@const label = filesStore.displayTitle(file.id)}
-					{@const isSelected = filesStore.selectedIds.has(file.id)}
-					{@const multiSelecting = selectionMode || filesStore.selectedIds.size > 0}
-					{@const kind = documentKindForFile(file)}
-					{@const typeLabel = t(documentKindLabelKey(kind))}
-					{@const TypeIcon =
-						kind === 'note'
-							? FileText
-							: kind === 'presentation'
-								? Presentation
-								: kind === 'code'
-									? Code2
-									: kind === 'image'
-										? Image
-										: FileText}
-					<li
-						style:height={`${rowHeights[visibleStart + fileIndex]}px`}
-						aria-posinset={visibleStart + fileIndex + 1}
-						aria-setsize={filteredFiles.length}
-						class="mdsh-file-row group relative flex items-stretch transition-colors
-						       before:pointer-events-none before:absolute before:left-0 before:top-0 before:bottom-0
-						       before:w-0.5 before:bg-accent before:opacity-0 before:transition-opacity"
-						class:bg-bg-2={isActive || dragOverId === file.id}
-						class:opacity-50={draggingId === file.id}
-						class:before:opacity-100={isActive}
-						draggable="true"
-						ondragstart={(e) => onDragStart(e, file.id)}
-						ondragover={(e) => onDragOver(e, file.id)}
-						ondrop={(e) => onDrop(e, file.id)}
-						ondragend={onDragEnd}
-						ondragleave={() => (dragOverId = null)}
-					>
-						<span
-							class="flex w-4 flex-shrink-0 cursor-grab items-center justify-center text-fg-dim
-							       opacity-0 transition group-hover:opacity-100 active:cursor-grabbing"
-							aria-hidden="true"
+			<div class="mdsh-sidebar-group">
+				<div class="ui-group-title mdsh-sidebar-group-title" aria-hidden="true">
+					{t('documents.files')}
+				</div>
+				{#if topSpacerHeight > 0}
+					<div style:height={`${topSpacerHeight}px`} aria-hidden="true"></div>
+				{/if}
+				<ul
+					bind:this={fileList}
+					class="flex flex-col"
+					aria-label={t('sidebar.openFilesReorderHint')}
+				>
+					{#each visibleFiles as file, fileIndex (file.id)}
+						{@const isActive = file.id === filesStore.activeId}
+						{@const dirtyHint = file.dirty ? t('sidebar.unexportedChangesHint') : ''}
+						{@const label = filesStore.displayTitle(file.id)}
+						{@const isSelected = filesStore.selectedIds.has(file.id)}
+						{@const multiSelecting = selectionMode || filesStore.selectedIds.size > 0}
+						{@const kind = documentKindForFile(file)}
+						{@const typeLabel = t(documentKindLabelKey(kind))}
+						{@const TypeIcon =
+							kind === 'note'
+								? FileText
+								: kind === 'presentation'
+									? Presentation
+									: kind === 'code'
+										? Code2
+										: kind === 'image'
+											? Image
+											: FileText}
+						<li
+							style:height={`${rowHeights[visibleStart + fileIndex]}px`}
+							aria-posinset={visibleStart + fileIndex + 1}
+							aria-setsize={filteredFiles.length}
+							class="mdsh-file-row group"
+							class:is-active={isActive}
+							class:is-checked={isSelected}
+							class:is-drop-target={dragOverId === file.id}
+							class:opacity-50={draggingId === file.id}
+							draggable="true"
+							ondragstart={(e) => onDragStart(e, file.id)}
+							ondragover={(e) => onDragOver(e, file.id)}
+							ondrop={(e) => onDrop(e, file.id)}
+							ondragend={onDragEnd}
+							ondragleave={() => (dragOverId = null)}
 						>
-							<GripVertical size={12} />
-						</span>
-						<button
-							class="flex min-w-0 flex-1 items-center gap-2 py-2 pr-2 text-left text-sm
-							       transition-colors hover:bg-bg-2"
-							class:bg-bg-3={isSelected}
-							class:text-fg={isActive || isSelected}
-							class:text-fg-muted={!isActive && !isSelected}
-							onclick={(e) => handleSelect(e, file.id)}
-							onkeydown={(e) => handleFileKey(e, file.id)}
-							data-file-id={file.id}
-							aria-label={`${label}${dirtyHint}${file.relativePath ? ` (${file.relativePath})` : ''}${isSelected ? t('sidebar.selectedSuffix') : ''}${file.brokenLink ? '. ' + t('sidebar.brokenDiskLink') : ''}`}
-							aria-describedby={`sidebar-type-${file.id}`}
-							aria-pressed={multiSelecting ? isSelected : undefined}
-							aria-current={isActive && !multiSelecting ? 'true' : undefined}
-						>
-							<span class="flex-shrink-0" aria-hidden="true">
-								{#if file.dirty}
-									<Circle size={8} class="fill-accent text-accent" />
-								{:else}
-									<Circle size={8} class="text-fg-dim" />
-								{/if}
+							<span class="mdsh-file-grip" aria-hidden="true">
+								<GripVertical size={12} />
 							</span>
+							<button
+								class="mdsh-file-open"
+								onclick={(e) => handleSelect(e, file.id)}
+								onkeydown={(e) => handleFileKey(e, file.id)}
+								data-file-id={file.id}
+								aria-label={`${label}${dirtyHint}${file.relativePath ? ` (${file.relativePath})` : ''}${isSelected ? t('sidebar.selectedSuffix') : ''}${file.brokenLink ? '. ' + t('sidebar.brokenDiskLink') : ''}`}
+								aria-describedby={`sidebar-type-${file.id}`}
+								aria-pressed={multiSelecting ? isSelected : undefined}
+								aria-current={isActive && !multiSelecting ? 'true' : undefined}
+							>
+								<span
+									id={`sidebar-type-${file.id}`}
+									class="mdsh-file-type"
+									role="img"
+									aria-label={typeLabel}
+									title={typeLabel}
+								>
+									<TypeIcon size={touchCapable ? 20 : 16} aria-hidden="true" />
+								</span>
+								<span class="min-w-0 flex-1">
+									<span class="block truncate">{label}</span>
+									{#if file.relativePath}<span class="mdsh-file-path">
+											{file.relativePath}
+										</span>{/if}
+								</span>
+								{#if file.dirty}
+									<Circle size={8} class="mdsh-file-dirty" aria-hidden="true" />
+									<span class="sr-only">{t('sidebar.notExported')}</span>
+								{/if}
+								<FileStatusBadge {file} />
+							</button>
+							<!-- The close button stays the last control of the row. -->
+							<RowMenu {file} active={isActive} onMove={moveFile} onDelete={deleteFile} />
+							<button
+								class="mdsh-file-close ui-icon-btn"
+								onclick={() => handleClose(file.id)}
+								aria-label={t('sidebar.closeFile', { label })}
+								title={t('sidebar.closeWithShortcut', {
+									shortcut: keyboardStore.label('close-file') ?? ''
+								})}
+							>
+								<X size={touchCapable ? 20 : 16} aria-hidden="true" />
+							</button>
+						</li>
+					{/each}
+				</ul>
+				{#if bottomSpacerHeight > 0}
+					<div style:height={`${bottomSpacerHeight}px`} aria-hidden="true"></div>
+				{/if}
+			</div>
+		{/if}
+
+		{#if filesStore.closedFiles.length > 0}
+			<details class="mdsh-sidebar-group mdsh-sidebar-closed" bind:open={closedOpen}>
+				<summary class="ui-group-title mdsh-sidebar-group-title">
+					<span class="min-w-0 flex-1">{t('sidebar.closedFiles')}</span>
+					<span class="ui-row-meta">({filesStore.closedFiles.length})</span>
+				</summary>
+				{#if closedOpen}
+					{#each visibleClosed as file (file.id)}
+						{@const kind = documentKindForFile(file)}
+						{@const typeLabel = t(documentKindLabelKey(kind))}
+						{@const TypeIcon =
+							kind === 'note'
+								? FileText
+								: kind === 'presentation'
+									? Presentation
+									: kind === 'code'
+										? Code2
+										: kind === 'image'
+											? Image
+											: FileText}
+						<button
+							class="ui-row"
+							aria-label={file.name}
+							aria-describedby={`closed-type-${file.id}`}
+							onclick={() => {
+								filesStore.openDocument(file.id);
+								if (isMobile) onClose();
+							}}
+						>
 							<span
-								id={`sidebar-type-${file.id}`}
-								class="shrink-0"
+								id={`closed-type-${file.id}`}
+								class="mdsh-file-type"
 								role="img"
 								aria-label={typeLabel}
 								title={typeLabel}
 							>
-								<TypeIcon size={14} aria-hidden="true" />
+								<TypeIcon size={touchCapable ? 20 : 16} aria-hidden="true" />
 							</span>
-							<span class="min-w-0 flex-1">
-								<span class="block truncate">{label}</span>
-								{#if file.relativePath}<span class="block truncate text-xs text-fg-dim">
-										{file.relativePath}
-									</span>{/if}
-							</span>
-							<FileStatusBadge {file} />
-							{#if file.dirty}
-								<span class="sr-only">{t('sidebar.notExported')}</span>
-							{/if}
+							<span class="truncate">{file.name}</span>
 						</button>
+					{/each}
+					{#if visibleClosed.length < filesStore.closedFiles.length}
 						<button
-							class="flex min-h-6 min-w-6 flex-shrink-0 items-center justify-center rounded p-1 text-fg-dim opacity-0 transition
-							       hover:bg-bg-3 hover:text-fg group-hover:opacity-100 group-focus-within:opacity-100 focus:opacity-100 mr-2 my-1"
-							onclick={() => handleClose(file.id)}
-							aria-label={t('sidebar.closeFile', { label })}
-							title={t('sidebar.closeWithShortcut', {
-								shortcut: keyboardStore.label('close-file') ?? ''
-							})}
+							type="button"
+							class="ui-row mdsh-show-more"
+							onclick={() => (closedLimit += 100)}
 						>
-							<X size={12} />
+							{t('sidebar.showMore', { n: filesStore.closedFiles.length - visibleClosed.length })}
 						</button>
-					</li>
-				{/each}
-			</ul>
-			{#if bottomSpacerHeight > 0}
-				<div style:height={`${bottomSpacerHeight}px`} aria-hidden="true"></div>
-			{/if}
+					{/if}
+				{/if}
+			</details>
+		{/if}
+
+		<!-- §5.2 - Backlinks: files pointing to the active file via [[...]].
+		     Shown only if at least one backlink exists, to avoid cluttering
+		     the UI when the corpus does not use wiki-links. -->
+		{#if backlinks.length > 0}
+			<nav class="mdsh-sidebar-group" aria-label={t('sidebar.backlinks')}>
+				<div class="ui-group-title mdsh-sidebar-group-title">
+					<CornerDownLeft size={12} aria-hidden="true" />
+					<span>{t('sidebar.backlinksCount', { n: backlinks.length })}</span>
+				</div>
+				<ul class="flex flex-col">
+					{#each visibleBacklinks as bf (bf.id)}
+						<li>
+							<button
+								type="button"
+								class="ui-row"
+								onclick={() => selectFile(bf.id)}
+								aria-label={t('sidebar.openFile', { title: filesStore.displayTitle(bf.id) })}
+							>
+								<span class="truncate">{filesStore.displayTitle(bf.id)}</span>
+							</button>
+						</li>
+					{/each}
+				</ul>
+				{#if visibleBacklinks.length < backlinks.length}
+					<button
+						type="button"
+						class="ui-row mdsh-show-more"
+						onclick={() => (backlinksLimit += 50)}
+					>
+						{t('sidebar.showMore', { n: backlinks.length - visibleBacklinks.length })}
+					</button>
+				{/if}
+			</nav>
 		{/if}
 	</div>
 
-	{#if filesStore.active}
-		<details class="border-t border-border px-3 py-2 text-xs">
-			<summary class="cursor-pointer text-fg">{t('sidebar.fileActions')}</summary>
-			<div class="flex flex-wrap gap-2 pt-2">
-				<button
-					class="rounded border border-border p-2"
-					disabled={filesStore.files[0]?.id === filesStore.activeId}
-					onclick={() => moveFile(filesStore.activeId!, -1)}
-					aria-label={t('sidebar.moveUp')}
-				>
-					<ArrowUp size={16} />
-				</button>
-				<button
-					class="rounded border border-border p-2"
-					disabled={filesStore.files.at(-1)?.id === filesStore.activeId}
-					onclick={() => moveFile(filesStore.activeId!, 1)}
-					aria-label={t('sidebar.moveDown')}
-				>
-					<ArrowDown size={16} />
-				</button>
-				<button
-					class="rounded border border-border p-2"
-					onclick={() => filesStore.editCopy(filesStore.activeId!)}
-					aria-label={t('palette.editCopy')}
-					title={t('palette.editCopy')}
-					data-testid="sidebar-edit-copy"
-				>
-					<Copy size={16} />
-				</button>
-				{#if isDiskLinkingAvailable() || filesStore.active.sourceFileId}
-					<button
-						class="rounded border border-border p-2"
-						onclick={() => void filesStore.editOriginal(filesStore.activeId!)}
-						aria-label={t('palette.editOriginal')}
-						title={t('palette.editOriginal')}
-						data-testid="sidebar-edit-original"
-					>
-						<Link2 size={16} />
-					</button>
+	<!-- Multi-select (op/screens/shell/multi-select.jsx): a block above the
+	     footer with the count and the batch actions. Touch-only layouts start
+	     the selection with an explicit mode; tapping a row toggles it. -->
+	{#if touchCapable && filteredFiles.length > 0}
+		<div class="mdsh-bulk" role="group" aria-label={t('sidebar.selectionMode')}>
+			<div class="mdsh-bulk-head">
+				{#if selectionMode || filesStore.selectedIds.size >= 2}
+					<span class="mdsh-bulk-count" aria-live="polite" data-testid="selection-count">
+						{t('sidebar.selectedCount', { n: filesStore.selectedIds.size })}
+					</span>
 				{/if}
-				<button
-					class="rounded border border-border p-2 text-danger"
-					onclick={() => void deleteFile(filesStore.activeId!)}
-				>
-					{t('palette.deleteFile')}
-				</button>
-			</div>
-		</details>
-	{/if}
-	{#if filesStore.closedFiles.length > 0}
-		<details
-			class="max-h-48 overflow-y-auto border-t border-border px-3 py-2 text-xs"
-			bind:open={closedOpen}
-		>
-			<summary class="cursor-pointer text-fg">
-				{t('sidebar.closedFiles')} ({filesStore.closedFiles.length})
-			</summary>
-			{#if closedOpen}
-				{#each visibleClosed as file (file.id)}
-					{@const kind = documentKindForFile(file)}
-					{@const typeLabel = t(documentKindLabelKey(kind))}
-					{@const TypeIcon =
-						kind === 'note'
-							? FileText
-							: kind === 'presentation'
-								? Presentation
-								: kind === 'code'
-									? Code2
-									: kind === 'image'
-										? Image
-										: FileText}
-					<button
-						class="flex w-full items-center gap-2 py-2 text-left"
-						aria-label={file.name}
-						aria-describedby={`closed-type-${file.id}`}
-						onclick={() => {
-							filesStore.openDocument(file.id);
-							if (isMobile) onClose();
-						}}
-					>
-						<span
-							id={`closed-type-${file.id}`}
-							class="shrink-0"
-							role="img"
-							aria-label={typeLabel}
-							title={typeLabel}
-						>
-							<TypeIcon size={14} aria-hidden="true" />
-						</span>
-						<span class="truncate">{file.name}</span>
-					</button>
-				{/each}
-				{#if visibleClosed.length < filesStore.closedFiles.length}
-					<button
-						type="button"
-						class="w-full py-2 text-center text-fg-muted underline"
-						onclick={() => (closedLimit += 100)}
-					>
-						{t('sidebar.showMore', { n: filesStore.closedFiles.length - visibleClosed.length })}
-					</button>
-				{/if}
-			{/if}
-		</details>
-	{/if}
-	{#if filesStore.trash.length > 0}
-		<TrashPanel onEmpty={() => (libraryButton ?? closeButton)?.focus()} />
-	{/if}
-
-	<!-- §5.2 - Backlinks: files pointing to the active file via [[...]].
-	     Shown only if at least one backlink exists, to avoid cluttering
-	     the UI when the corpus does not use wiki-links. -->
-	{#if backlinks.length > 0}
-		<nav class="border-t border-border px-2 py-2" aria-label={t('sidebar.backlinks')}>
-			<div
-				class="flex items-center gap-1 px-2 pb-1 text-[11px] uppercase tracking-wide text-fg-dim"
-			>
-				<CornerDownLeft size={11} aria-hidden="true" />
-				<span>{t('sidebar.backlinksCount', { n: backlinks.length })}</span>
-			</div>
-			<ul class="flex flex-col">
-				{#each visibleBacklinks as bf (bf.id)}
-					<li>
-						<button
-							type="button"
-							class="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-xs
-							       text-fg-muted transition-colors hover:bg-bg-2 hover:text-fg"
-							onclick={() => selectFile(bf.id)}
-							aria-label={t('sidebar.openFile', { title: filesStore.displayTitle(bf.id) })}
-						>
-							<span class="truncate">{filesStore.displayTitle(bf.id)}</span>
-						</button>
-					</li>
-				{/each}
-			</ul>
-			{#if visibleBacklinks.length < backlinks.length}
 				<button
 					type="button"
-					class="w-full py-1 text-center text-[11px] text-fg-muted underline"
-					onclick={() => (backlinksLimit += 50)}
+					class="ui-btn ui-btn--ghost mdsh-bulk-toggle"
+					aria-pressed={selectionMode}
+					data-testid="selection-mode-toggle"
+					onclick={() => (selectionMode ? exitSelectionMode() : enterSelectionMode())}
 				>
-					{t('sidebar.showMore', { n: backlinks.length - visibleBacklinks.length })}
+					<ListChecks size={20} aria-hidden="true" />
+					{selectionMode ? t('sidebar.selectionModeDone') : t('sidebar.selectionModeStart')}
 				</button>
+			</div>
+			{#if selectionMode || filesStore.selectedIds.size >= 2}
+				<div class="mdsh-bulk-actions">
+					{@render selectionButtons(true)}
+				</div>
 			{/if}
-		</nav>
+		</div>
+	{/if}
+	{#if !touchCapable && filesStore.selectedIds.size >= 2}
+		<div class="mdsh-bulk" role="group" aria-label={t('sidebar.selectionActions')}>
+			<span class="mdsh-bulk-count">
+				{t('sidebar.selectedCount', { n: filesStore.selectedIds.size })}
+			</span>
+			<div class="mdsh-bulk-actions">
+				{@render selectionButtons(false)}
+			</div>
+		</div>
 	{/if}
 
-	<!-- Bottom actions -->
-	<div class="border-t border-border px-2 py-2">
-		<button
-			class="flex w-full items-center gap-2 rounded px-3 py-2 text-left text-sm text-fg
-			       transition-colors hover:bg-bg-2 hover:text-fg"
-			onclick={handleNewFromSidebar}
-			aria-label={t('sidebar.newFileWithShortcut', { shortcut: keyboardStore.label('new') ?? '' })}
-		>
-			<FilePlus size={14} />
-			<span>{t('sidebar.newFile')}</span>
-			<kbd class="ml-auto text-[10px] text-fg-dim" aria-hidden="true">
-				{keyboardStore.label('new') ?? ''}
-			</kbd>
-		</button>
-		<button
-			class="flex w-full items-center gap-2 rounded px-3 py-2 text-left text-sm text-fg
-			       transition-colors hover:bg-bg-2 hover:text-fg"
-			onclick={() => void handleImportFromSidebar()}
-			aria-label={t('sidebar.importFileWithShortcut', {
-				shortcut: keyboardStore.label('import') ?? ''
-			})}
-		>
-			<Upload size={14} />
-			<span>{t('sidebar.importMd')}</span>
-			<kbd class="ml-auto text-[10px] text-fg-dim" aria-hidden="true">
-				{keyboardStore.label('import') ?? ''}
-			</kbd>
-		</button>
+	<!-- Footer (op/shell.jsx Sidebar): Document library, Manage projects
+	     (decision D5), Trash and Settings (decision D6). -->
+	<div class="mdsh-sidebar-foot">
+		{#if onOpenLibrary}
+			<button
+				bind:this={libraryButton}
+				type="button"
+				class="ui-row"
+				aria-label={`${t('library.title')} (${filesStore.library.length})`}
+				onclick={(event) => {
+					event.currentTarget.focus({ preventScroll: true });
+					if (isMobile) onClose();
+					onOpenLibrary?.();
+				}}
+			>
+				<Library size={touchCapable ? 20 : 16} aria-hidden="true" />
+				<span class="min-w-0 flex-1 truncate">{t('library.title')}</span>
+				<!-- The count shows its brackets so the visible text matches the name. -->
+				<span class="ui-row-meta" aria-hidden="true">({filesStore.library.length})</span>
+			</button>
+			<button
+				type="button"
+				class="ui-row"
+				data-testid="projects-open"
+				onclick={() => {
+					if (isMobile) onClose();
+					onOpenProjects?.();
+				}}
+			>
+				<FolderCog size={touchCapable ? 20 : 16} aria-hidden="true" />
+				<span class="min-w-0 flex-1 truncate">{t('projects.manage')}</span>
+			</button>
+		{/if}
+		<!-- Trash is a footer row (op/shell.jsx Sidebar). It stays a disclosure
+		     with the "Trash (N)" summary text. -->
+		{#if filesStore.trash.length > 0}
+			<TrashPanel onEmpty={() => (libraryButton ?? closeButton)?.focus()} />
+		{/if}
+		{#if onOpenSettings}
+			<button
+				type="button"
+				class="ui-row"
+				onclick={() => {
+					if (isMobile) onClose();
+					onOpenSettings?.();
+				}}
+				aria-keyshortcuts={keyboardStore.aria('settings')}
+			>
+				<Settings size={touchCapable ? 20 : 16} aria-hidden="true" />
+				<span class="min-w-0 flex-1 truncate">{t('settings.title')}</span>
+				{#if keyboardStore.label('settings')}
+					<kbd class="ui-kbd ui-kbd--plain" aria-hidden="true">
+						{keyboardStore.label('settings')}
+					</kbd>
+				{/if}
+			</button>
+		{/if}
 	</div>
 </aside>
 
 <style>
+	/* Sidebar (op/shell.jsx Sidebar): 264 Chrome column with a hairline right
+	   edge. Touch tablet: 300 (op/screens/tablet/_lib.jsx TSide). Drawer: fixed
+	   over a scrim; on a phone it fills the width (Files panel). */
 	.mdsh-sidebar {
-		box-shadow: 16px 0 48px rgba(0, 0, 0, 0.12);
+		flex: none;
+		width: var(--sidebar-w, 264px);
+		min-height: 0;
+		border-right: 1px solid var(--color-line);
+		color: var(--color-ink);
 	}
-	/* The mobile drawer is fixed to the viewport, so it does not inherit the
-	   shell padding. Keep it inside the same resolved safe-area box. */
-	@media (max-width: 767px) {
-		.mdsh-sidebar {
-			top: var(--mdsh-safe-top, 0px);
-			bottom: var(--mdsh-safe-bottom, 0px);
-			left: var(--mdsh-safe-left, 0px);
+	.mdsh-sidebar.is-touch {
+		width: 300px;
+	}
+	.mdsh-sidebar.is-closed:not(.is-drawer) {
+		display: none;
+	}
+	.mdsh-sidebar.is-drawer {
+		position: fixed;
+		top: var(--mdsh-safe-top, 0px);
+		bottom: var(--mdsh-safe-bottom, 0px);
+		left: var(--mdsh-safe-left, 0px);
+		z-index: var(--z-drawer);
+		box-shadow: var(--shadow-float);
+		transition: transform var(--dur-sheet-in, 200ms) var(--ease-sheet, ease-out);
+	}
+	.mdsh-sidebar.is-drawer.is-closed {
+		transform: translateX(calc(-100% - var(--mdsh-safe-left, 0px) - 8px));
+		box-shadow: none;
+	}
+	.mdsh-sidebar.is-drawer[data-layout='phone'] {
+		right: var(--mdsh-safe-right, 0px);
+		width: auto;
+		border-right: 0;
+		box-shadow: none;
+	}
+	/* Phone page mode: the Files panel is the page, between the status area
+	   and the bottom bar. */
+	.mdsh-sidebar.is-page {
+		bottom: calc(var(--mdsh-safe-bottom, 0px) + var(--bottombar-h, 56px));
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.mdsh-sidebar.is-drawer {
+			transition: none;
 		}
 	}
-	@media (min-width: 768px) {
-		.mdsh-sidebar[inert] {
-			display: none;
-		}
-	}
+
 	.mdsh-sidebar-head {
-		position: relative;
-		background: color-mix(in oklab, var(--color-bg-1) 94%, var(--color-accent));
+		display: flex;
+		flex: none;
+		align-items: center;
+		gap: 4px;
+		height: var(--topbar-h, 48px);
+		padding: 0 8px 0 12px;
 	}
-	.mdsh-sidebar-head::after {
-		content: '';
-		position: absolute;
-		left: 0;
-		bottom: -1px;
-		width: 72px;
-		height: 1px;
-		background: var(--color-accent);
+	.is-touch .mdsh-sidebar-head {
+		height: 52px;
+		padding: 0 4px 0 12px;
+		gap: 2px;
 	}
 	.mdsh-sidebar-brand {
 		display: flex;
+		flex: 1 1 auto;
 		min-width: 0;
-		width: 9rem;
-		flex-direction: column;
-		gap: 0.125rem;
-		padding: 0;
+		min-height: 32px;
+		align-items: center;
+		gap: 10px;
+		padding: 0 4px;
 		border: 0;
+		border-radius: var(--radius-control);
 		background: transparent;
 		color: inherit;
 		cursor: pointer;
+		text-align: left;
 	}
 	.mdsh-sidebar-label {
-		font-family: var(--font-mono);
-		font-size: 0.625rem;
-		line-height: 1.2;
-		letter-spacing: 0.04em;
-		color: var(--color-fg-muted);
+		min-width: 0;
+		overflow: hidden;
+		font-size: 13px;
+		font-weight: 600;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
-	.mdsh-tag {
-		border: 1px solid var(--color-border);
-		border-radius: 0;
+	.is-touch .mdsh-sidebar-label {
+		font-size: 16px;
 	}
-	.mdsh-file-row[class*='bg-bg-2'] {
-		clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+
+	.mdsh-sidebar-search {
+		flex: none;
+		padding: 0 12px 12px;
+	}
+	.mdsh-sidebar-search-field {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		height: var(--control-h, 32px);
+		min-height: var(--control-h, 32px);
+		padding: 0 8px 0 12px;
+		color: var(--color-dim);
+		cursor: text;
+		text-align: left;
+	}
+	.mdsh-sidebar-search-field :global(svg) {
+		flex: none;
+	}
+
+	.mdsh-sidebar-tags {
+		display: flex;
+		flex: none;
+		flex-wrap: wrap;
+		gap: 4px;
+		padding: 0 12px 8px;
+	}
+
+	.mdsh-sidebar-library {
+		flex: 1 1 auto;
+		min-height: 0;
+		overflow-y: auto;
+		padding: 0 8px 8px;
+	}
+	.mdsh-sidebar-group + .mdsh-sidebar-group {
+		padding-top: 12px;
+	}
+	.mdsh-sidebar-group-title {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		padding-inline: 8px;
+	}
+	.mdsh-sidebar-closed > summary {
+		cursor: pointer;
+		list-style: none;
+	}
+	.mdsh-sidebar-closed > summary::-webkit-details-marker {
+		display: none;
+	}
+	.mdsh-group-action {
+		width: 24px;
+		height: 24px;
+	}
+	.is-touch .mdsh-group-action {
+		width: 44px;
+		height: 44px;
+	}
+	.mdsh-sidebar-empty {
+		padding: 4px 6px;
+		color: var(--color-dim);
+		font-size: 12px;
+	}
+	.mdsh-show-more {
+		color: var(--color-muted);
+	}
+
+	/* File rows (op/common.jsx Row): 32 high (48 touch), r 4, icon 16 (20),
+	   label 13 (16). Current: Selected and medium. Checked: Accent tint. */
+	.mdsh-file-row {
+		position: relative;
+		display: flex;
+		align-items: center;
+		border-radius: var(--radius-control);
+		color: var(--color-ink);
+	}
+	.mdsh-file-row:hover {
+		background: var(--color-hover);
+	}
+	.mdsh-file-row.is-active,
+	.mdsh-file-row.is-drop-target {
+		background: var(--color-selected);
+	}
+	.mdsh-file-row.is-checked {
+		background: var(--color-accent-tint);
+	}
+	.mdsh-file-grip {
+		position: absolute;
+		left: -6px;
+		display: flex;
+		width: 8px;
+		justify-content: center;
+		color: var(--color-dim);
+		cursor: grab;
+		opacity: 0;
+	}
+	.mdsh-file-row:hover .mdsh-file-grip {
+		opacity: 1;
+	}
+	.mdsh-file-open {
+		display: flex;
+		min-width: 0;
+		height: 100%;
+		flex: 1;
+		align-items: center;
+		gap: 8px;
+		padding: 0 4px 0 8px;
+		border: 0;
+		border-radius: var(--radius-control);
+		background: transparent;
+		color: inherit;
+		font-size: var(--text-ui, 13px);
+		text-align: left;
+	}
+	.is-touch .mdsh-file-open {
+		font-size: 16px;
+	}
+	.mdsh-file-row.is-active .mdsh-file-open {
+		font-weight: 500;
+	}
+	.mdsh-file-open:focus-visible {
+		outline-offset: -2px;
+	}
+	.mdsh-file-type {
+		display: flex;
+		flex: none;
+		color: var(--color-muted);
+	}
+	.mdsh-file-row.is-active .mdsh-file-type {
+		color: var(--color-ink);
+	}
+	.mdsh-file-path {
+		display: block;
+		overflow: hidden;
+		color: var(--color-dim);
+		font-size: 12px;
+		font-weight: 400;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	/* A saved local draft is the normal state. The row shows the status icon
+	   for the other origins and states only. */
+	.mdsh-file-open
+		:global(.file-status[data-origin='draft']:not([data-sync='error'], [data-sync='conflict'])) {
+		display: none;
+	}
+	.mdsh-file-open :global(.mdsh-file-dirty) {
+		flex: none;
+		fill: var(--color-accent);
+		color: var(--color-accent);
+	}
+	.mdsh-file-close,
+	.mdsh-file-row :global(.mdsh-row-menu) {
+		width: 24px;
+		height: 24px;
+		margin-right: 4px;
+		opacity: 0;
+	}
+	.mdsh-file-row:is(:hover, :focus-within, .is-active) .mdsh-file-close,
+	.mdsh-file-row:is(:hover, :focus-within, .is-active) :global(.mdsh-row-menu),
+	.mdsh-file-row :global(.mdsh-row-menu.is-open) {
+		opacity: 1;
+	}
+	.is-touch .mdsh-file-close,
+	.is-touch .mdsh-file-row :global(.mdsh-row-menu) {
+		width: 44px;
+		height: 44px;
+		margin-right: 2px;
+		opacity: 1;
+	}
+
+	/* Bulk block: Raised, hairline top, p 8, gap 8. */
+	.mdsh-bulk {
+		display: flex;
+		flex: none;
+		flex-direction: column;
+		gap: 8px;
+		padding: 8px;
+		border-top: 1px solid var(--color-line);
+		background: var(--color-raised);
+	}
+	.mdsh-bulk-head {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+	.mdsh-bulk-count {
+		flex: 1;
+		min-height: 24px;
+		padding-left: 8px;
+		font-size: 13px;
+		font-weight: 500;
+		line-height: 24px;
+	}
+	.mdsh-bulk-toggle {
+		margin-left: auto;
+	}
+	.mdsh-bulk-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+	/* Pointer layout (op/screens/shell/multi-select.jsx): the three actions
+	   share one row in the 264 px sidebar, Deselect as a text button. */
+	.mdsh-bulk > .mdsh-bulk-actions {
+		gap: 4px;
+	}
+	.mdsh-bulk > .mdsh-bulk-actions :global(.ui-btn) {
+		padding-inline: 8px;
+	}
+	.mdsh-bulk > .mdsh-bulk-actions :global(.ui-btn--ghost) {
+		padding-inline: 4px;
+	}
+
+	/* Footer: p 8, hairline top. */
+	.mdsh-sidebar-foot {
+		display: flex;
+		flex: none;
+		flex-direction: column;
+		padding: 8px;
+		border-top: 1px solid var(--color-line);
+	}
+	.mdsh-sidebar-foot .ui-row :global(svg) {
+		color: var(--color-muted);
 	}
 </style>

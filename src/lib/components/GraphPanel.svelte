@@ -18,7 +18,8 @@
 		type PositionedNode,
 		type GraphEdge
 	} from '#lib/graph.js';
-	import { Workflow, X } from '@lucide/svelte';
+	import { ChevronRight, X } from '@lucide/svelte';
+	import { DESKTOP_QUERY } from '#lib/ui/breakpoints.js';
 
 	interface Props {
 		open: boolean;
@@ -36,7 +37,19 @@
 	let coarsePointer = $state(false);
 	let svgEl = $state<SVGSVGElement | null>(null);
 	let nodeHitRadius = $state(12);
+	// D13: the text view is an always visible column at the desktop width and
+	// a collapsible disclosure below it.
+	let wide = $state(false);
 	let layoutJob = 0;
+
+	$effect(() => {
+		if (typeof window.matchMedia !== 'function') return;
+		const query = window.matchMedia(DESKTOP_QUERY);
+		const update = () => (wide = query.matches);
+		update();
+		query.addEventListener('change', update);
+		return () => query.removeEventListener('change', update);
+	});
 
 	$effect(() => {
 		if (typeof window.matchMedia !== 'function') return;
@@ -174,19 +187,18 @@
 	});
 
 	const posById = $derived(new Map(positions.map((p) => [p.id, p])));
-	// Degree per node via a plain object (no mutated Map → avoids the
-	// svelte/prefer-svelte-reactivity rule; this is not reactive state).
-	const degree = $derived.by(() => {
-		const d: Record<string, number> = {};
-		for (const e of edges) {
-			d[e.source] = (d[e.source] ?? 0) + 1;
-			d[e.target] = (d[e.target] ?? 0) + 1;
-		}
-		return d;
-	});
-
+	// op/screens/panels/graph.jsx: 6 px dots, 9 px for the current document.
 	function radius(id: string): number {
-		return Math.min(12, 4 + (degree[id] ?? 0));
+		return id === filesStore.activeId ? 9 : 6;
+	}
+
+	function current(edge: GraphEdge): boolean {
+		return edge.source === filesStore.activeId || edge.target === filesStore.activeId;
+	}
+
+	// A label sits at the right of its dot, or at the left near the right edge.
+	function labelEnd(node: PositionedNode): boolean {
+		return node.x > WIDTH - 160;
 	}
 
 	function openNode(id: string) {
@@ -197,7 +209,7 @@
 
 {#if open}
 	<div
-		class="fixed inset-0 z-[var(--z-dialog)] flex items-start justify-center bg-black/60 px-4 pb-4 backdrop-blur-sm
+		class="mdsh-sheet-host fixed inset-0 z-[var(--z-dialog)] flex items-start justify-center bg-scrim px-4 pb-4
 		       pt-[max(env(safe-area-inset-top),6vh)]"
 		style:padding-left="max(env(safe-area-inset-left), 1rem)"
 		style:padding-right="max(env(safe-area-inset-right), 1rem)"
@@ -214,123 +226,295 @@
 		use:focusTrap
 	>
 		<div
-			class="mdsh-dialog-panel flex h-[84vh] w-full max-w-4xl flex-col overflow-hidden rounded-lg border border-border
-			       bg-bg-1 shadow-2xl animate-fade-in"
+			class="mdsh-dialog-panel mdsh-sheet graph-panel flex h-[84vh] w-full flex-col overflow-hidden bg-raised animate-fade-in"
+			class:is-wide={wide}
 		>
-			<header class="flex items-center gap-2 border-b border-border px-4 py-2.5">
-				<Workflow size={16} class="text-fg-dim" aria-hidden="true" />
-				<h2 id="graph-title" class="flex-1 text-sm font-medium text-fg">{t('graph.title')}</h2>
-				<span class="text-xs text-fg-dim">
-					{t('graph.counts', { nodes: positions.length, edges: edges.length })}
-				</span>
+			<span class="mdsh-sheet-grabber" aria-hidden="true"></span>
+			<header class="ui-dialog-head graph-head">
+				<h2 id="graph-title" class="ui-dialog-title">{t('graph.title')}</h2>
 				<button
 					bind:this={closeButton}
-					class="rounded p-1 text-fg-dim transition hover:bg-bg-2 hover:text-fg"
+					type="button"
+					class="ui-icon-btn"
 					onclick={onClose}
 					aria-label={t('graph.close')}
 				>
-					<X size={14} />
+					<X size={16} aria-hidden="true" />
 				</button>
 			</header>
 
 			{#if positions.length === 0}
-				<p class="px-4 py-10 text-center text-sm text-fg-dim">{t('graph.empty')}</p>
+				<p class="graph-empty">{t('graph.empty')}</p>
 			{:else}
-				<!-- labelled role="group": keeps the per-node buttons (role="button")
-				     exposed to assistive technologies. A role="img" on the
-				     <svg> would instead make its descendants presentational. -->
-				<div
-					class="min-h-0 flex-1 overflow-auto p-2"
-					role="group"
-					aria-label={t('graph.regionLabel')}
-				>
-					<svg bind:this={svgEl} viewBox="0 0 {WIDTH} {HEIGHT}" class="h-full w-full">
-						<!-- Edges -->
-						{#each edges as e (e.source + '|' + e.target)}
-							{@const a = posById.get(e.source)}
-							{@const b = posById.get(e.target)}
-							{#if a && b}
-								<line
-									x1={a.x}
-									y1={a.y}
-									x2={b.x}
-									y2={b.y}
-									stroke="var(--color-border-strong)"
-									stroke-width="1"
-								/>
-							{/if}
-						{/each}
-						<!-- Nodes -->
-						{#each positions as p (p.id)}
-							<g
-								class="graph-node cursor-pointer"
-								role="button"
-								tabindex="0"
-								aria-label={t('graph.openNode', { label: p.label })}
-								onclick={() => openNode(p.id)}
-								onkeydown={(ev) => {
-									if (ev.key === 'Enter' || ev.key === ' ') {
-										ev.preventDefault();
-										openNode(p.id);
-									}
-								}}
-							>
-								<circle
-									class="graph-node-hit"
-									cx={p.x}
-									cy={p.y}
-									r={nodeHitRadius}
-									fill="transparent"
-								/>
-								<circle
-									class="graph-node-dot"
-									cx={p.x}
-									cy={p.y}
-									r={radius(p.id)}
-									fill="var(--color-accent)"
-									fill-opacity="0.85"
-								/>
-								<text
-									x={p.x}
-									y={p.y - radius(p.id) - 4}
-									text-anchor="middle"
-									font-size="12"
-									fill="var(--color-fg-muted)"
-								>
-									{p.label.length > 24 ? p.label.slice(0, 23) + '…' : p.label}
-								</text>
-							</g>
-						{/each}
-					</svg>
-				</div>
-				<details class="max-h-48 overflow-y-auto border-t border-border p-3 text-sm">
-					<summary class="cursor-pointer">{t('graph.textView')}</summary>
-					<ul>
-						{#each positions as node (node.id)}
-							<li class="py-1">
-								<button class="underline" onclick={() => openNode(node.id)}>{node.label}</button>
-								{#each edges.filter((edge) => edge.source === node.id) as edge (edge.target)}
-									<span> / {t('graph.linksTo')} </span><button
-										class="underline"
-										onclick={() => openNode(edge.target)}
-									>
-										{posById.get(edge.target)?.label}
-									</button>
+				<div class="graph-layout">
+					<div class="graph-column">
+						<!-- labelled role="group": keeps the per-node buttons (role="button")
+						     exposed to assistive technologies. A role="img" on the
+						     <svg> would instead make its descendants presentational. -->
+						<div class="graph-canvas" role="group" aria-label={t('graph.regionLabel')}>
+							<svg bind:this={svgEl} viewBox="0 0 {WIDTH} {HEIGHT}" class="h-full w-full">
+								<!-- Edges -->
+								{#each edges as e (e.source + '|' + e.target)}
+									{@const a = posById.get(e.source)}
+									{@const b = posById.get(e.target)}
+									{#if a && b}
+										<line
+											x1={a.x}
+											y1={a.y}
+											x2={b.x}
+											y2={b.y}
+											stroke={current(e) ? 'var(--color-accent)' : 'var(--color-line)'}
+											stroke-width={current(e) ? 1.5 : 1}
+										/>
+									{/if}
 								{/each}
-							</li>
-						{/each}
-					</ul>
-				</details>
-				<footer class="border-t border-border px-3 py-1.5 text-xs text-fg-dim">
-					{t('graph.help')}
-					<code>[[…]]</code>.
-				</footer>
+								<!-- Nodes -->
+								{#each positions as p (p.id)}
+									{@const active = p.id === filesStore.activeId}
+									<g
+										class="graph-node cursor-pointer"
+										role="button"
+										tabindex="0"
+										aria-label={t('graph.openNode', { label: p.label })}
+										onclick={() => openNode(p.id)}
+										onkeydown={(ev) => {
+											if (ev.key === 'Enter' || ev.key === ' ') {
+												ev.preventDefault();
+												openNode(p.id);
+											}
+										}}
+									>
+										<circle
+											class="graph-node-hit"
+											cx={p.x}
+											cy={p.y}
+											r={nodeHitRadius}
+											fill="transparent"
+										/>
+										<circle
+											class="graph-node-dot"
+											class:is-current={active}
+											cx={p.x}
+											cy={p.y}
+											r={radius(p.id)}
+											fill={active ? 'var(--color-accent)' : 'var(--color-edge)'}
+										/>
+										<text
+											x={labelEnd(p) ? p.x - radius(p.id) - 6 : p.x + radius(p.id) + 6}
+											y={p.y + 4}
+											text-anchor={labelEnd(p) ? 'end' : 'start'}
+											font-size="12"
+											font-weight={active ? 500 : 400}
+											fill="var(--color-ink)"
+										>
+											{p.label.length > 24 ? p.label.slice(0, 23) + '…' : p.label}
+										</text>
+									</g>
+								{/each}
+							</svg>
+						</div>
+						<footer class="graph-help">
+							<span class="graph-help-text">{t('graph.help')} <code>[[…]]</code></span>
+							<span class="graph-counts">
+								{t('graph.counts', { nodes: positions.length, edges: edges.length })}
+							</span>
+						</footer>
+					</div>
+					{#snippet textView()}
+						<ul class="graph-links">
+							{#each positions as node (node.id)}
+								<li>
+									<button type="button" class="graph-link-source" onclick={() => openNode(node.id)}>
+										{node.label}
+									</button>
+									{#each edges.filter((edge) => edge.source === node.id) as edge (edge.target)}
+										<span class="graph-link-target">
+											<span class="graph-links-to">{t('graph.linksTo')}</span>
+											<button type="button" onclick={() => openNode(edge.target)}>
+												{posById.get(edge.target)?.label}
+											</button>
+										</span>
+									{/each}
+								</li>
+							{/each}
+						</ul>
+					{/snippet}
+					{#if wide}
+						<section class="graph-text-column" aria-labelledby="graph-text-title">
+							<h3 id="graph-text-title" class="ui-group-title">{t('graph.textView')}</h3>
+							{@render textView()}
+						</section>
+					{:else}
+						<details class="graph-text-details">
+							<summary>
+								<ChevronRight size={16} class="graph-chevron" aria-hidden="true" />
+								{t('graph.textView')}
+							</summary>
+							{@render textView()}
+						</details>
+					{/if}
+				</div>
 			{/if}
 		</div>
 	</div>
 {/if}
 
 <style>
+	/* op/screens/panels/graph.jsx inside the product dialog (O6). */
+	.graph-panel {
+		max-width: 896px;
+	}
+	.graph-panel.is-wide {
+		max-width: 1176px;
+	}
+	.graph-head {
+		padding-bottom: 12px;
+		border-bottom: 1px solid var(--color-line);
+	}
+	.graph-empty {
+		margin: 0;
+		padding: 40px 24px;
+		color: var(--color-dim);
+		text-align: center;
+	}
+	.graph-layout {
+		display: flex;
+		min-height: 0;
+		flex: 1;
+		flex-direction: column;
+	}
+	.is-wide .graph-layout {
+		flex-direction: row;
+	}
+	.graph-column {
+		display: flex;
+		min-width: 0;
+		min-height: 0;
+		flex: 1;
+		flex-direction: column;
+		background: var(--color-page);
+	}
+	.graph-canvas {
+		min-height: 0;
+		flex: 1;
+		overflow: auto;
+		padding: 8px;
+	}
+	.graph-help {
+		display: flex;
+		flex: none;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 4px 12px;
+		min-height: 40px;
+		padding: 8px 24px;
+		border-top: 1px solid var(--color-line);
+		background: var(--color-raised);
+		color: var(--color-dim);
+		font-size: 12px;
+	}
+	.graph-help-text {
+		flex: 1;
+	}
+	.graph-help code {
+		font-family: var(--font-mono);
+	}
+	.graph-counts {
+		color: var(--color-muted);
+	}
+	.graph-text-column {
+		display: flex;
+		flex: none;
+		flex-direction: column;
+		width: 300px;
+		min-height: 0;
+		overflow-y: auto;
+		padding: 8px;
+		border-left: 1px solid var(--color-line);
+		background: var(--color-chrome);
+	}
+	.graph-text-column h3 {
+		margin: 0;
+	}
+	.graph-text-details {
+		flex: none;
+		max-height: 12rem;
+		overflow-y: auto;
+		border-top: 1px solid var(--color-line);
+		background: var(--color-chrome);
+	}
+	.graph-text-details summary {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		min-height: 36px;
+		padding: 0 24px;
+		color: var(--color-ink);
+		font-weight: 500;
+		cursor: pointer;
+		list-style: none;
+	}
+	.graph-text-details summary::-webkit-details-marker {
+		display: none;
+	}
+	.graph-text-details summary :global(.graph-chevron) {
+		flex: none;
+		color: var(--color-dim);
+	}
+	.graph-text-details[open] summary :global(.graph-chevron) {
+		transform: rotate(90deg);
+	}
+	.graph-text-details summary:focus-visible {
+		outline-offset: -2px;
+	}
+	.graph-text-details .graph-links {
+		padding: 0 16px 8px;
+	}
+	.graph-links {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.graph-links li {
+		display: flex;
+		flex-direction: column;
+		padding: 6px 8px;
+		border-bottom: 1px solid var(--color-line);
+	}
+	.graph-links button {
+		padding: 0;
+		border: 0;
+		background: transparent;
+		text-align: left;
+	}
+	.graph-links button:hover {
+		text-decoration: underline;
+	}
+	.graph-link-source {
+		color: var(--color-ink);
+		font-weight: 500;
+	}
+	.graph-link-target {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		min-height: 24px;
+		font-size: 12px;
+	}
+	.graph-links-to {
+		color: var(--color-dim);
+	}
+	.graph-link-target button {
+		min-width: 0;
+		overflow: hidden;
+		color: var(--color-muted);
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.graph-node-dot.is-current {
+		stroke: var(--color-focus);
+		stroke-width: 2;
+	}
 	/* §a11y WCAG 2.4.7 - Show a reliable focus indicator on graph nodes.
 	   Chromium and WebKit do not reliably paint an outline on the focusable <g>.
 	   Draw the focus ring on its <circle> and disable the default <g> outline. */
@@ -341,8 +525,11 @@
 		outline: none;
 	}
 	.graph-node:focus-visible :global(.graph-node-dot) {
-		stroke: var(--color-fg);
+		stroke: var(--color-focus);
 		stroke-width: 3;
 		paint-order: stroke;
+	}
+	:global(:root[data-touch-capable='true']) .graph-links button {
+		min-height: 44px;
 	}
 </style>

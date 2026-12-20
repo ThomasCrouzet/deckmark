@@ -224,6 +224,7 @@ test.describe('Embedded image editing and layout', () => {
 		const picture = page.locator('.milkdown-image-block img');
 		await expect(picture).toBeVisible({ timeout: 20_000 });
 		await page.keyboard.press('ControlOrMeta+,');
+		await page.locator('[data-settings-section="editor"]').click();
 		await page.getByRole('button', { name: 'PDF (A4)', exact: true }).click();
 		await page.getByRole('button', { name: 'Fermer', exact: true }).click();
 		for (const width of [1500, 850, 1200]) {

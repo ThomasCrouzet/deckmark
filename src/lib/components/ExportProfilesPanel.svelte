@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
-	import { X } from '@lucide/svelte';
+	import { Download, Plus, Upload, X } from '@lucide/svelte';
 	import { focusTrap, visualViewportPanel } from '#lib/a11y/focusTrap.js';
 	import { isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import { i18n, t } from '#lib/i18n/index.js';
@@ -233,9 +233,9 @@
 </script>
 
 {#if open}
-	<div class="profile-backdrop" use:visualViewportPanel={'.profile-panel'}>
+	<div class="profile-backdrop mdsh-sheet-host" use:visualViewportPanel={'.profile-panel'}>
 		<div
-			class="profile-panel"
+			class="profile-panel mdsh-sheet"
 			role="dialog"
 			aria-modal="true"
 			aria-labelledby="profile-title"
@@ -246,10 +246,17 @@
 			}}
 			data-testid="export-profiles"
 		>
-			<header>
-				<h2 id="profile-title">{t('exportProfiles.title')}</h2>
-				<button type="button" onclick={onClose} aria-label={t('settings.close')}>
-					<X size={16} />
+			<span class="mdsh-sheet-grabber" aria-hidden="true"></span>
+			<!-- op/screens/panels/export-document.jsx inside the product dialog (O6). -->
+			<header class="ui-dialog-head">
+				<h2 id="profile-title" class="ui-dialog-title">{t('exportProfiles.title')}</h2>
+				<button
+					type="button"
+					class="ui-icon-btn"
+					onclick={onClose}
+					aria-label={t('settings.close')}
+				>
+					<X size={16} aria-hidden="true" />
 				</button>
 			</header>
 			<div class="profile-body" tabindex="-1">
@@ -274,17 +281,22 @@
 							onclick={() => selectWithPointer(profile.id)}
 							data-testid={`export-profile-${profile.id}`}
 						>
-							<span>{profile.name}</span>
+							<span class="profile-option-name">
+								<span>{profile.name}</span>
+								{#if activeId === profile.id}<strong class="ui-badge">
+										{t('exportProfiles.active')}
+									</strong>{/if}
+							</span>
 							<em>{profile.format.toUpperCase()} · {profile.pageSize}</em>
-							{#if activeId === profile.id}<strong>{t('exportProfiles.active')}</strong>{/if}
 						</button>
 					{/each}
 				</div>
 				{#if selected}
 					<div class="profile-form">
-						<label>
+						<label class="profile-wide">
 							<span>{t('exportProfiles.name')}</span>
 							<input
+								class="ui-field"
 								type="text"
 								value={selected.name}
 								oninput={(event) => update({ name: event.currentTarget.value })}
@@ -294,6 +306,7 @@
 						<label>
 							<span>{t('exportProfiles.format')}</span>
 							<select
+								class="ui-select"
 								value={selected.format}
 								onchange={(event) =>
 									update({ format: event.currentTarget.value as ExportProfile['format'] })}
@@ -306,6 +319,7 @@
 						<label>
 							<span>{t('exportProfiles.pageSize')}</span>
 							<select
+								class="ui-select"
 								value={selected.pageSize}
 								onchange={(event) =>
 									update({ pageSize: event.currentTarget.value as ExportProfile['pageSize'] })}
@@ -319,6 +333,7 @@
 						<label>
 							<span>{t('exportProfiles.margin')}</span>
 							<input
+								class="ui-field"
 								type="number"
 								min="5"
 								max="60"
@@ -326,9 +341,10 @@
 								oninput={(event) => update({ marginMm: Number(event.currentTarget.value) })}
 							/>
 						</label>
-						<label>
+						<label class="profile-half">
 							<span>{t('exportProfiles.font')}</span>
 							<select
+								class="ui-select"
 								value={selected.fontFamily}
 								onchange={(event) =>
 									update({ fontFamily: event.currentTarget.value as ExportProfile['fontFamily'] })}
@@ -338,9 +354,10 @@
 								<option value="mono">{t('exportProfiles.mono')}</option>
 							</select>
 						</label>
-						<label>
+						<label class="profile-half">
 							<span>{t('exportProfiles.fontSize')}</span>
 							<input
+								class="ui-field"
 								type="number"
 								min="7"
 								max="24"
@@ -348,27 +365,30 @@
 								oninput={(event) => update({ fontSizePt: Number(event.currentTarget.value) })}
 							/>
 						</label>
-						<label class="check">
+						<label class="check profile-wide">
 							<input
 								type="checkbox"
+								class="ui-check"
 								checked={selected.includeCover}
 								onchange={(event) => update({ includeCover: event.currentTarget.checked })}
 								data-testid="export-profile-cover"
 							/>
 							<span>{t('exportProfiles.cover')}</span>
 						</label>
-						<label>
+						<label class="profile-wide">
 							<span>{t('exportProfiles.header')}</span>
 							<input
+								class="ui-field"
 								type="text"
 								value={selected.header}
 								oninput={(event) => update({ header: event.currentTarget.value })}
 								data-testid="export-profile-header"
 							/>
 						</label>
-						<label>
+						<label class="profile-wide">
 							<span>{t('exportProfiles.footer')}</span>
 							<input
+								class="ui-field"
 								type="text"
 								value={selected.footer}
 								oninput={(event) => update({ footer: event.currentTarget.value })}
@@ -378,14 +398,22 @@
 						<div class="profile-actions">
 							<button
 								type="button"
-								class="primary"
+								class="ui-btn ui-btn--primary profile-use"
 								onclick={activate}
 								data-testid="export-profile-use"
 							>
 								{t(activeId === selected.id ? 'exportProfiles.inUse' : 'exportProfiles.use')}
 							</button>
-							<button type="button" onclick={add}>{t('exportProfiles.add')}</button>
-							<button type="button" onclick={remove} disabled={profiles.length <= 1}>
+							<button type="button" class="ui-btn" onclick={add}>
+								<Plus size={16} aria-hidden="true" />
+								{t('exportProfiles.add')}
+							</button>
+							<button
+								type="button"
+								class="ui-btn ui-btn--danger-ghost"
+								onclick={remove}
+								disabled={profiles.length <= 1}
+							>
 								{t('exportProfiles.delete')}
 							</button>
 						</div>
@@ -395,26 +423,29 @@
 						{error}
 					</p>{/if}
 				<p class="profile-note">{t('exportProfiles.webLimits')}</p>
-				<div class="profile-io">
-					<button
-						type="button"
-						onclick={() => void exportProfiles()}
-						data-testid="export-profiles-export"
-					>
-						{t('exportProfiles.export')}
-					</button>
-					<button type="button" onclick={() => importInput?.click()}>
-						{t('exportProfiles.import')}
-					</button>
-					<input
-						bind:this={importInput}
-						type="file"
-						accept="application/json,.json"
-						class="hidden"
-						onchange={importProfiles}
-						data-testid="export-profiles-import"
-					/>
-				</div>
+			</div>
+			<div class="ui-dialog-actions profile-io">
+				<button
+					type="button"
+					class="ui-btn ui-btn--ghost"
+					onclick={() => void exportProfiles()}
+					data-testid="export-profiles-export"
+				>
+					<Download size={16} aria-hidden="true" />
+					{t('exportProfiles.export')}
+				</button>
+				<button type="button" class="ui-btn ui-btn--ghost" onclick={() => importInput?.click()}>
+					<Upload size={16} aria-hidden="true" />
+					{t('exportProfiles.import')}
+				</button>
+				<input
+					bind:this={importInput}
+					type="file"
+					accept="application/json,.json"
+					class="hidden"
+					onchange={importProfiles}
+					data-testid="export-profiles-import"
+				/>
 			</div>
 		</div>
 	</div>
@@ -428,143 +459,152 @@
 		display: grid;
 		place-items: center;
 		padding: 16px;
-		background: rgb(0 0 0 / 0.55);
+		background: var(--color-scrim);
+	}
+	.profile-backdrop:global(.mdsh-sheet-host) {
+		display: flex;
+		align-items: center;
+		justify-content: center;
 	}
 	.profile-panel {
 		display: flex;
 		max-height: calc(100dvh - 32px);
-		width: min(100%, 760px);
+		width: min(100%, 720px);
 		flex-direction: column;
 		overflow: hidden;
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-lg);
-		background: var(--color-bg-1);
-		color: var(--color-fg);
-		box-shadow: var(--shadow-lg);
-	}
-	header {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		padding: 12px 16px;
-		border-bottom: 1px solid var(--color-border);
-	}
-	h2 {
-		margin: 0;
-		font-size: 15px;
-	}
-	header button {
-		min-width: 36px;
-		min-height: 36px;
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-xs);
-		background: transparent;
-		color: var(--color-fg);
+		border: 1px solid var(--color-edge);
+		border-radius: var(--radius-surface);
+		background: var(--color-raised);
+		color: var(--color-ink);
+		box-shadow: var(--shadow-float);
 	}
 	.profile-body {
 		display: grid;
-		grid-template-columns: minmax(0, 220px) minmax(0, 1fr);
-		gap: 12px;
+		grid-template-columns: minmax(0, 200px) minmax(0, 1fr);
+		gap: 16px;
 		min-height: 0;
 		overflow-y: auto;
-		padding: 12px 16px;
+		padding: 8px 20px 20px;
 	}
 	.profile-list {
 		display: flex;
 		min-width: 0;
 		flex-direction: column;
-		gap: 4px;
-		border-radius: var(--radius-xs);
+		gap: 2px;
+		border-radius: var(--radius-control);
 	}
 	.profile-list:focus-visible {
-		outline: 2px solid var(--color-accent);
+		outline: 2px solid var(--color-focus);
 		outline-offset: 2px;
 	}
 	.profile-list button {
 		display: flex;
 		flex-direction: column;
-		align-items: flex-start;
-		padding: 8px;
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-xs);
-		background: var(--color-bg-2);
-		color: var(--color-fg);
-		font-size: 12px;
+		align-items: stretch;
+		gap: 2px;
+		padding: 8px 10px;
+		border: 0;
+		border-radius: var(--radius-control);
+		background: transparent;
+		color: var(--color-ink);
+		font-size: var(--text-ui);
+		text-align: left;
+	}
+	.profile-list button:hover {
+		background: var(--color-hover);
 	}
 	.profile-list button[aria-selected='true'] {
-		border-color: var(--color-accent);
+		background: var(--color-selected);
+	}
+	.profile-option-name {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		min-width: 0;
+		font-weight: 500;
+	}
+	.profile-option-name > span {
+		min-width: 0;
+		flex: 1;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 	.profile-list em {
 		font-style: normal;
+		font-family: var(--font-mono);
 		font-size: 12px;
-		color: var(--color-fg-muted);
-	}
-	.profile-list strong {
-		font-size: 12px;
-		color: var(--color-accent);
+		color: var(--color-dim);
 	}
 	.profile-form {
 		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 8px;
+		grid-template-columns: repeat(6, minmax(0, 1fr));
+		gap: 12px;
 		min-width: 0;
 	}
 	.profile-form label {
 		display: flex;
 		min-width: 0;
+		grid-column: span 2;
 		flex-direction: column;
-		gap: 2px;
-		font-size: 12px;
-		color: var(--color-fg-muted);
+		gap: 6px;
+		font-size: var(--text-ui);
+		font-weight: 500;
+		color: var(--color-ink);
+	}
+	.profile-form label.profile-wide {
+		grid-column: 1 / -1;
+	}
+	.profile-form label.profile-half {
+		grid-column: span 3;
 	}
 	.profile-form label.check {
 		flex-direction: row;
 		align-items: center;
+		gap: 8px;
+		font-weight: 400;
 	}
-	.profile-form input,
-	.profile-form select {
-		min-height: 32px;
+	.profile-form :global(.ui-field),
+	.profile-form :global(.ui-select) {
 		width: 100%;
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-xs);
-		background: var(--color-bg-2);
-		color: var(--color-fg);
-		padding: 2px 6px;
+		font-weight: 400;
 	}
-	.profile-actions,
-	.profile-io {
+	.profile-form input[type='number'] {
+		font-family: var(--font-mono);
+	}
+	.profile-actions {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 6px;
+		gap: 8px;
 		grid-column: 1 / -1;
 	}
-	.profile-actions button,
-	.profile-io button {
-		min-height: 32px;
-		padding: 3px 9px;
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-xs);
-		background: var(--color-bg-2);
-		color: var(--color-fg);
-		font-size: 12px;
+	.profile-use {
+		min-width: 136px;
 	}
-	.profile-actions .primary {
-		border-color: var(--color-accent);
-		color: var(--color-accent);
+	.profile-io {
+		justify-content: flex-start;
 	}
 	.profile-note {
 		grid-column: 1 / -1;
 		margin: 0;
 		font-size: 12px;
-		color: var(--color-fg-muted);
+		line-height: 1.5;
+		color: var(--color-dim);
 	}
 	.error {
 		grid-column: 1 / -1;
+		margin: 0;
 		color: var(--color-danger);
 		font-size: 12px;
 	}
 	.hidden {
 		display: none;
+	}
+	:global(:root[data-touch-capable='true']) .profile-list button {
+		min-height: 44px;
+	}
+	:global(:root[data-touch-capable='true']) .profile-form label.check {
+		min-height: 44px;
 	}
 	@media (max-width: 640px) {
 		.profile-body {
@@ -572,6 +612,10 @@
 		}
 		.profile-form {
 			grid-template-columns: minmax(0, 1fr);
+		}
+		.profile-form label,
+		.profile-form label.profile-half {
+			grid-column: 1 / -1;
 		}
 	}
 </style>

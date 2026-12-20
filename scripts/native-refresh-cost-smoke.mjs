@@ -189,7 +189,7 @@ async function waitForIdle(settleMs = 500) {
 		() =>
 			execute(
 				`const panel = document.querySelector('[role="dialog"][aria-labelledby="projects-title"]');
-				const close = panel?.querySelector('header button');
+				const close = panel?.querySelector('header > button');
 				return !!panel && !panel.querySelector('[data-testid="projects-busy"]') &&
 					!!close && !close.disabled && close.getClientRects().length > 0;`
 			),

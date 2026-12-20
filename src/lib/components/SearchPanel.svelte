@@ -142,6 +142,28 @@
 	// cancellation without interrupting the worker (which is single-threaded but
 	// stays responsive to subsequent messages).
 	let hits = $state<Hit[]>([]);
+	// One group per document, in hit order. Each hit keeps its global index,
+	// which drives the keyboard selection and the option id.
+	const groups = $derived.by(() => {
+		const list: {
+			key: string;
+			fileId: string;
+			name: string;
+			hits: { hit: Hit; index: number }[];
+		}[] = [];
+		hits.forEach((hit, index) => {
+			const last = list[list.length - 1];
+			if (last && last.fileId === hit.fileId) last.hits.push({ hit, index });
+			else
+				list.push({
+					key: `${hit.fileId}-${index}`,
+					fileId: hit.fileId,
+					name: hit.name,
+					hits: [{ hit, index }]
+				});
+		});
+		return list;
+	});
 	let worker: Worker | null = null;
 	let nextQueryId = 0;
 	let lastSentQueryId = 0;
@@ -526,8 +548,8 @@
 
 {#if open}
 	<div
-		class="fixed inset-0 z-[var(--z-dialog)] flex items-start justify-center bg-black/60 px-4 pb-4 backdrop-blur-sm
-		       pt-[max(env(safe-area-inset-top),10vh)]"
+		class="search-overlay fixed inset-0 z-[var(--z-dialog)] flex items-start justify-center bg-scrim px-4 pb-4
+		       pt-[max(env(safe-area-inset-top),min(96px,10vh))]"
 		style:padding-left="max(env(safe-area-inset-left), 1rem)"
 		style:padding-right="max(env(safe-area-inset-right), 1rem)"
 		onclick={(e) => {
@@ -552,135 +574,118 @@
 		use:visualViewportPanel
 	>
 		<div
-			class="mdsh-dialog-panel flex w-full max-w-2xl flex-col overflow-hidden rounded-lg border border-border
-			       bg-bg-1 shadow-2xl animate-fade-in"
+			class="mdsh-dialog-panel search-panel flex w-full max-w-[640px] flex-col overflow-hidden bg-raised animate-fade-in"
 		>
-			<h2 id="search-dialog-title" class="sr-only">{t('search.dialogLabel')}</h2>
-			<!-- §B1.5 - ARIA combobox + listbox pattern identical to CommandPalette. -->
-			<div
-				class="search-input-row flex flex-wrap items-center gap-2 border-b border-border px-3 py-2"
-			>
-				<Search size={16} class="text-fg-dim" />
-				<input
-					bind:this={inputEl}
-					bind:value={query}
-					onkeydown={handleKey}
-					type="text"
-					placeholder={t('search.placeholder')}
-					class="min-w-0 flex-1 bg-transparent text-sm text-fg outline-none placeholder:text-fg-dim"
-					spellcheck="false"
-					autocapitalize="off"
-					autocomplete="off"
-					role="combobox"
-					aria-controls="search-listbox"
-					aria-expanded={hits.length > 0 && !queryError && !regexError}
-					aria-autocomplete="list"
-					aria-activedescendant={!queryError && !regexError && hits[selected]?.fileId != null
-						? `search-hit-${hits[selected]!.fileId}-${hits[selected]!.line}-${selected}`
-						: undefined}
-					aria-label={t('search.inputLabel')}
-				/>
-				<!-- §B3.8 - Option toggles: Aa (case), \b (whole word), .* (regex). -->
-				<button
-					type="button"
-					class="rounded p-1 text-fg-dim transition hover:bg-bg-2"
-					class:bg-bg-2={caseSensitive}
-					class:text-accent={caseSensitive}
-					class:hover:text-fg={!caseSensitive}
-					onclick={() => (caseSensitive = !caseSensitive)}
-					aria-pressed={caseSensitive}
-					title={t('search.caseSensitive')}
-					aria-label={t('search.caseSensitiveLabel')}
-				>
-					<CaseSensitive size={14} />
-				</button>
-				<button
-					type="button"
-					class="rounded p-1 text-fg-dim transition hover:bg-bg-2 disabled:cursor-not-allowed disabled:opacity-40"
-					class:bg-bg-2={wholeWord && !useRegex}
-					class:text-accent={wholeWord && !useRegex}
-					class:hover:text-fg={!wholeWord && !useRegex}
-					onclick={() => (wholeWord = !wholeWord)}
-					disabled={useRegex}
-					aria-pressed={wholeWord && !useRegex}
-					title={useRegex ? t('search.wholeWordDisabled') : t('search.wholeWord')}
-					aria-label={t('search.wholeWordLabel')}
-				>
-					<WholeWord size={14} />
-				</button>
-				<button
-					type="button"
-					class="rounded p-1 text-fg-dim transition hover:bg-bg-2"
-					class:bg-bg-2={useRegex}
-					class:text-accent={useRegex}
-					class:hover:text-fg={!useRegex}
-					onclick={() => (useRegex = !useRegex)}
-					aria-pressed={useRegex}
-					title={t('search.regex')}
-					aria-label={t('search.regexLabel')}
-				>
-					<Regex size={14} />
-				</button>
-				<!-- §2.6 - Toggles replacement mode. -->
-				<button
-					type="button"
-					class="rounded p-1 text-fg-dim transition hover:bg-bg-2"
-					class:bg-bg-2={showReplace}
-					class:text-accent={showReplace}
-					class:hover:text-fg={!showReplace}
-					onclick={() => (showReplace = !showReplace)}
-					aria-pressed={showReplace}
-					title={t('search.replaceInFiles')}
-					aria-label={t('search.replaceToggleLabel')}
-				>
-					<Replace size={14} />
-				</button>
-				<button
-					class="rounded p-1 text-fg-dim transition hover:bg-bg-2 hover:text-fg"
-					onclick={onClose}
-					aria-label={t('search.close')}
-				>
-					<X size={14} />
-				</button>
-			</div>
-
-			<div
-				role="group"
-				aria-label={t('library.scope')}
-				class="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2 text-xs text-fg-muted"
-			>
-				{#each ['library', 'open'] as value (value)}
-					<button
-						class="rounded border border-border px-2 py-1"
-						class:text-accent={scope === value}
-						aria-pressed={scope === value}
-						disabled={replacing}
-						onclick={() => (scope = value as typeof scope)}
-					>
-						{t(value === 'library' ? 'library.all' : 'library.open')}
-					</button>
-				{/each}
-				{#if debouncedQuery.trim().length >= 2 && !regexError && !queryError}
-					<span class="ml-auto text-fg-dim" aria-live="polite" aria-atomic="true">
-						{t('search.resultCount', { n: hits.length })}
+			<header class="search-title-row">
+				<h2 id="search-dialog-title" class="search-title">{t('search.dialogLabel')}</h2>
+			</header>
+			<div class="search-head">
+				<!-- §B1.5 - ARIA combobox + listbox pattern identical to CommandPalette. -->
+				<div class="search-input-row">
+					<span class="search-field">
+						<Search class="search-field-icon" aria-hidden="true" />
+						<input
+							bind:this={inputEl}
+							bind:value={query}
+							onkeydown={handleKey}
+							type="text"
+							placeholder={t('search.placeholder')}
+							class="search-input"
+							spellcheck="false"
+							autocapitalize="off"
+							autocomplete="off"
+							role="combobox"
+							aria-controls="search-listbox"
+							aria-expanded={hits.length > 0 && !queryError && !regexError}
+							aria-autocomplete="list"
+							aria-activedescendant={!queryError && !regexError && hits[selected]?.fileId != null
+								? `search-hit-${hits[selected]!.fileId}-${hits[selected]!.line}-${selected}`
+								: undefined}
+							aria-label={t('search.inputLabel')}
+						/>
 					</span>
-				{/if}
+					<button
+						type="button"
+						class="ui-icon-btn search-close"
+						onclick={onClose}
+						aria-label={t('search.close')}
+					>
+						<X aria-hidden="true" />
+					</button>
+				</div>
+				<div role="group" aria-label={t('library.scope')} class="search-scope">
+					{#each ['library', 'open'] as value (value)}
+						<button
+							type="button"
+							class="ui-chip search-chip"
+							aria-pressed={scope === value}
+							disabled={replacing}
+							onclick={() => (scope = value as typeof scope)}
+						>
+							{t(value === 'library' ? 'library.all' : 'library.open')}
+						</button>
+					{/each}
+				</div>
+				<!-- §B3.8 - Option toggles: Aa (case), \b (whole word), .* (regex). -->
+				<div class="search-options">
+					<button
+						type="button"
+						class="search-opt"
+						onclick={() => (caseSensitive = !caseSensitive)}
+						aria-pressed={caseSensitive}
+						title={t('search.caseSensitive')}
+						aria-label={t('search.caseSensitiveLabel')}
+					>
+						<CaseSensitive aria-hidden="true" />
+					</button>
+					<button
+						type="button"
+						class="search-opt"
+						onclick={() => (wholeWord = !wholeWord)}
+						disabled={useRegex}
+						aria-pressed={wholeWord && !useRegex}
+						title={useRegex ? t('search.wholeWordDisabled') : t('search.wholeWord')}
+						aria-label={t('search.wholeWordLabel')}
+					>
+						<WholeWord aria-hidden="true" />
+					</button>
+					<button
+						type="button"
+						class="search-opt"
+						onclick={() => (useRegex = !useRegex)}
+						aria-pressed={useRegex}
+						title={t('search.regex')}
+						aria-label={t('search.regexLabel')}
+					>
+						<Regex aria-hidden="true" />
+					</button>
+					<!-- §2.6 - Toggles replacement mode. -->
+					<button
+						type="button"
+						class="search-opt"
+						onclick={() => (showReplace = !showReplace)}
+						aria-pressed={showReplace}
+						title={t('search.replaceInFiles')}
+						aria-label={t('search.replaceToggleLabel')}
+					>
+						<Replace aria-hidden="true" />
+					</button>
+				</div>
 			</div>
 			{#if hits.length >= SEARCH_MAX_HITS}
-				<p class="px-3 py-2 text-xs text-fg-muted" role="status">
+				<p class="search-note" role="status">
 					{t('search.limited', { n: SEARCH_MAX_HITS })}
 				</p>
 			{/if}
 
 			{#if showReplace}
 				<!-- §2.6 - Cross-file replacement row. -->
-				<div class="flex items-center gap-2 border-b border-border px-3 py-2">
-					<Replace size={16} class="text-fg-dim" aria-hidden="true" />
+				<div class="search-replace-row">
 					<input
 						bind:value={replacement}
 						type="text"
 						placeholder={t('search.replaceWith')}
-						class="min-w-0 flex-1 bg-transparent text-sm text-fg outline-none placeholder:text-fg-dim"
+						class="ui-field search-replace-input"
 						spellcheck="false"
 						autocapitalize="off"
 						autocomplete="off"
@@ -688,7 +693,7 @@
 					/>
 					<button
 						type="button"
-						class="shrink-0 rounded border border-border px-2.5 py-1 text-xs text-fg-muted transition hover:bg-bg-2 hover:text-fg disabled:opacity-40"
+						class="ui-btn"
 						onclick={() => void handleReplaceAll()}
 						disabled={replacing || debouncedQuery.trim().length < 2}
 					>
@@ -698,10 +703,7 @@
 			{/if}
 
 			{#if queryError || regexError}
-				<div
-					class="border-b border-border bg-danger/10 px-3 py-1.5 text-xs text-danger"
-					role="alert"
-				>
+				<div class="search-error" role="alert">
 					{queryError ?? t('search.invalidRegex', { error: regexError ?? '' })}
 				</div>
 			{/if}
@@ -728,8 +730,8 @@
 							{#each replacementPreview.files as file, index (file.id)}
 								<li>
 									<button
-										class="w-full px-3 py-2 text-left text-xs text-fg-muted transition hover:bg-bg-2"
-										class:bg-bg-2={index === previewIndex}
+										class="w-full px-3 py-2 text-left text-xs text-fg-muted transition hover:bg-hover"
+										class:bg-selected={index === previewIndex}
 										class:text-fg={index === previewIndex}
 										aria-current={index === previewIndex ? 'true' : undefined}
 										onclick={() => (previewIndex = index)}
@@ -752,7 +754,7 @@
 					<footer class="flex flex-wrap justify-end gap-2 border-t border-border px-3 py-2">
 						<button
 							bind:this={previewCancelButton}
-							class="rounded border border-border px-3 py-1.5 text-xs text-fg-muted transition hover:bg-bg-2 hover:text-fg"
+							class="rounded border border-border px-3 py-1.5 text-xs text-fg-muted transition hover:bg-hover hover:text-fg"
 							onclick={closeReplacementPreview}
 						>
 							{diffMessage('replacePreview.cancel')}
@@ -767,67 +769,71 @@
 					</footer>
 				</section>
 			{:else}
+				{#if debouncedQuery.trim().length >= 2 && !regexError && !queryError}
+					<p class="search-count" aria-live="polite" aria-atomic="true">
+						{t('search.resultCount', { n: hits.length })}
+					</p>
+				{/if}
 				<ul
 					id="search-listbox"
 					hidden={Boolean(queryError || regexError)}
 					role="listbox"
 					aria-label={t('search.resultsLabel')}
-					class="max-h-[60vh] overflow-y-auto py-1"
+					class="search-list"
 				>
 					{#if query.trim().length < 2}
-						<li
-							class="px-4 py-6 text-center text-xs text-fg-dim"
-							role="option"
-							aria-disabled="true"
-							aria-selected="false"
-						>
+						<li class="search-empty" role="option" aria-disabled="true" aria-selected="false">
 							{t('search.minChars')}
 						</li>
 					{:else if hits.length === 0}
-						<li
-							class="px-4 py-6 text-center text-xs text-fg-dim"
-							role="option"
-							aria-disabled="true"
-							aria-selected="false"
-						>
+						<li class="search-empty" role="option" aria-disabled="true" aria-selected="false">
 							{t('search.noResult')}
 						</li>
 					{:else}
-						{#each hits as hit, i (hit.fileId + ':' + hit.line + ':' + i)}
-							{@const kind = kindsById.get(hit.fileId) ?? 'note'}
+						{#each groups as group (group.key)}
+							{@const kind = kindsById.get(group.fileId) ?? 'note'}
 							{@const typeLabel = t(kind === 'note' ? 'documents.note' : 'documents.presentation')}
 							{@const TypeIcon = kind === 'note' ? FileText : Presentation}
-							<li
-								role="option"
-								id={`search-hit-${hit.fileId}-${hit.line}-${i}`}
-								aria-selected={i === selected}
-								aria-label={`${stripExt(hit.name)}:${hit.line} ${typeLabel}. ${hit.snippet}`}
-								class="cursor-pointer transition"
-								class:bg-bg-2={i === selected}
-								onclick={() => openHit(hit)}
-								onkeydown={(event) => {
-									if (event.key === 'Enter' || event.key === ' ') {
-										event.preventDefault();
-										openHit(hit);
-									}
-								}}
-								onmouseenter={() => (selected = i)}
-							>
-								<div class="flex w-full flex-col gap-1 px-3 py-2 text-left">
-									<div class="flex flex-wrap items-center gap-2 text-xs text-fg-muted">
-										<TypeIcon size={14} class="shrink-0" aria-hidden="true" />
-										<span class="truncate font-medium">{stripExt(hit.name)}</span>
-										<span class="text-fg-dim">:{hit.line}</span>
-										<span>{typeLabel}</span>
-									</div>
-									<div class="truncate font-mono text-xs text-fg">
-										{hit.snippet.slice(0, hit.matchStart)}<mark
-											class="bg-accent/25 text-accent rounded-sm px-0.5"
-										>
-											{hit.snippet.slice(hit.matchStart, hit.matchEnd)}
-										</mark>{hit.snippet.slice(hit.matchEnd)}
-									</div>
+							<li role="group" class="search-group" aria-labelledby={`search-file-${group.key}`}>
+								<div class="search-file" aria-hidden="true">
+									<TypeIcon aria-hidden="true" />
+									<span class="search-file-name" id={`search-file-${group.key}`}>
+										{stripExt(group.name)}
+									</span>
+									<span class="search-file-count">{group.hits.length}</span>
 								</div>
+								<ul role="none" class="search-hits">
+									{#each group.hits as { hit, index: i } (hit.fileId + ':' + hit.line + ':' + i)}
+										<li
+											role="option"
+											id={`search-hit-${hit.fileId}-${hit.line}-${i}`}
+											aria-selected={i === selected}
+											aria-label={`${stripExt(hit.name)}:${hit.line} ${typeLabel}. ${hit.snippet}`}
+											class="search-hit"
+											onclick={() => openHit(hit)}
+											onkeydown={(event) => {
+												if (event.key === 'Enter' || event.key === ' ') {
+													event.preventDefault();
+													openHit(hit);
+												}
+											}}
+											onmouseenter={() => (selected = i)}
+										>
+											<span class="search-hit-head" aria-hidden="true">
+												<TypeIcon aria-hidden="true" />
+												<span class="search-hit-name">{stripExt(hit.name)}</span>
+												<span class="search-hit-line">:{hit.line}</span>
+											</span>
+											<span class="search-hit-text">
+												{hit.snippet.slice(0, hit.matchStart)}<mark>
+													{hit.snippet.slice(hit.matchStart, hit.matchEnd)}
+												</mark>{hit.snippet.slice(hit.matchEnd)}
+											</span>
+											<span class="search-hit-meta" aria-hidden="true">:{hit.line}</span>
+											<span class="search-hit-type">{typeLabel}</span>
+										</li>
+									{/each}
+								</ul>
 							</li>
 						{/each}
 					{/if}
@@ -838,15 +844,414 @@
 {/if}
 
 <style>
+	/* DeckMark 4 cross-file search (op/screens/shell/search.jsx). The search
+	   stays a dialog. Its content has the frame look: the field, scope chips,
+	   28 x 24 option toggles, the count as a group title, and the matches
+	   grouped under one row per document. */
+	.search-title {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		margin: -1px;
+		overflow: hidden;
+		clip: rect(0, 0, 0, 0);
+		white-space: nowrap;
+	}
+	/* The panel never grows past the viewport: the result list and the
+	   replace preview shrink and scroll inside it. */
+	.search-panel {
+		max-height: calc(100dvh - min(96px, 10vh) - 2rem);
+	}
+	.search-head {
+		display: flex;
+		flex: none;
+		flex-direction: column;
+		padding-bottom: 8px;
+		border-bottom: 1px solid var(--color-line);
+	}
+	.search-input-row {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		min-height: 52px;
+		padding: 0 10px 0 16px;
+	}
+	.search-field {
+		display: flex;
+		flex: 1;
+		align-items: center;
+		gap: 12px;
+		min-width: 0;
+	}
+	.search-field :global(.search-field-icon) {
+		flex: none;
+		width: 16px;
+		height: 16px;
+		color: var(--color-dim);
+	}
+	.search-input {
+		flex: 1;
+		min-width: 0;
+		border: 0;
+		background: transparent;
+		color: var(--color-ink);
+		caret-color: var(--color-accent);
+		font-size: 16px;
+		line-height: 1.4;
+		outline: none;
+	}
+	.search-input::placeholder {
+		color: var(--color-dim);
+		opacity: 1;
+	}
+	.search-scope,
+	.search-options {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 6px;
+		padding: 0 16px;
+	}
+	.search-scope {
+		padding-bottom: 6px;
+	}
+	.search-panel .search-scope :global(.ui-chip) {
+		text-decoration: none;
+	}
+	.search-opt {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 28px;
+		height: 24px;
+		padding: 0;
+		border: 1px solid transparent;
+		border-radius: var(--radius-control);
+		background: var(--color-hover);
+		color: var(--color-muted);
+	}
+	.search-opt :global(svg) {
+		width: 16px;
+		height: 16px;
+	}
+	.search-panel .search-opt[aria-pressed='true'] {
+		border-color: var(--color-accent);
+		background: var(--color-accent-tint);
+		color: var(--color-ink);
+		text-decoration: none;
+	}
+	.search-opt:disabled {
+		cursor: not-allowed;
+		opacity: 0.55;
+	}
+	.search-replace-row {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		padding: 8px 16px;
+		border-bottom: 1px solid var(--color-line);
+	}
+	.search-replace-input {
+		flex: 1;
+		min-width: 0;
+	}
+	.search-note,
+	.search-error {
+		margin: 0;
+		padding: 8px 16px;
+		border-bottom: 1px solid var(--color-line);
+		color: var(--color-muted);
+		font-size: 12px;
+	}
+	.search-error {
+		background: var(--color-danger-tint);
+		color: var(--color-danger);
+	}
+	.search-count {
+		display: flex;
+		flex: none;
+		align-items: center;
+		min-height: 28px;
+		margin: 4px 0 0;
+		padding: 0 14px;
+		color: var(--color-dim);
+		font-size: 12px;
+		font-weight: 500;
+	}
+	.search-list {
+		flex: 0 1 auto;
+		min-height: 0;
+		max-height: 60vh;
+		margin: 0;
+		padding: 0 6px 6px;
+		overflow-y: auto;
+		list-style: none;
+	}
+	.search-empty {
+		display: flex;
+		align-items: center;
+		min-height: 44px;
+		padding: 0 10px;
+		color: var(--color-muted);
+		font-size: var(--text-ui);
+	}
+	.search-group,
+	.search-hits {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.search-file {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		min-height: 32px;
+		padding: 0 8px;
+		color: var(--color-ink);
+		font-size: var(--text-ui);
+	}
+	.search-file :global(svg) {
+		flex: none;
+		width: 16px;
+		height: 16px;
+		color: var(--color-muted);
+	}
+	.search-file-name {
+		flex: 1;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.search-file-count,
+	.search-hit-meta,
+	.search-hit-line {
+		flex: none;
+		color: var(--color-dim);
+		font-family: var(--font-mono);
+		font-size: 12px;
+		font-variant-numeric: tabular-nums;
+	}
+	.search-hit {
+		display: flex;
+		align-items: baseline;
+		gap: 8px;
+		padding: 3px 8px 3px 32px;
+		border-radius: var(--radius-control);
+		color: var(--color-muted);
+		font-size: 12px;
+		line-height: 1.45;
+		cursor: pointer;
+	}
+	.search-hit[aria-selected='true'] {
+		background: var(--color-selected);
+		color: var(--color-ink);
+	}
+	.search-hit-head {
+		display: none;
+	}
+	.search-hit-type {
+		flex: none;
+		color: var(--color-dim);
+		font-size: 12px;
+	}
+	.search-hit-text {
+		flex: 1;
+		min-width: 0;
+		display: -webkit-box;
+		overflow: hidden;
+		overflow-wrap: anywhere;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+	}
+	.search-hit-text mark {
+		background: transparent;
+		color: var(--color-ink);
+		font-weight: 600;
+		text-decoration: underline;
+		text-underline-offset: 2px;
+	}
 	@media (max-width: 639px), (pointer: coarse) {
 		button {
 			min-width: 44px;
 			min-height: 44px;
 		}
-		.search-input-row button {
+	}
+
+	/* Phone (below 600 px on a coarse pointer, op/screens/phone/search.jsx):
+	   a full screen surface with a visible title, a touch field, 44 px option
+	   buttons, a segmented scope, and one result block per match. */
+	@media (max-width: 599.98px) {
+		:global(:root[data-touch-capable='true']) .search-overlay {
+			padding: var(--mdsh-safe-top) var(--mdsh-safe-right) 0 var(--mdsh-safe-left) !important;
+		}
+		:global(:root[data-touch-capable='true']) .search-panel {
+			position: relative;
+			max-width: none;
+			height: 100%;
+			max-height: none;
+			border: 0 !important;
+			border-radius: 0 !important;
+			box-shadow: none !important;
+		}
+		:global(:root[data-touch-capable='true']) .search-title-row {
 			display: flex;
 			align-items: center;
+			min-height: 52px;
+			padding: 0 52px 0 16px;
+			border-bottom: 1px solid var(--color-line);
+		}
+		:global(:root[data-touch-capable='true']) .search-title {
+			position: static;
+			width: auto;
+			height: auto;
+			margin: 0;
+			overflow: hidden;
+			clip: auto;
+			text-overflow: ellipsis;
+			color: var(--color-ink);
+			font-size: 16px;
+			font-weight: 600;
+		}
+		:global(:root[data-touch-capable='true']) .search-close {
+			position: absolute;
+			top: 4px;
+			right: 4px;
+		}
+		:global(:root[data-touch-capable='true']) .search-head {
+			gap: 8px;
+			padding: 8px 12px;
+		}
+		:global(:root[data-touch-capable='true']) .search-input-row {
+			min-height: 0;
+			padding: 0;
+		}
+		:global(:root[data-touch-capable='true']) .search-field {
+			gap: 8px;
+			min-height: 44px;
+			padding: 0 10px;
+			border: 1px solid var(--color-edge);
+			border-radius: var(--radius-control);
+			background: var(--color-raised);
+		}
+		:global(:root[data-touch-capable='true']) .search-field:focus-within {
+			border-color: var(--color-focus);
+			box-shadow: inset 0 0 0 1px var(--color-focus);
+		}
+		:global(:root[data-touch-capable='true']) .search-options {
+			order: 1;
+			gap: 0;
+			padding: 0;
+		}
+		:global(:root[data-touch-capable='true']) .search-opt {
+			width: 44px;
+			height: 44px;
+			background: transparent;
+		}
+		:global(:root[data-touch-capable='true']) .search-opt :global(svg) {
+			width: 20px;
+			height: 20px;
+		}
+		:global(:root[data-touch-capable='true']) .search-panel .search-opt[aria-pressed='true'] {
+			border-color: transparent;
+			background: var(--color-selected);
+		}
+		:global(:root[data-touch-capable='true']) .search-scope {
+			order: 2;
+			display: flex;
+			flex-wrap: nowrap;
+			gap: 2px;
+			padding: 2px;
+			border-radius: var(--radius-seg);
+			background: var(--color-hover);
+		}
+		:global(:root[data-touch-capable='true']) .search-scope :global(.ui-chip) {
+			flex: 1;
 			justify-content: center;
+			/* Review C1: a full touch target (44 px on a coarse pointer). */
+			min-height: var(--control-h);
+			padding: 0 14px;
+			border: 1px solid transparent;
+			background: transparent;
+			color: var(--color-muted);
+			font-size: 15px;
+			font-weight: 400;
+		}
+		:global(:root[data-touch-capable='true']) .search-scope :global(.ui-chip[aria-pressed='true']) {
+			border-color: var(--color-edge);
+			background: var(--color-raised);
+			color: var(--color-ink);
+			font-weight: 600;
+		}
+		:global(:root[data-touch-capable='true']) .search-count {
+			min-height: 36px;
+			margin: 0;
+			padding: 0 16px;
+			font-size: 13px;
+			font-weight: 400;
+		}
+		:global(:root[data-touch-capable='true']) .search-list {
+			flex: 1 1 auto;
+			max-height: none;
+			padding: 0 8px calc(8px + var(--mdsh-keyboard-inset, 0px));
+		}
+		:global(:root[data-touch-capable='true']) .search-file {
+			display: none;
+		}
+		:global(:root[data-touch-capable='true']) .search-hit {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) auto;
+			align-items: center;
+			gap: 2px 8px;
+			padding: 10px 8px;
+			border-bottom: 1px solid var(--color-line);
+			border-radius: 0;
+			color: var(--color-muted);
+			font-size: 14px;
+			line-height: 1.5;
+		}
+		:global(:root[data-touch-capable='true']) .search-hit-head {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			min-width: 0;
+		}
+		:global(:root[data-touch-capable='true']) .search-hit-head :global(svg) {
+			flex: none;
+			width: 20px;
+			height: 20px;
+			color: var(--color-muted);
+		}
+		:global(:root[data-touch-capable='true']) .search-hit-name {
+			min-width: 0;
+			overflow: hidden;
+			color: var(--color-ink);
+			font-size: 16px;
+			font-weight: 500;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
+		:global(:root[data-touch-capable='true']) .search-hit-line {
+			font-size: 13px;
+		}
+		:global(:root[data-touch-capable='true']) .search-hit-head {
+			grid-row: 1;
+			grid-column: 1;
+		}
+		:global(:root[data-touch-capable='true']) .search-hit-type {
+			grid-row: 1;
+			grid-column: 2;
+		}
+		:global(:root[data-touch-capable='true']) .search-hit-text {
+			grid-row: 2;
+			grid-column: 1 / -1;
+		}
+		:global(:root[data-touch-capable='true']) .search-hit-meta {
+			display: none;
+		}
+		:global(:root[data-touch-capable='true']) .search-hit-text mark {
+			font-weight: 700;
 		}
 	}
 </style>

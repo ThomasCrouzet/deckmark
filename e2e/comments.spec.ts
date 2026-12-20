@@ -224,6 +224,7 @@ test('permanent purge removes orphaned comments from storage and backups', async
 	await page.keyboard.press('ControlOrMeta+,');
 	await expect(page.getByRole('dialog', { name: 'Réglages' })).toBeVisible();
 	const downloadPromise = page.waitForEvent('download');
+	await page.locator('[data-settings-section="data"]').click();
 	await page.getByRole('button', { name: 'Exporter une sauvegarde', exact: true }).click();
 	const download = await downloadPromise;
 	const backup = JSON.parse(await readFile((await download.path())!, 'utf8')) as {
