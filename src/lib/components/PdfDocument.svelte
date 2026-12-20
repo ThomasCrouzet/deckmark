@@ -9,7 +9,10 @@
 
 	let { file }: { file: FileItem } = $props();
 	let url = $state('');
-	let blocked = $state(false);
+	// A frame does not report a document that it cannot show, so ask the
+	// browser whether it has an inline PDF viewer. An older browser without
+	// the property keeps the frame.
+	const inlineViewer = typeof navigator === 'undefined' || navigator.pdfViewerEnabled !== false;
 	let failed = $state(false);
 	let replacing = $state(false);
 	let payload: BinaryViewSnapshot | null = null;
@@ -23,7 +26,6 @@
 			decodeGate.invalidate();
 			urlSlot.clear();
 			url = '';
-			blocked = false;
 			failed = true;
 			replacing = false;
 			return;
@@ -31,7 +33,6 @@
 		if (!plan.decode) return;
 		const token = decodeGate.begin();
 		replacing = true;
-		blocked = false;
 		failed = false;
 		const data = plan.snapshot.data!;
 		const mime = plan.snapshot.mime ?? undefined;
@@ -88,19 +89,13 @@
 		{#if !file.data || failed}
 			<p role="alert">{t('documents.pdfUnavailable')}</p>
 		{:else if url}
+			{#if !inlineViewer}
+				<p class="pdf-status" role="status">{t('documents.pdfFallback')}</p>
+			{/if}
 			<!-- A sandbox attribute disables the Chromium PDF viewer, because
 			     sandboxed frames block plugins. Keep the frame unsandboxed and
 			     restrict it through the page CSP frame-src blob: rule. -->
-			<iframe
-				src={url}
-				title={file.name}
-				data-testid="pdf-frame"
-				onload={() => (blocked = false)}
-				onerror={() => (blocked = true)}
-			></iframe>
-			{#if blocked}
-				<p role="status">{t('documents.pdfFallback')}</p>
-			{/if}
+			<iframe src={url} title={file.name} data-testid="pdf-frame"></iframe>
 		{/if}
 	</div>
 </div>

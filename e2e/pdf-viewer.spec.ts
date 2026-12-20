@@ -131,3 +131,22 @@ test('loads a PDF document under the production CSP and preserves its bytes', as
 		contentType: 'application/json'
 	});
 });
+
+test('explains the fallback when the browser has no inline PDF viewer', async ({ page }) => {
+	await page.addInitScript(() => {
+		Object.defineProperty(Navigator.prototype, 'pdfViewerEnabled', { get: () => false });
+	});
+	await resetAppState(page);
+	await page.locator('input[type="file"][accept*="text/markdown"]').setInputFiles({
+		name: 'plain.pdf',
+		mimeType: 'application/pdf',
+		buffer: Buffer.from('%PDF-1.4\n1 0 obj << >> endobj\ntrailer << >>\n%%EOF\n')
+	});
+	const viewer = page.getByTestId('pdf-document');
+	await expect(viewer).toBeVisible();
+	await expect(viewer.getByRole('status')).toBeVisible();
+	await expect(viewer.getByRole('status')).toHaveText(
+		'La visionneuse intégrée est indisponible. Utilisez Ouvrir le PDF ou Télécharger.'
+	);
+	await expect(viewer.getByRole('button', { name: 'Ouvrir le PDF' })).toBeEnabled();
+});
