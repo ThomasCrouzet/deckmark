@@ -163,7 +163,8 @@ async function renderCommand(args: ParsedArgs): Promise<number> {
 			`render supports Markdown notes only. The input is ${kind}.`
 		);
 	const rendered = await renderMarkdownToHtml(content, {
-		showFrontmatter: !hasOption(args, 'no-frontmatter')
+		showFrontmatter: !hasOption(args, 'no-frontmatter'),
+		runSync: (work) => deadline.runSync(work)
 	});
 	deadline.check();
 	const warnings = renderWarnings(displayPath(file), rendered.frontmatterError);

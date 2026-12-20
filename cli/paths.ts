@@ -12,6 +12,7 @@ import {
 	type FileHandle
 } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, relative, resolve, sep } from 'node:path';
+import { runInNewContext } from 'node:vm';
 import { CliError, EXIT } from './exit';
 
 export const MAX_FILE_BYTES = 16 * 1024 * 1024;
@@ -527,9 +528,29 @@ export class Deadline {
 	}
 
 	check(): void {
-		if (this.expires !== null && Date.now() > this.expires)
-			throw new CliError(EXIT.ABORTED, 'timeout', 'Operation timed out');
+		if (this.expires !== null && Date.now() > this.expires) throw timedOut();
 	}
+
+	/**
+	 * Runs synchronous work and stops it when the deadline expires. A timer
+	 * cannot interrupt synchronous work, but a script timeout can.
+	 */
+	runSync<T>(work: () => T): T {
+		this.check();
+		if (this.expires === null) return work();
+		const timeout = Math.max(1, Math.ceil(this.expires - Date.now()));
+		try {
+			return runInNewContext('work()', { work }, { timeout }) as T;
+		} catch (error) {
+			if ((error as { code?: unknown } | null)?.code === 'ERR_SCRIPT_EXECUTION_TIMEOUT')
+				throw timedOut();
+			throw error;
+		}
+	}
+}
+
+function timedOut(): CliError {
+	return new CliError(EXIT.ABORTED, 'timeout', 'Operation timed out');
 }
 
 /** Runs tasks with a fixed concurrency and keeps the result order. */

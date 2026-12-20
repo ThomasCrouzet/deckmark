@@ -387,8 +387,9 @@ The CLI does not follow symbolic links during a directory scan. It ignores
 `playwright-report`, `target`, and `test-results`.
 
 `SIGINT` stops the process with exit code `7`. A timeout uses the same code.
-The timeout is checked between file reads and before output. A synchronous
-check pass is not interrupted in the middle.
+The timeout is checked between file reads and before output. The Markdown
+render of `render` and `export --format html` stops when the timeout expires.
+A synchronous check pass is not interrupted in the middle.
 
 ## Output path safety
 

@@ -186,7 +186,9 @@ async function exportHtml(
 			`HTML export supports Markdown notes only. The input is ${kind}.`
 		);
 	const target = await resolveOutput(input.out, 'html');
-	const rendered = await renderMarkdownToHtml(content);
+	const rendered = await renderMarkdownToHtml(content, {
+		runSync: (work) => deadline.runSync(work)
+	});
 	const warnings = renderWarnings(displayPath(file), rendered.frontmatterError);
 	const title = rendered.title || stripMdExtension(basename(file));
 	const html = buildStandaloneHtml(rendered.html, {

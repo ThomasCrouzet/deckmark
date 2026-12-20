@@ -234,6 +234,22 @@ describe('deckmark CLI', () => {
 		expect(timedOut.stderr).toContain('timed out');
 	});
 
+	it('stops a long render when its timeout expires', async () => {
+		// Risk: a CI job uses --timeout to cap the duration. This note takes
+		// more than 2 s to render on the reference host.
+		const folder = join(temporaryRoot, 'render-wall-time');
+		await mkdir(folder, { recursive: true });
+		const paragraph = 'Some **bold** text with `code` and [a link](https://example.com).\n\n';
+		await writeFile(join(folder, 'large.md'), `# Large\n\n${paragraph.repeat(200_000)}`);
+		const started = Date.now();
+		const timedOut = run(folder, ['render', 'large.md', '--out', 'large.html', '--timeout', '300']);
+		const elapsed = Date.now() - started;
+		expect(timedOut.status).toBe(7);
+		expect(timedOut.stderr).toContain('timed out');
+		expect(elapsed).toBeLessThan(1_500);
+		await expect(stat(join(folder, 'large.html'))).rejects.toThrow();
+	}, 30_000);
+
 	it('orders project paths by code point', async () => {
 		const folder = join(temporaryRoot, 'code-point-order');
 		await mkdir(folder, { recursive: true });

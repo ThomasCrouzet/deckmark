@@ -7,6 +7,8 @@ import { HeadingIdAllocator, preprocessWikiLinks, slugify } from '../src/lib/wik
 export interface RenderOptions {
 	showFrontmatter?: boolean;
 	wikiLinks?: boolean;
+	/** Runs the synchronous render. A caller uses it to stop the work at a deadline. */
+	runSync?: <T>(work: () => T) => T;
 }
 
 export interface RenderedMarkdown {
@@ -175,7 +177,8 @@ export async function renderMarkdownToHtml(
 ): Promise<RenderedMarkdown> {
 	const parsed = await parseFrontmatter(markdown);
 	const source = options.wikiLinks === false ? parsed.content : preprocessWikiLinks(parsed.content);
-	const raw = buildMarked().parse(source, { async: false });
+	const runSync = options.runSync ?? (<T>(work: () => T): T => work());
+	const raw = runSync(() => buildMarked().parse(source, { async: false }));
 	let html = typeof raw === 'string' ? raw : '';
 	if (options.showFrontmatter !== false) html = frontmatterBlock(parsed.data) + html;
 	return {
