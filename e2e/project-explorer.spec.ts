@@ -761,3 +761,36 @@ test.afterEach(async ({ page, browser }, info) => {
 		});
 	}
 });
+
+test('renames a closed project document from the tree and repairs its links', async ({ page }) => {
+	await importProject(page, 'Explorer', {
+		'README.md': '# Home\n\n[Guide](notes/guide.md)\n',
+		'notes/guide.md': '# Guide\n'
+	});
+	const before = await storedState(page);
+	const guide = before.drafts.find((draft) => draft.relativePath === 'notes/guide.md')!;
+	// The document stays closed: the rename must not need an open tab.
+	expect(guide.open).not.toBe(true);
+	const root = await projectRoot(page, 'Explorer');
+	await expand(page, 'Explorer');
+	const notes = root.locator('[data-project-folder="notes"]');
+	await ensureExpanded(notes);
+	await root
+		.locator('[data-project-document="notes/guide.md"] [data-project-document-actions]')
+		.getByRole('button', { name: 'Renommer le document' })
+		.click();
+	const dialog = page.getByRole('dialog', { name: 'Renommer le document' });
+	await dialog.getByRole('textbox').fill('manual');
+	await dialog.getByRole('button', { name: 'Renommer le document' }).click();
+
+	await expect(root.locator('[data-project-document="notes/manual.md"]')).toBeVisible();
+	await expect
+		.poll(async () => {
+			const { drafts } = await storedState(page);
+			return {
+				path: drafts.find((draft) => draft.id === guide.id)?.relativePath,
+				readme: drafts.find((draft) => draft.relativePath === 'README.md')?.content
+			};
+		})
+		.toEqual({ path: 'notes/manual.md', readme: '# Home\n\n[Guide](notes/manual.md)\n' });
+});

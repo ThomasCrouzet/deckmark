@@ -1770,7 +1770,8 @@ class FilesStore {
 
 	async rename(id: string, name: string): Promise<boolean> {
 		this.dispatchEditorFlush();
-		const file = this.files.find((f) => f.id === id);
+		// A closed document can be renamed too, for example from the project tree.
+		const file = this.library.find((f) => f.id === id);
 		if (!file) return Promise.resolve(false);
 		if (file.projectId && file.relativePath) {
 			return import('./projects').then(({ renameProjectDocument }) =>
