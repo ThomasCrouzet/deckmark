@@ -205,16 +205,39 @@ function jpegImageEnd(bytes: Uint8Array, start: number): number | null {
 	}
 }
 
+/** True for a JFIF APP0 segment: `JFIF\0` and the 9 bytes of the header. */
+function isJfifSegment(bytes: Uint8Array, segment: JpegSegment): boolean {
+	return (
+		segment.marker === 0xe0 &&
+		segment.end - segment.start >= 18 &&
+		ascii(bytes, segment.start + 4, 5) === 'JFIF\0'
+	);
+}
+
+/**
+ * A JFIF APP0 segment without its thumbnail: the same header, a thumbnail
+ * size of 0x0 and a length of 16.
+ */
+function jfifWithoutThumbnail(bytes: Uint8Array, segment: JpegSegment): Uint8Array {
+	const out = new Uint8Array(18);
+	out.set(bytes.subarray(segment.start, segment.start + 16));
+	out[2] = 0;
+	out[3] = 16;
+	return out;
+}
+
 /**
  * True for a segment that a kept JPEG keeps: all segments that are not
  * application segments, JFIF (APP0), the ICC profile (APP2) and the Adobe
  * color transform (APP14). Other APP2 blocks (for example the MPF index of a
- * second image) and maker blocks can hold a position.
+ * second image) and maker blocks can hold a position. A JFXX APP0 segment
+ * holds a thumbnail, which can be a complete JPEG with its own Exif block.
  */
 function keptJpegSegment(bytes: Uint8Array, segment: JpegSegment): boolean {
 	const { marker } = segment;
 	if (marker < 0xe0 || marker > 0xef) return true;
-	if (marker === 0xe0 || marker === 0xee) return true;
+	if (marker === 0xe0) return isJfifSegment(bytes, segment);
+	if (marker === 0xee) return true;
 	return marker === 0xe2 && ascii(bytes, segment.start + 4, 12) === 'ICC_PROFILE\0';
 }
 
@@ -239,7 +262,12 @@ function stripJpeg(bytes: Uint8Array): Uint8Array<ArrayBuffer> | null {
 				parts.push(orientationApp1(orientation));
 				inserted = true;
 			}
-			parts.push(bytes.subarray(segment.start, segment.end));
+			// The RGB thumbnail of a JFIF segment does not stay.
+			parts.push(
+				segment.marker === 0xe0
+					? jfifWithoutThumbnail(bytes, segment)
+					: bytes.subarray(segment.start, segment.end)
+			);
 		}
 	}
 	parts.push(bytes.subarray(segments.at(-1)!.end, end));
