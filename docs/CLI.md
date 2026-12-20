@@ -328,8 +328,12 @@ The JSON output uses the `deckmark-inspect/1` schema:
 | `links.anchors` | number | In-document anchors. |
 | `links.total` | number | Markdown, image, and wiki count. |
 | `statistics.lines` | number | Source line count. |
-| `statistics.words` | number | Word count without front matter. |
+| `statistics.words` | number | Source word count without front matter. Words are split on white space. |
 | `statistics.characters` | number | Source character count. |
+
+The `statistics` values are source counts. They are not the counts of the app
+status bar. The status bar leaves out code, link targets, and some Markdown
+syntax, so the two values can be different.
 
 Image and PDF inspection are not supported. The command exits `3` for a binary
 document and writes no report.
