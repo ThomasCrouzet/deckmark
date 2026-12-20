@@ -563,7 +563,7 @@ async function recordDeck(director, page, app, dir) {
 	await director.click(title, { duration: 520 });
 	await page.waitForTimeout(700);
 	await director.click(slides.getByTestId('slide-present'), { duration: 650 });
-	await expect(slides.locator('.present-count')).toHaveText('1 / 3');
+	await expect(slides.locator('.present-position')).toHaveText('1 / 3');
 	await director.fire('hideCursor');
 
 	// 4. Present, with the camera on the slide.
@@ -582,10 +582,10 @@ async function recordDeck(director, page, app, dir) {
 	await director.focus(slide, { scale: Number(scale.toFixed(3)), duration: 800, wait: false });
 	await page.waitForTimeout(1500);
 	await page.keyboard.press('ArrowRight');
-	await expect(slides.locator('.present-count')).toHaveText('2 / 3');
+	await expect(slides.locator('.present-position')).toHaveText('2 / 3');
 	await page.waitForTimeout(1300);
 	await page.keyboard.press('ArrowRight');
-	await expect(slides.locator('.present-count')).toHaveText('3 / 3');
+	await expect(slides.locator('.present-position')).toHaveText('3 / 3');
 	await page.waitForTimeout(1100);
 
 	// 5. End card.
