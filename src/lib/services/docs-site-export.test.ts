@@ -235,6 +235,46 @@ describe('documentation site output', () => {
 		]);
 	});
 
+	it('reports a missing image that an inline SVG references', async () => {
+		await expect(
+			buildDocsSite(
+				source({
+					documents: [
+						{
+							id: 'home',
+							relativePath: 'README.md',
+							content:
+								'# Home\n\n<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><image href="assets/missing.png" width="8" height="8"/></svg>\n'
+						}
+					]
+				})
+			)
+		).rejects.toMatchObject({
+			name: 'DocsSiteExportError',
+			report: {
+				summary: { errors: 1 },
+				issues: [{ code: 'image-missing', severity: 'error', target: 'assets/missing.png' }]
+			}
+		});
+	});
+
+	it('keeps a resolved inline SVG image', async () => {
+		const result = await buildDocsSite(
+			source({
+				documents: [
+					{
+						id: 'home',
+						relativePath: 'README.md',
+						content:
+							'# Home\n\n<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><image href="assets/logo.png" width="8" height="8"/></svg>\n'
+					}
+				]
+			})
+		);
+		expect(text(result, 'index.html')).toMatch(/<image[^>]+href="assets\/logo\.png"/);
+		expect(result.report.issues).toEqual([]);
+	});
+
 	it('stops before ZIP creation when a local resource is missing', async () => {
 		await expect(
 			buildDocsSite(
