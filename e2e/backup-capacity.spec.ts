@@ -1,4 +1,7 @@
 import { expect, test } from '@playwright/test';
+import { mkdtemp, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { resetAppState } from './helpers';
 
 test.use({ locale: 'en-US', reducedMotion: 'reduce' });
@@ -47,6 +50,57 @@ test('warns before project images fill the backup limit', async ({ page }) => {
 				};
 			})
 	);
+	await page.reload();
+	await page.locator('.mdsh-shell[aria-busy="false"]:not([inert])').waitFor({ timeout: 30_000 });
+	await expect(page.getByText(/of the 64 MiB that a backup allows/)).toBeVisible({
+		timeout: 15_000
+	});
+});
+
+// WR1-F1: "Edit a copy" of a project image gives a standalone draft that
+// keeps its data URI. A backup writes that data, so the warning must count it.
+test('warns before standalone image copies fill the backup limit', async ({ page }) => {
+	test.setTimeout(120_000);
+	await resetAppState(page);
+	await page.evaluate(() => localStorage.setItem('mdsh:locale', 'en'));
+	await page.reload();
+	await page.locator('.mdsh-shell[aria-busy="false"]:not([inert])').waitFor({ timeout: 30_000 });
+	// 10 images of 4 MiB are about 53 MiB of base64 text in the backup.
+	const data = `data:image/png;base64,${Buffer.alloc(4 * 1024 * 1024, 7).toString('base64')}`;
+	const backup = {
+		format: 'mdsh-backup',
+		schemaVersion: 2,
+		exportedAt: 1_725_000_000_000,
+		drafts: Array.from({ length: 10 }, (_, index) => ({
+			id: `copy-${index}`,
+			name: `photo-${index} (copy).png`,
+			content: '',
+			kind: 'image',
+			mime: 'image/png',
+			data,
+			origin: 'imported',
+			createdAt: 1_725_000_000_000,
+			updatedAt: 1_725_000_000_000,
+			order: index,
+			open: index === 0
+		})),
+		workspaces: [],
+		templates: [],
+		projects: [],
+		projectAssets: []
+	};
+	const directory = await mkdtemp(join(tmpdir(), 'mdsh-capacity-'));
+	const path = join(directory, 'copies.json');
+	await writeFile(path, JSON.stringify(backup));
+	await page.keyboard.press('ControlOrMeta+,');
+	await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
+	await page.locator('input[type=file][accept*="json"]').setInputFiles(path);
+	const dialog = page.getByRole('dialog', { name: 'Restore the backup' });
+	await dialog.getByRole('button', { name: 'Replace', exact: true }).click();
+	await expect(dialog).toBeHidden({ timeout: 60_000 });
+	await expect(page.getByRole('status').filter({ hasText: 'Backup restored' }).last()).toBeVisible({
+		timeout: 60_000
+	});
 	await page.reload();
 	await page.locator('.mdsh-shell[aria-busy="false"]:not([inert])').waitFor({ timeout: 30_000 });
 	await expect(page.getByText(/of the 64 MiB that a backup allows/)).toBeVisible({
