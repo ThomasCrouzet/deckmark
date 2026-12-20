@@ -10,6 +10,21 @@ const OTHER_PNG_BYTES = Uint8Array.from(atob(OTHER_PNG_BASE64), (character) =>
 	character.charCodeAt(0)
 );
 
+/**
+ * A valid PNG of exactly `size` bytes. The padding is a private chunk before
+ * `IEND`, so a metadata strip at import keeps it and the size stays.
+ */
+function paddedPng(size: number): Uint8Array<ArrayBuffer> {
+	const bytes = new Uint8Array(size);
+	const iend = PNG_BYTES.length - 12;
+	bytes.set(PNG_BYTES.subarray(0, iend));
+	const length = size - PNG_BYTES.length - 12;
+	new DataView(bytes.buffer).setUint32(iend, length);
+	bytes.set([0x70, 0x41, 0x44, 0x64], iend + 4);
+	bytes.set(PNG_BYTES.subarray(iend), size - 12);
+	return bytes;
+}
+
 function selectedFile(
 	name: string,
 	relativePath: string | undefined,
@@ -214,8 +229,7 @@ describe('mixed resource traversal', () => {
 	);
 
 	it('limits selected files and keeps sources beyond the limit', async () => {
-		const bytes = new Uint8Array(2 * 1024 * 1024);
-		bytes.set(PNG_BYTES);
+		const bytes = paddedPng(2 * 1024 * 1024);
 		const files = Array.from(
 			{ length: 5 },
 			(_, index) => new File([bytes], `${index}.png`, { type: 'image/png' })
@@ -268,8 +282,7 @@ describe('mixed resource traversal', () => {
 	});
 
 	it('does not read a remote image after the aggregate budget is full', async () => {
-		const large = new Uint8Array(2 * 1024 * 1024);
-		large.set(PNG_BYTES);
+		const large = paddedPng(2 * 1024 * 1024);
 		const sources = Array.from({ length: 5 }, (_, index) => `https://example.org/${index}.png`);
 		let reads = 0;
 		const fetchSpy = vi.fn(async () => {

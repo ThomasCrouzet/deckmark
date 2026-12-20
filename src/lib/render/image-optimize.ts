@@ -3,16 +3,20 @@
 // is only read. Formats with animation or vector content stay as they are.
 //
 // Rules (see docs/DEVELOPMENT.md, "Images at import"):
-// - JPEG, PNG, static WebP and AVIF are candidates. GIF, SVG, animated PNG
-//   and animated WebP are not changed.
+// - JPEG, PNG, static WebP and static AVIF are candidates. GIF, SVG and
+//   animated AVIF are not changed. An animated PNG or WebP keeps its frames
+//   and loses its metadata.
 // - The long edge is scaled down to the setting. The EXIF orientation is
 //   applied in the pixels. A canvas encode drops all metadata.
 // - Photos are JPEG. Graphics and images with alpha are WebP when the engine
 //   can encode it, or PNG. The smallest candidate wins.
 // - The original stays when the result is not clearly smaller. Its location
-//   and other metadata are removed without a re-encode.
+//   and other metadata are removed without a re-encode. A source whose
+//   metadata cannot be removed that way (AVIF, an unknown structure) always
+//   gets the re-encoded result, or it is rejected.
+// - An animation is never flattened.
 
-import { checkAborted } from '../abort';
+import { checkAborted, isAbortError } from '../abort';
 import { IMAGE_IMPORT, MAX_IMAGE_BYTES } from '../config';
 import { readImageImportSettings, type ImageImportSettings } from '../image-import-settings.svelte';
 import { probeImageDimensions } from '../../image-block/dimensions';
@@ -24,7 +28,7 @@ import {
 	hasExpectedSignature,
 	normalizedMime
 } from './image-media';
-import { isAnimatedPng, isAnimatedWebp, stripImageMetadata } from './image-bytes';
+import { isAnimatedAvif, isAnimatedPng, isAnimatedWebp, stripImageMetadata } from './image-bytes';
 import {
 	optimizeDecoded,
 	probeEncoders,
@@ -258,10 +262,20 @@ function tooLarge(limitBytes: number): ImageFileError {
 	return new ImageFileError('too-large', `The image exceeds ${limitBytes} bytes`, limitBytes);
 }
 
+function unreadable(error?: unknown): ImageFileError {
+	return new ImageFileError(
+		'unreadable',
+		error === undefined
+			? 'The image cannot be decoded'
+			: `The image cannot be decoded: ${String(error)}`
+	);
+}
+
 /**
  * Prepares one imported image file. Returns the file to store: the optimized
  * result, the original without its metadata, or the file unchanged when the
- * setting is off or the format is not a candidate. The stored limit
+ * setting is off or the format is not a candidate. No path keeps location or
+ * other metadata of a candidate, except the orientation. The stored limit
  * (`MAX_IMAGE_BYTES`) still applies after this step.
  */
 export async function prepareImportedImage(file: File, signal?: AbortSignal): Promise<File> {
@@ -274,46 +288,60 @@ export async function prepareImportedImage(file: File, signal?: AbortSignal): Pr
 	checkAborted(signal);
 	// The usual validation reports a wrong signature with its own message.
 	if (!hasExpectedSignature(source, mime)) return file;
-	if (mime === 'image/png' && isAnimatedPng(source)) return file;
-	if (mime === 'image/webp' && isAnimatedWebp(source)) return file;
+	// Null when the metadata cannot be removed without a re-encode.
+	const stripped = stripImageMetadata(source, mime);
+	const kept = (strippedBytes: Uint8Array<ArrayBuffer>) => {
+		if (strippedBytes.byteLength > MAX_IMAGE_BYTES) throw tooLarge(MAX_IMAGE_BYTES);
+		return new File([strippedBytes], file.name, { type: mime });
+	};
+
+	// An animation is never flattened. An AVIF sequence follows the GIF rule:
+	// it stays as it is, and the stored limit applies.
+	if (mime === 'image/avif' && isAnimatedAvif(source)) return file;
+	if (
+		(mime === 'image/png' && isAnimatedPng(source)) ||
+		(mime === 'image/webp' && isAnimatedWebp(source))
+	) {
+		if (!stripped) throw unreadable();
+		return kept(stripped);
+	}
 	const probed = probeImageDimensions(source, mime);
 	// The usual preflight rejects an oversized header before a bitmap decode.
 	if (probed && !withinDimensions(probed.width, probed.height)) return file;
 	const options = optionsFor(settings);
 
-	const kept = () => {
-		const stripped = stripImageMetadata(source, mime) ?? source;
-		if (stripped.byteLength > MAX_IMAGE_BYTES) throw tooLarge(MAX_IMAGE_BYTES);
-		return stripped === source ? file : new File([stripped], file.name, { type: mime });
-	};
-
-	// A small image or an AVIF within the size cap gains little from a lossy
-	// encode. It keeps its image data.
+	// A small image within the size cap gains little from a lossy encode. It
+	// keeps its image data.
 	const withinCap =
 		probed !== null &&
 		(options.maxEdge === null || Math.max(probed.width, probed.height) <= options.maxEdge);
-	if (withinCap && (mime === 'image/avif' || source.byteLength <= IMAGE_IMPORT.keepBelowBytes))
-		return kept();
+	if (stripped && withinCap && source.byteLength <= IMAGE_IMPORT.keepBelowBytes)
+		return kept(stripped);
 
 	let result: OptimizedImage | null;
 	try {
 		result = await optimizeBytes(source, mime, options, signal);
 	} catch (error) {
 		checkAborted(signal);
-		// A source that the engine cannot decode keeps today's validation path.
-		if (source.byteLength <= MAX_IMAGE_BYTES) return file;
-		throw new ImageFileError('unreadable', `The image cannot be decoded: ${String(error)}`);
+		if (isAbortError(error)) throw error;
+		// A source that the engine cannot decode keeps today's validation path,
+		// without its metadata.
+		if (stripped && stripped.byteLength <= MAX_IMAGE_BYTES) return kept(stripped);
+		throw unreadable(error);
 	}
 	checkAborted(signal);
-	if (!result || !withinDimensions(result.sourceWidth, result.sourceHeight)) {
-		if (result)
-			throw new ImageFileError('dimensions', 'The image dimensions exceed the supported limit');
-		return kept();
+	if (!result) {
+		if (stripped) return kept(stripped);
+		throw unreadable();
 	}
-	const smaller = result.resized
-		? result.bytes.byteLength < source.byteLength
-		: result.bytes.byteLength <= source.byteLength * IMAGE_IMPORT.keepRatio;
-	if (!smaller || (mime === 'image/avif' && !result.resized)) return kept();
+	if (!withinDimensions(result.sourceWidth, result.sourceHeight))
+		throw new ImageFileError('dimensions', 'The image dimensions exceed the supported limit');
+	if (stripped) {
+		const smaller = result.resized
+			? result.bytes.byteLength < source.byteLength
+			: result.bytes.byteLength <= source.byteLength * IMAGE_IMPORT.keepRatio;
+		if (!smaller) return kept(stripped);
+	}
 	if (result.bytes.byteLength > MAX_IMAGE_BYTES) throw tooLarge(MAX_IMAGE_BYTES);
 	return new File([result.bytes], renamed(file.name, result.mime), { type: result.mime });
 }

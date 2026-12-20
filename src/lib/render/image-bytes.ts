@@ -70,50 +70,103 @@ function jpegSegments(bytes: Uint8Array): JpegSegment[] | null {
 	return null;
 }
 
+/** Removes the optional `Exif\0\0` prefix in front of a TIFF block. */
+function tiffBlock(block: Uint8Array): Uint8Array {
+	return ascii(block, 0, 6) === 'Exif\0\0' ? block.subarray(6) : block;
+}
+
+/**
+ * Reads the Orientation tag (1 to 8) of a TIFF block. Returns 1 when there is
+ * none or when the block is not valid: byte order, magic 42, IFD0 offset and
+ * a SHORT tag with one value.
+ */
+function tiffOrientation(tiff: Uint8Array): number {
+	if (tiff.length < 8) return 1;
+	const order = ascii(tiff, 0, 2);
+	if (order !== 'II' && order !== 'MM') return 1;
+	const little = order === 'II';
+	const u16 = (at: number) =>
+		little ? tiff[at]! | (tiff[at + 1]! << 8) : (tiff[at]! << 8) | tiff[at + 1]!;
+	const u32 = (at: number) => (little ? u32le(tiff, at) : u32be(tiff, at));
+	if (u16(2) !== 42) return 1;
+	const ifd = u32(4);
+	if (ifd < 8 || ifd + 2 > tiff.length) return 1;
+	const count = u16(ifd);
+	for (let index = 0; index < count; index++) {
+		const at = ifd + 2 + index * 12;
+		if (at + 12 > tiff.length) return 1;
+		if (u16(at) !== 0x0112) continue;
+		if (u16(at + 2) !== 3 || u32(at + 4) !== 1) return 1;
+		const value = u16(at + 8);
+		return value >= 1 && value <= 8 ? value : 1;
+	}
+	return 1;
+}
+
 /** Reads the Exif Orientation tag (1 to 8) of a JPEG. Returns 1 when there is none. */
 export function jpegOrientation(bytes: Uint8Array): number {
 	for (const segment of jpegSegments(bytes) ?? []) {
 		if (segment.marker !== 0xe1) continue;
 		const body = bytes.subarray(segment.start + 4, segment.end);
-		if (ascii(body, 0, 6) !== 'Exif\0\0') continue;
-		const tiff = body.subarray(6);
-		const little = ascii(tiff, 0, 2) === 'II';
-		if (!little && ascii(tiff, 0, 2) !== 'MM') continue;
-		const u16 = (at: number) =>
-			little ? tiff[at]! | (tiff[at + 1]! << 8) : (tiff[at]! << 8) | tiff[at + 1]!;
-		const u32 = (at: number) => (little ? u32le(tiff, at) : u32be(tiff, at));
-		const ifd = u32(4);
-		if (ifd + 2 > tiff.length) continue;
-		const count = u16(ifd);
-		for (let index = 0; index < count; index++) {
-			const at = ifd + 2 + index * 12;
-			if (at + 12 > tiff.length) break;
-			if (u16(at) !== 0x0112) continue;
-			const value = u16(at + 8);
-			return value >= 1 && value <= 8 ? value : 1;
-		}
+		if (ascii(body, 0, 6) === 'Exif\0\0') return tiffOrientation(body.subarray(6));
 	}
 	return 1;
 }
 
+/** A minimal big-endian TIFF block: IFD0 with the Orientation tag only. */
+function orientationTiff(orientation: number): Uint8Array<ArrayBuffer> {
+	const tiff = new Uint8Array(8 + 2 + 12 + 4);
+	const view = new DataView(tiff.buffer);
+	tiff.set([0x4d, 0x4d]);
+	view.setUint16(2, 42);
+	view.setUint32(4, 8);
+	view.setUint16(8, 1);
+	view.setUint16(10, 0x0112);
+	view.setUint16(12, 3);
+	view.setUint32(14, 1);
+	view.setUint16(18, orientation);
+	view.setUint32(22, 0);
+	return tiff;
+}
+
 /** A minimal Exif APP1 segment: IFD0 with the Orientation tag only. */
 function orientationApp1(orientation: number): Uint8Array {
-	const segment = new Uint8Array(4 + 6 + 8 + 2 + 12 + 4);
-	const view = new DataView(segment.buffer);
+	const tiff = orientationTiff(orientation);
+	const segment = new Uint8Array(4 + 6 + tiff.length);
 	segment.set([0xff, 0xe1]);
-	view.setUint16(2, segment.length - 2);
+	new DataView(segment.buffer).setUint16(2, segment.length - 2);
 	segment.set([0x45, 0x78, 0x69, 0x66, 0, 0], 4);
-	const tiff = 10;
-	segment.set([0x4d, 0x4d], tiff);
-	view.setUint16(tiff + 2, 42);
-	view.setUint32(tiff + 4, 8);
-	view.setUint16(tiff + 8, 1);
-	view.setUint16(tiff + 10, 0x0112);
-	view.setUint16(tiff + 12, 3);
-	view.setUint32(tiff + 14, 1);
-	view.setUint16(tiff + 18, orientation);
-	view.setUint32(tiff + 22, 0);
+	segment.set(tiff, 10);
 	return segment;
+}
+
+function crc32(bytes: Uint8Array): number {
+	let crc = 0xffffffff;
+	for (const byte of bytes) {
+		crc ^= byte;
+		for (let bit = 0; bit < 8; bit++) crc = crc & 1 ? (crc >>> 1) ^ 0xedb88320 : crc >>> 1;
+	}
+	return (crc ^ 0xffffffff) >>> 0;
+}
+
+/** A PNG chunk with its length and CRC. */
+function pngChunk(type: string, data: Uint8Array): Uint8Array {
+	const chunk = new Uint8Array(12 + data.length);
+	const view = new DataView(chunk.buffer);
+	view.setUint32(0, data.length);
+	for (let index = 0; index < 4; index++) chunk[4 + index] = type.charCodeAt(index);
+	chunk.set(data, 8);
+	view.setUint32(8 + data.length, crc32(chunk.subarray(4, 8 + data.length)));
+	return chunk;
+}
+
+/** A RIFF chunk of a WebP file, with its pad byte. */
+function webpChunk(type: string, data: Uint8Array): Uint8Array {
+	const chunk = new Uint8Array(8 + data.length + (data.length & 1));
+	for (let index = 0; index < 4; index++) chunk[index] = type.charCodeAt(index);
+	new DataView(chunk.buffer).setUint32(4, data.length, true);
+	chunk.set(data, 8);
+	return chunk;
 }
 
 function concat(parts: Uint8Array[]): Uint8Array<ArrayBuffer> {
@@ -151,7 +204,13 @@ function stripJpeg(bytes: Uint8Array): Uint8Array<ArrayBuffer> | null {
 	return concat(parts);
 }
 
-/** Removes `eXIf`, `tEXt`, `zTXt` and `iTXt` chunks from a PNG. */
+const PNG_TEXT = new Set(['tEXt', 'zTXt', 'iTXt']);
+
+/**
+ * Removes `tEXt`, `zTXt` and `iTXt` chunks from a PNG. An `eXIf` chunk with an
+ * orientation other than 1 becomes a minimal `eXIf` chunk; others are removed.
+ * Returns null when the chunk list does not end with `IEND`.
+ */
 function stripPng(bytes: Uint8Array): Uint8Array<ArrayBuffer> | null {
 	const parts: Uint8Array[] = [bytes.subarray(0, 8)];
 	let at = 8;
@@ -159,31 +218,54 @@ function stripPng(bytes: Uint8Array): Uint8Array<ArrayBuffer> | null {
 		const end = at + 12 + u32be(bytes, at);
 		if (end > bytes.length) return null;
 		const type = ascii(bytes, at + 4, 4);
-		if (!['eXIf', 'tEXt', 'zTXt', 'iTXt'].includes(type)) parts.push(bytes.subarray(at, end));
+		if (type === 'eXIf') {
+			const orientation = tiffOrientation(tiffBlock(bytes.subarray(at + 8, end - 4)));
+			if (orientation !== 1) parts.push(pngChunk('eXIf', orientationTiff(orientation)));
+		} else if (!PNG_TEXT.has(type)) {
+			parts.push(bytes.subarray(at, end));
+		}
 		at = end;
-		if (type === 'IEND') break;
+		if (type === 'IEND') return concat(parts);
 	}
-	return concat(parts);
+	return null;
 }
 
-/** Removes `EXIF` and `XMP ` chunks from a WebP and corrects the VP8X flags. */
+/**
+ * Removes `XMP ` chunks from a WebP. An `EXIF` chunk with an orientation other
+ * than 1 becomes a minimal `EXIF` chunk; others are removed. The VP8X flags and
+ * the RIFF size are corrected.
+ */
 function stripWebp(bytes: Uint8Array): Uint8Array<ArrayBuffer> | null {
 	if (ascii(bytes, 0, 4) !== 'RIFF' || ascii(bytes, 8, 4) !== 'WEBP') return null;
 	const parts: Uint8Array[] = [];
+	let exif = false;
 	let at = 12;
 	while (at + 8 <= bytes.length) {
 		const size = u32le(bytes, at + 4);
 		const end = at + 8 + size + (size & 1);
 		if (at + 8 + size > bytes.length) return null;
 		const type = ascii(bytes, at, 4);
-		if (type !== 'EXIF' && type !== 'XMP ') {
-			const chunk = bytes.slice(at, Math.min(end, bytes.length));
-			// VP8X flags: bit 3 Exif, bit 2 XMP.
-			if (type === 'VP8X') chunk[8] = chunk[8]! & ~0x0c;
-			parts.push(chunk);
+		if (type === 'EXIF') {
+			const payload = bytes.subarray(at + 8, at + 8 + size);
+			const orientation = tiffOrientation(tiffBlock(payload));
+			if (orientation !== 1) {
+				// Keep the form of the source: some writers put `Exif\0\0` in front.
+				const prefix = payload.length - tiffBlock(payload).length;
+				const tiff = orientationTiff(orientation);
+				const data = new Uint8Array(prefix + tiff.length);
+				data.set(payload.subarray(0, prefix));
+				data.set(tiff, prefix);
+				parts.push(webpChunk('EXIF', data));
+				exif = true;
+			}
+		} else if (type !== 'XMP ') {
+			parts.push(bytes.slice(at, Math.min(end, bytes.length)));
 		}
 		at = end;
 	}
+	// VP8X flags: bit 3 Exif, bit 2 XMP.
+	const extended = parts.find((chunk) => ascii(chunk, 0, 4) === 'VP8X');
+	if (extended) extended[8] = (extended[8]! & ~0x0c) | (exif ? 0x08 : 0);
 	const body = concat(parts);
 	const header = new Uint8Array(12);
 	header.set(bytes.subarray(0, 12));
@@ -191,9 +273,20 @@ function stripWebp(bytes: Uint8Array): Uint8Array<ArrayBuffer> | null {
 	return concat([header, body]);
 }
 
+/** True for an AVIF image sequence: the `avis` brand in the `ftyp` box. */
+export function isAnimatedAvif(bytes: Uint8Array): boolean {
+	if (bytes.length < 16 || ascii(bytes, 4, 4) !== 'ftyp') return false;
+	const end = Math.min(u32be(bytes, 0), bytes.length);
+	if (ascii(bytes, 8, 4) === 'avis') return true;
+	for (let at = 16; at + 4 <= end; at += 4) if (ascii(bytes, at, 4) === 'avis') return true;
+	return false;
+}
+
 /**
  * Removes location and other metadata from a kept original. ICC profiles stay.
- * An unknown structure gives null; the caller then keeps the bytes as they are.
+ * Returns null for an unknown or incomplete structure, and for AVIF: an
+ * ISO BMFF item cannot be removed without a rewrite of the item locations. The
+ * caller must then not keep the source bytes.
  */
 export function stripImageMetadata(
 	bytes: Uint8Array,
