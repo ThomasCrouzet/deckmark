@@ -145,7 +145,10 @@ async function exportPresentationPDF(
 export function sanitizeFilename(name: string): string {
 	// eslint-disable-next-line no-control-regex
 	const cleaned = name.replace(/[/\\:*?"<>|\x00-\x1f]/g, '_');
-	const trimmed = cleaned.trim();
+	// Windows drops trailing dots and spaces, and refuses a device name as a
+	// base name, with or without an extension.
+	const trimmed = cleaned.trim().replace(/[. ]+$/, '');
+	if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i.test(trimmed)) return `_${trimmed}`;
 	if (trimmed) return trimmed;
 	// Empty name after sanitization: preserve the `.md` extension if present.
 	return name.toLowerCase().endsWith('.md') ? untitledFilename() : untitledBasename();

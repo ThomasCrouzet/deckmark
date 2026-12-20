@@ -289,4 +289,20 @@ describe('sanitizeFilename', () => {
 	it('neutralizes control characters', () => {
 		expect(sanitizeFilename('a\x00b\x1fc.md')).toBe('a_b_c.md');
 	});
+
+	it('renames a Windows device name with or without an extension', () => {
+		expect(sanitizeFilename('con.md')).toBe('_con.md');
+		expect(sanitizeFilename('NUL')).toBe('_NUL');
+		expect(sanitizeFilename('Aux.tar.gz')).toBe('_Aux.tar.gz');
+		expect(sanitizeFilename('com1.html')).toBe('_com1.html');
+		expect(sanitizeFilename('lpt9.pdf')).toBe('_lpt9.pdf');
+		expect(sanitizeFilename('console.md')).toBe('console.md');
+		expect(sanitizeFilename('com0.md')).toBe('com0.md');
+	});
+
+	it('removes trailing dots and spaces that Windows drops', () => {
+		expect(sanitizeFilename('notes. ')).toBe('notes');
+		expect(sanitizeFilename('draft...')).toBe('draft');
+		expect(sanitizeFilename('v1.5.md')).toBe('v1.5.md');
+	});
 });
