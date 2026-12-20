@@ -199,9 +199,14 @@ the Read mode embed of selected files or remote images. The source file is only 
 - A source of 100 KB or less that needs no resize keeps its image data.
 - The original stays when the result is above 90 % of its size, or above the source size after a resize.
   A kept original loses its Exif, XMP, IPTC and PNG text data without a re-encode.
-  A kept JPEG keeps only its JFIF, ICC profile and Adobe application segments, and loses all bytes
-  after its end (for example the second image of an MPO file). The JFIF segment loses its thumbnail,
-  and a JFXX segment (a thumbnail that can be a JPEG with its own Exif block) is removed.
+  A kept JPEG is made again from an allow list: SOI, one frame header (SOF), DHT, DQT, DRI, DAC,
+  each SOS with its entropy-coded data and restart markers, and EOI. Of the application segments,
+  only the first JFIF segment (without its thumbnail, length 16), the ICC profile chunks (APP2) and
+  an Adobe segment of exactly 12 bytes (APP14, made again from its color transform) stay. COM, all
+  other application segments (for example JFXX thumbnails, MPF, XMP, IPTC) and JPG0 to JPG13 are
+  removed, also between the scans. All bytes after EOI go (for example the second image of an MPO
+  file). Each other marker, a table or header segment with bytes after its fields, ICC chunks that
+  are not numbered 1 to N in order, or a scan without a frame header give no result.
   A kept JPEG, PNG or WebP with an orientation other than 1 gets a minimal Exif segment, `eXIf` chunk
   or `EXIF` chunk with only the Orientation tag. A corrupt Exif block gives no orientation.
 - An AVIF file (still image or sequence) loses its metadata in place, and no byte moves: the data of

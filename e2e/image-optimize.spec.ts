@@ -1939,14 +1939,18 @@ test.describe('Image optimization at import: review round 3', () => {
 		page
 	}) => {
 		await openNote(page);
-		const plain = await canvasBytes(page, {
-			kind: 'photo',
-			width: 600,
-			height: 400,
-			type: 'image/jpeg',
-			quality: 0.5,
-			noise: 30
-		});
+		// The canvas JPEG of some engines has its own ICC profile. Only one profile can stay.
+		const plain = withoutSegments(
+			await canvasBytes(page, {
+				kind: 'photo',
+				width: 600,
+				height: 400,
+				type: 'image/jpeg',
+				quality: 0.5,
+				noise: 30
+			}),
+			(segment) => segment.marker === 0xe2
+		);
 		const segment = (marker: number, body: Buffer) => {
 			const head = Buffer.from([0xff, marker, 0, 0]);
 			head.writeUInt16BE(body.length + 2, 2);

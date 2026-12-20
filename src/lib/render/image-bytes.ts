@@ -180,45 +180,67 @@ function concat(parts: Uint8Array[]): Uint8Array<ArrayBuffer> {
 }
 
 /**
- * Finds the end of the image data: the byte after the first EOI marker that
- * follows the scan data at `start`. Returns null when there is no EOI, or when
- * an application segment comes after the first scan.
+ * True when a table, frame or scan header segment has exactly the length of
+ * its fields. Other bytes in it could hold any data.
  */
-function jpegImageEnd(bytes: Uint8Array, start: number): number | null {
+function exactJpegHeader(bytes: Uint8Array, segment: JpegSegment): boolean {
+	const body = segment.start + 4;
+	const { end, marker } = segment;
+	const length = end - body;
+	if (marker === 0xdb) {
+		// DQT: precision and table number, then 64 values of 1 or 2 bytes.
+		let at = body;
+		while (at < end) {
+			const precision = bytes[at]! >> 4;
+			if (precision > 1) return false;
+			at += 1 + 64 * (precision + 1);
+		}
+		return at === end;
+	}
+	if (marker === 0xc4) {
+		// DHT: class and table number, 16 code counts, then the code values.
+		let at = body;
+		while (at < end) {
+			if (at + 17 > end) return false;
+			let values = 0;
+			for (let index = 1; index <= 16; index++) values += bytes[at + index]!;
+			at += 17 + values;
+		}
+		return at === end;
+	}
+	if (marker === 0xdd) return length === 2;
+	if (marker === 0xcc) return length > 0 && length % 2 === 0;
+	if (marker === 0xda) return length >= 1 && length === 4 + 2 * bytes[body]!;
+	// SOF: precision, height, width, component count, 3 bytes per component.
+	return length >= 6 && length === 6 + 3 * bytes[body + 5]!;
+}
+
+/**
+ * Finds the next marker after the entropy-coded data at `start`: the index of
+ * its 0xFF byte. Stuffed bytes, fill bytes and restart markers are part of the
+ * data. Returns null when the file ends first.
+ */
+function jpegScanEnd(bytes: Uint8Array, start: number): number | null {
 	let at = start;
 	for (;;) {
 		const next = bytes.indexOf(0xff, at);
 		if (next < 0 || next + 1 >= bytes.length) return null;
 		const marker = bytes[next + 1]!;
-		// A stuffed 0xFF, a fill byte or a restart marker is part of the scan data.
 		if (marker === 0x00 || marker === 0xff || (marker >= 0xd0 && marker <= 0xd7)) {
 			at = next + 1;
 			continue;
 		}
-		if (marker === 0xd9) return next + 2;
-		if (marker >= 0xe0 && marker <= 0xef) return null;
-		// A table or a next scan of a progressive JPEG.
-		if (next + 4 > bytes.length) return null;
-		const length = (bytes[next + 2]! << 8) | bytes[next + 3]!;
-		if (length < 2 || next + 2 + length > bytes.length) return null;
-		at = next + 2 + length;
+		return next;
 	}
-}
-
-/** True for a JFIF APP0 segment: `JFIF\0` and the 9 bytes of the header. */
-function isJfifSegment(bytes: Uint8Array, segment: JpegSegment): boolean {
-	return (
-		segment.marker === 0xe0 &&
-		segment.end - segment.start >= 18 &&
-		ascii(bytes, segment.start + 4, 5) === 'JFIF\0'
-	);
 }
 
 /**
  * A JFIF APP0 segment without its thumbnail: the same header, a thumbnail
- * size of 0x0 and a length of 16.
+ * size of 0x0 and a length of 16. Null for an APP0 segment that is not JFIF.
  */
-function jfifWithoutThumbnail(bytes: Uint8Array, segment: JpegSegment): Uint8Array {
+function jfifWithoutThumbnail(bytes: Uint8Array, segment: JpegSegment): Uint8Array | null {
+	if (segment.end - segment.start < 18 || ascii(bytes, segment.start + 4, 5) !== 'JFIF\0')
+		return null;
 	const out = new Uint8Array(18);
 	out.set(bytes.subarray(segment.start, segment.start + 16));
 	out[2] = 0;
@@ -227,51 +249,113 @@ function jfifWithoutThumbnail(bytes: Uint8Array, segment: JpegSegment): Uint8Arr
 }
 
 /**
- * True for a segment that a kept JPEG keeps: all segments that are not
- * application segments, JFIF (APP0), the ICC profile (APP2) and the Adobe
- * color transform (APP14). Other APP2 blocks (for example the MPF index of a
- * second image) and maker blocks can hold a position. A JFXX APP0 segment
- * holds a thumbnail, which can be a complete JPEG with its own Exif block.
+ * An Adobe APP14 segment made again from its color transform. The version
+ * becomes 100, and of the flags only the blend bit stays. Null for an APP14
+ * segment that is not exactly the 12 byte Adobe block.
  */
-function keptJpegSegment(bytes: Uint8Array, segment: JpegSegment): boolean {
-	const { marker } = segment;
-	if (marker < 0xe0 || marker > 0xef) return true;
-	if (marker === 0xe0) return isJfifSegment(bytes, segment);
-	if (marker === 0xee) return true;
-	return marker === 0xe2 && ascii(bytes, segment.start + 4, 12) === 'ICC_PROFILE\0';
+function adobeSegment(bytes: Uint8Array, segment: JpegSegment): Uint8Array | null {
+	const body = segment.start + 4;
+	if (segment.end - body !== 12 || ascii(bytes, body, 5) !== 'Adobe') return null;
+	const transform = bytes[body + 11]!;
+	if (transform > 2) return null;
+	const out = new Uint8Array(16);
+	out.set([0xff, 0xee, 0, 14, 0x41, 0x64, 0x6f, 0x62, 0x65, 0, 100]);
+	out[11] = bytes[body + 7]! & 0x80;
+	out[15] = transform;
+	return out;
 }
 
 /**
- * Removes Exif, XMP, IPTC and other application data from a JPEG, and all
- * bytes after the end of the image (for example the second image of an MPO
- * file). An orientation other than 1 stays as a minimal Exif segment, so the
- * image does not turn.
+ * Makes a JPEG again from an allow list of segments. It keeps SOI, the frame
+ * header (SOF0 to SOF15 without DHT, JPG and DAC), DHT, DQT, DRI, DAC, each
+ * SOS with its entropy-coded data and restart markers, and EOI. Of the
+ * application segments it keeps a JFIF APP0 without thumbnail, the ICC profile
+ * chunks (APP2) in order and the 12 byte Adobe block (APP14), each made again
+ * from its fields. An orientation other than 1 stays as a minimal Exif APP1
+ * segment, so the image does not turn. COM, the other application segments
+ * and JPG0 to JPG13 go, before and between the scans. All bytes after EOI go
+ * (for example the second image of an MPO file). Each other marker, a header
+ * segment with bytes after its fields, or ICC chunks out of order give null.
  */
 function stripJpeg(bytes: Uint8Array): Uint8Array<ArrayBuffer> | null {
-	const segments = jpegSegments(bytes);
-	if (!segments) return null;
-	const end = jpegImageEnd(bytes, segments.at(-1)!.end);
-	if (end === null) return null;
+	if (bytes[0] !== 0xff || bytes[1] !== 0xd8) return null;
 	const orientation = jpegOrientation(bytes);
 	const parts: Uint8Array[] = [bytes.subarray(0, 2)];
 	let inserted = orientation === 1;
-	for (const segment of segments) {
-		if (keptJpegSegment(bytes, segment)) {
-			// The Exif segment goes after a JFIF APP0 segment, before all others.
-			if (!inserted && segment.marker !== 0xe0) {
-				parts.push(orientationApp1(orientation));
-				inserted = true;
-			}
-			// The RGB thumbnail of a JFIF segment does not stay.
-			parts.push(
-				segment.marker === 0xe0
-					? jfifWithoutThumbnail(bytes, segment)
-					: bytes.subarray(segment.start, segment.end)
-			);
+	let jfif = false;
+	let frame = false;
+	let scanned = false;
+	const icc: { index: number; count: number }[] = [];
+	const keep = (part: Uint8Array) => {
+		// The Exif segment goes after a JFIF APP0 segment, before all others.
+		if (!inserted && part[1] !== 0xe0) {
+			parts.push(orientationApp1(orientation));
+			inserted = true;
 		}
+		parts.push(part);
+	};
+	let at = 2;
+	for (;;) {
+		if (at + 2 > bytes.length || bytes[at] !== 0xff) return null;
+		const marker = bytes[at + 1]!;
+		// Fill bytes can come before a marker.
+		if (marker === 0xff) {
+			at += 1;
+			continue;
+		}
+		if (marker === 0xd9) {
+			if (!scanned) return null;
+			if (icc.some((chunk, index) => chunk.index !== index + 1 || chunk.count !== icc.length))
+				return null;
+			parts.push(bytes.subarray(at, at + 2));
+			return concat(parts);
+		}
+		if (at + 4 > bytes.length) return null;
+		const length = (bytes[at + 2]! << 8) | bytes[at + 3]!;
+		if (length < 2 || at + 2 + length > bytes.length) return null;
+		const segment = { marker, start: at, end: at + 2 + length };
+		const whole = bytes.subarray(segment.start, segment.end);
+		at = segment.end;
+		if (marker >= 0xe0 && marker <= 0xef) {
+			// Application segments after the first scan go.
+			if (scanned) continue;
+			if (marker === 0xe0 && !jfif) {
+				const app0 = jfifWithoutThumbnail(bytes, segment);
+				if (app0) {
+					jfif = true;
+					keep(app0);
+				}
+			} else if (marker === 0xe2 && ascii(bytes, segment.start + 4, 12) === 'ICC_PROFILE\0') {
+				if (length < 16) return null;
+				icc.push({ index: bytes[segment.start + 16]!, count: bytes[segment.start + 17]! });
+				keep(whole);
+			} else if (marker === 0xee) {
+				const app14 = adobeSegment(bytes, segment);
+				if (app14) keep(app14);
+			}
+			continue;
+		}
+		// COM and JPG0 to JPG13.
+		if (marker >= 0xf0 && marker <= 0xfe) continue;
+		const table = marker === 0xc4 || marker === 0xcc || marker === 0xdb || marker === 0xdd;
+		const sof = marker >= 0xc0 && marker <= 0xcf && !table && marker !== 0xc8;
+		if (!table && !sof && marker !== 0xda) return null;
+		if (!exactJpegHeader(bytes, segment)) return null;
+		if (sof) {
+			if (frame || scanned) return null;
+			frame = true;
+		}
+		if (marker === 0xda) {
+			if (!frame) return null;
+			const end = jpegScanEnd(bytes, segment.end);
+			if (end === null) return null;
+			keep(bytes.subarray(segment.start, end));
+			scanned = true;
+			at = end;
+			continue;
+		}
+		keep(whole);
 	}
-	parts.push(bytes.subarray(segments.at(-1)!.end, end));
-	return concat(parts);
 }
 
 const PNG_TEXT = new Set(['tEXt', 'zTXt', 'iTXt']);

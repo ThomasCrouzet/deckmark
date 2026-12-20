@@ -521,7 +521,8 @@ MPO image); a JPEG application block other than the ICC profile; a static AVIF t
 than its source; and a remote image that an HTML export embeds with its GPS position. Review round 4
 added: a JFXX thumbnail or a JFIF thumbnail in a kept JPEG; a `uuid` box in the AVIF `meta` or `ipco`
 box; and an AVIF metadata item with no location, with less than 18 bytes of Exif data, or with an
-extent over the box tree.
+extent over the box tree. Review round 5 added: a COM, APP14 or JPGn segment with private text in a
+kept JPEG, before or after the scan data.
 
 Run:
 
