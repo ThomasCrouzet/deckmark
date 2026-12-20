@@ -595,14 +595,14 @@ fn revision_for_cap_file(mut file: CapFile) -> Result<String, String> {
     Ok(revision_for_bytes(&contents))
 }
 
-fn read_entry(session: &ProjectSession, relative_path: &str) -> Result<ProjectEntry, String> {
+fn read_entry(session: &ProjectSession, relative_path: &str) -> Result<ProjectEntry, NativeError> {
     let child = open_child_parent(session, relative_path, false)?;
     let kind = entry_kind(&child.absolute)?;
     let mut file = open_child_file(&child).map_err(|error| error.to_string())?;
     let metadata = cap_file_metadata(&file)?;
     let expected_identity = cap_file_identity(&file)?;
     if !metadata.is_file() {
-        return Err("native project entry changed during read".to_string());
+        return Err("native project entry changed during read".into());
     }
     let limit = if kind == EntryKind::Markdown {
         MAX_MARKDOWN_BYTES
@@ -610,7 +610,10 @@ fn read_entry(session: &ProjectSession, relative_path: &str) -> Result<ProjectEn
         MAX_ASSET_BYTES
     };
     if metadata.len() > limit {
-        return Err("native project entry exceeds its size limit".to_string());
+        return Err(NativeError::new(
+            "content_too_large",
+            "native project entry exceeds its size limit",
+        ));
     }
     let mut contents = Vec::with_capacity(metadata.len().try_into().unwrap_or(0));
     Read::by_ref(&mut file)
@@ -618,26 +621,33 @@ fn read_entry(session: &ProjectSession, relative_path: &str) -> Result<ProjectEn
         .read_to_end(&mut contents)
         .map_err(|error| error.to_string())?;
     if contents.len() as u64 > limit {
-        return Err("native project entry exceeds its size limit".to_string());
+        return Err(NativeError::new(
+            "content_too_large",
+            "native project entry exceeds its size limit",
+        ));
     }
     #[cfg(feature = "native-smoke")]
     crate::disk_gate::wait(&child.absolute, "project-read")?;
     reopen_child_parent(session, &child)?;
     let current = open_child_file(&child).map_err(|error| error.to_string())?;
     if cap_file_identity(&current)? != expected_identity {
-        return Err("native project entry changed during read".to_string());
+        return Err("native project entry changed during read".into());
     }
     if revision_for_cap_file(current)? != revision_for_bytes(&contents) {
-        return Err("native project entry changed during read".to_string());
+        return Err("native project entry changed during read".into());
     }
     let content = if kind == EntryKind::Markdown {
-        let content = String::from_utf8(contents.clone())
-            .map_err(|_| "native Markdown entry is not UTF-8".to_string())?;
+        let content = String::from_utf8(contents.clone()).map_err(|_| {
+            NativeError::new("unsupported_content", "native Markdown entry is not UTF-8")
+        })?;
         if content
             .chars()
             .any(|character| (character as u32) < 32 && !matches!(character, '\t' | '\n' | '\r'))
         {
-            return Err("native Markdown entry contains binary controls".to_string());
+            return Err(NativeError::new(
+                "unsupported_content",
+                "native Markdown entry contains binary controls",
+            ));
         }
         Some(content)
     } else {
@@ -674,7 +684,7 @@ fn collect_relative_paths(
     prefix: &Path,
     depth: usize,
     paths: &mut Vec<String>,
-) -> Result<(), String> {
+) -> Result<(), NativeError> {
     let mut children = directory
         .entries()
         .map_err(|error| error.to_string())?
@@ -698,9 +708,9 @@ fn collect_relative_paths(
                 continue;
             }
             if depth >= MAX_DEPTH {
-                return Err(format!(
-                    "native project exceeds the depth limit of {MAX_DEPTH}"
-                ));
+                return Err(
+                    format!("native project exceeds the depth limit of {MAX_DEPTH}").into(),
+                );
             }
             let nested = directory
                 .open_dir_nofollow(&name)
@@ -710,8 +720,9 @@ fn collect_relative_paths(
         }
         if file_type.is_file() && entry_kind(&relative).is_ok() {
             if paths.len() >= MAX_ENTRIES {
-                return Err(format!(
-                    "native project contains more than {MAX_ENTRIES} supported entries"
+                return Err(NativeError::new(
+                    "too_many_files",
+                    format!("native project contains more than {MAX_ENTRIES} supported entries"),
                 ));
             }
             paths.push(
@@ -724,7 +735,7 @@ fn collect_relative_paths(
     Ok(())
 }
 
-fn collect_snapshot(session: &ProjectSession) -> Result<Vec<ProjectEntry>, String> {
+fn collect_snapshot(session: &ProjectSession) -> Result<Vec<ProjectEntry>, NativeError> {
     let root = open_project_root(session)?;
     let mut paths = Vec::new();
     collect_relative_paths(&root, Path::new(""), 0, &mut paths)?;
@@ -734,8 +745,9 @@ fn collect_snapshot(session: &ProjectSession) -> Result<Vec<ProjectEntry>, Strin
         .filter(|path| entry_kind(Path::new(path)).ok() == Some(EntryKind::Markdown))
         .count();
     if markdown_count > MAX_MARKDOWN_FILES {
-        return Err(format!(
-            "native project contains more than {MAX_MARKDOWN_FILES} Markdown documents"
+        return Err(NativeError::new(
+            "too_many_files",
+            format!("native project contains more than {MAX_MARKDOWN_FILES} Markdown documents"),
         ));
     }
     let mut total_bytes = 0_u64;
@@ -746,7 +758,10 @@ fn collect_snapshot(session: &ProjectSession) -> Result<Vec<ProjectEntry>, Strin
             .checked_add(entry.size)
             .ok_or("native project snapshot size overflow")?;
         if total_bytes > MAX_SNAPSHOT_BYTES {
-            return Err("native project snapshot exceeds the 256 MiB limit".to_string());
+            return Err(NativeError::new(
+                "content_too_large",
+                "native project snapshot exceeds the 256 MiB limit",
+            ));
         }
         entries.push(entry);
     }
@@ -757,7 +772,7 @@ fn collect_snapshot(session: &ProjectSession) -> Result<Vec<ProjectEntry>, Strin
 fn collect_manifest(
     session: &ProjectSession,
     verified: bool,
-) -> Result<Vec<ProjectManifestEntry>, String> {
+) -> Result<Vec<ProjectManifestEntry>, NativeError> {
     let root = open_project_root(session)?;
     let mut paths = Vec::new();
     collect_relative_paths(&root, Path::new(""), 0, &mut paths)?;
@@ -767,8 +782,9 @@ fn collect_manifest(
         .filter(|path| entry_kind(Path::new(path)).ok() == Some(EntryKind::Markdown))
         .count();
     if markdown_count > MAX_MARKDOWN_FILES {
-        return Err(format!(
-            "native project contains more than {MAX_MARKDOWN_FILES} Markdown documents"
+        return Err(NativeError::new(
+            "too_many_files",
+            format!("native project contains more than {MAX_MARKDOWN_FILES} Markdown documents"),
         ));
     }
     let mut entries = Vec::with_capacity(paths.len());
@@ -778,7 +794,7 @@ fn collect_manifest(
         let file = open_child_file(&child).map_err(|error| error.to_string())?;
         let metadata = cap_file_metadata(&file)?;
         if !metadata.is_file() {
-            return Err("native project entry changed during manifest read".to_string());
+            return Err("native project entry changed during manifest read".into());
         }
         let limit = if kind == EntryKind::Markdown {
             MAX_MARKDOWN_BYTES
@@ -786,7 +802,10 @@ fn collect_manifest(
             MAX_ASSET_BYTES
         };
         if metadata.len() > limit {
-            return Err("native project entry exceeds its size limit".to_string());
+            return Err(NativeError::new(
+                "content_too_large",
+                "native project entry exceeds its size limit",
+            ));
         }
         let mtime_ms = metadata
             .modified()
@@ -800,7 +819,7 @@ fn collect_manifest(
                 revision_for_cap_file(file.try_clone().map_err(|error| error.to_string())?)?;
             let after = cap_file_metadata(&file)?;
             if after.len() != metadata.len() || after.modified().ok() != metadata.modified().ok() {
-                return Err("native project entry changed during manifest read".to_string());
+                return Err("native project entry changed during manifest read".into());
             }
             Some(revision)
         } else {
@@ -828,7 +847,7 @@ fn manifest(
     token: String,
     session: ProjectSession,
     verified: bool,
-) -> Result<ProjectManifest, String> {
+) -> Result<ProjectManifest, NativeError> {
     let entries = collect_manifest(&session, verified)?;
     Ok(ProjectManifest {
         root_id: session.root_id,
@@ -837,7 +856,7 @@ fn manifest(
     })
 }
 
-fn snapshot(token: String, session: ProjectSession) -> Result<ProjectSnapshot, String> {
+fn snapshot(token: String, session: ProjectSession) -> Result<ProjectSnapshot, NativeError> {
     let name = session
         .path
         .file_name()
@@ -1341,10 +1360,10 @@ fn write_entry(
     contents: &[u8],
     expected_revision: Option<&str>,
     expected_kind: EntryKind,
-) -> Result<ProjectEntry, String> {
+) -> Result<ProjectEntry, NativeError> {
     relative_components(relative_path)?;
     if entry_kind(Path::new(relative_path))? != expected_kind {
-        return Err("native project entry type does not match the write command".to_string());
+        return Err("native project entry type does not match the write command".into());
     }
     let limit = if expected_kind == EntryKind::Markdown {
         MAX_MARKDOWN_BYTES
@@ -1352,16 +1371,23 @@ fn write_entry(
         MAX_ASSET_BYTES
     };
     if contents.len() as u64 > limit {
-        return Err("native project entry exceeds its size limit".to_string());
+        return Err(NativeError::new(
+            "content_too_large",
+            "native project entry exceeds its size limit",
+        ));
     }
     if expected_kind == EntryKind::Markdown {
-        let content = std::str::from_utf8(contents)
-            .map_err(|_| "native Markdown entry is not UTF-8".to_string())?;
+        let content = std::str::from_utf8(contents).map_err(|_| {
+            NativeError::new("unsupported_content", "native Markdown entry is not UTF-8")
+        })?;
         if content
             .chars()
             .any(|character| (character as u32) < 32 && !matches!(character, '\t' | '\n' | '\r'))
         {
-            return Err("native Markdown entry contains binary controls".to_string());
+            return Err(NativeError::new(
+                "unsupported_content",
+                "native Markdown entry contains binary controls",
+            ));
         }
     }
     // Metadata is enough for the limits. A full snapshot reads and hashes
@@ -1374,7 +1400,10 @@ fn write_entry(
         .unwrap_or(0);
     if expected_revision.is_none() {
         if entries.len() >= MAX_ENTRIES {
-            return Err("native project has reached its entry limit".to_string());
+            return Err(NativeError::new(
+                "too_many_files",
+                "native project has reached its entry limit",
+            ));
         }
         if expected_kind == EntryKind::Markdown
             && entries
@@ -1383,7 +1412,10 @@ fn write_entry(
                 .count()
                 >= MAX_MARKDOWN_FILES
         {
-            return Err("native project has reached its Markdown document limit".to_string());
+            return Err(NativeError::new(
+                "too_many_files",
+                "native project has reached its Markdown document limit",
+            ));
         }
     }
     let new_total = entries
@@ -1394,7 +1426,10 @@ fn write_entry(
         .checked_add(contents.len() as u64)
         .ok_or("native project snapshot size overflow")?;
     if new_total > MAX_SNAPSHOT_BYTES {
-        return Err("native project snapshot exceeds the 256 MiB limit".to_string());
+        return Err(NativeError::new(
+            "content_too_large",
+            "native project snapshot exceeds the 256 MiB limit",
+        ));
     }
     atomic_project_replace(session, relative_path, contents, expected_revision)?;
     read_entry(session, relative_path)
@@ -1405,12 +1440,12 @@ fn rename_entry(
     from_path: &str,
     to_path: &str,
     expected_revision: &str,
-) -> Result<ProjectEntry, String> {
+) -> Result<ProjectEntry, NativeError> {
     relative_components(from_path)?;
     relative_components(to_path)?;
     let kind = entry_kind(Path::new(from_path))?;
     if entry_kind(Path::new(to_path))? != kind {
-        return Err("native project rename must keep the entry type".to_string());
+        return Err("native project rename must keep the entry type".into());
     }
     if from_path == to_path {
         return read_entry(session, from_path);
@@ -1434,7 +1469,7 @@ fn rename_entry(
             drop(source_file);
             return read_entry(session, to_path);
         }
-        return Err("native project create target already exists".to_string());
+        return Err("native project create target already exists".into());
     }
     reopen_child_parent(session, &source)?;
     reopen_child_parent(session, &target)?;
@@ -1444,7 +1479,7 @@ fn rename_entry(
             != Some(source_identity.clone())
         || child_state(&target)?.is_some()
     {
-        return Err("native project path changed during rename".to_string());
+        return Err("native project path changed during rename".into());
     }
     let installed = install_without_replace(
         &source.parent,
@@ -1528,9 +1563,7 @@ pub async fn project_pick_root(
         return Ok(None);
     };
     let (token, session) = projects.selected_root(path)?;
-    snapshot(token, session)
-        .map(Some)
-        .map_err(NativeError::from)
+    snapshot(token, session).map(Some)
 }
 
 #[tauri::command]
@@ -1542,7 +1575,6 @@ pub async fn project_open_root(
     tauri::async_runtime::spawn_blocking(move || snapshot(token, session))
         .await
         .map_err(|error| NativeError::task_failed(error.to_string()))?
-        .map_err(NativeError::from)
 }
 
 #[tauri::command]
@@ -1554,7 +1586,6 @@ pub async fn project_refresh(
     tauri::async_runtime::spawn_blocking(move || snapshot(token, session))
         .await
         .map_err(|error| NativeError::task_failed(error.to_string()))?
-        .map_err(NativeError::from)
 }
 
 #[tauri::command]
@@ -1571,7 +1602,6 @@ pub async fn project_manifest(
     })
     .await
     .map_err(|error| NativeError::task_failed(error.to_string()))?
-    .map_err(NativeError::from)
 }
 
 #[tauri::command]
@@ -1586,7 +1616,6 @@ pub async fn project_read(
     tauri::async_runtime::spawn_blocking(move || read_entry(&session, &relative_path))
         .await
         .map_err(|error| NativeError::task_failed(error.to_string()))?
-        .map_err(NativeError::from)
 }
 
 #[cfg(feature = "native-smoke")]
@@ -1627,7 +1656,6 @@ pub async fn project_write_text(
     })
     .await
     .map_err(|error| NativeError::task_failed(error.to_string()))?
-    .map_err(NativeError::from)
 }
 
 #[tauri::command]
@@ -1650,7 +1678,6 @@ pub async fn project_write_asset(
     })
     .await
     .map_err(|error| NativeError::task_failed(error.to_string()))?
-    .map_err(NativeError::from)
 }
 
 #[tauri::command]
@@ -1667,7 +1694,6 @@ pub async fn project_rename(
     })
     .await
     .map_err(|error| NativeError::task_failed(error.to_string()))?
-    .map_err(NativeError::from)
 }
 
 #[tauri::command]
@@ -1807,6 +1833,86 @@ mod tests {
         assert_eq!(
             fs::read_to_string(project.path.join(".kept.md.tmp")).expect("read the source"),
             "# Other\n"
+        );
+    }
+
+    fn error_code<T>(result: Result<T, NativeError>) -> &'static str {
+        match result {
+            Ok(_) => panic!("the call must fail"),
+            Err(error) => error.code,
+        }
+    }
+
+    fn write_markdown(
+        project_session: &ProjectSession,
+        relative_path: &str,
+        contents: &[u8],
+    ) -> Result<ProjectEntry, NativeError> {
+        write_entry(
+            project_session,
+            relative_path,
+            contents,
+            None,
+            EntryKind::Markdown,
+        )
+    }
+
+    /// The frontend selects its message by code. The code must come from the
+    /// source of the error, not from the English text of the message.
+    #[test]
+    fn project_limit_and_content_errors_carry_typed_codes() {
+        let project = temporary_project();
+        let project_session = session(&project);
+        let too_large = vec![b'a'; usize::try_from(MAX_MARKDOWN_BYTES).unwrap() + 1];
+        assert_eq!(
+            error_code(write_markdown(&project_session, "big.md", &too_large)),
+            "content_too_large"
+        );
+        assert_eq!(
+            error_code(write_markdown(&project_session, "bad.md", b"\xff")),
+            "unsupported_content"
+        );
+        assert_eq!(
+            error_code(write_markdown(&project_session, "control.md", b"a\x01")),
+            "unsupported_content"
+        );
+
+        let notes = project.path.join("notes");
+        for index in 0..MAX_MARKDOWN_FILES {
+            fs::write(notes.join(format!("{index}.md")), "").expect("write a note");
+        }
+        assert_eq!(
+            error_code(write_markdown(&project_session, "one-more.md", b"# More\n")),
+            "too_many_files"
+        );
+        fs::write(notes.join("extra.md"), "").expect("write one note too many");
+        assert_eq!(
+            error_code(collect_manifest(&project_session, false)),
+            "too_many_files"
+        );
+        assert_eq!(
+            error_code(collect_snapshot(&project_session)),
+            "too_many_files"
+        );
+        fs::remove_file(notes.join("extra.md")).expect("remove the extra note");
+
+        for index in 0..(MAX_ENTRIES - MAX_MARKDOWN_FILES) {
+            fs::write(notes.join(format!("{index}.png")), "").expect("write an asset");
+        }
+        assert_eq!(
+            error_code(write_entry(
+                &project_session,
+                "one-more.png",
+                b"",
+                None,
+                EntryKind::Asset
+            )),
+            "too_many_files"
+        );
+        fs::write(notes.join("extra.png"), "").expect("write one entry too many");
+        assert_eq!(
+            error_code(collect_manifest(&project_session, false)),
+            "too_many_files"
         );
     }
 
