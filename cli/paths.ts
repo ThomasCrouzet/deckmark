@@ -142,7 +142,7 @@ export async function walkFiles(root: string, options: WalkOptions = {}): Promis
 			if (entry.isDirectory()) names.push({ name: entry.name, directory: true });
 			else if (entry.isFile()) names.push({ name: entry.name, directory: false });
 		}
-		names.sort((left, right) => (left.name < right.name ? -1 : left.name > right.name ? 1 : 0));
+		names.sort((left, right) => compareCodePoints(left.name, right.name));
 		// Push folders in reverse so files keep a stable lexical visit order.
 		const folders: Array<{ directory: string; depth: number }> = [];
 		for (const entry of names) {
@@ -159,7 +159,26 @@ export async function walkFiles(root: string, options: WalkOptions = {}): Promis
 		}
 		for (let index = folders.length - 1; index >= 0; index--) stack.push(folders[index]!);
 	}
-	return found.sort();
+	return found.sort(compareCodePoints);
+}
+
+/**
+ * Compares two strings by Unicode code point, the documented path order. The
+ * default string order compares UTF-16 code units and puts a character above
+ * U+FFFF before U+E000 to U+FFFF.
+ */
+export function compareCodePoints(left: string, right: string): number {
+	let leftIndex = 0;
+	let rightIndex = 0;
+	while (leftIndex < left.length && rightIndex < right.length) {
+		const leftPoint = left.codePointAt(leftIndex)!;
+		const rightPoint = right.codePointAt(rightIndex)!;
+		if (leftPoint !== rightPoint) return leftPoint < rightPoint ? -1 : 1;
+		leftIndex += leftPoint > 0xffff ? 2 : 1;
+		rightIndex += rightPoint > 0xffff ? 2 : 1;
+	}
+	if (leftIndex < left.length) return 1;
+	return rightIndex < right.length ? -1 : 0;
 }
 
 const READ_CHUNK_BYTES = 256 * 1024;

@@ -224,6 +224,21 @@ describe('deckmark CLI', () => {
 		expect(timedOut.stderr).toContain('timed out');
 	});
 
+	it('orders project paths by code point', async () => {
+		const folder = join(temporaryRoot, 'code-point-order');
+		await mkdir(folder, { recursive: true });
+		// UTF-16 code units put the emoji (D83D DE00) before U+E000. Code points
+		// put U+E000 first.
+		for (const name of ['\u{1F600}.md', '\uE000.md', 'z.md'])
+			await writeFile(join(folder, name), '# needle\n');
+		const result = run(folder, ['search', 'needle', '.', '--json']);
+		expect(result.status).toBe(0);
+		const paths = (JSON.parse(result.stdout) as { matches: Array<{ path: string }> }).matches.map(
+			(match) => match.path
+		);
+		expect(paths).toEqual(['z.md', '\uE000.md', '\u{1F600}.md']);
+	});
+
 	it('exports HTML and Markdown without the GUI', async () => {
 		const htmlTarget = join(temporaryRoot, 'valid.html');
 		const html = run(project, [
