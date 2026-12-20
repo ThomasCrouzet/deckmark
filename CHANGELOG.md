@@ -5,6 +5,14 @@ All notable changes to **DeckMark** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.0.2](https://github.com/ThomasCrouzet/deckmark/compare/v4.0.1...v4.0.2) (2026-12-20)
+
+
+### Bug Fixes
+
+* **ui:** fit the clipped shell in small and zoomed windows ([dcab5c2](https://github.com/ThomasCrouzet/deckmark/commit/dcab5c28d66d34f3dfec4c28ac35cb458c2ee6f7))
+* **ui:** keep the app shell at the window origin ([dcab5c2](https://github.com/ThomasCrouzet/deckmark/commit/dcab5c28d66d34f3dfec4c28ac35cb458c2ee6f7))
+
 ## [4.0.1](https://github.com/ThomasCrouzet/deckmark/compare/v4.0.0...v4.0.1) (2026-12-20)
 
 
