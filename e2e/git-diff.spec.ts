@@ -80,7 +80,7 @@ async function mockNativeGit(
 	}: {
 		status: unknown;
 		diffs: Record<string, DiffPair>;
-		errors?: Record<string, string>;
+		errors?: Record<string, { code: string; detail: string }>;
 		log?: unknown[];
 	}
 ) {
@@ -189,8 +189,9 @@ test('reviews the final hunk of a 2600-line diff and reports the native size lim
 		status,
 		diffs: { '*': { worktree: diffFixture, staged: stagedDiffFixture } },
 		errors: {
-			[hugePath]: 'Git output exceeds the 1 MiB limit',
-			[errorPath]: 'Git permission denied'
+			// The native commands reject with a typed error (src-tauri/src/native_error.rs).
+			[hugePath]: { code: 'git_output_too_large', detail: 'Git output exceeds the 1 MiB limit' },
+			[errorPath]: { code: 'git_command_failed', detail: 'Git permission denied' }
 		}
 	});
 
@@ -352,7 +353,9 @@ test('reviews the final hunk of a 2600-line diff and reports the native size lim
 	await gitPanel.getByRole('button', { name: new RegExp(errorPath.replace('.', '\\.')) }).click();
 	const genericError = gitPanel.getByTestId('git-operation-error');
 	await expect(genericError).toBeVisible();
-	await expect(genericError).toContainText('Git permission denied');
+	// The panel shows the message for the typed code, not the native detail.
+	await expect(genericError).toContainText("Git n'a pas pu terminer l'opération.");
+	await expect(genericError).not.toContainText('Git permission denied');
 	await expect(gitPanel.getByTestId('git-diff-too-large')).toHaveCount(0);
 
 	await gitPanel.getByRole('button', { name: new RegExp(longPath.replace('.', '\\.')) }).click();
