@@ -11,6 +11,7 @@
 	import type { EditMode } from '#lib/types.js';
 	import { t } from '#lib/i18n/index.js';
 	import { ListTree } from '@lucide/svelte';
+	import { untrack } from 'svelte';
 
 	let {
 		container,
@@ -39,6 +40,25 @@
 	// covers a text edit that moves the headings by a few lines.
 	const OBSERVED_SCREENS_ABOVE = 1;
 	const OBSERVED_SCREENS_BELOW = 2;
+
+	// A long note can hold tens of thousands of headings. A new list makes
+	// every row update, so keep the current one when the rows stay the same.
+	// A click resolves the heading again, so a stale source offset is safe.
+	function sameRows(previous: readonly DocumentHeading[], next: readonly DocumentHeading[]) {
+		if (previous.length !== next.length) return false;
+		for (let index = 0; index < next.length; index += 1) {
+			const before = previous[index]!;
+			const after = next[index]!;
+			if (
+				before.text !== after.text ||
+				before.level !== after.level ||
+				before.line !== after.line ||
+				before.element !== after.element
+			)
+				return false;
+		}
+		return true;
+	}
 
 	$effect(() => {
 		if (mode === 'source') {
@@ -166,10 +186,17 @@
 			});
 		};
 		const update = () => {
-			items =
+			const next =
 				selectedMode === 'source'
 					? sourceHeadingIndex(text).headings
 					: completeRenderedHeadings(renderedRoot());
+			if (
+				!sameRows(
+					untrack(() => items),
+					next
+				)
+			)
+				items = next;
 			onEmpty(items.length === 0);
 			intersection?.disconnect();
 			observedStart = 0;
