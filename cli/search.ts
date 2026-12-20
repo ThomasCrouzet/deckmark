@@ -158,7 +158,9 @@ export async function searchPathsInOrder(
 	return {
 		matches,
 		regexError,
-		truncated: matches.length >= options.maxResults && nextToCommit < total
+		// The documented rule: true when the result reached the maximum. The
+		// last file can fill the budget by itself and drop its later matches.
+		truncated: matches.length >= options.maxResults
 	};
 }
 

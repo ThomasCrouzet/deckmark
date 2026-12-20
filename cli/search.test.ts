@@ -71,6 +71,18 @@ describe('ordered CLI search', () => {
 		}
 	});
 
+	it('reports the limit when the last file holds more matches than the budget', async () => {
+		const files = { 'only.md': 'needle\nneedle\nneedle\nneedle\nneedle' };
+		const result = await searchPathsInOrder(['only.md'], {
+			...base,
+			maxResults: 2,
+			concurrency: 1,
+			read: delayedReader(files, {})
+		});
+		expect(result.matches).toHaveLength(2);
+		expect(result.truncated).toBe(true);
+	});
+
 	it('skips a delayed first file with no match', async () => {
 		const files = { 'a.md': 'nothing here', 'b.md': 'needle' };
 		const result = await searchPathsInOrder(['a.md', 'b.md'], {
