@@ -2323,3 +2323,286 @@ test.describe('Image optimization at import: review round 4', () => {
 		await expectRefusedAvif(page, 'overlap.avif', source);
 	});
 });
+
+// ---------------------------------------------------------------------------
+// Review round 5 fixtures
+
+const PRIVATE_TEXT = Buffer.from('MDSH-PRIVATE GPSLatitude 48.85', 'latin1');
+
+/** Puts segments after the JFIF APP0 segment (or after SOI) of a JPEG. */
+function withSegments(jpeg: Buffer, ...segments: Buffer[]): Buffer {
+	return withApp1(jpeg, Buffer.concat(segments));
+}
+
+/** An Adobe APP14 segment: version, two flag words and the color transform. */
+function adobeApp14(version: number, flags0: number, flags1: number, transform: number): Buffer {
+	const body = Buffer.alloc(12);
+	body.write('Adobe', 0, 'latin1');
+	body.writeUInt16BE(version, 5);
+	body.writeUInt16BE(flags0, 7);
+	body.writeUInt16BE(flags1, 9);
+	body[11] = transform;
+	return jpegSegment(0xee, body);
+}
+
+/**
+ * Adds `extra` at the end of the box at `path` in the `moov` box of an AVIF
+ * sequence of ffmpeg. The chunk offsets (`stco`) and the item offsets (`iloc`
+ * version 0, 4 byte fields) of the data after `moov` move to match.
+ */
+function grownMoovAvif(source: Buffer, path: string[], extra: Buffer): Buffer {
+	const top = isoBoxes(source);
+	const moov = top.find((box) => box.type === 'moov')!;
+	const newMoov = appendedBox(moov.data, 8, path, extra);
+	const shift = newMoov.length - moov.data.length;
+	const stco = newMoov.indexOf('stco');
+	for (let index = 0; index < newMoov.readUInt32BE(stco + 8); index++) {
+		const at = stco + 12 + index * 4;
+		newMoov.writeUInt32BE(newMoov.readUInt32BE(at) + shift, at);
+	}
+	const parts = top.map((box) => {
+		if (box === moov) return newMoov;
+		if (box.type !== 'meta') return box.data;
+		const meta = Buffer.from(box.data);
+		const ilocAt = meta.indexOf('iloc') - 4;
+		for (let at = ilocAt + 16, index = 0; index < meta.readUInt16BE(ilocAt + 14); index++) {
+			const count = meta.readUInt16BE(at + 4);
+			for (let extent = 0; extent < count; extent++) {
+				const offsetAt = at + 6 + extent * 8;
+				const offset = meta.readUInt32BE(offsetAt);
+				if (offset > moov.start) meta.writeUInt32BE(offset + shift, offsetAt);
+			}
+			at += 6 + count * 8;
+		}
+		return meta;
+	});
+	return Buffer.concat(parts);
+}
+
+test.describe('Image optimization at import: review round 5', () => {
+	test('a kept JPEG loses its comment and the APP14 segments that are not Adobe blocks', async ({
+		page
+	}) => {
+		await openNote(page);
+		const plain = await canvasBytes(page, {
+			kind: 'photo',
+			width: 600,
+			height: 400,
+			type: 'image/jpeg',
+			quality: 0.5,
+			noise: 30
+		});
+		// An APP14 block with another name, an Adobe block with a tail, and a comment.
+		const source = withSegments(
+			plain,
+			jpegSegment(0xee, PRIVATE_TEXT),
+			jpegSegment(0xee, Buffer.concat([adobeApp14(100, 0, 0, 1).subarray(4), PRIVATE_TEXT])),
+			jpegSegment(0xfe, PRIVATE_TEXT)
+		);
+		test.skip(!(await canDecode(page, 'image/jpeg', source)), 'This engine rejects the fixture.');
+		expect(hasPrivateData(source)).toBe(true);
+		await dropFiles(page, [{ name: 'com.jpg', type: 'image/jpeg', bytes: source }]);
+		const [image] = await storedImages(page);
+		expect(image!.mime).toBe('image/jpeg');
+		expect(hasPrivateData(image!.bytes)).toBe(false);
+		expect(image!.bytes.equals(plain)).toBe(true);
+	});
+
+	test('a kept JPEG loses a reserved JPGn segment', async ({ page }) => {
+		await openNote(page);
+		const plain = await canvasBytes(page, {
+			kind: 'photo',
+			width: 600,
+			height: 400,
+			type: 'image/jpeg',
+			quality: 0.5,
+			noise: 30
+		});
+		const source = withSegments(plain, jpegSegment(0xf3, PRIVATE_TEXT));
+		test.skip(!(await canDecode(page, 'image/jpeg', source)), 'This engine rejects the fixture.');
+		await dropFiles(page, [{ name: 'jpgn.jpg', type: 'image/jpeg', bytes: source }]);
+		const [image] = await storedImages(page);
+		expect(image!.mime).toBe('image/jpeg');
+		expect(hasPrivateData(image!.bytes)).toBe(false);
+		expect(image!.bytes.equals(plain)).toBe(true);
+	});
+
+	test('a kept JPEG loses a comment and an application block after its scan data', async ({
+		page
+	}) => {
+		await openNote(page);
+		const plain = await canvasBytes(page, {
+			kind: 'photo',
+			width: 600,
+			height: 400,
+			type: 'image/jpeg',
+			quality: 0.5,
+			noise: 30
+		});
+		// The segments go between the entropy data and EOI.
+		const eoi = plain.length - 2;
+		expect(plain.subarray(eoi).equals(Buffer.from([0xff, 0xd9]))).toBe(true);
+		const source = Buffer.concat([
+			plain.subarray(0, eoi),
+			jpegSegment(0xfe, PRIVATE_TEXT),
+			jpegSegment(0xe5, PRIVATE_TEXT),
+			plain.subarray(eoi)
+		]);
+		test.skip(!(await canDecode(page, 'image/jpeg', source)), 'This engine rejects the fixture.');
+		expect(hasPrivateData(source)).toBe(true);
+		await dropFiles(page, [{ name: 'tail.jpg', type: 'image/jpeg', bytes: source }]);
+		const [image] = await storedImages(page);
+		expect(image!.mime).toBe('image/jpeg');
+		expect(hasPrivateData(image!.bytes)).toBe(false);
+		expect(image!.bytes.equals(plain)).toBe(true);
+	});
+
+	test('a kept JPEG keeps an Adobe block and an ICC profile in two chunks', async ({ page }) => {
+		await openNote(page);
+		const plain = await canvasBytes(page, {
+			kind: 'photo',
+			width: 600,
+			height: 400,
+			type: 'image/jpeg',
+			quality: 0.5,
+			noise: 30
+		});
+		const chunk = (index: number) =>
+			jpegSegment(
+				0xe2,
+				Buffer.concat([
+					Buffer.from('ICC_PROFILE\0', 'latin1'),
+					Buffer.from([index, 2]),
+					Buffer.alloc(64)
+				])
+			);
+		// The canvas JPEG of some engines has its own ICC profile. Only one profile can stay.
+		const withoutIcc = withoutSegments(plain, (segment) => segment.marker === 0xe2);
+		const source = withSegments(withoutIcc, chunk(1), chunk(2), adobeApp14(100, 0, 0, 1));
+		test.skip(!(await canDecode(page, 'image/jpeg', source)), 'This engine rejects the fixture.');
+		await dropFiles(page, [{ name: 'adobe.jpg', type: 'image/jpeg', bytes: source }]);
+		const [image] = await storedImages(page);
+		expect(image!.mime).toBe('image/jpeg');
+		expect(image!.bytes.equals(source)).toBe(true);
+	});
+
+	test('a static AVIF with two location entries for its Exif item is not stored as AVIF', async ({
+		page
+	}) => {
+		await openNote(page);
+		// 18 zero bytes that no item uses go at the end of `mdat`. A second entry
+		// of item 2 points at them. A reader that takes the first entry finds the
+		// GPS position.
+		const top = isoBoxes(LARGE_AVIF_WITH_EXIF);
+		const mdat = top.at(-1)!;
+		expect(mdat.type).toBe('mdat');
+		const padded = Buffer.concat([mdat.data, Buffer.alloc(18)]);
+		padded.writeUInt32BE(padded.length);
+		const base = Buffer.concat([LARGE_AVIF_WITH_EXIF.subarray(0, mdat.start), padded]);
+		const decoy = Buffer.concat([
+			uint16be(2),
+			uint16be(0),
+			uint16be(1),
+			uint32be(mdat.end),
+			uint32be(18)
+		]);
+		const source = editedStaticAvif(base, {
+			meta: (meta) => {
+				const children = isoBoxes(meta, 12).map((child) => {
+					if (child.type !== 'iloc') return child.data;
+					const iloc = Buffer.concat([child.data, decoy]);
+					iloc.writeUInt32BE(iloc.length);
+					iloc.writeUInt16BE(iloc.readUInt16BE(14) + 1, 14);
+					return iloc;
+				});
+				const grown = Buffer.concat([meta.subarray(0, 12), ...children]);
+				grown.writeUInt32BE(grown.length);
+				return grown;
+			}
+		});
+		expect(hasPrivateData(source)).toBe(true);
+		await expectRefusedAvif(page, 'duplicate.avif', source);
+	});
+
+	test('a static AVIF loses udta and xml boxes in its meta box', async ({ page }) => {
+		await openNote(page);
+		const source = editedStaticAvif(LARGE_AVIF_WITH_EXIF, {
+			meta: (meta) =>
+				appendedBox(
+					appendedBox(meta, 12, [], isoBox('udta', XMP_UUID)),
+					12,
+					[],
+					isoBox('xml ', Buffer.alloc(4), XMP_WITH_GPS)
+				)
+		});
+		test.skip(!(await canDecode(page, 'image/avif', source)), 'This engine cannot decode AVIF.');
+		expect(hasPrivateData(source)).toBe(true);
+		await dropFiles(page, [{ name: 'xml.avif', type: 'image/avif', bytes: source }]);
+		const [image] = await storedImages(page);
+		expect(image!.mime).toBe('image/avif');
+		expect(image!.bytes.length).toBe(source.length);
+		expect(hasPrivateData(image!.bytes)).toBe(false);
+		expect(await decode(page, image!.uri)).toEqual(
+			await decode(page, dataUri('image/avif', source))
+		);
+	});
+
+	test('a static AVIF with a second item property box is not stored as AVIF', async ({ page }) => {
+		await openNote(page);
+		const source = editedStaticAvif(LARGE_AVIF_WITH_EXIF, {
+			meta: (meta) => appendedBox(meta, 12, [], isoBox('iprp', isoBox('ipco', XMP_UUID)))
+		});
+		expect(hasPrivateData(source)).toBe(true);
+		await expectRefusedAvif(page, 'second-iprp.avif', source);
+	});
+
+	test('a static AVIF loses a free box payload and the data that no item uses', async ({
+		page
+	}) => {
+		await openNote(page);
+		// The bytes at the end of `mdat` belong to no item. The `free` box is after `mdat`.
+		const top = isoBoxes(LARGE_AVIF_WITH_EXIF);
+		const mdat = top.at(-1)!;
+		expect(mdat.type).toBe('mdat');
+		const grown = Buffer.concat([mdat.data, PRIVATE_TEXT]);
+		grown.writeUInt32BE(grown.length);
+		const source = Buffer.concat([
+			LARGE_AVIF_WITH_EXIF.subarray(0, mdat.start),
+			grown,
+			isoBox('free', XMP_WITH_GPS)
+		]);
+		test.skip(!(await canDecode(page, 'image/avif', source)), 'This engine cannot decode AVIF.');
+		expect(hasPrivateData(source)).toBe(true);
+		await dropFiles(page, [{ name: 'free.avif', type: 'image/avif', bytes: source }]);
+		const [image] = await storedImages(page);
+		expect(image!.mime).toBe('image/avif');
+		expect(image!.bytes.length).toBe(source.length);
+		expect(hasPrivateData(image!.bytes)).toBe(false);
+		expect(await decode(page, image!.uri)).toEqual(
+			await decode(page, dataUri('image/avif', source))
+		);
+	});
+
+	test('an animated AVIF loses uuid and udta boxes deep in its track', async ({ page }) => {
+		await openNote(page);
+		const udta = isoBox(
+			'udta',
+			isoBox('\u00a9xyz', uint16be(18), uint16be(0x15c7), Buffer.from('+48.8500+002.3500/'))
+		);
+		const source = grownMoovAvif(
+			grownMoovAvif(ANIMATED_AVIF, ['trak', 'mdia', 'minf', 'stbl'], XMP_UUID),
+			['trak', 'mdia'],
+			udta
+		);
+		test.skip(!(await canDecode(page, 'image/avif', source)), 'This engine cannot decode AVIF.');
+		expect(hasPrivateData(source)).toBe(true);
+		await dropFiles(page, [{ name: 'deep.avif', type: 'image/avif', bytes: source }]);
+		const [image] = await storedImages(page);
+		expect(image!.mime).toBe('image/avif');
+		expect(image!.bytes.length).toBe(source.length);
+		expect(hasPrivateData(image!.bytes)).toBe(false);
+		expect(await shownFrames(page, 'image/avif', image!.bytes)).toEqual(
+			await shownFrames(page, 'image/avif', source)
+		);
+	});
+});
