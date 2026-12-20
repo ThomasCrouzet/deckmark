@@ -12,6 +12,29 @@ const lines = Array.from({ length: 2000 }, (_, index) =>
 	index === 1499 ? 'needle-target in the large note' : `line ${index + 1} ${'x'.repeat(150)}`
 );
 
+async function storedOpenFlag(page: Page, name: string): Promise<boolean | null> {
+	return page.evaluate(
+		(target) =>
+			new Promise<boolean | null>((resolve, reject) => {
+				const request = indexedDB.open('mdsh');
+				request.onerror = () => reject(request.error);
+				request.onsuccess = () => {
+					const database = request.result;
+					const rows = database.transaction('drafts', 'readonly').objectStore('drafts').getAll();
+					rows.onsuccess = () => {
+						database.close();
+						const row = (rows.result as { name: string; open?: boolean }[]).find(
+							(entry) => entry.name === target
+						);
+						resolve(row ? row.open !== false : null);
+					};
+					rows.onerror = () => reject(rows.error);
+				};
+			}),
+		name
+	);
+}
+
 async function reloadApp(page: Page) {
 	await page.reload();
 	await page.locator('.mdsh-shell[aria-busy="false"]:not([inert])').waitFor({ timeout: 15_000 });
@@ -30,8 +53,11 @@ test('opens a deferred closed note at the search hit line', async ({ page }, inf
 		.locator('button[aria-label^="Close "]')
 		.click();
 	await expect(page.locator('#files-panel li')).toHaveCount(1);
-	await page.waitForTimeout(800);
+	// Reload only after the stored row records the close, so the large note
+	// is a closed row with a deferred body after the reload.
+	await expect.poll(() => storedOpenFlag(page, 'Large.md'), { timeout: 15_000 }).toBe(false);
 	await reloadApp(page);
+	await expect(page.locator('#files-panel li')).toHaveCount(1);
 	await expect(page.locator('.cm-content')).toContainText('Short active note.');
 	await page.keyboard.press('ControlOrMeta+Shift+f');
 	const dialog = page.locator('[aria-labelledby="search-dialog-title"]');
