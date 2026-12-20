@@ -1,0 +1,82 @@
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { expect, test } from '@playwright/test';
+import { openPalette, resetAppState } from './helpers';
+
+// The web "Import a folder" command imports the folder as a project. Notes
+// keep their paths, an image becomes a project asset, links still resolve,
+// and the report names the files that the project keeps only as assets and
+// the ignored folders.
+
+const pixel = Buffer.from(
+	'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+	'base64'
+);
+
+const files: Record<string, string | Buffer> = {
+	'README.md': '# Handbook\n\n[Setup](guides/setup.md)\n',
+	'guides/setup.md': '# Setup\n\n![Logo](../assets/logo.png)\n\n[Reference](../reference/api.md)\n',
+	'reference/api.md': '# API\n\nThe reference page.\n',
+	'assets/logo.png': pixel,
+	'tools/run.exe': Buffer.from([0x4d, 0x5a, 0x90, 0x00]),
+	'node_modules/pkg/index.js': 'ignored\n'
+};
+
+let root = '';
+
+test.beforeAll(async () => {
+	root = await mkdtemp(join(tmpdir(), 'deckmark-folder-'));
+	for (const [path, body] of Object.entries(files)) {
+		const target = join(root, 'Handbook', path);
+		await mkdir(dirname(target), { recursive: true });
+		await writeFile(target, body);
+	}
+});
+
+test.afterAll(async () => {
+	if (root) await rm(root, { recursive: true, force: true });
+});
+
+test('imports a folder as a project with its paths, assets and links', async ({ page }) => {
+	await resetAppState(page);
+	await openPalette(page);
+	const palette = page.getByRole('dialog', { name: 'Palette de commandes' });
+	await palette.getByRole('combobox').fill('Importer un dossier');
+	const chooser = page.waitForEvent('filechooser', { timeout: 10_000 });
+	await palette.getByRole('option', { name: /Importer un dossier/ }).click();
+	await (await chooser).setFiles(join(root, 'Handbook'));
+
+	// The report lists the file that the project keeps only as an asset.
+	const panel = page.getByRole('dialog', { name: 'Projets Markdown' });
+	const report = panel.getByTestId('migration-report');
+	await expect(report).toContainText('3 document(s), 2 ressource(s)');
+	await expect(report).toContainText('tools/run.exe');
+	// An ignored tree is named once in the report.
+	await expect(report).toContainText('node_modules/');
+	await panel.getByRole('button', { name: 'Fermer les projets' }).click();
+
+	// The tree keeps the note folders. It lists documents only, so the image
+	// asset is checked through the rendered note below.
+	const project = page.locator('[data-project-root-name="Handbook"]');
+	await expect(project).toBeVisible();
+	await project.locator('summary').first().click();
+	for (const folder of ['guides', 'reference'])
+		await expect(project.locator(`[data-project-folder="${folder}"]`)).toBeVisible();
+	const guides = project.locator('[data-project-folder="guides"]');
+	await guides.locator('summary').first().click();
+	await guides.locator('[data-project-document="guides/setup.md"] button[data-file-id]').click();
+
+	// The image renders from the project asset.
+	await page.locator('button[data-mode="read"]').click();
+	const image = page.locator('.mdsh-preview img[alt="Logo"]');
+	await expect(image).toBeVisible({ timeout: 20_000 });
+	await expect
+		.poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth))
+		.toBe(1);
+
+	// The link to a note in another folder opens that note.
+	await page.locator('.mdsh-preview a').filter({ hasText: 'Reference' }).click();
+	await expect(page.locator('.mdsh-preview')).toContainText('The reference page.');
+	await expect(page.locator('#app-toolbar input')).toHaveValue('api');
+});

@@ -50,6 +50,7 @@
 	import { diskConflictStore } from '#lib/disk-conflict.svelte.js';
 	import { documentKind, documentKindForFile, type DocumentKind } from '#lib/document-kind.js';
 	import type { SnippetCapture } from '#lib/snippets.js';
+	import { projectFolderImport } from '#lib/project-folder-import.svelte.js';
 	const kind = $derived(
 		filesStore.active ? documentKindForFile(filesStore.active) : ('note' as DocumentKind)
 	);
@@ -59,6 +60,10 @@
 
 	let mode = $state<EditMode>('wysiwyg');
 	let projectsOpen = $state(false);
+	// A folder chosen from the command palette is imported in the Projects panel.
+	$effect(() => {
+		if (projectFolderImport.pending) projectsOpen = true;
+	});
 	let documentTool = $state<'find' | 'outline' | null>(null);
 	function openDocumentTool(kind: 'find' | 'outline') {
 		if (!filesStore.active || documentKindForFile(filesStore.active) !== 'note') return;

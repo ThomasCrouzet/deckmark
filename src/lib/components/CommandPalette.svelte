@@ -22,7 +22,7 @@
 		runPaletteSaveTemplate,
 		runPaletteSaveWorkspace
 	} from '#lib/palette-ops.js';
-	import { isDirectoryPickerSupported } from '#lib/fsa.js';
+	import { projectFolderImport } from '#lib/project-folder-import.svelte.js';
 	import { isDesktop } from '#lib/desktop.js';
 	import { isDiskLinkingAvailable } from '#lib/disk-linking.js';
 	import type { EditMode } from '#lib/types.js';
@@ -407,17 +407,15 @@
 			enabled: () => filesStore.active !== null,
 			run: onEditCopy
 		},
-		...(isDesktop() || isDirectoryPickerSupported()
-			? [
-					{
-						id: 'import-dir',
-						label: t('palette.importDirectory'),
-						hint: t('palette.importDirectoryHint'),
-						icon: FolderOpen,
-						run: () => void importDirectory()
-					}
-				]
-			: []),
+		{
+			id: 'import-dir',
+			label: t('palette.importDirectory'),
+			// The web edition imports the folder as a project. The desktop
+			// edition keeps its linked Markdown import.
+			hint: t(isDesktop() ? 'palette.importDirectoryDesktopHint' : 'palette.importDirectoryHint'),
+			icon: FolderOpen,
+			run: () => (isDesktop() ? void importDirectory() : projectFolderImport.choose())
+		},
 		{
 			id: 'save',
 			label: t('palette.save'),

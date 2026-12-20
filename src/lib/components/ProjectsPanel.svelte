@@ -55,6 +55,7 @@
 		type NativeProjectMissingEntry
 	} from '#lib/projects-native.js';
 	import { gitActionLabel, loadGitPanel } from '#lib/git-panel.js';
+	import { projectFolderImport } from '#lib/project-folder-import.svelte.js';
 
 	let {
 		onClose,
@@ -222,17 +223,27 @@
 		input.value = '';
 	}
 
+	async function importFolderFiles(files: File[]) {
+		await run(async () => {
+			const migrated = normalizeImportedProject(await readProjectFolder(files));
+			migration = migrated.report;
+			selected = (await importProject(migrated.input)).id;
+		});
+	}
+
 	async function importFolder(event: Event) {
 		const input = event.currentTarget as HTMLInputElement;
 		const files = Array.from(input.files ?? []);
-		if (files.length)
-			await run(async () => {
-				const migrated = normalizeImportedProject(await readProjectFolder(files));
-				migration = migrated.report;
-				selected = (await importProject(migrated.input)).id;
-			});
+		if (files.length) await importFolderFiles(files);
 		input.value = '';
 	}
+
+	// A folder chosen from the command palette.
+	$effect(() => {
+		if (!projectFolderImport.pending) return;
+		const files = projectFolderImport.take();
+		if (files) void importFolderFiles(files);
+	});
 
 	async function newProject() {
 		const name = await promptStore.prompt({
