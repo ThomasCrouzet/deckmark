@@ -114,24 +114,34 @@ function imageWorker(): Worker {
 async function inWorker(
 	bytes: Uint8Array,
 	mime: string,
-	options: OptimizeOptions
+	options: OptimizeOptions,
+	signal?: AbortSignal
 ): Promise<OptimizedImage | null> {
 	const target = imageWorker();
 	const id = ++nextId;
 	const copy = bytes.slice().buffer;
 	let timer: ReturnType<typeof setTimeout> | undefined;
+	let onAbort: (() => void) | undefined;
 	const response = await new Promise<ImageOptimizeResponse>((resolve, reject) => {
-		pending.set(id, { resolve, reject });
-		// A worker that stops without an error event must not block the queue.
-		timer = setTimeout(() => {
+		// Stops the worker: the next job gets a new one.
+		const stop = (error: unknown) => {
 			if (!pending.delete(id)) return;
 			target.terminate();
 			if (worker === target) worker = null;
-			reject(new Error('The image worker did not answer'));
-		}, WORKER_TIMEOUT_MS);
+			reject(error);
+		};
+		pending.set(id, { resolve, reject });
+		// A worker that stops without an error event must not block the queue.
+		timer = setTimeout(() => stop(new Error('The image worker did not answer')), WORKER_TIMEOUT_MS);
+		// A cancelled import must not keep the worker busy.
+		onAbort = () => stop(new DOMException('Operation cancelled', 'AbortError'));
+		signal?.addEventListener('abort', onAbort, { once: true });
 		const request: ImageOptimizeRequest = { id, bytes: copy, mime, options };
 		target.postMessage(request, [copy]);
-	}).finally(() => clearTimeout(timer));
+	}).finally(() => {
+		clearTimeout(timer);
+		if (onAbort) signal?.removeEventListener('abort', onAbort);
+	});
 	if (response.ok) return response.result;
 	if (response.unsupported) {
 		failWorker(response.error);
@@ -213,12 +223,15 @@ async function onMainThread(
 async function optimizeBytes(
 	bytes: Uint8Array<ArrayBuffer>,
 	mime: string,
-	options: OptimizeOptions
+	options: OptimizeOptions,
+	signal?: AbortSignal
 ): Promise<OptimizedImage | null> {
 	const run = async () => {
+		// A job that was cancelled while it waited does not start.
+		checkAborted(signal);
 		if (!workerUnavailable) {
 			try {
-				return await inWorker(bytes, mime, options);
+				return await inWorker(bytes, mime, options, signal);
 			} catch (error) {
 				if (!(error instanceof WorkerUnavailable)) throw error;
 			}
@@ -284,7 +297,7 @@ export async function prepareImportedImage(file: File, signal?: AbortSignal): Pr
 
 	let result: OptimizedImage | null;
 	try {
-		result = await optimizeBytes(source, mime, options);
+		result = await optimizeBytes(source, mime, options, signal);
 	} catch (error) {
 		checkAborted(signal);
 		// A source that the engine cannot decode keeps today's validation path.
