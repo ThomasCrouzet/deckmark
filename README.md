@@ -5,11 +5,11 @@
   </picture>
 </p>
 
-<h3 align="center">Your Markdown. On your device.</h3>
+<h3 align="center">Notes and slides from the same Markdown files.</h3>
 
 <p align="center">
-  Write notes, draw diagrams, and present slides from plain Markdown files.<br>
-  It opens in a browser tab, works offline, and never asks for an account.
+  Write notes, render math and diagrams, and present slides on your own device.<br>
+  DeckMark opens in a browser tab, works offline, and never asks for an account.
 </p>
 
 <p align="center">
@@ -22,18 +22,23 @@
   <a href="https://github.com/ThomasCrouzet/deckmark/releases/latest"><img src="https://img.shields.io/github/v/release/ThomasCrouzet/deckmark?logo=github&label=web" alt="Latest web release"></a>
   <a href="https://github.com/ThomasCrouzet/deckmark/actions/workflows/deploy.yml"><img src="https://github.com/ThomasCrouzet/deckmark/actions/workflows/deploy.yml/badge.svg?branch=main" alt="Web CI status"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/ThomasCrouzet/deckmark?color=green" alt="License: MIT"></a>
-  <img src="https://img.shields.io/badge/100%25_client--side-2ea44f" alt="100% client-side">
-  <img src="https://img.shields.io/badge/offline_first_PWA-8a6fd1" alt="Offline-first PWA">
 </p>
 
 <p align="center">
   <a href="https://www.deckmark.dev/">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/hero-dark.webp">
-      <img src="docs/hero-light.webp" alt="DeckMark demo: type a checklist in a note, edit a Mermaid diagram in split view, then present a slide deck from the same workspace." width="960">
+      <img src="docs/hero-light.webp" alt="DeckMark in Split view: Markdown source on the left; the rendered heading, formula, Mermaid flowchart, and task list on the right." width="960">
     </picture>
   </a>
 </p>
+
+<details>
+<summary><strong>&#9654; Watch the 23-second demo</strong>: write a note, edit a diagram, present a deck.</summary>
+
+https://github.com/user-attachments/assets/1550e5d7-edff-40ca-8d1b-6028a56e43fe
+
+</details>
 
 <p align="center">
   <a href="#why-deckmark">Why</a> ·
@@ -55,6 +60,9 @@
 - **Starts in a tab, grows with you.** Use it in a browser with no install, keep it
   offline as a PWA, or take the desktop app for native files.
 
+<details>
+<summary><strong>How DeckMark compares</strong> with Obsidian, Typora, and Joplin</summary>
+
 | | DeckMark | Obsidian | Typora | Joplin |
 | --- | :---: | :---: | :---: | :---: |
 | License, price | MIT, free | Proprietary, free (paid Sync and Publish add-ons) | Proprietary, paid after a 15-day trial | AGPL-3.0, free |
@@ -65,6 +73,8 @@
 | Plugins and sync services | None | Community plugins, paid Sync | Themes only | Plugins, several sync services |
 
 <sub>Checked 27 November 2026 against each project's license file, pricing page, and documentation. Verify each product's current terms.</sub>
+
+</details>
 
 <!-- readme:section get-started -->
 ## Get started
@@ -108,12 +118,12 @@ and [Portable projects](docs/USER_GUIDE.md#portable-projects) for limits and exc
     <sub>Edit, Source, and Read modes. Tables, task lists, KaTeX, Mermaid, front matter, tags, and wiki links with backlinks.</sub>
   </td>
   <td width="50%" valign="top">
-    <strong>See the source and the result</strong><br>
+    <strong>Find any command</strong><br>
     <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/readme-split-dark.webp">
-      <img src="docs/screenshots/readme-split-light.webp" alt="Split view: Markdown source on the left, rendered KaTeX and Mermaid on the right.">
+      <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/readme-palette-dark.webp">
+      <img src="docs/screenshots/readme-palette-light.webp" alt="The command palette filtered to the export commands, with their shortcuts.">
     </picture>
-    <sub>Split view renders formulas and diagrams as you type.</sub>
+    <sub>Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> (<kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> on macOS) to search every command.</sub>
   </td>
 </tr>
 <tr>
@@ -146,9 +156,6 @@ or a static docs site.
 
 **More than notes.** Open code and JSON files with syntax highlighting, formatting,
 and validation. Import images and annotate them, or view imported PDFs.
-
-**Every command, one search away.** Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd>
-(<kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> on macOS).
 
 **Scriptable.** The Node [CLI](docs/CLI.md) validates links, anchors, and front matter
 and exports projects from scripts and CI. A local [MCP server](docs/MCP.md) exposes

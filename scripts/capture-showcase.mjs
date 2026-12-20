@@ -14,7 +14,10 @@
  * scaled to 1088x680, rounded at 14 px through an alpha mask, given a soft
  * shadow, and centred on a 1280x760 canvas with the graphite or warm paper
  * gradient. The composition renders at 2x (2560x1520 canvas, 2176x1360 window,
- * 28 px radius, shadow sigma 36). cwebp writes a WebP at 1600 px wide.
+ * 28 px radius, shadow sigma 36). cwebp writes the gallery WebPs at 1600 px
+ * wide. The split still is the README hero: the file panel is closed so both
+ * panes get the full width, and cwebp writes it at 1920 px wide, enough for a
+ * sharp image on a 2x screen at the README column width.
  *
  * Outputs land in $SHOWCASE_OUT, raw frames in $SHOWCASE_WORK.
  */
@@ -45,6 +48,8 @@ const VIEWPORT = { width: 1152, height: 720 };
 const MAX_BYTES = 400 * 1024;
 const WEBP_WIDTH = 1600;
 const WEBP_QUALITY = 90;
+/** The hero still: wider and less compressed than the gallery tiles. */
+const HERO = { name: 'split', width: 1920, quality: 94, maxBytes: 700 * 1024, zoom: 1.2 };
 /** The write shot may scroll a little so the diagram clears the status bar. */
 const WRITE_SCROLL = 40;
 
@@ -192,18 +197,18 @@ async function frameStill(rawPath, framedPath, theme, maskPath) {
 	);
 }
 
-/** cwebp at quality 90, resized to 1600 px wide, then probed. */
-function encodeWebp(framedPath, webpPath) {
+/** cwebp at the given quality and width, then probed. */
+function encodeWebp(framedPath, webpPath, width, quality) {
 	runTool('cwebp', [
 		'-quiet',
 		'-q',
-		String(WEBP_QUALITY),
+		String(quality),
 		'-m',
 		'6',
 		'-metadata',
 		'none',
 		'-resize',
-		String(WEBP_WIDTH),
+		String(width),
 		'0',
 		framedPath,
 		'-o',
@@ -265,7 +270,7 @@ flowchart TD
 
 const SPLIT_DOC = `# Launch window model
 
-The ascent budget sets the window. Stage two needs 3.1 km/s to reach the parking orbit, and the margin narrows after each hold.
+Stage two needs 3.1 km/s to reach the parking orbit.
 
 $$ v = \\sqrt{GM/r} $$
 
@@ -274,8 +279,11 @@ flowchart TD
   A[Telemetry] --> D[Window]
   B[Ascent model] --> D
   C[Weather check] --> D
+  D --> E[Go for launch]
 \`\`\`
-`;
+
+- [x] Telemetry nominal
+- [ ] Weather check at T-2 h`;
 
 const CHECK_DOC = `# Release checklist
 
@@ -416,6 +424,15 @@ async function hideOutline(page) {
 	await expect(page.locator('.mdsh-toc-col')).toHaveCount(0);
 }
 
+/** Opens or closes the project file panel with its toolbar toggle. */
+async function setFilePanel(page, open) {
+	const toggle = page.locator('button[aria-controls="files-panel"]:visible').first();
+	await expect(toggle).toHaveCount(1);
+	if ((await toggle.getAttribute('aria-expanded')) !== String(open)) await toggle.click();
+	await expect(toggle).toHaveAttribute('aria-expanded', String(open));
+	await page.waitForTimeout(400);
+}
+
 async function createDeck(page) {
 	await page
 		.locator('aside')
@@ -520,11 +537,14 @@ async function captureTheme(session, theme) {
 			const scroller = document.querySelector('.mdsh-editor');
 			if (scroller) scroller.scrollTop = scroll;
 			const statusTop = document.querySelector('#app-statusbar')?.getBoundingClientRect().top ?? 0;
+			const toolbarBottom =
+				document.querySelector('#app-toolbar')?.getBoundingClientRect().bottom ?? 0;
 			const root = document.querySelector('.ProseMirror');
 			const kids = root ? Array.from(root.children) : [];
 			const svg = root?.querySelector('.mdsh-mermaid-svg svg');
 			const heading = kids.find((el) => /^H[12]$/.test(el.tagName));
 			return {
+				toolbarBottom: Math.round(toolbarBottom),
 				scrollTop: scroller ? Math.round(scroller.scrollTop) : null,
 				scrollMax: scroller ? Math.round(scroller.scrollHeight - scroller.clientHeight) : null,
 				headingTop: heading ? Math.round(heading.getBoundingClientRect().top) : -1,
@@ -543,7 +563,9 @@ async function captureTheme(session, theme) {
 		console.log(`[showcase] ${theme} write fit`, JSON.stringify(fit));
 		expect(fit.svgBox, 'The write note must render the flowchart.').not.toBeNull();
 		expect(fit.margin, 'The diagram must clear the status bar.').toBeGreaterThan(10);
-		expect(fit.headingTop, 'The heading must stay below the toolbar.').toBeGreaterThan(95);
+		expect(fit.headingTop, 'The heading must stay below the toolbar.').toBeGreaterThan(
+			fit.toolbarBottom + 12
+		);
 		await page.waitForTimeout(300);
 		await shot('write');
 
@@ -553,19 +575,23 @@ async function captureTheme(session, theme) {
 		await page.getByTestId('split-view-toggle').click();
 		const split = page.getByTestId('split-view');
 		await expect(split).toBeVisible();
-		await page.locator('.mdsh-split-separator').focus();
-		for (let step = 0; step < 4; step += 1) await page.keyboard.press('ArrowLeft');
+		// The hero shows the app 1.2x larger: real layout at a 960x600 CSS
+		// viewport, so the text stays readable at the README column width.
+		await page.evaluate((zoom) => (document.documentElement.style.zoom = String(zoom)), HERO.zoom);
 		await expect(split.locator('.mdsh-split-preview .katex')).toBeVisible({ timeout: 20_000 });
 		await expect(split.locator('.mdsh-split-preview .mermaid-block svg')).toBeVisible({
 			timeout: 25_000
 		});
+		await setFilePanel(page, false);
 		await page.waitForTimeout(1400);
 		const splitFit = await page.evaluate(() => {
 			const preview = document.querySelector('.mdsh-split-preview');
 			const svg = preview?.querySelector('.mermaid-block svg');
 			const source = document.querySelector('.mdsh-split-source');
 			const katex = preview?.querySelector('.katex-display');
+			const scroller = source?.querySelector('.cm-scroller');
 			return {
+				sourceFits: scroller ? scroller.scrollHeight <= scroller.clientHeight + 1 : false,
 				sourceW: source ? Math.round(source.getBoundingClientRect().width) : -1,
 				previewW: preview ? Math.round(preview.getBoundingClientRect().width) : -1,
 				svg: svg
@@ -584,11 +610,18 @@ async function captureTheme(session, theme) {
 		});
 		console.log(`[showcase] ${theme} split`, JSON.stringify(splitFit));
 		expect(splitFit.svg, 'The split preview must render the diagram.').not.toBeNull();
-		expect(splitFit.svg.w, 'The diagram must fill the preview pane.').toBeGreaterThan(380);
+		expect(splitFit.svg.w, 'The diagram must fill the preview pane.').toBeGreaterThan(300);
 		expect(splitFit.katex, 'The split preview must render the formula.').not.toBeNull();
+		expect(splitFit.sourceFits, 'The whole source must show without scrolling.').toBe(true);
+		// Blur the source so no active line band draws the eye.
+		await page.evaluate(() => document.activeElement?.blur());
+		await page.mouse.move(4, 4);
+		await page.waitForTimeout(300);
 		await shot('split');
 		await page.getByTestId('split-view-toggle').click();
 		await expect(split).toHaveCount(0);
+		await page.evaluate(() => (document.documentElement.style.zoom = ''));
+		await setFilePanel(page, true);
 
 		// 3. The command palette over the note, filtered to eight export commands.
 		await openProjectDoc(page, 'Orbit brief');
@@ -694,12 +727,16 @@ withCapture('showcase', 4912, async (session) => {
 		const framed = join(WORK_DIR, `${shot.name}-${shot.theme}-framed.png`);
 		await frameStill(shot.raw, framed, shot.theme, maskPath);
 		const webp = join(OUT_DIR, `${shot.name}-${shot.theme}.webp`);
-		const media = encodeWebp(framed, webp);
+		const hero = shot.name === HERO.name;
+		const width = hero ? HERO.width : WEBP_WIDTH;
+		const media = encodeWebp(framed, webp, width, hero ? HERO.quality : WEBP_QUALITY);
 		const bytes = Number(media.format.size);
-		expect(bytes, `${shot.name}-${shot.theme}.webp must stay under 400 KB.`).toBeLessThan(
-			MAX_BYTES
-		);
-		expect(media.streams[0].width).toBe(WEBP_WIDTH);
+		const limit = hero ? HERO.maxBytes : MAX_BYTES;
+		expect(
+			bytes,
+			`${shot.name}-${shot.theme}.webp must stay under ${limit / 1024} KB.`
+		).toBeLessThan(limit);
+		expect(media.streams[0].width).toBe(width);
 		if (shot.theme === 'dark') darkFrames.push(framed);
 		outputs.push({
 			file: `${shot.name}-${shot.theme}.webp`,

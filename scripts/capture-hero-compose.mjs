@@ -10,10 +10,13 @@
  * segment to the deck segment.
  *
  * Outputs, written to test-results/capture-hero/<theme>/:
- *   hero.mp4     H.264, yuv420p, crf 20, 30 fps, 1280x720, for the website
- *   hero.webp    animated, loop, 1280 px wide, for the README
+ *   hero.mp4     H.264, yuv420p, crf 18, 30 fps, 1920x1080, the README demo video
  *   hero.gif     palettegen/paletteuse, 880 px wide, 12 fps, under 8 MB
  *   contact.png  4x4 tile of evenly spaced frames, for review
+ *
+ * The frames are real 1920x1080 renders, so the video keeps them at full size.
+ * An animated WebP at the README width blurred small interface text, so the
+ * README shows a still and links to this video.
  *
  * Usage: HERO_THEME=dark node scripts/capture-hero-compose.mjs
  */
@@ -32,14 +35,13 @@ const PARTS = join(WORK, 'parts');
 const FRAMES = join(WORK, 'frames');
 const SEGMENTS = ['note', 'deck'];
 
-const SIZE = { width: 1280, height: 720 };
+const SIZE = { width: 1920, height: 1080 };
 const FPS = 30;
 const CROSSFADE = 0.3;
-const WEBP_QUALITY = 72;
 const GIF_WIDTH = 880;
 const GIF_FPS = 12;
 const MAX_GIF_BYTES = 8_000_000;
-const MAX_WEBP_BYTES = 6_000_000;
+const MAX_MP4_BYTES = 10_000_000;
 
 async function ffmpeg(args, label) {
 	try {
@@ -173,38 +175,19 @@ async function main() {
 			'-preset',
 			'slow',
 			'-crf',
-			'20',
+			'18',
 			'-pix_fmt',
 			'yuv420p',
 			'-profile:v',
 			'high',
 			'-level',
-			'4.0',
+			'4.2',
 			'-movflags',
 			'+faststart',
 			'-an',
 			mp4
 		],
 		'hero.mp4'
-	);
-
-	const webp = join(OUT, 'hero.webp');
-	await ffmpeg(
-		[
-			'-i',
-			master,
-			'-c:v',
-			'libwebp_anim',
-			'-quality',
-			String(WEBP_QUALITY),
-			'-compression_level',
-			'6',
-			'-loop',
-			'0',
-			'-an',
-			webp
-		],
-		'hero.webp'
 	);
 
 	const palette = join(WORK, 'palette.png');
@@ -251,7 +234,7 @@ async function main() {
 	);
 
 	const report = { master: masterInfo };
-	for (const path of [mp4, webp, gif]) {
+	for (const path of [mp4, gif]) {
 		const info = await ffprobe(path).catch(() => ({}));
 		report[path.split('/').pop()] = { ...info, bytes: (await stat(path)).size };
 	}
@@ -260,8 +243,8 @@ async function main() {
 	if (report['hero.gif'].bytes > MAX_GIF_BYTES) {
 		throw new Error(`hero.gif is ${report['hero.gif'].bytes} bytes, above the 8 MB limit.`);
 	}
-	if (report['hero.webp'].bytes > MAX_WEBP_BYTES) {
-		throw new Error(`hero.webp is ${report['hero.webp'].bytes} bytes, above the 6 MB limit.`);
+	if (report['hero.mp4'].bytes > MAX_MP4_BYTES) {
+		throw new Error(`hero.mp4 is ${report['hero.mp4'].bytes} bytes, above the 10 MB limit.`);
 	}
 }
 
