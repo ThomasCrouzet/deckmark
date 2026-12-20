@@ -968,6 +968,19 @@
 	.git-lines li.git-line--meta {
 		color: var(--color-dim);
 	}
+	/* A short window (for example 992x593 on a 1024x768 screen) left the list
+	   about 242 px for 24 px rows: nine rows, so a diff opened with its first
+	   change below the fold. 3.1.0 used 20 px rows there. Below 700 px of height
+	   the rows go back to 20 px, so the list shows about twelve rows again. */
+	@media (max-height: 699.98px) {
+		.git-lines {
+			padding: 4px 0;
+			line-height: 20px;
+		}
+		.git-lines li {
+			min-height: 20px;
+		}
+	}
 	.git-review {
 		flex: none;
 		padding: 8px 16px;
