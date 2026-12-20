@@ -203,15 +203,17 @@ the Read mode embed of selected files or remote images. The source file is only 
   after its end (for example the second image of an MPO file).
   A kept JPEG, PNG or WebP with an orientation other than 1 gets a minimal Exif segment, `eXIf` chunk
   or `EXIF` chunk with only the Orientation tag. A corrupt Exif block gives no orientation.
-- An AVIF sequence loses its metadata in place, and no byte moves: the data of each Exif, XMP and
-  URI item becomes zero bytes (an Exif item becomes an empty Exif block), and the movie user data,
-  track metadata and `uuid` boxes become `free` boxes of the same size. The item locations, the
-  sample offsets and the frames stay the same, so the sequence still plays.
-- No path keeps the metadata of a candidate. A static AVIF, or a source whose structure the
-  metadata parser cannot read, always gets the re-encoded result. An AVIF sequence cannot be
-  re-encoded, so when the parser cannot read it, it is rejected as unreadable. When the decode or
-  the worker fails, the original stays without its metadata, or the import is rejected as
-  unreadable.
+- An AVIF file (still image or sequence) loses its metadata in place, and no byte moves: the data of
+  each Exif, XMP and URI item becomes zero bytes (an Exif item becomes an empty Exif block), and the
+  movie user data, track metadata and `uuid` boxes become `free` boxes of the same size. The item
+  locations, the sample offsets and the frames stay the same, so an AVIF sequence still plays.
+- A static AVIF follows the rule for the other formats: it keeps its image data when the re-encoded
+  result is not smaller. So the stored file is the smallest result without metadata. When the
+  smallest result is above 2 MB, the import is rejected with the size message.
+- No path keeps the metadata of a candidate. A source whose structure the metadata parser cannot
+  read always gets the re-encoded result. An AVIF sequence cannot be re-encoded, so it is rejected
+  as unreadable. When the decode or the worker fails, the original stays without its metadata, or the
+  import is rejected as unreadable.
 - A candidate source can have up to 16 MB when the setting is on, also a remote source in Read mode.
   The stored result keeps the 2 MB limit.
 - The work runs in `src/lib/workers/image-optimize.worker.ts`, one job at a time.

@@ -12,8 +12,8 @@
 //   can encode it, or PNG. The smallest candidate wins.
 // - The original stays when the result is not clearly smaller. Its location
 //   and other metadata are removed without a re-encode. A source whose
-//   metadata cannot be removed that way (a static AVIF, an unknown
-//   structure) always gets the re-encoded result, or it is rejected.
+//   metadata cannot be removed that way (an unknown structure) always gets
+//   the re-encoded result, or it is rejected.
 // - An animation is never flattened.
 
 import { checkAborted, isAbortError } from '../abort';

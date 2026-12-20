@@ -557,8 +557,8 @@ function stripAvif(bytes: Uint8Array): Uint8Array<ArrayBuffer> | null {
 
 /**
  * Removes location and other metadata from a kept original. ICC profiles stay.
- * Returns null for an unknown or incomplete structure, and for a static AVIF.
- * The caller must then not keep the source bytes.
+ * Returns null for an unknown or incomplete structure. The caller must then
+ * not keep the source bytes.
  */
 export function stripImageMetadata(
 	bytes: Uint8Array,
@@ -567,7 +567,6 @@ export function stripImageMetadata(
 	if (mime === 'image/jpeg') return stripJpeg(bytes);
 	if (mime === 'image/png') return stripPng(bytes);
 	if (mime === 'image/webp') return stripWebp(bytes);
-	// A static AVIF gets the re-encoded result.
-	if (mime === 'image/avif') return isAnimatedAvif(bytes) ? stripAvif(bytes) : null;
+	if (mime === 'image/avif') return stripAvif(bytes);
 	return null;
 }
