@@ -15,7 +15,10 @@ import { createPresentation } from './presentation-helpers';
 // is resized and recompressed; the source file is only read. The fixtures are
 // generated here (canvas in the page, EXIF, GIF and APNG bytes in Node), so the
 // repository holds no binary fixture.
-test.use({ reducedMotion: 'reduce' });
+// A service worker that controls the page serves the worker script from its
+// cache, and page.route does not see that request, so the stubs below would not
+// load. Block it in this file.
+test.use({ reducedMotion: 'reduce', serviceWorkers: 'block' });
 test.describe.configure({ timeout: 90_000 });
 
 const MB = 1024 * 1024;
@@ -1369,7 +1372,7 @@ test.describe('Image optimization at import', () => {
 test.describe('Image optimization at import: privacy and failure paths', () => {
 	test('a worker failure keeps the original without its GPS position', async ({ page }) => {
 		await openNote(page);
-		await stubImageWorker(page, [WORKER_FAILS]);
+		const loads = await stubImageWorker(page, [WORKER_FAILS]);
 		const plain = await canvasBytes(page, {
 			kind: 'photo',
 			width: 2400,
@@ -1382,6 +1385,7 @@ test.describe('Image optimization at import: privacy and failure paths', () => {
 		expect(source.length).toBeLessThan(2 * MB);
 		await dropFiles(page, [{ name: 'failed.jpg', type: 'image/jpeg', bytes: source }]);
 		const [image] = await storedImages(page);
+		expect(loads()).toBe(1);
 		expect(image!.mime).toBe('image/jpeg');
 		expect(hasGpsPointer(image!.bytes)).toBe(false);
 		expect(image!.bytes.equals(withoutApp1(source))).toBe(true);

@@ -4,6 +4,10 @@ import { dirname, join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { openPalette, resetAppState } from './helpers';
 
+// A service worker that controls the page serves the app chunks from its cache,
+// and page.route does not see those requests. Block it in this file.
+test.use({ serviceWorkers: 'block' });
+
 // The web "Import a folder" command imports the folder as a project. Notes
 // keep their paths, an image becomes a project asset, links still resolve,
 // and the report names the files that the project keeps only as assets and
