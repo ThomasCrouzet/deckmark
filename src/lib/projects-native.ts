@@ -17,6 +17,7 @@ import { t } from './i18n';
 import { nativeErrorCode, nativeErrorDetail, nativeErrorMessage } from './native-error';
 import { reportError } from './report';
 import {
+	listProjectRenameJournals,
 	removeProjectRenameJournal,
 	updateProjectRenameStage,
 	writeProjectRenameJournal,
@@ -511,7 +512,9 @@ export async function reopenNativeProjects(): Promise<NativeProjectFailure[]> {
 	try {
 		failed.push(
 			...(await recoverPendingProjectRenames(async (id, journal) => {
-				await refreshNativeProjectFromDiskInternal(id);
+				// Every pending move of the project pairs its old and new paths.
+				const moves = (await listProjectRenameJournals()).filter((entry) => entry.projectId === id);
+				await refreshNativeProjectFromDiskInternal(id, undefined, false, moves);
 				await repairRenamedLinks(journal);
 			}))
 		);
@@ -923,13 +926,37 @@ async function moveLocalEntryPath(known: LocalEntry, path: string): Promise<void
  * for a clean local copy. A dirty local copy keeps both sides so no edit is
  * lost.
  */
+/** A disk move that a rename journal records, from `oldPath` to `newPath`. */
+interface JournalMove {
+	oldPath: string;
+	newPath: string;
+}
+
 function pairExternalRenames(
 	removed: readonly StoredManifestEntry[],
 	changed: readonly NativeProjectEntry[],
-	local: LocalProjectIndex
+	local: LocalProjectIndex,
+	journalMoves: readonly JournalMove[] = []
 ): Map<string, StoredManifestEntry> {
+	const pairs = new Map<string, StoredManifestEntry>();
+	// A journal names each move, so it pairs entries with the same content,
+	// which the pairing by content below must leave alone.
+	const pairedSources = new Set<string>();
+	for (const move of journalMoves) {
+		const source = removed.find((entry) => pathKey(entry.relativePath) === pathKey(move.oldPath));
+		const target = changed.find(
+			(entry) =>
+				pathKey(entry.relativePath) === pathKey(move.newPath) &&
+				!local.paths.has(pathKey(entry.relativePath))
+		);
+		if (!source || !target) continue;
+		if (source.kind !== target.kind || source.revision !== target.revision) continue;
+		pairs.set(pathKey(target.relativePath), source);
+		pairedSources.add(pathKey(source.relativePath));
+	}
 	const sources = new Map<string, StoredManifestEntry[]>();
 	for (const entry of removed) {
+		if (pairedSources.has(pathKey(entry.relativePath))) continue;
 		const key = `${entry.kind}:${entry.revision}`;
 		const list = sources.get(key) ?? [];
 		list.push(entry);
@@ -938,12 +965,12 @@ function pairExternalRenames(
 	const targets = new Map<string, NativeProjectEntry[]>();
 	for (const entry of changed) {
 		if (local.paths.has(pathKey(entry.relativePath))) continue;
+		if (pairs.has(pathKey(entry.relativePath))) continue;
 		const key = `${entry.kind}:${entry.revision}`;
 		const list = targets.get(key) ?? [];
 		list.push(entry);
 		targets.set(key, list);
 	}
-	const pairs = new Map<string, StoredManifestEntry>();
 	for (const [key, list] of targets) {
 		const source = sources.get(key);
 		if (list.length === 1 && source?.length === 1) {
@@ -956,7 +983,8 @@ function pairExternalRenames(
 async function refreshNativeProjectFromDiskInternal(
 	projectId: string,
 	providedSnapshot?: NativeProjectSnapshot,
-	authoritative = false
+	authoritative = false,
+	journalMoves: readonly JournalMove[] = []
 ): Promise<NativeProjectReport> {
 	await filesStore.flushPendingAwait();
 	const session = await ensureSession(projectId);
@@ -1013,7 +1041,7 @@ async function refreshNativeProjectFromDiskInternal(
 		});
 		missingChanged = true;
 	}
-	const renames = pairExternalRenames(delta.removed, delta.changed, local);
+	const renames = pairExternalRenames(delta.removed, delta.changed, local, journalMoves);
 	if (missingChanged) await storeMissing(projectId, missing.values());
 
 	// Two disk entries that fold to one path cannot both become project rows.

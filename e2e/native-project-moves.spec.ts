@@ -22,7 +22,8 @@ async function mockNativeProject(page: Page, files: Record<string, FakeFile>): P
 			);
 			const persist = () =>
 				localStorage.setItem('__nativeMoveDisk', JSON.stringify(Object.fromEntries(disk)));
-			let hangNextRename = false;
+			// The number of renames that still complete before the next one hangs.
+			let renamesBeforeHang = -1;
 			const calls: Array<{ command: string; args: Record<string, unknown> }> = [];
 			const bytes = (text: string) => new TextEncoder().encode(text);
 			const revision = async (text: string) => {
@@ -90,7 +91,8 @@ async function mockNativeProject(page: Page, files: Record<string, FakeFile>): P
 						disk.set(to, current);
 						persist();
 						// A crash after the disk rename: the app never gets the result.
-						if (hangNextRename) return new Promise(() => {});
+						if (renamesBeforeHang === 0) return new Promise(() => {});
+						if (renamesBeforeHang > 0) renamesBeforeHang--;
 						return entry(to);
 					}
 					case 'project_revoke':
@@ -116,8 +118,8 @@ async function mockNativeProject(page: Page, files: Record<string, FakeFile>): P
 					paths: () => [...disk.keys()].sort(),
 					read: (path: string) => disk.get(path)?.content ?? null,
 					calls: () => calls.map((call) => call.command),
-					hangNextRename: () => {
-						hangNextRename = true;
+					hangNextRename: (completeFirst = 0) => {
+						renamesBeforeHang = completeFirst;
 					}
 				},
 				configurable: true
@@ -286,6 +288,71 @@ test.describe('disk-linked project rename recovery', () => {
 		expect(await diskPaths(page)).toEqual(['README.md', 'notes/manual.md']);
 		await info.attach('native-rename-recovery.json', {
 			body: JSON.stringify({ paths: await diskPaths(page) }, null, 2),
+			contentType: 'application/json'
+		});
+	});
+
+	test('a crash after a folder move repairs notes with the same text', async ({ page }, info) => {
+		// B-1: two moved notes with the same text cannot be paired by content.
+		// The journal pairs each old path with its new path.
+		await mockNativeProject(page, {
+			'README.md': {
+				kind: 'markdown',
+				content: '# Home\n\n[A](notes/a.md)\n\n[B](notes/b.md)\n'
+			},
+			'notes/a.md': { kind: 'markdown', content: '# Same\n' },
+			'notes/b.md': { kind: 'markdown', content: '# Same\n' }
+		});
+		await openDiskProject(page);
+		await closePanel(page);
+		const root = page.locator(diskRoot);
+		await expandFolder(root);
+		const notes = root.locator('[data-project-folder="notes"]');
+		await expandFolder(notes);
+		// Both disk renames complete. The app then stops before the rows change.
+		await page.evaluate(() =>
+			(
+				window as unknown as { __nativeMoveDisk: { hangNextRename(completeFirst?: number): void } }
+			).__nativeMoveDisk.hangNextRename(1)
+		);
+		await notes.locator('[data-project-action="rename-folder"]').click();
+		const prompt = page.getByRole('dialog', { name: 'Renommer le dossier' });
+		await prompt.getByRole('textbox').fill('docs');
+		await prompt.getByRole('button', { name: 'Renommer le dossier' }).click();
+		await expect.poll(() => diskPaths(page)).toEqual(['README.md', 'docs/a.md', 'docs/b.md']);
+
+		await page.reload();
+		const panel = await openPanel(page);
+		await expect(panel.locator(diskRoot)).toBeVisible();
+		await expect(panel.getByTestId('projects-busy')).toHaveCount(0);
+		await panel.getByRole('button', { name: 'Enregistrer le projet sur disque' }).click();
+		await expect
+			.poll(() => diskRead(page, 'README.md'))
+			.toBe('# Home\n\n[A](docs/a.md)\n\n[B](docs/b.md)\n');
+		expect(await diskPaths(page)).toEqual(['README.md', 'docs/a.md', 'docs/b.md']);
+		// No row stays on an old path as a file deleted on disk.
+		const stored = await page.evaluate(
+			() =>
+				new Promise<string[]>((resolve, reject) => {
+					const request = indexedDB.open('mdsh');
+					request.onerror = () => reject(request.error);
+					request.onsuccess = () => {
+						const rows = request.result.transaction('drafts').objectStore('drafts').getAll();
+						rows.onsuccess = () => {
+							request.result.close();
+							resolve(
+								(rows.result as Array<{ relativePath?: string }>)
+									.map((row) => row.relativePath ?? '')
+									.filter(Boolean)
+									.sort()
+							);
+						};
+					};
+				})
+		);
+		expect(stored).toEqual(['README.md', 'docs/a.md', 'docs/b.md']);
+		await info.attach('native-folder-move-duplicates.json', {
+			body: JSON.stringify({ paths: await diskPaths(page), stored }, null, 2),
 			contentType: 'application/json'
 		});
 	});
