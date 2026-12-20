@@ -170,6 +170,21 @@ describe('deckmark CLI', () => {
 		expect(result.stdout).toContain('id="links"');
 	});
 
+	it('does not load a remote image when the rendered file opens', async () => {
+		const folder = join(temporaryRoot, 'remote-image');
+		await mkdir(folder, { recursive: true });
+		await writeFile(
+			join(folder, 'note.md'),
+			'# Remote\n\n![pixel](https://tracker.example/pixel.png)\n\n![wide](//cdn.example/a.png)\n\n![logo](assets/logo.svg)\n'
+		);
+		const result = run(folder, ['render', 'note.md']);
+		expect(result.status).toBe(0);
+		expect(result.stdout).not.toMatch(/<img[^>]* src="(?:https?:)?\/\//);
+		expect(result.stdout).toContain('data-mdsh-remote-src="https://tracker.example/pixel.png"');
+		expect(result.stdout).toContain('data-mdsh-remote-src="//cdn.example/a.png"');
+		expect(result.stdout).toContain('<img src="assets/logo.svg" alt="logo">');
+	});
+
 	it('exports HTML and Markdown without the GUI', async () => {
 		const htmlTarget = join(temporaryRoot, 'valid.html');
 		const html = run(project, [

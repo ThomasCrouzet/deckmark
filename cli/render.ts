@@ -42,6 +42,15 @@ function safeImage(source: string): string | null {
 	return safeUrl(source, true);
 }
 
+/**
+ * A URL with a scheme or a protocol-relative URL makes the browser fetch it
+ * when the file opens. A relative project path stays local.
+ */
+function isRemoteImage(source: string): boolean {
+	const compact = compactUrl(source);
+	return !/^data:/i.test(compact) && /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(compact);
+}
+
 function highlightCode(code: string, language: string | undefined): string {
 	const known = language && hljs.getLanguage(language) ? language : null;
 	if (code.length > MAX_HIGHLIGHT_CHARS) return escapeHTML(code);
@@ -81,6 +90,10 @@ function buildMarked(): Marked {
 				const alt = escapeHTML(text);
 				if (!safe) return alt;
 				const titleAttr = title ? ` title="${escapeHTML(title)}"` : '';
+				// As in the app, a remote image needs consent. Keep the address
+				// inert so that opening the file sends no request.
+				if (isRemoteImage(safe))
+					return `<img data-mdsh-remote-src="${escapeHTML(safe)}" alt="${alt}"${titleAttr} referrerpolicy="no-referrer">`;
 				return `<img src="${escapeHTML(safe)}" alt="${alt}"${titleAttr}>`;
 			},
 			code({ text, lang }) {
