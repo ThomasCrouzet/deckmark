@@ -100,4 +100,39 @@ test.describe('service worker update lifecycle', () => {
 			await server.close();
 		}
 	});
+
+	test('reports a timed out activation as an update failure, not a save failure', async ({
+		page
+	}, testInfo) => {
+		test.setTimeout(60_000);
+		const { server, url } = await startServer(testInfo);
+		try {
+			await controlled(page, url);
+			// The waiting worker never receives the skip message, so it never activates.
+			await page.evaluate(() => {
+				const post = ServiceWorker.prototype.postMessage;
+				ServiceWorker.prototype.postMessage = function (
+					this: ServiceWorker,
+					...args: Parameters<ServiceWorker['postMessage']>
+				) {
+					const [message] = args as [unknown];
+					if ((message as { type?: string } | null)?.type === 'SKIP_WAITING') return;
+					return post.apply(this, args);
+				} as ServiceWorker['postMessage'];
+			});
+			server.publishNextVersion();
+			await update(page);
+			const reload = page.getByRole('button', { name: 'Recharger', exact: true });
+			await expect(reload).toBeVisible({ timeout: 15_000 });
+			await reload.click();
+			const alert = page.getByRole('alert').filter({ hasText: /mise à jour/i });
+			await expect(alert).toBeVisible({ timeout: 25_000 });
+			await expect(
+				page.getByRole('alert').filter({ hasText: 'Échec de l’enregistrement local' })
+			).toHaveCount(0);
+			await expect(release(page)).toHaveAttribute('content', '1');
+		} finally {
+			await server.close();
+		}
+	});
 });

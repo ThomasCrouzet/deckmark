@@ -1016,6 +1016,8 @@ export const fr: Record<MessageKey, string> = {
 	// pwa
 	'pwa.offlineReady': 'DeckMark est prêt à fonctionner hors ligne.',
 	'pwa.reload': 'Recharger',
+	'pwa.updateFailed':
+		'La mise à jour n’a pas pu se terminer. Rechargez la page pour terminer la mise à jour.',
 	'pwa.updateAvailable': 'Nouvelle version de DeckMark disponible.',
 
 	// read

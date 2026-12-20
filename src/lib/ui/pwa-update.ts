@@ -43,10 +43,17 @@ export async function applyPwaUpdate(
 ): Promise<boolean> {
 	try {
 		await ensureDurable();
-		await activateUpdate(true);
-		return true;
 	} catch {
 		notify.error(t('storage.saveFailed'));
+		return false;
+	}
+	try {
+		await activateUpdate(true);
+		return true;
+	} catch (error) {
+		// Nothing failed to save. The new version did not take control.
+		reportWarning('activate application update', error);
+		notify.error(t('pwa.updateFailed'));
 		return false;
 	}
 }

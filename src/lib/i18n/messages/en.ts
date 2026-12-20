@@ -985,6 +985,7 @@ export const en = {
 	// pwa
 	'pwa.offlineReady': 'DeckMark is ready to work offline.',
 	'pwa.reload': 'Reload',
+	'pwa.updateFailed': 'The update could not finish. Reload the page to finish the update.',
 	'pwa.updateAvailable': 'A new version of deckmark is available.',
 
 	// read
