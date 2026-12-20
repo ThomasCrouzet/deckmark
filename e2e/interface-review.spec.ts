@@ -150,39 +150,45 @@ test('the workspaces footer gives no count when the list fails to load', async (
 	await expect(footer).toContainText('Sauvegardez le jeu de fichiers ouverts');
 });
 
-test('the first paint shows the status bar and the welcome card before the locale chunk', async ({
-	page
-}, info) => {
-	await resetAppState(page);
-	await createFirstFile(page);
-	await savedNote(page, '# Boot note\n\nOne two three.\n');
-	await page.evaluate(() => localStorage.setItem('mdsh:locale', 'en'));
-	// Hold the full English and French catalogs. Only these chunks hold the
-	// text of the backup row error.
-	const held: string[] = [];
-	await page.route('**/_app/immutable/**/*.js', async (route) => {
-		const response = await route.fetch();
-		const body = await response.text();
-		if (/stored item\(s\) are not valid|élément\(s\) enregistré\(s\)/.test(body)) {
-			held.push(route.request().url());
-			await route.abort();
-			return;
-		}
-		await route.fulfill({ response, body });
+// A service worker that controls the page serves the chunks from its cache,
+// and page.route does not see those requests. Block it so the catalog is held.
+test.describe('without a service worker', () => {
+	test.use({ serviceWorkers: 'block' });
+
+	test('the first paint shows the status bar and the welcome card before the locale chunk', async ({
+		page
+	}, info) => {
+		await resetAppState(page);
+		await createFirstFile(page);
+		await savedNote(page, '# Boot note\n\nOne two three.\n');
+		await page.evaluate(() => localStorage.setItem('mdsh:locale', 'en'));
+		// Hold the full English and French catalogs. Only these chunks hold the
+		// text of the backup row error.
+		const held: string[] = [];
+		await page.route('**/_app/immutable/**/*.js', async (route) => {
+			const response = await route.fetch();
+			const body = await response.text();
+			if (/stored item\(s\) are not valid|élément\(s\) enregistré\(s\)/.test(body)) {
+				held.push(route.request().url());
+				await route.abort();
+				return;
+			}
+			await route.fulfill({ response, body });
+		});
+		await page.reload();
+		await ready(page);
+		const bar = page.locator('#app-statusbar');
+		await expect(bar).toContainText(/\d+ words?/);
+		const statusText = await bar.innerText();
+		expect(held.length).toBeGreaterThan(0);
+		// Close the note: a returning user sees the welcome card.
+		await page.locator('aside .mdsh-file-close').first().click();
+		const welcome = page.locator('main');
+		await expect(welcome.getByRole('heading').first()).not.toHaveText('');
+		const welcomeText = await welcome.innerText();
+		await evidence(info, 'boot-first-paint.json', { held, statusText, welcomeText });
+		await expect(welcome.getByRole('heading', { level: 1 })).toHaveText(/\S/);
 	});
-	await page.reload();
-	await ready(page);
-	const bar = page.locator('#app-statusbar');
-	await expect(bar).toContainText(/\d+ words?/);
-	const statusText = await bar.innerText();
-	expect(held.length).toBeGreaterThan(0);
-	// Close the note: a returning user sees the welcome card.
-	await page.locator('aside .mdsh-file-close').first().click();
-	const welcome = page.locator('main');
-	await expect(welcome.getByRole('heading').first()).not.toHaveText('');
-	const welcomeText = await welcome.innerText();
-	await evidence(info, 'boot-first-paint.json', { held, statusText, welcomeText });
-	await expect(welcome.getByRole('heading', { level: 1 })).toHaveText(/\S/);
 });
 
 test('under 400 px the backup reminder button still shows its icon', async ({ page }, info) => {
