@@ -209,15 +209,26 @@ the Read mode embed of selected files or remote images. The source file is only 
   are not numbered 1 to N in order, or a scan without a frame header give no result.
   A kept JPEG, PNG or WebP with an orientation other than 1 gets a minimal Exif segment, `eXIf` chunk
   or `EXIF` chunk with only the Orientation tag. A corrupt Exif block gives no orientation.
-- An AVIF file (still image or sequence) loses its metadata in place, and no byte moves: the data of
-  each Exif, XMP and URI item becomes zero bytes (an Exif item becomes an empty Exif block), and these
-  boxes become `free` boxes of the same size: the top-level `udta` and `uuid` boxes and a second
-  top-level `meta` box, the `udta`, `meta` and `uuid` boxes in `moov` and `trak`, and the `uuid` boxes
-  in `meta`, `iprp` and `ipco`. The item locations, the sample offsets and the frames stay the same,
-  so an AVIF sequence still plays.
-  The structure is unknown, and the parser returns no result, when a metadata item has no `iloc`
-  entry, when an Exif item has less than 18 bytes (the size of an empty Exif block), or when an item
-  extent is not fully in the body of a top-level `mdat` box or of the `idat` box.
+- An AVIF file (still image or sequence) loses its metadata in place with an allow list, and no
+  byte moves. The parser walks the whole box tree. Only the boxes that a decoder needs stay: `ftyp`,
+  `mdat`, the first `meta` (with `hdlr` of type `pict`, `pitm`, `iloc`, `iinf` and `infe`, `iref`,
+  `iprp` with `ipco` and `ipma`, `idat`, `dinf`, `grpl`) and the known item properties (`ispe`,
+  `pixi`, `av1C`, `colr`, `pasp`, `clap`, `irot`, `imir`, `auxC`, `a1op`, `lsel`, `a1lx`, `clli`,
+  `mdcv`), and for a sequence `moov` with `mvhd` and the sample table tree of each picture track.
+  Each other box in these containers (for example `uuid`, `udta`, `xml `, `free` and a track that
+  does not hold pictures) becomes a `free` box of the same size with zero bytes. The text fields
+  become `_` or zero bytes: the handler names, the item names and content types, and the compressor
+  name of the `av01` sample entry. The `ftyp` box keeps its known brands; its minor version and the
+  unknown compatible brands become zero bytes. In the `mdat` and `idat` boxes, only the data of the
+  `av01`, `grid` and `iovl` items and the samples of the picture tracks stay. All other bytes become
+  zero bytes, and an Exif item becomes an empty Exif block. A color profile in `colr` stays.
+  The structure is unknown, and the parser returns no result, when a box that can come only once
+  comes twice (for example a second `iprp` or `ipco`), when an item ID has two `iloc` entries, when
+  a box that the parser reads has bytes after its fields, when a box below the top level has the size
+  0, when an item that is not an image item has no `iloc` entry, when an Exif item has less than 18
+  bytes (the size of an empty Exif block), when an item extent or a sample is not fully in the body of
+  a top-level `mdat` box or of the `idat` box, or when the data of a cleared item overlaps an image
+  item.
 - A static AVIF follows the rule for the other formats: it keeps its image data when the re-encoded
   result is not smaller. So the stored file is the smallest result without metadata. When the
   smallest result is above 2 MB, the import is rejected with the size message.

@@ -1560,7 +1560,21 @@ test.describe('Image optimization at import: privacy and failure paths', () => {
 		await dropFiles(page, [{ name: 'motion.avif', type: 'image/avif', bytes: ANIMATED_AVIF }]);
 		const [image] = await storedImages(page);
 		expect(image!.mime).toBe('image/avif');
-		expect(image!.bytes.equals(ANIMATED_AVIF)).toBe(true);
+		// Only the text fields change: the handler names and the item name become
+		// `_`, and the compressor name of the av01 sample entry becomes zero bytes.
+		const expected = Buffer.from(ANIMATED_AVIF);
+		const itemName = expected.indexOf('av01Color') + 4;
+		expected.fill('_', itemName, itemName + 5);
+		for (
+			let at = expected.indexOf('PictureHandler');
+			at >= 0;
+			at = expected.indexOf('PictureHandler')
+		)
+			expected.fill('_', at, at + 14);
+		const entryBody = expected.indexOf('stsd') - 4 + 16 + 8;
+		expect(expected.subarray(entryBody - 4, entryBody).toString('latin1')).toBe('av01');
+		expected.fill(0, entryBody + 42, entryBody + 74);
+		expect(image!.bytes.equals(expected)).toBe(true);
 	});
 
 	test('a JPEG that the metadata parser cannot read is re-encoded without GPS', async ({

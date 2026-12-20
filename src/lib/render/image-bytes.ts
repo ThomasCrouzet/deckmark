@@ -494,48 +494,20 @@ function freeBox(bytes: Uint8Array, box: IsoBox): void {
 /** An empty Exif item payload: a TIFF header offset of 0, then a TIFF block with no tag. */
 const EMPTY_EXIF_ITEM = [0, 0, 0, 0, 0x4d, 0x4d, 0, 0x2a, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0];
 
-/**
- * The Exif, MIME (XMP) and URI items of an `iinf` box: item ID to item type.
- * Null for an unknown entry.
- */
-function metadataItems(bytes: Uint8Array, iinf: IsoBox): Map<number, string> | null {
-	if (iinf.body + 4 > iinf.end) return null;
-	const version = bytes[iinf.body]!;
-	const first = iinf.body + 4 + (version === 0 ? 2 : 4);
-	const entries = isoBoxes(bytes, first, iinf.end);
-	if (!entries) return null;
-	const items = new Map<number, string>();
-	for (const entry of entries) {
-		if (entry.type !== 'infe') continue;
-		const entryVersion = bytes[entry.body]!;
-		// Versions 0 and 1 have no item type.
-		if (entryVersion < 2) return null;
-		const idSize = entryVersion === 2 ? 2 : 4;
-		const typeAt = entry.body + 4 + idSize + 2;
-		if (typeAt + 4 > entry.end) return null;
-		const id =
-			idSize === 2
-				? (bytes[entry.body + 4]! << 8) | bytes[entry.body + 5]!
-				: u32be(bytes, entry.body + 4);
-		const type = ascii(bytes, typeAt, 4);
-		if (type === 'Exif' || type === 'mime' || type === 'uri ') items.set(id, type);
-	}
-	return items;
+interface ByteRange {
+	start: number;
+	end: number;
 }
 
-interface ItemExtent {
-	/** 0: offsets in the file, 1: offsets in the `idat` box. */
+interface ItemLocation {
+	/** 0: offsets in the file, 1: offsets in the `idat` box, 2: offsets in other items. */
 	method: number;
-	offset: number;
-	length: number;
+	reference: number;
+	extents: { offset: number; length: number }[];
 }
 
-/** Reads the extents of the given items from an `iloc` box. Null for an unknown entry. */
-function itemExtents(
-	bytes: Uint8Array,
-	iloc: IsoBox,
-	items: Map<number, string>
-): Map<number, ItemExtent[]> | null {
+/** Reads all entries of an `iloc` box. Null for an unknown entry or an item ID that comes twice. */
+function itemLocations(bytes: Uint8Array, iloc: IsoBox): Map<number, ItemLocation> | null {
 	const version = bytes[iloc.body]!;
 	if (version > 2) return null;
 	let at = iloc.body + 4;
@@ -562,7 +534,7 @@ function itemExtents(
 	at += 2;
 	const count = version < 2 ? u16() : read(4);
 	if (count === null) return null;
-	const found = new Map<number, ItemExtent[]>();
+	const found = new Map<number, ItemLocation>();
 	for (let index = 0; index < count; index++) {
 		const id = version < 2 ? u16() : read(4);
 		const method = version === 0 ? 0 : u16();
@@ -570,128 +542,541 @@ function itemExtents(
 		const base = read(baseSize);
 		const extentCount = u16();
 		if (id === null || method === null || reference === null || base === null) return null;
-		if (extentCount === null) return null;
-		const extents: ItemExtent[] = [];
+		if (extentCount === null || found.has(id)) return null;
+		const extents: ItemLocation['extents'] = [];
 		for (let extent = 0; extent < extentCount; extent++) {
 			if (indexSize && read(indexSize) === null) return null;
 			const offset = read(offsetSize);
 			const length = read(lengthSize);
 			if (offset === null || length === null) return null;
-			extents.push({ method: method & 15, offset: base + offset, length });
+			extents.push({ offset: base + offset, length });
 		}
-		if (!items.has(id)) continue;
-		// Data in another file, from other items, or "to the end": not supported.
-		if (reference !== 0 || (method & 15) > 1) return null;
-		if (extents.some((extent) => extent.length === 0)) return null;
-		found.set(id, extents);
+		found.set(id, { method: method & 15, reference, extents });
 	}
-	return found;
+	// Bytes after the last entry could hold any data.
+	return at === iloc.end ? found : null;
+}
+
+/** Item types whose data a decoder needs. An alpha or depth item is an `av01` item. */
+const IMAGE_ITEMS = new Set(['av01', 'grid', 'iovl']);
+
+/** Item properties with a fixed box size. */
+const PROPERTY_SIZES: Record<string, number> = {
+	ispe: 20,
+	irot: 9,
+	imir: 9,
+	pasp: 16,
+	clap: 40,
+	a1op: 9,
+	lsel: 10,
+	clli: 12,
+	mdcv: 32,
+	btrt: 20,
+	ccst: 16,
+	fiel: 10
+};
+
+/** Child box rules: a handler, or null for a box that stays as it is. */
+type BoxRules = Record<string, ((box: IsoBox) => boolean) | null>;
+
+/** A full box whose size is `sizes[version]`. */
+function versionSize(bytes: Uint8Array, box: IsoBox, sizes: readonly number[]): boolean {
+	return box.body < box.end && box.end - box.start === sizes[bytes[box.body]!];
 }
 
 /**
- * Overwrites the `uuid` boxes in `meta`, in `iprp` and in `ipco` (for example
- * XMP data) with `free` boxes of the same size. Returns false for an unknown
- * structure.
+ * A full box with a 32-bit entry count after `skip` bytes, then exactly that
+ * count of entries of `size` bytes.
  */
-function freeUuidBoxes(bytes: Uint8Array, metaChildren: IsoBox[]): boolean {
-	const children = (list: IsoBox[], type: string): IsoBox[] | null => {
-		const box = list.find((entry) => entry.type === type);
-		return box ? isoBoxes(bytes, box.body, box.end) : [];
-	};
-	const iprp = children(metaChildren, 'iprp');
-	const ipco = iprp && children(iprp, 'ipco');
-	if (!iprp || !ipco) return false;
-	for (const box of [...metaChildren, ...iprp, ...ipco])
-		if (box.type === 'uuid') freeBox(bytes, box);
+function exactTable(bytes: Uint8Array, box: IsoBox, size: number, skip = 0): boolean {
+	const count = box.body + 4 + skip;
+	return count + 4 <= box.end && count + 4 + u32be(bytes, count) * size === box.end;
+}
+
+/** Brands of AVIF, HEIF, MIAF and ISO BMFF files. Other compatible brands become zero bytes. */
+const KNOWN_BRANDS = new Set([
+	'avif',
+	'avis',
+	'avio',
+	'av01',
+	'mif1',
+	'mif2',
+	'mif3',
+	'msf1',
+	'miaf',
+	'MA1A',
+	'MA1B',
+	'MiPr',
+	'MiAn',
+	'MiAC',
+	'MiCm',
+	'MiHA',
+	'MiHB',
+	'MiHE',
+	'tmap',
+	'isom',
+	'iso2',
+	'iso3',
+	'iso4',
+	'iso5',
+	'iso6',
+	'iso7',
+	'iso8',
+	'iso9',
+	'mp41',
+	'mp42'
+]);
+
+/**
+ * Writes the `ftyp` box again: a known major brand, a minor version of 0 and
+ * the known compatible brands. False for an unknown major brand.
+ */
+function fileType(bytes: Uint8Array, ftyp: IsoBox): boolean {
+	if (ftyp.body + 8 > ftyp.end || (ftyp.end - ftyp.body) % 4 !== 0) return false;
+	if (!KNOWN_BRANDS.has(ascii(bytes, ftyp.body, 4))) return false;
+	bytes.fill(0, ftyp.body + 4, ftyp.body + 8);
+	for (let at = ftyp.body + 8; at < ftyp.end; at += 4)
+		if (!KNOWN_BRANDS.has(ascii(bytes, at, 4))) bytes.fill(0, at, at + 4);
 	return true;
 }
 
 /**
- * Overwrites the Exif, XMP and URI items of a `meta` box. The data of an item
- * must be in the body of a top-level `mdat` box (`mdats`) or of the `idat`
- * box. Returns false for an unknown structure.
+ * Walks the child boxes from `start` to `end`. A box without a rule becomes a
+ * `free` box of the same size with zero bytes. A box type that comes twice
+ * gives false, except the types in `repeated`.
  */
-function neutralizeItems(bytes: Uint8Array, meta: IsoBox, mdats: IsoBox[]): boolean {
+function allowedChildren(
+	bytes: Uint8Array,
+	start: number,
+	end: number,
+	rules: BoxRules,
+	repeated: readonly string[] = []
+): boolean {
+	const boxes = isoBoxes(bytes, start, end);
+	if (!boxes) return false;
+	const seen = new Set<string>();
+	for (const box of boxes) {
+		// A size of 0 ("to the end of the file") is only valid for a top-level box.
+		if (u32be(bytes, box.start) === 0) return false;
+		const rule = Object.hasOwn(rules, box.type) ? rules[box.type] : undefined;
+		if (rule === undefined) {
+			freeBox(bytes, box);
+			continue;
+		}
+		if (seen.has(box.type) && !repeated.includes(box.type)) return false;
+		seen.add(box.type);
+		if (rule && !rule(box)) return false;
+	}
+	return true;
+}
+
+/** Replaces each byte of the text strings in a range with `_`. The 0 terminators stay. */
+function blankText(bytes: Uint8Array, start: number, end: number): void {
+	for (let at = start; at < end; at++) if (bytes[at] !== 0) bytes[at] = 0x5f;
+}
+
+/** Checks the handler type of an `hdlr` box and blanks its name. */
+function handler(bytes: Uint8Array, box: IsoBox, types: readonly string[]): boolean {
+	// Full box header, pre-defined, handler type, three reserved words, then the name.
+	const name = box.body + 24;
+	if (name > box.end || !types.includes(ascii(bytes, box.body + 8, 4))) return false;
+	blankText(bytes, name, box.end);
+	return true;
+}
+
+/** A property with a fixed size must have that size. */
+function fixedSize(box: IsoBox): boolean {
+	return box.end - box.start === PROPERTY_SIZES[box.type];
+}
+
+/** `colr`: an `nclx` box of 19 bytes or an ICC profile stay. Other types become `free`. */
+function colorBox(bytes: Uint8Array, box: IsoBox): boolean {
+	const type = box.body + 4 <= box.end ? ascii(bytes, box.body, 4) : '';
+	if (type === 'nclx') return box.end - box.start === 19;
+	if (type !== 'rICC' && type !== 'prof') freeBox(bytes, box);
+	return true;
+}
+
+/** A data reference box: only `url ` entries with the self-contained flag and no location. */
+function dataReferences(bytes: Uint8Array, dinf: IsoBox): boolean {
+	return allowedChildren(bytes, dinf.body, dinf.end, {
+		dref: (dref) =>
+			dref.body + 8 <= dref.end &&
+			(isoBoxes(bytes, dref.body + 8, dref.end) ?? []).every(
+				(entry) =>
+					entry.type === 'url ' &&
+					entry.end - entry.start === 12 &&
+					(bytes[entry.body + 3]! & 1) === 1
+			)
+	});
+}
+
+interface AvifState {
+	bytes: Uint8Array;
+	/** The top-level `mdat` boxes. */
+	mdats: IsoBox[];
+	idat?: IsoBox;
+	/** Ranges that a decoder needs: image item data and samples. */
+	kept: ByteRange[];
+	/** Ranges of Exif items: they become an empty Exif block. */
+	exif: ByteRange[][];
+}
+
+/** True when the range is fully in the body of one of the boxes. */
+function inside(range: ByteRange, boxes: IsoBox[]): boolean {
+	return boxes.some((box) => box.body <= range.start && range.end <= box.end);
+}
+
+/**
+ * Reads the `meta` box of an AVIF file with an allow list of boxes and item
+ * types. The data of `av01`, `grid` and `iovl` items is kept. The data of all
+ * other items will become zero bytes (an Exif item an empty Exif block).
+ * Returns false for an unknown structure.
+ */
+function allowedMeta(state: AvifState, meta: IsoBox): boolean {
+	const { bytes } = state;
 	// `meta` is a full box: version 0 and flags first.
 	if (meta.body + 4 > meta.end || bytes[meta.body] !== 0) return false;
-	const children = isoBoxes(bytes, meta.body + 4, meta.end);
-	if (!children) return false;
-	if (!freeUuidBoxes(bytes, children)) return false;
-	const iinf = children.find((box) => box.type === 'iinf');
-	if (!iinf) return true;
-	const items = metadataItems(bytes, iinf);
-	if (!items) return false;
-	if (items.size === 0) return true;
-	const iloc = children.find((box) => box.type === 'iloc');
-	if (!iloc) return false;
-	const extents = itemExtents(bytes, iloc, items);
-	// A metadata item without a location has data that cannot be found and cleared.
-	if (!extents || extents.size !== items.size) return false;
-	const idat = children.find((box) => box.type === 'idat');
-	// Check all ranges before the first write.
-	const ranges: { id: number; start: number; end: number }[] = [];
-	for (const [id, list] of extents) {
-		// An Exif item must have room for the empty Exif block.
-		const length = list.reduce((total, extent) => total + extent.length, 0);
-		if (items.get(id) === 'Exif' && length < EMPTY_EXIF_ITEM.length) return false;
-		for (const extent of list) {
-			const base = extent.method === 1 ? idat?.body : 0;
-			if (base === undefined) return false;
-			const start = base + extent.offset;
-			const end = start + extent.length;
-			// A range outside the data boxes would overwrite the box tree or the file end.
-			const regions = extent.method === 1 ? [idat!] : mdats;
-			if (!regions.some((box) => box.body <= start && end <= box.end)) return false;
-			ranges.push({ id, start, end });
+	const types = new Map<number, string>();
+	let iloc: IsoBox | undefined;
+	let hasHandler = false;
+	const infe = (entry: IsoBox) => {
+		const version = bytes[entry.body]!;
+		// Versions 0 and 1 have no item type.
+		if (version < 2) return false;
+		const idSize = version === 2 ? 2 : 4;
+		const typeAt = entry.body + 4 + idSize + 2;
+		if (typeAt + 4 > entry.end) return false;
+		const id =
+			idSize === 2
+				? (bytes[entry.body + 4]! << 8) | bytes[entry.body + 5]!
+				: u32be(bytes, entry.body + 4);
+		if (types.has(id)) return false;
+		types.set(id, ascii(bytes, typeAt, 4));
+		// The item name, a content type or a URI type.
+		blankText(bytes, typeAt + 4, entry.end);
+		return true;
+	};
+	const references = (iref: IsoBox) => {
+		const idSize = bytes[iref.body] === 0 ? 2 : 4;
+		// From item ID, reference count, then the item IDs.
+		const exact = (box: IsoBox) => {
+			const countAt = box.body + idSize;
+			if (countAt + 2 > box.end) return false;
+			const count = (bytes[countAt]! << 8) | bytes[countAt + 1]!;
+			return countAt + 2 + count * idSize === box.end;
+		};
+		const kinds = ['dimg', 'auxl', 'thmb', 'cdsc', 'prem'];
+		const rules = Object.fromEntries(kinds.map((kind) => [kind, exact]));
+		return allowedChildren(bytes, iref.body + 4, iref.end, rules, kinds);
+	};
+	const properties = (ipco: IsoBox) => {
+		const rules: BoxRules = {
+			// Version 0: channel count, then one bit depth per channel.
+			pixi: (box) =>
+				box.body + 5 <= box.end &&
+				(bytes[box.body] !== 0 || box.body + 5 + bytes[box.body + 4]! === box.end),
+			av1C: null,
+			// The URN of the auxiliary type ends the box.
+			auxC: (box) => {
+				const end = bytes.indexOf(0, box.body + 4);
+				return end >= 0 && end + 1 === box.end;
+			},
+			a1lx: (box) =>
+				box.body < box.end && box.end - box.start === ((bytes[box.body]! & 1) === 0 ? 15 : 21),
+			colr: (box) => colorBox(bytes, box)
+		};
+		for (const type of ['ispe', 'irot', 'imir', 'pasp', 'clap', 'a1op', 'lsel', 'clli', 'mdcv'])
+			rules[type] = fixedSize;
+		return allowedChildren(bytes, ipco.body, ipco.end, rules, Object.keys(rules));
+	};
+	const groups = (grpl: IsoBox) =>
+		allowedChildren(
+			bytes,
+			grpl.body,
+			grpl.end,
+			{ altr: (box) => exactTable(bytes, box, 4, 4), ster: (box) => exactTable(bytes, box, 4, 4) },
+			['altr', 'ster']
+		);
+	// Version 0 and 1: 16 or 32 bit item IDs. Flag 1: 15 bit property indexes.
+	const associations = (ipma: IsoBox) => {
+		if (ipma.body + 8 > ipma.end) return false;
+		const idSize = bytes[ipma.body] === 0 ? 2 : 4;
+		const indexSize = (bytes[ipma.body + 3]! & 1) === 1 ? 2 : 1;
+		let at = ipma.body + 8;
+		for (let entry = u32be(bytes, ipma.body + 4); entry > 0; entry--) {
+			if (at + idSize + 1 > ipma.end) return false;
+			at += idSize + 1 + bytes[at + idSize]! * indexSize;
 		}
+		return at === ipma.end;
+	};
+	const ok = allowedChildren(bytes, meta.body + 4, meta.end, {
+		hdlr: (box) => (hasHandler = handler(bytes, box, ['pict'])),
+		pitm: (box) => versionSize(bytes, box, [14, 16]),
+		iloc: (box) => {
+			iloc = box;
+			return true;
+		},
+		iinf: (box) => {
+			if (box.body + 4 > box.end) return false;
+			const first = box.body + 4 + (bytes[box.body] === 0 ? 2 : 4);
+			return allowedChildren(bytes, first, box.end, { infe }, ['infe']);
+		},
+		iref: (box) => box.body + 4 <= box.end && references(box),
+		iprp: (box) =>
+			allowedChildren(bytes, box.body, box.end, { ipco: properties, ipma: associations }, ['ipma']),
+		idat: (box) => {
+			state.idat = box;
+			return true;
+		},
+		dinf: (box) => dataReferences(bytes, box),
+		grpl: groups
+	});
+	if (!ok || !hasHandler) return false;
+	if (types.size === 0) return true;
+	if (!iloc) return false;
+	const locations = itemLocations(bytes, iloc);
+	if (!locations) return false;
+	const cleared: ByteRange[] = [];
+	for (const [id, location] of locations) {
+		// Data in another file, in other items, or "to the end": not supported.
+		if (location.reference !== 0 || location.method > 1) return false;
+		if (location.extents.some((extent) => extent.length === 0)) return false;
+		const base = location.method === 1 ? state.idat?.body : 0;
+		if (base === undefined) return false;
+		const regions = location.method === 1 ? [state.idat!] : state.mdats;
+		const ranges = location.extents.map((extent) => ({
+			start: base + extent.offset,
+			end: base + extent.offset + extent.length
+		}));
+		// A range outside the data boxes would be in the box tree or after the file end.
+		if (!ranges.every((range) => inside(range, regions))) return false;
+		const type = types.get(id);
+		if (type && IMAGE_ITEMS.has(type)) {
+			if (type === 'grid' && !gridSize(bytes, ranges)) return false;
+			state.kept.push(...ranges);
+			continue;
+		}
+		cleared.push(...ranges);
+		if (type !== 'Exif') continue;
+		// An Exif item must have room for the empty Exif block.
+		const length = ranges.reduce((total, range) => total + range.end - range.start, 0);
+		if (length < EMPTY_EXIF_ITEM.length) return false;
+		state.exif.push(ranges);
 	}
-	const written = new Map<number, number>();
-	for (const range of ranges) {
-		bytes.fill(0, range.start, range.end);
-		if (items.get(range.id) !== 'Exif') continue;
-		// A valid empty Exif block: a reader that parses it finds no tag.
-		let at = written.get(range.id) ?? 0;
-		for (let byte = range.start; byte < range.end && at < EMPTY_EXIF_ITEM.length; byte++)
-			bytes[byte] = EMPTY_EXIF_ITEM[at++]!;
-		written.set(range.id, at);
-	}
-	return true;
+	// An item that is not an image item and has no location has data that cannot be found.
+	for (const [id, type] of types) if (!IMAGE_ITEMS.has(type) && !locations.has(id)) return false;
+	// A cleared range must not be in the data of an image item.
+	return !cleared.some((range) =>
+		state.kept.some((keep) => range.start < keep.end && keep.start < range.end)
+	);
 }
 
-/** Overwrites the user data and metadata boxes of a movie or track box. */
-function freeMovieMetadata(bytes: Uint8Array, box: IsoBox): boolean {
-	const children = isoBoxes(bytes, box.body, box.end);
-	if (!children) return false;
-	for (const child of children) {
-		if (child.type === 'udta' || child.type === 'meta' || child.type === 'uuid')
-			freeBox(bytes, child);
-		else if (child.type === 'trak' && !freeMovieMetadata(bytes, child)) return false;
+/** A `grid` item has exactly 8 or 12 bytes: version, flags, rows, columns and the output size. */
+function gridSize(bytes: Uint8Array, ranges: ByteRange[]): boolean {
+	const first = ranges[0];
+	if (!first || first.end - first.start < 2) return false;
+	const length = ranges.reduce((total, range) => total + range.end - range.start, 0);
+	return length === ((bytes[first.start + 1]! & 1) === 0 ? 8 : 12);
+}
+
+/** Reads a table of `count` unsigned values of `size` bytes after a full box header and a count. */
+function boxTable(bytes: Uint8Array, box: IsoBox, size: number, skip = 0): number[] | null {
+	const start = box.body + 4 + skip;
+	if (start + 4 > box.end) return null;
+	const count = u32be(bytes, start);
+	if (start + 4 + count * size > box.end) return null;
+	const values: number[] = [];
+	for (let index = 0; index < count; index++) {
+		const value = uintBe(bytes, start + 4 + index * size, size);
+		if (value === null) return null;
+		values.push(value);
+	}
+	return values;
+}
+
+/**
+ * Adds the byte ranges of the samples of a track to the kept ranges, from its
+ * `stsc`, `stsz` and `stco` or `co64` boxes. False for an unknown table or a
+ * sample outside the `mdat` boxes.
+ */
+function keptSamples(state: AvifState, stbl: Map<string, IsoBox>): boolean {
+	const { bytes } = state;
+	const stsz = stbl.get('stsz');
+	const stsc = stbl.get('stsc');
+	const chunkBox = stbl.get('stco') ?? stbl.get('co64');
+	if (!stsz || !stsc || !chunkBox || (stbl.has('stco') && stbl.has('co64'))) return false;
+	if (stsz.body + 12 > stsz.end) return false;
+	const sampleSize = u32be(bytes, stsz.body + 4);
+	const sampleCount = u32be(bytes, stsz.body + 8);
+	const sizes = sampleSize === 0 ? boxTable(bytes, stsz, 4, 4) : [];
+	if (!sizes || (sampleSize === 0 && sizes.length !== sampleCount)) return false;
+	const chunks = boxTable(bytes, chunkBox, chunkBox.type === 'co64' ? 8 : 4);
+	if (!chunks || stsc.body + 8 > stsc.end) return false;
+	// Each stsc entry has three values: first chunk, samples per chunk, sample description.
+	const entries = u32be(bytes, stsc.body + 4);
+	if (stsc.body + 8 + entries * 12 > stsc.end) return false;
+	const runs: number[] = [];
+	for (let index = 0; index < entries * 3; index++)
+		runs.push(u32be(bytes, stsc.body + 8 + index * 4));
+	let sample = 0;
+	let run = 0;
+	for (let chunk = 1; chunk <= chunks.length; chunk++) {
+		while (run + 3 < runs.length && runs[run + 3]! <= chunk) run += 3;
+		const perChunk = runs[run + 1] ?? 0;
+		if (sample + perChunk > sampleCount) return false;
+		let length = 0;
+		if (sampleSize !== 0) length = perChunk * sampleSize;
+		else for (let index = 0; index < perChunk; index++) length += sizes[sample + index]!;
+		sample += perChunk;
+		const start = chunks[chunk - 1]!;
+		const range = { start, end: start + length };
+		if (!inside(range, state.mdats)) return false;
+		state.kept.push(range);
 	}
 	return true;
 }
 
 /**
- * Removes metadata from an AVIF file (still image or sequence) without a move
- * of any byte: the payload of each Exif, XMP and URI item is overwritten (an
- * Exif item becomes an empty Exif block), and the user data, track metadata
- * and `uuid` boxes become `free` boxes of the same size. The image items, the
- * frames and all offsets stay the same. Returns null for an unknown structure.
+ * Reads a `trak` box with an allow list. A track that does not hold pictures
+ * becomes a `free` box. A picture track must have `av01` sample entries.
+ */
+function allowedTrack(state: AvifState, trak: IsoBox): boolean {
+	const { bytes } = state;
+	const mdia = (isoBoxes(bytes, trak.body, trak.end) ?? []).find((box) => box.type === 'mdia');
+	const hdlr =
+		mdia && (isoBoxes(bytes, mdia.body, mdia.end) ?? []).find((box) => box.type === 'hdlr');
+	const kind = hdlr && hdlr.body + 12 <= hdlr.end ? ascii(bytes, hdlr.body + 8, 4) : '';
+	if (!['pict', 'auxv', 'vide'].includes(kind)) {
+		freeBox(bytes, trak);
+		return true;
+	}
+	const tables = new Map<string, IsoBox>();
+	const sampleEntry = (entry: IsoBox) => {
+		// Sample entry (8 bytes) and visual sample entry (70 bytes) fields, then the boxes.
+		if (entry.body + 78 > entry.end) return false;
+		// The compressor name.
+		bytes.fill(0, entry.body + 42, entry.body + 74);
+		const rules: BoxRules = { av1C: null, colr: (box) => colorBox(bytes, box) };
+		for (const type of ['pasp', 'clap', 'btrt', 'ccst', 'fiel', 'clli', 'mdcv'])
+			rules[type] = fixedSize;
+		return allowedChildren(bytes, entry.body + 78, entry.end, rules);
+	};
+	const table = (box: IsoBox) => {
+		tables.set(box.type, box);
+		return true;
+	};
+	const stbl = (box: IsoBox) =>
+		allowedChildren(bytes, box.body, box.end, {
+			stsd: (stsd) =>
+				stsd.body + 8 <= stsd.end &&
+				(isoBoxes(bytes, stsd.body + 8, stsd.end) ?? []).every((entry) => entry.type === 'av01') &&
+				allowedChildren(bytes, stsd.body + 8, stsd.end, { av01: sampleEntry }, ['av01']),
+			stts: (stts) => exactTable(bytes, stts, 8),
+			stss: (stss) => exactTable(bytes, stss, 4),
+			ctts: (ctts) => exactTable(bytes, ctts, 8),
+			stsc: (stsc) => exactTable(bytes, stsc, 12) && table(stsc),
+			stsz: (stsz) =>
+				stsz.body + 12 <= stsz.end &&
+				(u32be(bytes, stsz.body + 4) === 0
+					? exactTable(bytes, stsz, 4, 4)
+					: stsz.body + 12 === stsz.end) &&
+				table(stsz),
+			stco: (stco) => exactTable(bytes, stco, 4) && table(stco),
+			co64: (co64) => exactTable(bytes, co64, 8) && table(co64)
+		});
+	const ok = allowedChildren(bytes, trak.body, trak.end, {
+		tkhd: (tkhd) => versionSize(bytes, tkhd, [92, 104]),
+		tref: (tref) => {
+			// Track ID lists.
+			const ids = (box: IsoBox) => (box.end - box.body) % 4 === 0;
+			return allowedChildren(bytes, tref.body, tref.end, { auxl: ids, prem: ids, cdsc: ids });
+		},
+		edts: (edts) =>
+			allowedChildren(bytes, edts.body, edts.end, {
+				elst: (elst) => exactTable(bytes, elst, bytes[elst.body] === 1 ? 20 : 12)
+			}),
+		mdia: (box) =>
+			allowedChildren(bytes, box.body, box.end, {
+				mdhd: (mdhd) => versionSize(bytes, mdhd, [32, 44]),
+				hdlr: (hdlrBox) => handler(bytes, hdlrBox, ['pict', 'auxv', 'vide']),
+				minf: (minf) =>
+					allowedChildren(bytes, minf.body, minf.end, {
+						vmhd: (vmhd) => vmhd.end - vmhd.start === 20,
+						dinf: (dinf) => dataReferences(bytes, dinf),
+						stbl
+					})
+			})
+	});
+	return ok && keptSamples(state, tables);
+}
+
+/**
+ * Removes metadata from an AVIF file (still image or sequence) with an allow
+ * list, without a move of any byte. Each box that is not on the list becomes a
+ * `free` box of the same size with zero bytes. The item names and handler
+ * names are blanked. In the `mdat` and `idat` boxes, only the data of the image
+ * items and the samples of the picture tracks stay; all other bytes become
+ * zero (an Exif item becomes an empty Exif block). All offsets stay the same.
+ * Returns null for an unknown structure.
  */
 function stripAvif(bytes: Uint8Array): Uint8Array<ArrayBuffer> | null {
 	const out = new Uint8Array(bytes);
 	const boxes = isoBoxes(out, 0, out.length);
 	if (!boxes || boxes[0]?.type !== 'ftyp') return null;
-	const mdats = boxes.filter((box) => box.type === 'mdat');
+	const state: AvifState = {
+		bytes: out,
+		mdats: boxes.filter((box) => box.type === 'mdat'),
+		kept: [],
+		exif: []
+	};
 	let meta = false;
+	let moov = false;
 	for (const box of boxes) {
-		if (box.type === 'meta' && !meta) {
-			if (!neutralizeItems(out, box, mdats)) return null;
-			meta = true;
-		} else if (box.type === 'meta' || box.type === 'udta' || box.type === 'uuid') {
-			freeBox(out, box);
-		} else if (box.type === 'moov') {
-			if (!freeMovieMetadata(out, box)) return null;
+		if (box.type === 'mdat') continue;
+		if (box.type === 'ftyp') {
+			if (box !== boxes[0] || !fileType(out, box)) return null;
+			continue;
 		}
+		if (box.type === 'meta' && !meta) {
+			if (!allowedMeta(state, box)) return null;
+			meta = true;
+		} else if (box.type === 'moov') {
+			if (moov) return null;
+			moov = true;
+			const ok = allowedChildren(
+				out,
+				box.body,
+				box.end,
+				{
+					mvhd: (mvhd) => versionSize(bytes, mvhd, [108, 120]),
+					trak: (trak) => allowedTrack(state, trak)
+				},
+				['trak']
+			);
+			if (!ok) return null;
+		} else {
+			// `free`, `skip`, `uuid`, `udta`, a second `meta` and all unknown boxes.
+			freeBox(out, box);
+		}
+	}
+	// All bytes of the data boxes that no image item and no sample uses become zero.
+	const kept = [...state.kept].sort((left, right) => left.start - right.start);
+	for (const box of state.idat ? [...state.mdats, state.idat] : state.mdats) {
+		let at = box.body;
+		for (const range of kept) {
+			if (range.end <= at || range.start >= box.end) continue;
+			if (range.start > at) out.fill(0, at, range.start);
+			at = Math.max(at, range.end);
+		}
+		if (at < box.end) out.fill(0, at, box.end);
+	}
+	// A valid empty Exif block: a reader that parses it finds no tag.
+	for (const ranges of state.exif) {
+		let at = 0;
+		for (const range of ranges)
+			for (let byte = range.start; byte < range.end && at < EMPTY_EXIF_ITEM.length; byte++)
+				out[byte] = EMPTY_EXIF_ITEM[at++]!;
 	}
 	return out;
 }

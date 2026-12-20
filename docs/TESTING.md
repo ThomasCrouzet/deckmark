@@ -522,7 +522,12 @@ than its source; and a remote image that an HTML export embeds with its GPS posi
 added: a JFXX thumbnail or a JFIF thumbnail in a kept JPEG; a `uuid` box in the AVIF `meta` or `ipco`
 box; and an AVIF metadata item with no location, with less than 18 bytes of Exif data, or with an
 extent over the box tree. Review round 5 added: a COM, APP14 or JPGn segment with private text in a
-kept JPEG, before or after the scan data.
+kept JPEG, before or after the scan data; an AVIF Exif item with two `iloc` entries; a `udta` or
+`xml ` box in the AVIF `meta` box, a second `iprp` box, a `free` box with data, bytes in `mdat` that
+no item uses, and `uuid` or `udta` boxes deep in the track of an AVIF sequence. An AVIF with two
+`iloc` entries for one item or with a second `iprp` box is not decoded by Chromium, Firefox or
+WebKit, so those cases prove that no engine stores it; the Node probes of the review prove the
+parser result.
 
 Run:
 
