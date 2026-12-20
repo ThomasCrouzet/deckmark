@@ -938,6 +938,13 @@
 		max-width: none;
 		margin: 0;
 	}
+	/* Below 600 px the column fills the pane, as Edit and Read do: the width
+	   setting margin (EDITOR.margin) put it 48 px in at 577 to 599 px. */
+	@media (max-width: 599px) {
+		.mdsh-source-cm {
+			max-width: none;
+		}
+	}
 	.mdsh-source-error {
 		display: flex;
 		flex-direction: column;
