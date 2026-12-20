@@ -162,15 +162,16 @@ async function renderCommand(args: ParsedArgs): Promise<number> {
 			'unsupported-format',
 			`render supports Markdown notes only. The input is ${kind}.`
 		);
+	const lang = option(args, 'lang');
 	const rendered = await renderMarkdownToHtml(content, {
 		showFrontmatter: !hasOption(args, 'no-frontmatter'),
+		...(lang ? { lang } : {}),
 		runSync: (work) => deadline.runSync(work)
 	});
 	deadline.check();
 	const warnings = renderWarnings(displayPath(file), rendered.frontmatterError);
 	if (!common.json) reportWarnings(warnings);
 	const title = option(args, 'title')?.trim() || rendered.title || stripMdExtension(basename(file));
-	const lang = option(args, 'lang');
 	const html = buildStandaloneHtml(rendered.html, { title, ...(lang ? { lang } : {}) });
 	deadline.check();
 	const out = option(args, 'out');

@@ -187,6 +187,7 @@ async function exportHtml(
 		);
 	const target = await resolveOutput(input.out, 'html');
 	const rendered = await renderMarkdownToHtml(content, {
+		...(input.lang ? { lang: input.lang } : {}),
 		runSync: (work) => deadline.runSync(work)
 	});
 	const warnings = renderWarnings(displayPath(file), rendered.frontmatterError);

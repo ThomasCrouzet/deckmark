@@ -7,6 +7,8 @@ import { HeadingIdAllocator, preprocessWikiLinks, slugify } from '../src/lib/wik
 export interface RenderOptions {
 	showFrontmatter?: boolean;
 	wikiLinks?: boolean;
+	/** Document language. It selects the language of the generated placeholder text. */
+	lang?: string;
 	/** Runs the synchronous render. A caller uses it to stop the work at a deadline. */
 	runSync?: <T>(work: () => T) => T;
 }
@@ -68,7 +70,17 @@ function highlightCode(code: string, language: string | undefined): string {
 	return escapeHTML(code);
 }
 
-function buildMarked(): Marked {
+/**
+ * Placeholder text for a remote image that is not loaded, with and without
+ * its alt text. English is the default.
+ */
+function remoteImageLabel(lang: string | undefined, alt: string): string {
+	if (/^fr(?:-|$)/i.test((lang ?? '').trim()))
+		return alt ? `Image distante non chargée : ${alt}` : 'Image distante non chargée';
+	return alt ? `Remote image not loaded: ${alt}` : 'Remote image not loaded';
+}
+
+function buildMarked(lang?: string): Marked {
 	const marked = new Marked({ gfm: true, breaks: false, pedantic: false });
 	const headingIds = new HeadingIdAllocator();
 	marked.use({
@@ -98,7 +110,7 @@ function buildMarked(): Marked {
 				// inert so that opening the file sends no request. A visible
 				// placeholder with the alt text shows where the image was.
 				if (isRemoteImage(safe)) {
-					const label = alt ? `Remote image not loaded: ${alt}` : 'Remote image not loaded';
+					const label = remoteImageLabel(lang, alt);
 					const hint = title ? titleAttr : ` title="${escapeHTML(safe)}"`;
 					return `<span class="mdsh-remote-image" data-mdsh-remote-src="${escapeHTML(safe)}"${hint}>${label}</span>`;
 				}
@@ -183,7 +195,7 @@ export async function renderMarkdownToHtml(
 	const { html, title } = runSync(() => {
 		const source =
 			options.wikiLinks === false ? parsed.content : preprocessWikiLinks(parsed.content);
-		const raw = buildMarked().parse(source, { async: false });
+		const raw = buildMarked(options.lang).parse(source, { async: false });
 		let body = typeof raw === 'string' ? raw : '';
 		if (options.showFrontmatter !== false) body = frontmatterBlock(parsed.data) + body;
 		return { html: body, title: getTitle(parsed.data, parsed.content, '') };

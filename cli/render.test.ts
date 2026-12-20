@@ -43,3 +43,25 @@ describe('render timeout', () => {
 		expect(outsideStages).toEqual([]);
 	});
 });
+
+// Risk (B-13): with --lang fr, the remote image placeholder is the only
+// generated text in the body. It must follow the document language.
+describe('remote image placeholder', () => {
+	const note =
+		'![pixel](https://tracker.example/pixel.png)\n\n![](https://tracker.example/a.png)\n';
+
+	it('uses French text for a French document', async () => {
+		const rendered = await renderMarkdownToHtml(note, { lang: 'fr' });
+		expect(rendered.html).toContain('>Image distante non chargée : pixel</span>');
+		expect(rendered.html).toContain('>Image distante non chargée</span>');
+		const regional = await renderMarkdownToHtml(note, { lang: 'fr-CA' });
+		expect(regional.html).toContain('>Image distante non chargée : pixel</span>');
+	});
+
+	it('keeps English text by default and for other languages', async () => {
+		for (const lang of [undefined, 'en', 'de']) {
+			const rendered = await renderMarkdownToHtml(note, lang ? { lang } : {});
+			expect(rendered.html).toContain('>Remote image not loaded: pixel</span>');
+		}
+	});
+});

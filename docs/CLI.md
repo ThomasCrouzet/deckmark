@@ -241,7 +241,8 @@ Options:
 
 - `--out <file>` writes a file. Without it, the HTML goes to standard output.
 - `--title <text>` overrides the document title.
-- `--lang <tag>` sets the HTML language. The default is `en`.
+- `--lang <tag>` sets the HTML language. The default is `en`. A `fr` tag also
+  gives French placeholder text.
 - `--no-frontmatter` omits the front matter block.
 - `--json` writes a report. If `--out` is absent, the report contains the HTML.
 
@@ -421,7 +422,8 @@ features:
 - No highlight theme. Code has `hljs` classes but no stylesheet theme.
 - No project image embedding. Local image paths stay as written.
 - No remote image load. An image URL with a scheme or a `//` prefix becomes a
-  visible placeholder: "Remote image not loaded" and the alt text. The
+  visible placeholder: "Remote image not loaded" and the alt text. With
+  `--lang fr`, the text is "Image distante non chargée". The
   placeholder keeps the address in `data-mdsh-remote-src` and has no `src`.
   Thus the file sends no request when it opens. The app export applies the same
   rule by default.

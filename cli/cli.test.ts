@@ -188,6 +188,8 @@ describe('deckmark CLI', () => {
 			/<span class="mdsh-remote-image" data-mdsh-remote-src="https:\/\/tracker\.example\/pixel\.png"[^>]*>Remote image not loaded: pixel<\/span>/
 		);
 		expect(result.stdout).toContain('>Remote image not loaded: wide</span>');
+		const french = run(folder, ['render', 'note.md', '--lang', 'fr']);
+		expect(french.stdout).toContain('>Image distante non chargée : pixel</span>');
 		expect(result.stdout).toContain('.mdsh-remote-image {');
 		// The policy must also refuse a remote image if a later change emits a
 		// live address. A relative local image needs 'self'.
