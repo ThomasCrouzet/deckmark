@@ -141,6 +141,10 @@ export default defineConfig(({ mode }) => {
 						'font-src': ['self', 'data:'],
 						'img-src': ['self', 'data:', 'blob:'],
 						'media-src': ['self', 'blob:'],
+						// HTTPS has two consumers, both after a user action: the remote
+						// image fetch that the document consent allows
+						// (src/lib/render/image-media.ts) and the AI endpoint that the user sets
+						// (src/lib/ai/openai-compatible.ts). Keep it until both change.
 						'connect-src': ['self', 'https:'],
 						'worker-src': ['self', 'blob:'],
 						'base-uri': ['self'],
