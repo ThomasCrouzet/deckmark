@@ -24,6 +24,9 @@ export interface MarkdownParserOutput {
 	stages: RenderStageSample[];
 }
 
+/** Alt text longer than this is not a real case; marked still reads it. */
+const MAX_DATA_IMAGE_ALT = 2_000;
+
 type DataImageToken = Tokens.Generic & { type: 'dataImage'; href: string; text: string };
 
 /**
@@ -35,7 +38,10 @@ type DataImageToken = Tokens.Generic & { type: 'dataImage'; href: string; text: 
  */
 function readDataImage(src: string): { raw: string; text: string; href: string } | undefined {
 	if (!src.startsWith('![')) return undefined;
-	const close = src.indexOf('](', 2);
+	// Bound the alt text scan. Without a bound, text dense with `![` and no
+	// `](` scans the rest of the document at each opener. Longer alt text goes
+	// to marked.
+	const close = src.slice(0, 2 + MAX_DATA_IMAGE_ALT + 2).indexOf('](', 2);
 	if (close < 0) return undefined;
 	const text = src.slice(2, close);
 	if (/[[\]\\\n]/.test(text)) return undefined;
