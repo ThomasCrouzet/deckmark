@@ -124,8 +124,10 @@ test('Export menu Save, menu Save As, menu Save to disk and Download still work'
 	expect(await readOpfs(page, 'disk-copy.md')).toContain('First body');
 
 	// Save in the Export menu writes the linked file in place.
+	// The edit marks the link pending until a write. An automatic disk write
+	// can end before the check, so saved is also a valid state here.
 	await writeSourceContent(page, '# Actions\n\nSecond body');
-	await expect(storageStatus(page)).toHaveAttribute('data-sync', 'pending');
+	await expect(storageStatus(page)).toHaveAttribute('data-sync', /^(pending|saved)$/);
 	await clickExport(page, 'Enregistrer');
 	await expect(storageStatus(page)).toHaveAttribute('data-sync', 'saved');
 	expect(await readOpfs(page, 'disk-copy.md')).toContain('Second body');
