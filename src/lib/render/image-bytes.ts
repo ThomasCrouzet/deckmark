@@ -206,9 +206,23 @@ function jpegImageEnd(bytes: Uint8Array, start: number): number | null {
 }
 
 /**
- * Removes Exif, XMP and IPTC data from a JPEG, and all bytes after the end of
- * the image (for example the second image of an MPO file). An orientation
- * other than 1 stays as a minimal Exif segment, so the image does not turn.
+ * True for a segment that a kept JPEG keeps: all segments that are not
+ * application segments, JFIF (APP0), the ICC profile (APP2) and the Adobe
+ * color transform (APP14). Other APP2 blocks (for example the MPF index of a
+ * second image) and maker blocks can hold a position.
+ */
+function keptJpegSegment(bytes: Uint8Array, segment: JpegSegment): boolean {
+	const { marker } = segment;
+	if (marker < 0xe0 || marker > 0xef) return true;
+	if (marker === 0xe0 || marker === 0xee) return true;
+	return marker === 0xe2 && ascii(bytes, segment.start + 4, 12) === 'ICC_PROFILE\0';
+}
+
+/**
+ * Removes Exif, XMP, IPTC and other application data from a JPEG, and all
+ * bytes after the end of the image (for example the second image of an MPO
+ * file). An orientation other than 1 stays as a minimal Exif segment, so the
+ * image does not turn.
  */
 function stripJpeg(bytes: Uint8Array): Uint8Array<ArrayBuffer> | null {
 	const segments = jpegSegments(bytes);
@@ -219,8 +233,7 @@ function stripJpeg(bytes: Uint8Array): Uint8Array<ArrayBuffer> | null {
 	const parts: Uint8Array[] = [bytes.subarray(0, 2)];
 	let inserted = orientation === 1;
 	for (const segment of segments) {
-		const metadata = segment.marker === 0xe1 || segment.marker === 0xed;
-		if (!metadata) {
+		if (keptJpegSegment(bytes, segment)) {
 			// The Exif segment goes after a JFIF APP0 segment, before all others.
 			if (!inserted && segment.marker !== 0xe0) {
 				parts.push(orientationApp1(orientation));
