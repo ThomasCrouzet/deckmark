@@ -66,7 +66,8 @@ const firefoxCore = [
 	'**/docs-site-export-html.spec.ts',
 	'**/ime-dialogs.spec.ts',
 	'**/prompt-keyboard.spec.ts',
-	'**/export-profiles.spec.ts'
+	'**/export-profiles.spec.ts',
+	'**/shell-scroll-lock.spec.ts'
 ];
 
 const firefoxFull = [

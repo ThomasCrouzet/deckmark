@@ -18,7 +18,9 @@ import { createFirstFile, resetAppState, writeSourceContent } from './helpers';
  * jumps, a search jump and typing at the end of the long line. The third test
  * runs the first report: Edit mode on a temporary copy. The second and third
  * tests also require that no content in the shell or the root is taller than
- * the window, because the shell now cuts such content at the bottom.
+ * the window, because the shell now cuts such content at the bottom. The last
+ * group checks that the layout fits small and zoomed windows, so that each
+ * top bar and status bar control stays in reach of Tab.
  *
  * Run with E2E_EDITION=desktop against a desktop edition build to check the
  * desktop edition. The native bridge gets empty answers, as in
@@ -286,3 +288,147 @@ test('Edit mode on a temporary copy keeps the top bar in view', async ({ page })
 	await page.getByRole('button', { name: 'Afficher/masquer le panneau' }).click();
 	await expectShellSteady(page, 'after the sidebar opens');
 });
+
+/**
+ * The shell clips, so a control outside the window is out of reach: no
+ * scroll can bring it into view. The layout must fit the window when the
+ * window is small or zoomed. CSS zoom on the root does not change the media
+ * queries or `100dvh`, so it makes the docked layout in half the space.
+ * A 640 x 360 window is a 1280 x 720 window at 200 percent page zoom.
+ */
+const WITH_HEADING = '# Note\n\nText.\n';
+/**
+ * At 1280 x 720 and CSS zoom 2 the window has 640 CSS px. The media queries
+ * still see 1280 px, so a note with a heading also shows the 320 px Contents
+ * column and the workspace keeps 56 px. That case is a separate limit of the
+ * media query layout under CSS zoom. It uses a note without a heading, as in
+ * axe.spec.ts. The wide window keeps the Contents column.
+ */
+const REACH_CASES = [
+	{
+		label: '200 percent CSS zoom',
+		viewport: { width: 1280, height: 720 },
+		zoom: '2',
+		content: 'Text.\n'
+	},
+	{
+		label: '200 percent CSS zoom in a wide window',
+		viewport: { width: 1920, height: 1080 },
+		zoom: '2',
+		content: WITH_HEADING
+	},
+	{
+		label: '200 percent page zoom',
+		viewport: { width: 640, height: 360 },
+		zoom: '',
+		content: WITH_HEADING
+	},
+	{ label: 'small window', viewport: { width: 800, height: 480 }, zoom: '', content: WITH_HEADING },
+	{
+		label: 'narrow phone width',
+		viewport: { width: 320, height: 568 },
+		zoom: '',
+		content: WITH_HEADING
+	}
+];
+
+const CONTROL_REGIONS = ['#app-toolbar', '#app-statusbar', '[data-testid="phone-document-bar"]'];
+
+/**
+ * The shell box is inside the window, and its content fits the shell in
+ * both directions. The box values are in window pixels, so they also hold
+ * under CSS zoom.
+ */
+async function expectShellFitsBothWays(page: Page, step: string) {
+	const overflow = await page.evaluate(() => {
+		const shell = document.querySelector<HTMLElement>('.mdsh-shell');
+		if (!shell) return { right: -1, bottom: -1, width: -1, height: -1 };
+		const box = shell.getBoundingClientRect();
+		return {
+			right: Math.max(0, Math.round(box.right) - window.innerWidth),
+			bottom: Math.max(0, Math.round(box.bottom) - window.innerHeight),
+			width: shell.scrollWidth - shell.clientWidth,
+			height: shell.scrollHeight - shell.clientHeight
+		};
+	});
+	expect(overflow, `${step}: shell overflow`).toEqual({ right: 0, bottom: 0, width: 0, height: 0 });
+}
+
+/**
+ * Focus the first control of each region, then press Tab through the
+ * region. Each focused control must be fully inside the window, and the
+ * walk must reach every control of the region. The check is about position:
+ * on a status bar under 400 px the backup label truncates to zero width by
+ * design (StatusBar.svelte).
+ */
+async function expectRegionsReachable(page: Page, step: string) {
+	for (const region of CONTROL_REGIONS) {
+		const controls = await page.evaluate((selector) => {
+			const root = document.querySelector(selector);
+			if (!root) return [];
+			for (const node of root.querySelectorAll<HTMLElement>('[data-reach-index]')) {
+				delete node.dataset.reachIndex;
+			}
+			const list = root.querySelectorAll<HTMLElement>(
+				'button, input, select, textarea, a[href], [tabindex]'
+			);
+			return [...list]
+				.filter((node) => {
+					if (node.tabIndex < 0 || node.matches(':disabled')) return false;
+					return node.getClientRects().length > 0 && getComputedStyle(node).visibility !== 'hidden';
+				})
+				.map((node, index) => {
+					node.dataset.reachIndex = String(index);
+					return node.getAttribute('aria-label') ?? node.textContent?.trim() ?? node.tagName;
+				});
+		}, region);
+		if (controls.length === 0) continue;
+		await page.locator(`${region} [data-reach-index="0"]`).focus();
+		const visited = new Set<string>();
+		for (let press = 0; press < 60; press++) {
+			const focused = await page.evaluate((selector) => {
+				const active = document.activeElement as HTMLElement | null;
+				if (!active || !document.querySelector(selector)?.contains(active)) return null;
+				const box = active.getBoundingClientRect();
+				return {
+					index: active.dataset.reachIndex ?? '',
+					label: active.getAttribute('aria-label') ?? active.textContent?.trim() ?? '',
+					inside:
+						box.left >= 0 &&
+						box.top >= 0 &&
+						Math.round(box.right) <= window.innerWidth &&
+						Math.round(box.bottom) <= window.innerHeight
+				};
+			}, region);
+			if (!focused) break;
+			expect(focused.inside, `${step} ${region}: "${focused.label}" is in the window`).toBe(true);
+			if (focused.index) visited.add(focused.index);
+			await page.keyboard.press('Tab');
+		}
+		const missed = controls.filter((_, index) => !visited.has(String(index)));
+		expect(missed, `${step} ${region}: controls that Tab did not reach`).toEqual([]);
+	}
+	await expectShellAtOrigin(page, `${step}: after the Tab walk`);
+}
+
+for (const reach of REACH_CASES) {
+	test(`top bar and status bar controls stay reachable: ${reach.label}`, async ({ page }) => {
+		test.setTimeout(60_000);
+		await page.setViewportSize(reach.viewport);
+		await resetAppState(page);
+		await createFirstFile(page);
+		await writeSourceContent(page, reach.content);
+		if (reach.zoom) {
+			await page.evaluate((zoom) => {
+				document.documentElement.style.zoom = zoom;
+			}, reach.zoom);
+		}
+		for (const mode of ['wysiwyg', 'source', 'read']) {
+			const modeButton = page.locator(`button[data-mode="${mode}"]`).first();
+			await modeButton.click();
+			await expect(modeButton).toHaveAttribute('aria-checked', 'true');
+			await expectShellFitsBothWays(page, mode);
+			await expectRegionsReachable(page, mode);
+		}
+	});
+}
