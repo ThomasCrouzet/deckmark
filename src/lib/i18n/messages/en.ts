@@ -280,6 +280,8 @@ export const en = {
 	'backup.futureVersion':
 		'Backup created by a newer version of DeckMark (schema v{version}). Update the app.',
 	'backup.invalidJson': 'Unreadable file: this is not valid JSON.',
+	'backup.invalidRows':
+		'Invalid backup: {count} stored item(s) are not valid. First invalid item: {entry}. Nothing was restored.',
 	'backup.invalidSchema': 'Invalid backup: schema version missing or inconsistent.',
 	'backup.notEncrypted': 'This file is not encrypted.',
 	'backup.notMdshBackup': 'This file is not a DeckMark backup.',

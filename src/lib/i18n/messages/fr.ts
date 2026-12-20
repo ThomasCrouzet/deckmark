@@ -283,6 +283,8 @@ export const fr: Record<MessageKey, string> = {
 	'backup.futureVersion':
 		'Sauvegarde créée par une version plus récente de DeckMark (schéma v{version}). Mettez l’application à jour.',
 	'backup.invalidJson': 'Fichier illisible : ce n’est pas du JSON valide.',
+	'backup.invalidRows':
+		'Sauvegarde invalide : {count} élément(s) enregistré(s) ne sont pas valides. Premier élément invalide : {entry}. Rien n’a été restauré.',
 	'backup.invalidSchema': 'Sauvegarde invalide : version de schéma absente ou incohérente.',
 	'backup.notEncrypted': 'Ce fichier n’est pas chiffré.',
 	'backup.notMdshBackup': 'Ce fichier n’est pas une sauvegarde DeckMark.',

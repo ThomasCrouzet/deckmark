@@ -1162,17 +1162,36 @@ export function validateBackupValue(raw: unknown, trusted?: BackupValidationOpti
 		comments:
 			raw.comments === undefined ? 0 : (raw.comments as unknown[]).length - commentRows.length
 	};
-	if (
+	const invalidCount =
 		skipped.drafts +
-			skipped.workspaces +
-			skipped.templates +
-			skipped.snippets +
-			skipped.projects +
-			skipped.projectAssets +
-			(skipped.comments ?? 0) >
-		0
-	) {
-		throw new BackupParseError(t('backup.notMdshBackup'));
+		skipped.workspaces +
+		skipped.templates +
+		skipped.snippets +
+		skipped.projects +
+		skipped.projectAssets +
+		(skipped.comments ?? 0);
+	if (invalidCount > 0) {
+		// Name the count and the first invalid entry. The file is a backup with
+		// damaged rows, not a file of an other type.
+		const sections: Array<[string, unknown, (row: unknown) => boolean]> = [
+			['drafts', raw.drafts, validDraft],
+			['workspaces', raw.workspaces, validWorkspace],
+			['templates', raw.templates, validTemplate],
+			['snippets', raw.snippets, validSnippetRow],
+			['projects', schemaVersion >= 2 ? raw.projects : [], validProject],
+			['projectAssets', schemaVersion >= 2 ? raw.projectAssets : [], validProjectAsset],
+			['comments', raw.comments, validComment]
+		];
+		let entry = '';
+		for (const [section, rows, valid] of sections) {
+			if (!Array.isArray(rows)) continue;
+			const index = rows.findIndex((row) => !valid(row));
+			if (index === -1) continue;
+			const title = rowTitle(rows[index]);
+			entry = title ? `${section}[${index}] "${title}"` : `${section}[${index}]`;
+			break;
+		}
+		throw new BackupParseError(t('backup.invalidRows', { count: invalidCount, entry }));
 	}
 	const drafts = draftRows.map(normalizeDraft);
 	const workspaces = workspaceRows.map((workspace) => ({
