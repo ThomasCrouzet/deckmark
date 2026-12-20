@@ -5,6 +5,7 @@
 import type { MessageKey } from './en';
 
 export const bootEn: Partial<Record<MessageKey, string>> = {
+	'actions.allCommands': 'All commands and keyboard shortcuts',
 	'actions.commands': 'Commands and shortcuts',
 	'actions.title': 'Actions',
 	'app.homeTitle': 'DeckMark: local-first Markdown notes and slides, offline, no account',
@@ -39,12 +40,16 @@ export const bootEn: Partial<Record<MessageKey, string>> = {
 		'Design slides on a canvas. Present full screen. Export to HTML or PDF. A deck stays plain Markdown.',
 	'landing.slidesTitle': 'Slides, not just notes',
 	'landing.title': 'Markdown notes and slides, on your device',
+	'library.browseCount': 'Open your library ({n})',
 	'library.title': 'Document library',
 	'page.focusModeOff': 'Focus mode off',
 	'page.modeWysiwyg': 'WYSIWYG mode',
 	'page.typewriterModeOff': 'Typewriter mode off',
+	'panels.loadFailed': 'The data could not be loaded. Try again.',
 	'projects.manage': 'Manage projects',
 	'pwa.preparing': 'Preparing offline access...',
+	'pwa.ready': 'Ready offline',
+	'pwa.unavailable': 'Offline cache unavailable',
 	'sidebar.closePanel': 'Close the panel',
 	'sidebar.createOrImportHint': 'Create one or import a .md.',
 	'sidebar.filesPanel': 'Files panel',
@@ -59,6 +64,19 @@ export const bootEn: Partial<Record<MessageKey, string>> = {
 	'site.footerGitHub': 'GitHub',
 	'site.footerIssue': 'Report an issue',
 	'site.footerLabel': 'Project resources',
+	'stats.saved': 'saved',
+	'statusBar.backupDue': 'Back up your documents',
+	'statusBar.chars': '{n} char.',
+	'statusBar.diskManual': 'Disk save is manual',
+	'statusBar.dismissReminder': 'Remind me about backups next week',
+	'statusBar.lines': '{n} lines',
+	'statusBar.local': 'Local drafts: {state}',
+	'statusBar.readMinutes': '~{n} min read',
+	'statusBar.retrySave': 'Retry saving',
+	'statusBar.saveFailed': 'Not saved locally',
+	'statusBar.saving': 'saving...',
+	'statusBar.selection': 'Selection',
+	'statusBar.words': '{n} words',
 	'toolbar.commandPalette': 'Command palette',
 	'toolbar.editMode': 'Edit mode',
 	'toolbar.export': 'Export',
@@ -81,5 +99,8 @@ export const bootEn: Partial<Record<MessageKey, string>> = {
 	'welcome.importMd': 'Import .md',
 	'welcome.newFile': 'New file',
 	'welcome.newPresentation': 'New presentation',
-	'welcome.openDemo': 'Open a demo document'
+	'welcome.openDemo': 'Open a demo document',
+	'welcome.persistence':
+		'Drafts are saved locally in this browser. Export a backup to protect against storage loss.',
+	'welcome.titleText': 'Markdown notes and slides, on your device'
 };
