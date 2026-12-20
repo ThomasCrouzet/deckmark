@@ -199,6 +199,7 @@ the Read mode embed of selected files or remote images. The source file is only 
 - A source of 100 KB or less that needs no resize keeps its image data.
 - The original stays when the result is above 90 % of its size, or above the source size after a resize.
   A kept original loses its Exif, XMP, IPTC and PNG text data without a re-encode.
+  A kept JPEG loses all bytes after its end (for example the second image of an MPO file).
   A kept JPEG, PNG or WebP with an orientation other than 1 gets a minimal Exif segment, `eXIf` chunk
   or `EXIF` chunk with only the Orientation tag. A corrupt Exif block gives no orientation.
 - An AVIF sequence loses its metadata in place, and no byte moves: the data of each Exif, XMP and

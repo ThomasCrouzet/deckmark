@@ -180,12 +180,41 @@ function concat(parts: Uint8Array[]): Uint8Array<ArrayBuffer> {
 }
 
 /**
- * Removes Exif, XMP and IPTC data from a JPEG. An orientation other than 1
- * stays as a minimal Exif segment, so the image does not turn.
+ * Finds the end of the image data: the byte after the first EOI marker that
+ * follows the scan data at `start`. Returns null when there is no EOI, or when
+ * an application segment comes after the first scan.
+ */
+function jpegImageEnd(bytes: Uint8Array, start: number): number | null {
+	let at = start;
+	for (;;) {
+		const next = bytes.indexOf(0xff, at);
+		if (next < 0 || next + 1 >= bytes.length) return null;
+		const marker = bytes[next + 1]!;
+		// A stuffed 0xFF, a fill byte or a restart marker is part of the scan data.
+		if (marker === 0x00 || marker === 0xff || (marker >= 0xd0 && marker <= 0xd7)) {
+			at = next + 1;
+			continue;
+		}
+		if (marker === 0xd9) return next + 2;
+		if (marker >= 0xe0 && marker <= 0xef) return null;
+		// A table or a next scan of a progressive JPEG.
+		if (next + 4 > bytes.length) return null;
+		const length = (bytes[next + 2]! << 8) | bytes[next + 3]!;
+		if (length < 2 || next + 2 + length > bytes.length) return null;
+		at = next + 2 + length;
+	}
+}
+
+/**
+ * Removes Exif, XMP and IPTC data from a JPEG, and all bytes after the end of
+ * the image (for example the second image of an MPO file). An orientation
+ * other than 1 stays as a minimal Exif segment, so the image does not turn.
  */
 function stripJpeg(bytes: Uint8Array): Uint8Array<ArrayBuffer> | null {
 	const segments = jpegSegments(bytes);
 	if (!segments) return null;
+	const end = jpegImageEnd(bytes, segments.at(-1)!.end);
+	if (end === null) return null;
 	const orientation = jpegOrientation(bytes);
 	const parts: Uint8Array[] = [bytes.subarray(0, 2)];
 	let inserted = orientation === 1;
@@ -200,7 +229,7 @@ function stripJpeg(bytes: Uint8Array): Uint8Array<ArrayBuffer> | null {
 			parts.push(bytes.subarray(segment.start, segment.end));
 		}
 	}
-	parts.push(bytes.subarray(segments.at(-1)!.end));
+	parts.push(bytes.subarray(segments.at(-1)!.end, end));
 	return concat(parts);
 }
 
