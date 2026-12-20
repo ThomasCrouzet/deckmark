@@ -207,7 +207,11 @@ test('toggles invisibles, wrapping and indentation', async ({ page }, info: Test
 	await expect(page.locator('.cm-content')).toHaveClass(/cm-lineWrapping/);
 
 	await page.getByTestId('code-indent-style').selectOption('tab');
-	await page.getByTestId('code-editor').locator('.cm-content').click();
+	const content = page.getByTestId('code-editor').locator('.cm-content');
+	await content.click();
+	// A touch click focuses the editor after a delay. A key sent before that
+	// reaches the page, so the Enter was lost while the next Tab arrived.
+	await expect(content).toBeFocused();
 	await page.keyboard.press('ControlOrMeta+End');
 	await page.keyboard.press('Enter');
 	await page.keyboard.press('Tab');
@@ -215,6 +219,8 @@ test('toggles invisibles, wrapping and indentation', async ({ page }, info: Test
 
 	await page.getByTestId('code-indent-style').selectOption('space');
 	await page.getByTestId('code-indent-size').selectOption('4');
+	await content.click();
+	await expect(content).toBeFocused();
 	await page.keyboard.press('ControlOrMeta+End');
 	await page.keyboard.press('Tab');
 	await expect.poll(() => savedContent(page)).toBe('fn main() {}\n\n\t    ');
