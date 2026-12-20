@@ -212,6 +212,18 @@ describe('deckmark CLI', () => {
 		expect(JSON.parse(valid.stdout).warnings).toEqual([]);
 	});
 
+	it('accepts the common options for render and applies its timeout', async () => {
+		const concurrency = run(project, ['render', 'README.md', '--concurrency', '8']);
+		expect(concurrency.status).toBe(0);
+		const folder = join(temporaryRoot, 'render-timeout');
+		await mkdir(folder, { recursive: true });
+		const paragraph = 'Some **bold** text with `code` and [a link](https://example.com).\n\n';
+		await writeFile(join(folder, 'large.md'), `# Large\n\n${paragraph.repeat(40_000)}`);
+		const timedOut = run(folder, ['render', 'large.md', '--out', 'large.html', '--timeout', '1']);
+		expect(timedOut.status).toBe(7);
+		expect(timedOut.stderr).toContain('timed out');
+	});
+
 	it('exports HTML and Markdown without the GUI', async () => {
 		const htmlTarget = join(temporaryRoot, 'valid.html');
 		const html = run(project, [
