@@ -24,6 +24,8 @@ interface UpdateLifecycle {
 	readyAnnounced: boolean;
 	/** One re-offer per foregrounding, reset when the page becomes hidden. */
 	reofferedInForeground: boolean;
+	/** The visible update notice. Its action belongs to one waiting worker. */
+	updateNotice: number | null;
 }
 
 let generation = 0;
@@ -82,7 +84,10 @@ async function activateWorker(worker: ServiceWorker): Promise<void> {
 
 function presentUpdate(current: UpdateLifecycle, worker: ServiceWorker): void {
 	current.offered.add(worker);
-	notify.actionable(t('pwa.updateAvailable'), {
+	// A newer waiting worker replaces the previous one. Replace the notice too,
+	// so its action never targets a redundant worker.
+	if (current.updateNotice !== null) notify.dismiss(current.updateNotice);
+	current.updateNotice = notify.actionable(t('pwa.updateAvailable'), {
 		label: t('pwa.reload'),
 		run: () => void applyPwaUpdate(() => activateWorker(worker))
 	});
@@ -178,7 +183,8 @@ function attachRegistration(registration: ServiceWorkerRegistration): void {
 		tracked: new WeakSet(),
 		offered: new WeakSet(),
 		readyAnnounced: false,
-		reofferedInForeground: false
+		reofferedInForeground: false,
+		updateNotice: null
 	};
 	lifecycle = current;
 	document.addEventListener('visibilitychange', onVisibilityChange);

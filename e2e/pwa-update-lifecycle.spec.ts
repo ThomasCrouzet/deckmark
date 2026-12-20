@@ -68,4 +68,36 @@ test.describe('service worker update lifecycle', () => {
 			await server.close();
 		}
 	});
+
+	test('reloads into the newest release after a second release replaces the offer', async ({
+		page
+	}, testInfo) => {
+		const { server, url } = await startServer(testInfo);
+		try {
+			await controlled(page, url);
+			await expect(release(page)).toHaveAttribute('content', '1');
+			const reload = page.getByRole('button', { name: 'Recharger', exact: true });
+			server.publishNextVersion();
+			await update(page);
+			await expect(reload).toBeVisible({ timeout: 15_000 });
+			// The third release installs while the notice for the second is open.
+			// The browser makes the second waiting worker redundant.
+			server.publishNextVersion();
+			await update(page);
+			await expect
+				.poll(
+					() =>
+						page.evaluate(async () => {
+							const registration = await navigator.serviceWorker.ready;
+							return registration.waiting && !registration.installing ? 'waiting' : 'pending';
+						}),
+					{ timeout: 15_000 }
+				)
+				.toBe('waiting');
+			await reload.click();
+			await expect(release(page)).toHaveAttribute('content', '3', { timeout: 10_000 });
+		} finally {
+			await server.close();
+		}
+	});
 });
