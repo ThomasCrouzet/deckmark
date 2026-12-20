@@ -23,9 +23,11 @@ export type ImageFileErrorCode =
 	'unsupported-type' | 'too-large' | 'invalid-content' | 'dimensions' | 'unreadable';
 
 export class ImageFileError extends Error {
+	/** `limitBytes` names the limit that a `too-large` file went above. */
 	constructor(
 		public readonly code: ImageFileErrorCode,
-		message: string
+		message: string,
+		public readonly limitBytes = MAX_IMAGE_BYTES
 	) {
 		super(message);
 		this.name = 'ImageFileError';
@@ -83,7 +85,8 @@ function bytesToBase64(bytes: Uint8Array): string {
 	return btoa(binary);
 }
 
-function blobBytes(blob: Blob): Promise<ArrayBuffer> {
+/** Reads a blob. Some engines and test environments have no `Blob.arrayBuffer`. */
+export function blobBytes(blob: Blob): Promise<ArrayBuffer> {
 	if (typeof blob.arrayBuffer === 'function') return blob.arrayBuffer();
 	return new Promise((resolve, reject) => {
 		const reader = new FileReader();
@@ -117,14 +120,14 @@ function extensionMime(name: string): string | null {
 	}
 }
 
-function normalizedMime(file: Blob & { name?: string }): string | null {
+export function normalizedMime(file: Blob & { name?: string }): string | null {
 	const declared = file.type.toLowerCase().split(';', 1)[0]?.trim() ?? '';
 	if (IMAGE_MIME_TYPES.has(declared)) return declared;
 	if (declared !== '' && declared !== 'application/octet-stream') return null;
 	return extensionMime(file.name ?? '');
 }
 
-function hasExpectedSignature(bytes: Uint8Array, mime: string): boolean {
+export function hasExpectedSignature(bytes: Uint8Array, mime: string): boolean {
 	if (mime === 'image/png') {
 		return [137, 80, 78, 71, 13, 10, 26, 10].every((value, index) => bytes[index] === value);
 	}
@@ -354,6 +357,29 @@ export async function fetchAndEmbedImage(
 	remainingBytes = MAX_MEDIA_TOTAL_BYTES,
 	signal?: AbortSignal
 ): Promise<EmbeddedImage> {
+	return fetchImage(source, remainingBytes, signal, (file, timed) =>
+		abortable(embedImageBlob(file), timed)
+	);
+}
+
+/**
+ * Reads one remote image into a file with the same limits as
+ * `fetchAndEmbedImage`. The caller validates the content.
+ */
+export async function fetchImageFile(
+	source: string,
+	remainingBytes = MAX_MEDIA_TOTAL_BYTES,
+	signal?: AbortSignal
+): Promise<File> {
+	return fetchImage(source, remainingBytes, signal, async (file) => file);
+}
+
+async function fetchImage<T>(
+	source: string,
+	remainingBytes: number,
+	signal: AbortSignal | undefined,
+	use: (file: File, timed: AbortSignal) => Promise<T>
+): Promise<T> {
 	const url = new URL(source, window.location.href);
 	if (url.username || url.password) throw new Error('Image URLs cannot include credentials');
 	const sameOrigin = url.origin === window.location.origin;
@@ -402,8 +428,7 @@ export async function fetchAndEmbedImage(
 		const name = url.pathname.split('/').pop() || 'image';
 		const type =
 			response.headers.get('content-type')?.split(';', 1)[0]?.trim() || extensionMime(name) || '';
-		const file = new File(chunks, name, { type });
-		return await abortable(embedImageBlob(file), controller.signal);
+		return await use(new File(chunks, name, { type }), controller.signal);
 	} finally {
 		clearTimeout(timeout);
 		signal?.removeEventListener('abort', abort);

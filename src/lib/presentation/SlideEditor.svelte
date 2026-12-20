@@ -626,10 +626,14 @@
 			return false;
 		}
 		try {
-			const { embedImageFile } = await import('#lib/render/image-media.js');
+			const [{ embedImageFile }, { prepareImportedImage }] = await Promise.all([
+				import('#lib/render/image-media.js'),
+				import('#lib/render/image-optimize.js')
+			]);
 			if (!targetIsCurrent()) return;
 			for (const file of files) {
-				const image = await embedImageFile(file);
+				// Resize and recompress a new image. The source file is only read.
+				const image = await embedImageFile(await prepareImportedImage(file));
 				if (!targetIsCurrent()) return;
 				const id = editor.add('image', image.dataUri);
 				const element = editor.slide.elements.find((entry) => entry.id === id)!;

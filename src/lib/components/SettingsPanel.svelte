@@ -22,6 +22,12 @@
 	import { formatKbd, isMac } from '#lib/platform.js';
 	import { isDesktop } from '#lib/desktop.js';
 	import { EDITOR, IMPORT_LIMITS } from '#lib/config.js';
+	import {
+		IMAGE_MAX_EDGES,
+		IMAGE_QUALITIES,
+		imageImportSettings,
+		type ImageQuality
+	} from '#lib/image-import-settings.svelte.js';
 	import { PRINT_PAGE, PRINT_TEXT_WIDTH_MM } from '#lib/render/print-geometry.js';
 	import { readUtf8File } from '#lib/import-limits.js';
 	import { notify } from '#lib/notify.svelte.js';
@@ -146,6 +152,11 @@
 		| 'about';
 	let layout = $state<LayoutClass>(currentLayoutClass());
 	let current = $state<SectionId | null>(null);
+	const QUALITY_LABELS: Record<ImageQuality, MessageKey> = {
+		small: 'settings.imageQualitySmall',
+		balanced: 'settings.imageQualityBalanced',
+		high: 'settings.imageQualityHigh'
+	};
 	let contentEl = $state<HTMLDivElement | null>(null);
 	const navRows: Partial<Record<SectionId, HTMLButtonElement>> = $state({});
 	const sectionHeadings: Partial<Record<SectionId, HTMLElement>> = $state({});
@@ -424,6 +435,7 @@
 	$effect(() => {
 		if (!open || !browser) return;
 		aiStore.load();
+		imageImportSettings.load();
 		if (IS_DESKTOP_EDITION) {
 			if (!captureSettings.loaded) captureSettings.load();
 			void captureSettings.refreshStatus();
@@ -1126,6 +1138,7 @@
 								<p id="editor-width-pdf-help" class="set-hint">{pdfWidthHelp}</p>
 							{/if}
 						</div>
+						{@render imageImportGroup()}
 					</section>
 
 					<!-- Keyboard shortcuts -->
@@ -1680,6 +1693,65 @@
 		</h3>
 	</div>
 	{#if lead}<p class="set-lead">{lead}</p>{/if}
+{/snippet}
+
+{#snippet imageImportGroup()}
+	<section
+		class="set-group"
+		aria-labelledby="image-import-title"
+		data-testid="image-import-settings"
+	>
+		<h4 id="image-import-title" class="set-group-title">{t('settings.images')}</h4>
+		{@render toggleRow(
+			'image-optimize',
+			t('settings.imageOptimize'),
+			t('settings.imageOptimizeHint'),
+			imageImportSettings.enabled,
+			() => imageImportSettings.setEnabled(!imageImportSettings.enabled)
+		)}
+		<div class="set-stack">
+			<span class="set-row-label">{t('settings.imageMaxEdge')}</span>
+			<div
+				class="mdsh-segmented ui-seg set-seg-wide"
+				role="group"
+				aria-label={t('settings.imageMaxEdge')}
+				aria-describedby="image-max-edge-hint"
+			>
+				{#each IMAGE_MAX_EDGES as edge (edge)}
+					<button
+						type="button"
+						aria-pressed={imageImportSettings.maxEdge === edge}
+						disabled={!imageImportSettings.enabled}
+						onclick={() => imageImportSettings.setMaxEdge(edge)}
+					>
+						{edge === 'original' ? t('settings.imageMaxEdgeOriginal') : edge}
+					</button>
+				{/each}
+			</div>
+			<p id="image-max-edge-hint" class="set-hint">{t('settings.imageMaxEdgeHint')}</p>
+		</div>
+		<div class="set-stack">
+			<span class="set-row-label">{t('settings.imageQuality')}</span>
+			<div
+				class="mdsh-segmented ui-seg set-seg-wide"
+				role="group"
+				aria-label={t('settings.imageQuality')}
+				aria-describedby="image-quality-hint"
+			>
+				{#each IMAGE_QUALITIES as quality (quality)}
+					<button
+						type="button"
+						aria-pressed={imageImportSettings.quality === quality}
+						disabled={!imageImportSettings.enabled}
+						onclick={() => imageImportSettings.setQuality(quality)}
+					>
+						{t(QUALITY_LABELS[quality])}
+					</button>
+				{/each}
+			</div>
+			<p id="image-quality-hint" class="set-hint">{t('settings.imageQualityHint')}</p>
+		</div>
+	</section>
 {/snippet}
 
 {#snippet toggleRow(

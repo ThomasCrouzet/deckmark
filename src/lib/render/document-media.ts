@@ -1,12 +1,12 @@
 import {
 	embedImageFile,
-	fetchAndEmbedImage,
+	fetchImageFile,
 	isLocalImageSource,
 	MAX_MEDIA_TOTAL_BYTES,
 	type MediaIssue
 } from './image-media';
 import { projectDestinations } from '../project-links';
-import { MAX_IMAGE_BYTES } from '../config';
+import { importSourceLimit, prepareImportedImage } from './image-optimize';
 import { abortable, checkAborted, isAbortError } from '../abort';
 
 export interface MarkdownImageDestination {
@@ -182,7 +182,7 @@ export async function incorporateDocumentImages(
 				continue;
 			}
 			const remaining = MAX_MEDIA_TOTAL_BYTES - totalBytes;
-			if (file && file.size > Math.min(MAX_IMAGE_BYTES, remaining)) {
+			if (file && file.size > importSourceLimit(file)) {
 				// Reject before decode. Oversized files must not allocate pixels.
 				issues.push({ source, reason: 'too-large' });
 				continue;
@@ -192,9 +192,10 @@ export async function incorporateDocumentImages(
 				issues.push({ source, reason: 'too-large' });
 				continue;
 			}
-			const image = file
-				? await abortable(embedImageFile(file), opts.signal)
-				: await fetchAndEmbedImage(source, remaining, opts.signal);
+			// Resize and recompress a new image. The source file is only read.
+			const input = file ?? (await fetchImageFile(source, remaining, opts.signal));
+			const prepared = await abortable(prepareImportedImage(input, opts.signal), opts.signal);
+			const image = await abortable(embedImageFile(prepared), opts.signal);
 			// A late result must not reach the source after a file change or Stop.
 			checkAborted(opts.signal);
 			if (totalBytes + image.bytes > MAX_MEDIA_TOTAL_BYTES) {

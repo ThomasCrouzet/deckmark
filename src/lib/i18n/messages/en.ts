@@ -1056,6 +1056,18 @@ export const en = {
 	'settings.display': 'Display',
 	'settings.editor': 'Editor',
 	'settings.editorWidth': 'Editor width',
+	'settings.images': 'Images',
+	'settings.imageOptimize': 'Optimize imported images',
+	'settings.imageOptimizeHint':
+		'New images are resized and recompressed. Your original file does not change.',
+	'settings.imageMaxEdge': 'Maximum size',
+	'settings.imageMaxEdgeHint': 'Longest edge in pixels.',
+	'settings.imageMaxEdgeOriginal': 'Original',
+	'settings.imageQuality': 'Quality',
+	'settings.imageQualityHint': 'Photos only. Graphics keep a high quality.',
+	'settings.imageQualitySmall': 'Smaller',
+	'settings.imageQualityBalanced': 'Balanced',
+	'settings.imageQualityHigh': 'Higher',
 	'settings.encryptBackupMessage':
 		'Choose a passphrase. Without it, the backup will be unrecoverable.',
 	'settings.encryptBackupTitle': 'Encrypt the backup',

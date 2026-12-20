@@ -552,7 +552,7 @@
 				sinkListItem,
 				liftListItem
 			},
-			{ editorImageSource, embedImageFile, ImageFileError, MAX_IMAGE_BYTES },
+			{ editorImageSource, embedImageFile, ImageFileError },
 			{ configureByteFaithfulTextWhitespace },
 			{ HighlightStyle, defaultHighlightStyle, syntaxHighlighting }
 		] = await Promise.all([
@@ -1055,23 +1055,26 @@
 			},
 			onUpload: async (file: File) => {
 				try {
+					// Resize and recompress a new image. The source file is only read.
+					const { prepareImportedImage } = await import('#lib/render/image-optimize.js');
+					const prepared = await prepareImportedImage(file);
 					const document = filesStore.library.find((document) => document.id === idForMount);
 					if (document?.projectId && document.relativePath) {
 						const [{ addProjectImage }, { relativeDestination }] = await Promise.all([
 							import('#lib/projects.js'),
 							import('#lib/project-paths.js')
 						]);
-						const path = await addProjectImage(document.projectId, file);
+						const path = await addProjectImage(document.projectId, prepared);
 						const source = relativeDestination(document.relativePath, path);
 						roundTrip.registerUpload(source, file.name.replace(/\.[^.]+$/, ''));
 						return source;
 					}
-					const embedded = await embedImageFile(file);
+					const embedded = await embedImageFile(prepared);
 					roundTrip.registerUpload(embedded.dataUri, embedded.alt);
 					return embedded.dataUri;
 				} catch (error) {
-					const limitMb = String(MAX_IMAGE_BYTES / (1024 * 1024));
 					if (error instanceof ImageFileError && error.code === 'too-large') {
+						const limitMb = String(error.limitBytes / (1024 * 1024));
 						notify.error(t('imageDrop.tooLargeOne', { name: file.name, limitMb }));
 					} else {
 						notify.error(t('imageDrop.unreadable', { n: 1 }));

@@ -147,6 +147,9 @@ Generate brand assets with [BRANDING.md](BRANDING.md). Do not use a separate ico
 | `src/lib/render/sanitize-html.ts` | Shared HTML, CSS, SVG, and remote-image controls. |
 | `src/lib/render/image-media.ts` | Image validation, size limits, and portable bytes. |
 | `src/lib/render/document-media.ts` | Rewrites image destinations after explicit file selection or consent. |
+| `src/lib/render/image-optimize.ts` | Resizes and recompresses a new image at import. Runs the image worker or the main thread fallback. |
+| `src/lib/render/image-optimize-core.ts` | Shared resize, classification and encode steps for the worker and the fallback. |
+| `src/lib/render/image-bytes.ts` | Animation checks and metadata removal without a re-encode. |
 | `src/lib/render/image-markdown.ts` | Preserves image alternatives, captions, and scale metadata. |
 | `src/lib/services/export.ts`, `export-ops.ts` | Export snapshots, downloads, native saves, and feedback. |
 | `src/lib/render/print.ts`, `print-desktop.ts` | Print documents, asset preparation, and platform dispatch. |
@@ -179,6 +182,29 @@ Keep the KaTeX override linked to the direct dependency through `$katex`.
 This shares one parser version across Milkdown, Mermaid, and Markdown rendering.
 Regenerate the bundled CSS and fonts after a KaTeX update.
 The visual editor loads its Milkdown plugin imports through one deferred module.
+
+### Images at import
+
+A new image that a user brings into a document goes through `prepareImportedImage` before validation.
+The paths are: paste, drop and the file picker in Edit mode, a window drop, the slide editor, and
+the Read mode embed of selected files or remote images. The source file is only read.
+
+- JPEG, PNG, static WebP and AVIF are candidates. GIF, SVG, animated PNG and animated WebP do not change.
+- The long edge is scaled down to the setting (1280, 1920 or 2560 px, default 1920) in steps of one half.
+- The EXIF orientation is applied in the pixels. The canvas encode drops all metadata.
+- Photos become JPEG. Graphics and alpha images become WebP when the engine can encode it, or PNG.
+  The smallest valid candidate wins. A runtime probe reads the first bytes of each encode,
+  because Safari and WKWebView return PNG for a WebP request.
+- A source of 100 KB or less that needs no resize keeps its image data. So does an AVIF within the size cap.
+- The original stays when the result is above 90 % of its size, or above the source size after a resize.
+  A kept original loses its Exif, XMP, IPTC and PNG text data without a re-encode.
+  A kept JPEG with an orientation other than 1 gets a minimal Exif segment with only the Orientation tag.
+- A candidate source can have up to 16 MB when the setting is on. The stored result keeps the 2 MB limit.
+- The work runs in `src/lib/workers/image-optimize.worker.ts`, one job at a time.
+  Without OffscreenCanvas in a worker, the same steps run on the main thread.
+
+Project folder files, archives, vaults, backups, duplicates and templates do not go through this step.
+The settings are in Settings, Editor, Images (`src/lib/image-import-settings.svelte.ts`).
 
 ### Milkdown image proxy patch
 

@@ -503,6 +503,26 @@ before a bitmap decode. Run
 and the WebKit project. The reports record the decoded size, generated previews,
 revoked object URLs, import counters and available heap values.
 
+## Image optimization at import risks
+
+The retained failure modes are: a large photo that is rejected instead of resized, an EXIF
+orientation that is lost or applied two times, a GPS position that stays in the stored bytes, a
+kept original that is re-encoded, an alpha image that loses its transparency, an animated GIF or
+PNG that loses its frames, an engine that returns PNG for a WebP request, a project asset whose
+name does not match its type, and a setting that does not persist or does not apply.
+
+Run:
+
+```sh
+E2E_PORT=4419 npx playwright test e2e/image-optimize.spec.ts --project=chromium --project=firefox --project=webkit --project=mobile-chromium --project=mobile-webkit --workers=4
+```
+
+The spec generates its fixtures in the page and in Node, so the repository holds no binary image.
+It attaches `large-photo.json`, `alpha.json` and `settings.json` with the source and stored sizes.
+WebKit skips the image block picker case: on WebKit 4.0.0 an image block upload stores Markdown
+that ends inside the data URI, with or without optimization. The phone projects skip the project
+and Read embed cases, because those controls are in a drawer there. The desktop projects cover them.
+
 ## Project media cache epochs
 
 A repeated resolve of an unchanged project image must return the resolved data

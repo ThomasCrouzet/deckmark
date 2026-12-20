@@ -1090,6 +1090,18 @@ export const fr: Record<MessageKey, string> = {
 	'settings.display': 'Affichage',
 	'settings.editor': 'Éditeur',
 	'settings.editorWidth': "Largeur de l'éditeur",
+	'settings.images': 'Images',
+	'settings.imageOptimize': 'Optimiser les images importées',
+	'settings.imageOptimizeHint':
+		'Les nouvelles images sont redimensionnées et recompressées. Votre fichier d’origine ne change pas.',
+	'settings.imageMaxEdge': 'Taille maximale',
+	'settings.imageMaxEdgeHint': 'Plus grand côté, en pixels.',
+	'settings.imageMaxEdgeOriginal': 'Originale',
+	'settings.imageQuality': 'Qualité',
+	'settings.imageQualityHint': 'Photos uniquement. Les graphiques gardent une qualité élevée.',
+	'settings.imageQualitySmall': 'Réduite',
+	'settings.imageQualityBalanced': 'Équilibrée',
+	'settings.imageQualityHigh': 'Élevée',
 	'settings.encryptBackupMessage':
 		'Choisissez une phrase secrète. Sans elle, la sauvegarde sera irrécupérable.',
 	'settings.encryptBackupTitle': 'Chiffrer la sauvegarde',
