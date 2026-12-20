@@ -411,6 +411,27 @@ async function expectRegionsReachable(page: Page, step: string) {
 	await expectShellAtOrigin(page, `${step}: after the Tab walk`);
 }
 
+/**
+ * A mode switch does not leave focus on the toolbar. The new view asks for
+ * the caret when it mounts, which is one frame or more after the click. Take
+ * focus for the walk only after that move: a focus() call made while the
+ * request is still in flight loses the first control, and the walk then
+ * reports every control of the region as missed.
+ */
+async function expectModeFocusSettled(page: Page, step: string) {
+	await expect
+		.poll(
+			() =>
+				page.evaluate(() => {
+					const active = document.activeElement as HTMLElement | null;
+					if (!active || active.matches('button, [role="button"]')) return false;
+					return Boolean(document.querySelector('#main')?.contains(active));
+				}),
+			{ message: `${step}: the mode switch moves focus to the new view` }
+		)
+		.toBe(true);
+}
+
 for (const reach of REACH_CASES) {
 	test(`top bar and status bar controls stay reachable: ${reach.label}`, async ({ page }) => {
 		test.setTimeout(60_000);
@@ -427,6 +448,7 @@ for (const reach of REACH_CASES) {
 			const modeButton = page.locator(`button[data-mode="${mode}"]`).first();
 			await modeButton.click();
 			await expect(modeButton).toHaveAttribute('aria-checked', 'true');
+			await expectModeFocusSettled(page, mode);
 			await expectShellFitsBothWays(page, mode);
 			await expectRegionsReachable(page, mode);
 		}
