@@ -366,7 +366,9 @@ test('a backup with one damaged row names the row and keeps the library', async 
 	const message = ((await alert.first().textContent()) ?? '').replace(/\s+/g, ' ').trim();
 	expect(message).not.toContain('n’est pas une sauvegarde DeckMark');
 	expect(message).toContain('1 élément(s)');
-	expect(message).toContain('drafts[1] "Broken note.md"');
+	// R3-F5: a translated item kind and a position that starts at 1.
+	expect(message).toContain('document 2 « Broken note.md »');
+	expect(message).not.toContain('drafts[');
 	expect(message).toContain('Rien n’a été restauré');
 	await expect(page.getByRole('dialog', { name: 'Restaurer la sauvegarde' })).toHaveCount(0);
 	await page.keyboard.press('Escape');
