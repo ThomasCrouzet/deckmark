@@ -175,11 +175,14 @@ export function applyRemoteImagePolicy(html: string, allowRemoteImages: boolean)
  * browser reads `//host`, `\\host` and `/\host` as another origin.
  */
 export function hardenExternalLink(node: SanitizeNode): void {
-	if (node.tagName?.toLowerCase() !== 'a' || !node.hasAttribute?.('href')) return;
+	if (node.tagName?.toLowerCase() !== 'a') return;
+	// An SVG link can carry its target in xlink:href only.
+	const raw = node.getAttribute?.('href') ?? node.getAttribute?.('xlink:href');
+	if (raw === null || raw === undefined) return;
 	// The URL parser removes leading C0 controls and spaces, and every tab and
 	// newline, before it reads the scheme. Do the same, so a control prefix
 	// cannot hide a link to another site.
-	const href = (node.getAttribute?.('href') ?? '')
+	const href = raw
 		.replace(/[\t\n\r]/g, '')
 		// eslint-disable-next-line no-control-regex
 		.replace(/^[\u0000-\u0020]+/, '');

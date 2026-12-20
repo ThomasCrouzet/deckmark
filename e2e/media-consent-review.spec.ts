@@ -282,7 +282,9 @@ test('opens protocol-relative and other scheme links outside the app tab', async
 
 [Section](#media-consent-probe)
 
-[Mail](mailto:someone@example.invalid)`
+[Mail](mailto:someone@example.invalid)
+
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="120" height="20"><a xlink:href="//127.0.0.2/media-consent-probe-svg"><text x="0" y="15">SVG link</text></a></svg>`
 	);
 	const preview = page.locator('.mdsh-preview');
 	for (const name of ['Relative scheme', 'Control prefix', 'File transfer', 'Secure']) {
@@ -290,6 +292,10 @@ test('opens protocol-relative and other scheme links outside the app tab', async
 		await expect.soft(link).toHaveAttribute('target', '_blank');
 		await expect.soft(link).toHaveAttribute('rel', 'noopener noreferrer');
 	}
+	// R3-F2: an SVG link with only xlink:href follows the same rule.
+	const svgLink = preview.locator('svg a');
+	await expect.soft(svgLink).toHaveAttribute('target', '_blank');
+	await expect.soft(svgLink).toHaveAttribute('rel', 'noopener noreferrer');
 	for (const name of ['Section', 'Mail']) {
 		await expect(preview.getByRole('link', { name, exact: true })).not.toHaveAttribute('target');
 	}
