@@ -176,15 +176,22 @@ export async function renderMarkdownToHtml(
 	options: RenderOptions = {}
 ): Promise<RenderedMarkdown> {
 	const parsed = await parseFrontmatter(markdown);
-	const source = options.wikiLinks === false ? parsed.content : preprocessWikiLinks(parsed.content);
 	const runSync = options.runSync ?? (<T>(work: () => T): T => work());
-	const raw = runSync(() => buildMarked().parse(source, { async: false }));
-	let html = typeof raw === 'string' ? raw : '';
-	if (options.showFrontmatter !== false) html = frontmatterBlock(parsed.data) + html;
+	// The front matter parse is asynchronous, so the bounded call cannot hold
+	// it. The bounded call checks the deadline first, then runs all the
+	// synchronous stages under the limit.
+	const { html, title } = runSync(() => {
+		const source =
+			options.wikiLinks === false ? parsed.content : preprocessWikiLinks(parsed.content);
+		const raw = buildMarked().parse(source, { async: false });
+		let body = typeof raw === 'string' ? raw : '';
+		if (options.showFrontmatter !== false) body = frontmatterBlock(parsed.data) + body;
+		return { html: body, title: getTitle(parsed.data, parsed.content, '') };
+	});
 	return {
 		html,
 		frontmatter: parsed.data,
-		title: getTitle(parsed.data, parsed.content, ''),
+		title,
 		...(parsed.error ? { frontmatterError: parsed.error } : {})
 	};
 }

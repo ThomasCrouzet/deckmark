@@ -172,6 +172,7 @@ async function renderCommand(args: ParsedArgs): Promise<number> {
 	const title = option(args, 'title')?.trim() || rendered.title || stripMdExtension(basename(file));
 	const lang = option(args, 'lang');
 	const html = buildStandaloneHtml(rendered.html, { title, ...(lang ? { lang } : {}) });
+	deadline.check();
 	const out = option(args, 'out');
 	if (!out) {
 		if (common.json) {

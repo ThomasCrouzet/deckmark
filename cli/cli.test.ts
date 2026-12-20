@@ -236,7 +236,10 @@ describe('deckmark CLI', () => {
 
 	it('stops a long render when its timeout expires', async () => {
 		// Risk: a CI job uses --timeout to cap the duration. This note takes
-		// more than 2 s to render on the reference host.
+		// about 5 s to render on the reference host, and the stopped render
+		// takes about 0.4 s with the node start. The bound is generous: it
+		// allows for a loaded runner and the node start, but a render that
+		// does not stop takes longer.
 		const folder = join(temporaryRoot, 'render-wall-time');
 		await mkdir(folder, { recursive: true });
 		const paragraph = 'Some **bold** text with `code` and [a link](https://example.com).\n\n';
@@ -246,7 +249,7 @@ describe('deckmark CLI', () => {
 		const elapsed = Date.now() - started;
 		expect(timedOut.status).toBe(7);
 		expect(timedOut.stderr).toContain('timed out');
-		expect(elapsed).toBeLessThan(1_500);
+		expect(elapsed).toBeLessThan(3_000);
 		await expect(stat(join(folder, 'large.html'))).rejects.toThrow();
 	}, 30_000);
 
