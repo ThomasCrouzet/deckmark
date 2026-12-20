@@ -60,11 +60,13 @@ test('a placeholder stays empty on the projected and exported slide', async ({
 }, testInfo) => {
 	await resetEnglishApp(page);
 	const editor = await createPresentation(page);
-	// Creating text opens the inline editor, and the placeholder text is selected.
+	// Creating text opens the inline editor. The box is empty and the editor
+	// shows the hint.
 	await editor.getByTestId('slide-add-text').click();
 	const textarea = editor.getByTestId('slide-text-editor');
 	await expect(textarea).toBeFocused();
-	await expect(textarea).toHaveValue('Your text');
+	await expect(textarea).toHaveValue('');
+	await expect(textarea).toHaveAttribute('placeholder', 'Your text');
 	await textarea.fill('Projected body');
 	await textarea.press('Escape');
 	await expect(textarea).toHaveCount(0);
@@ -79,10 +81,10 @@ test('a placeholder stays empty on the projected and exported slide', async ({
 	await expect(textarea).toHaveCount(0);
 	await expect(editor.getByTestId('slide-canvas')).toContainText('Revised body');
 
-	// A second slide keeps the untouched placeholder.
+	// A second slide keeps an untouched, empty text box.
 	await editor.getByTestId('slide-add').click();
 	await editor.getByTestId('slide-add-text').click();
-	await expect(textarea).toHaveValue('Your text');
+	await expect(textarea).toHaveValue('');
 	await textarea.press('Escape');
 	await expect(textarea).toHaveCount(0);
 
@@ -92,6 +94,7 @@ test('a placeholder stays empty on the projected and exported slide', async ({
 	await expect(projected).not.toContainText('Your text');
 	await expect(projected.locator('.mdsh-slide-element-text')).toHaveCount(1);
 	await expect(projected.locator('.mdsh-slide-element-content')).toHaveText('');
+	await expect(projected.locator('[data-empty-hint]')).toHaveCount(0);
 	await editor.getByTestId('slide-present-exit').click();
 	await expect(editor).toHaveAttribute('role', 'region');
 

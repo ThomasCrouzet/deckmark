@@ -602,7 +602,7 @@
 			imageInput?.click();
 			return;
 		}
-		const id = editor.add(type, type === 'text' ? t('slides.newText') : '');
+		const id = editor.add(type, '');
 		// The text tool creates an editable object: open it for typing at once.
 		if (type === 'text') void textEdit.begin(id);
 	}
@@ -1832,6 +1832,7 @@
 									{fileId}
 									priority="active"
 									suppressPlaceholder={presenting}
+									{...presenting ? {} : { emptyTextHint: t('slides.newText') }}
 									{...textEdit.editingId ? { hideTextId: textEdit.editingId } : {}}
 								/>
 							</div>
@@ -1907,6 +1908,7 @@
 										bind:this={textInput}
 										data-testid="slide-text-editor"
 										aria-label={t('slides.editText')}
+										placeholder={t('slides.newText')}
 										value={editingElement.content}
 										style:left={`${editingElement.x}px`}
 										style:top={`${editingElement.y}px`}
