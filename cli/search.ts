@@ -94,6 +94,8 @@ export async function searchPathsInOrder(
 	const matches: SearchMatch[] = [];
 	let nextToStart = 0;
 	let nextToCommit = 0;
+	// True only when a match exists after the first N. The search reads on
+	// after a full list until it finds one more match or runs out of files.
 	let stopped = false;
 	let regexError: string | null = null;
 
@@ -103,11 +105,11 @@ export async function searchPathsInOrder(
 			pending.delete(nextToCommit);
 			nextToCommit += 1;
 			for (const match of fileMatches) {
-				matches.push(match);
 				if (matches.length >= options.maxResults) {
 					stopped = true;
 					break;
 				}
+				matches.push(match);
 			}
 		}
 	};
@@ -130,7 +132,8 @@ export async function searchPathsInOrder(
 					wholeWord: options.wholeWord,
 					useRegex: options.regex
 				},
-				options.maxResults
+				// One extra hit shows whether this file holds more than the budget.
+				options.maxResults + 1
 			);
 			if (result.regexError) {
 				regexError = result.regexError;
@@ -158,9 +161,8 @@ export async function searchPathsInOrder(
 	return {
 		matches,
 		regexError,
-		// The documented rule: true when the result reached the maximum. The
-		// last file can fill the budget by itself and drop its later matches.
-		truncated: matches.length >= options.maxResults
+		// The documented rule: true when at least one match was left out.
+		truncated: stopped
 	};
 }
 

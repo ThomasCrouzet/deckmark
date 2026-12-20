@@ -217,7 +217,7 @@ The JSON output uses the `deckmark-search/1` schema:
 | `root` | string | Search root. `.` is the current directory. |
 | `options` | object | Case, whole-word, regex, and maximum values. |
 | `total` | number | Count of matches. |
-| `truncated` | boolean | True when the result reached the maximum. |
+| `truncated` | boolean | True when the search found more matches than the maximum. The list then holds the first `maxResults` matches. |
 | `matches[].path` | string | Project path. |
 | `matches[].line` | number | One-based line. |
 | `matches[].column` | number | One-based start column. |

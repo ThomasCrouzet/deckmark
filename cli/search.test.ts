@@ -83,6 +83,40 @@ describe('ordered CLI search', () => {
 		expect(result.truncated).toBe(true);
 	});
 
+	it('does not report the limit when no match was left out', async () => {
+		const files = { 'a.md': 'needle', 'b.md': 'needle', 'c.md': 'nothing here' };
+		for (const concurrency of [1, 3]) {
+			const result = await searchPathsInOrder(['a.md', 'b.md', 'c.md'], {
+				...base,
+				maxResults: 2,
+				concurrency,
+				read: delayedReader(files, { 'a.md': 10 })
+			});
+			expect(pathsOf(result.matches)).toEqual(['a.md', 'b.md']);
+			expect(result.truncated).toBe(false);
+		}
+		const single = await searchPathsInOrder(['only.md'], {
+			...base,
+			maxResults: 2,
+			concurrency: 1,
+			read: delayedReader({ 'only.md': 'needle\nneedle' }, {})
+		});
+		expect(single.matches).toHaveLength(2);
+		expect(single.truncated).toBe(false);
+	});
+
+	it('reports the limit when a later file holds the next match', async () => {
+		const files = { 'a.md': 'needle', 'b.md': 'needle', 'c.md': 'needle' };
+		const result = await searchPathsInOrder(['a.md', 'b.md', 'c.md'], {
+			...base,
+			maxResults: 2,
+			concurrency: 1,
+			read: delayedReader(files, {})
+		});
+		expect(pathsOf(result.matches)).toEqual(['a.md', 'b.md']);
+		expect(result.truncated).toBe(true);
+	});
+
 	it('skips a delayed first file with no match', async () => {
 		const files = { 'a.md': 'nothing here', 'b.md': 'needle' };
 		const result = await searchPathsInOrder(['a.md', 'b.md'], {
