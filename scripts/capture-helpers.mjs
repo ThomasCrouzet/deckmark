@@ -422,7 +422,7 @@ export async function createDocument(page, name) {
 	} else {
 		await page
 			.locator('aside')
-			.getByRole('button', { name: /^New file, shortcut / })
+			.getByRole('button', { name: /^New file, / })
 			.click();
 	}
 	await page.getByTestId('create-note').click();
