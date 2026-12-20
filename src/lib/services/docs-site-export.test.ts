@@ -258,6 +258,68 @@ describe('documentation site output', () => {
 		});
 	});
 
+	it('reports an inline SVG image once when href and xlink:href repeat the source', async () => {
+		const failure = await buildDocsSite(
+			source({
+				documents: [
+					{
+						id: 'home',
+						relativePath: 'README.md',
+						content:
+							'# Home\n\n<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="8" height="8"><image href="assets/missing.png" xlink:href="assets/missing.png" width="8" height="8"/></svg>\n'
+					}
+				]
+			})
+		).catch((error: unknown) => error);
+		expect(failure).toBeInstanceOf(DocsSiteExportError);
+		expect((failure as DocsSiteExportError).report.issues).toEqual([
+			expect.objectContaining({ code: 'image-missing', target: 'assets/missing.png' })
+		]);
+	});
+
+	it('words an inline SVG image outside the project as the plan does', async () => {
+		const failure = await buildDocsSite(
+			source({
+				documents: [
+					{
+						id: 'home',
+						relativePath: 'README.md',
+						content:
+							'# Home\n\n<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="8" height="8"><image href="assets/%E0.png" width="8" height="8"/></svg>\n'
+					}
+				]
+			})
+		).catch((error: unknown) => error);
+		expect(failure).toBeInstanceOf(DocsSiteExportError);
+		expect((failure as DocsSiteExportError).report.issues).toEqual([
+			expect.objectContaining({
+				code: 'image-missing',
+				target: 'assets/%E0.png',
+				message: '"assets/%E0.png" is outside the project.'
+			})
+		]);
+	});
+
+	it('removes an inline SVG image with another scheme without blocking the export', async () => {
+		const result = await buildDocsSite(
+			source({
+				documents: [
+					{
+						id: 'home',
+						relativePath: 'README.md',
+						content:
+							'# Home\n\n<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="8" height="8"><image href="file:///etc/logo.png" width="8" height="8"/></svg>\n'
+					}
+				]
+			})
+		);
+		const page = new TextDecoder().decode(
+			result.files.find((file) => file.path === 'index.html')!.data
+		);
+		expect(page).not.toContain('file:///etc/logo.png');
+		expect(result.report.summary.errors).toBe(0);
+	});
+
 	it('keeps a resolved inline SVG image', async () => {
 		const result = await buildDocsSite(
 			source({

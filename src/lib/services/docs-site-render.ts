@@ -206,7 +206,10 @@ function applyRemoteMediaPolicy(
 							'error',
 							page.sourcePath,
 							source,
-							`Missing image "${source}".`
+							// The same words as the plan check, so the report says why.
+							resolved.kind === 'outside-project'
+								? `"${source}" is outside the project.`
+								: `Missing image "${source}".`
 						)
 			);
 			image.removeAttribute(attribute);
