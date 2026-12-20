@@ -183,6 +183,10 @@ describe('deckmark CLI', () => {
 		expect(result.stdout).toContain('data-mdsh-remote-src="https://tracker.example/pixel.png"');
 		expect(result.stdout).toContain('data-mdsh-remote-src="//cdn.example/a.png"');
 		expect(result.stdout).toContain('<img src="assets/logo.svg" alt="logo">');
+		// The policy must also refuse a remote image if a later change emits a
+		// live address. A relative local image needs 'self'.
+		const imageSources = /img-src ([^;"]*)/.exec(result.stdout)?.[1]?.trim().split(/\s+/);
+		expect(imageSources).toEqual(['data:', 'blob:', "'self'"]);
 	});
 
 	it('warns when the front matter does not parse', async () => {

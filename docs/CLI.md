@@ -233,7 +233,9 @@ deckmark render notes/guide.md --json
 
 `render` writes one self-contained HTML file. It uses Marked with escaped raw
 HTML. The file has an inline style and a restrictive content security policy.
-It has no script and no network dependency.
+The policy accepts images only from `data:`, `blob:`, and the origin of the
+file, so a relative local image path still loads. It has no script and no
+network dependency.
 
 Options:
 
