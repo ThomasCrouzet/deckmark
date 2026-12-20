@@ -983,6 +983,32 @@ pub(crate) fn install_without_replace(
     }
 }
 
+/// The absolute path of the folder that holds `child`. Only the Windows
+/// fallback uses it, because `MoveFileExW` takes paths, not handles.
+fn child_parent_path(session: &ProjectSession, child: &ProjectChild) -> PathBuf {
+    session.path.join(&child.parent_relative)
+}
+
+#[cfg(test)]
+thread_local! {
+    /// A test sets this to act as a volume that refuses hard links.
+    static REFUSE_HARD_LINKS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Makes a hard link for a project install.
+fn project_hard_link(
+    from_dir: &Dir,
+    from: &OsStr,
+    to_dir: &Dir,
+    to: &OsStr,
+) -> std::io::Result<()> {
+    #[cfg(test)]
+    if REFUSE_HARD_LINKS.with(|refuse| refuse.get()) {
+        return Err(ErrorKind::Unsupported.into());
+    }
+    from_dir.hard_link(from, to_dir, to)
+}
+
 #[cfg(target_os = "linux")]
 fn rename_without_replace_at(
     from_dir: &Dir,
@@ -1266,7 +1292,7 @@ fn atomic_project_replace(
                 .rename(&temp_name, &child.parent, &child.name)
                 .map_err(|error| error.to_string())?;
         } else {
-            let parent_path = session.path.join(&child.parent_relative);
+            let parent_path = child_parent_path(session, &child);
             let installed = install_without_replace(
                 &child.parent,
                 &parent_path,
@@ -1274,7 +1300,7 @@ fn atomic_project_replace(
                 &child.parent,
                 &parent_path,
                 &child.name,
-                || child.parent.hard_link(&temp_name, &child.parent, &child.name),
+                || project_hard_link(&child.parent, &temp_name, &child.parent, &child.name),
             )
             .map_err(|error| {
                 format!(
@@ -1410,16 +1436,12 @@ fn rename_entry(
     }
     let installed = install_without_replace(
         &source.parent,
-        &session.path.join(&source.parent_relative),
+        &child_parent_path(session, &source),
         &source.name,
         &target.parent,
-        &session.path.join(&target.parent_relative),
+        &child_parent_path(session, &target),
         &target.name,
-        || {
-            source
-                .parent
-                .hard_link(&source.name, &target.parent, &target.name)
-        },
+        || project_hard_link(&source.parent, &source.name, &target.parent, &target.name),
     )
     .map_err(|error| {
         format!("native project filesystem cannot rename without replacement: {error}")
@@ -1773,6 +1795,211 @@ mod tests {
         assert_eq!(
             fs::read_to_string(project.path.join(".kept.md.tmp")).expect("read the source"),
             "# Other\n"
+        );
+    }
+
+    /// Makes every project hard link in this thread fail until it is dropped.
+    struct RefusedHardLinks;
+
+    impl RefusedHardLinks {
+        fn new() -> Self {
+            REFUSE_HARD_LINKS.with(|refuse| refuse.set(true));
+            Self
+        }
+    }
+
+    impl Drop for RefusedHardLinks {
+        fn drop(&mut self) {
+            REFUSE_HARD_LINKS.with(|refuse| refuse.set(false));
+        }
+    }
+
+    fn nested_path(project: &TemporaryProject, components: &[&str]) -> PathBuf {
+        // Join each component. A verbatim Windows path does not accept "/".
+        components
+            .iter()
+            .fold(project.path.clone(), |path, component| path.join(component))
+    }
+
+    #[test]
+    fn writes_and_renames_work_when_the_volume_refuses_hard_links() {
+        let project = temporary_project();
+        let project_session = session(&project);
+        let _refused = RefusedHardLinks::new();
+
+        let root = write_entry(
+            &project_session,
+            "root.md",
+            b"# Root\n",
+            None,
+            EntryKind::Markdown,
+        )
+        .expect("create a note at the root");
+        let nested = write_entry(
+            &project_session,
+            "notes/deep/nested.md",
+            b"# Nested\n",
+            None,
+            EntryKind::Markdown,
+        )
+        .expect("create a note in a new nested folder");
+        assert_eq!(
+            fs::read_to_string(nested_path(&project, &["notes", "deep", "nested.md"]))
+                .expect("read the nested note"),
+            "# Nested\n"
+        );
+
+        rename_entry(
+            &project_session,
+            "notes/deep/nested.md",
+            "moved.md",
+            &nested.revision,
+        )
+        .expect("move the nested note to the root");
+        rename_entry(
+            &project_session,
+            "root.md",
+            "notes/deep/root.md",
+            &root.revision,
+        )
+        .expect("move the root note into the nested folder");
+        assert!(!nested_path(&project, &["root.md"]).exists());
+        assert!(!nested_path(&project, &["notes", "deep", "nested.md"]).exists());
+        assert_eq!(
+            fs::read_to_string(nested_path(&project, &["moved.md"])).expect("read moved.md"),
+            "# Nested\n"
+        );
+        assert_eq!(
+            fs::read_to_string(nested_path(&project, &["notes", "deep", "root.md"]))
+                .expect("read the moved root note"),
+            "# Root\n"
+        );
+        let names: Vec<_> = fs::read_dir(nested_path(&project, &["notes", "deep"]))
+            .expect("list the nested folder")
+            .map(|entry| entry.expect("read an entry").file_name())
+            .collect();
+        assert_eq!(names, vec![OsString::from("root.md")]);
+    }
+
+    #[test]
+    fn the_parent_path_names_the_parent_handle() {
+        let project = temporary_project();
+        let project_session = session(&project);
+        for relative in ["root.md", "notes/deep/nested.md"] {
+            let child = open_child_parent(&project_session, relative, true)
+                .expect("open the parent folder");
+            let parent_path = child_parent_path(&project_session, &child);
+            assert!(
+                directory_identity(&parent_path).expect("read the path identity")
+                    == cap_dir_identity(&child.parent).expect("read the handle identity"),
+                "{relative}"
+            );
+        }
+    }
+
+    /// The Windows fallback is the only one that takes paths. This proves the
+    /// paths from `child_parent_path` reach `MoveFileExW` correctly.
+    #[cfg(windows)]
+    #[test]
+    fn windows_fallback_moves_through_the_parent_paths() {
+        let project = temporary_project();
+        let project_session = session(&project);
+        for (relative, components) in [
+            ("root.md", vec!["root.md"]),
+            ("notes/deep/nested.md", vec!["notes", "deep", "nested.md"]),
+        ] {
+            let child = open_child_parent(&project_session, relative, true)
+                .expect("open the parent folder");
+            let parent_path = child_parent_path(&project_session, &child);
+            child
+                .parent
+                .write(".staged.tmp", relative)
+                .expect("write the staged file");
+            let installed = install_without_replace(
+                &child.parent,
+                &parent_path,
+                OsStr::new(".staged.tmp"),
+                &child.parent,
+                &parent_path,
+                &child.name,
+                refused_link,
+            )
+            .expect("install through MoveFileExW");
+            assert_eq!(installed, Installed::Renamed);
+            assert_eq!(
+                fs::read_to_string(nested_path(&project, &components)).expect("read the file"),
+                relative
+            );
+
+            child
+                .parent
+                .write(".staged.tmp", "other")
+                .expect("write a second staged file");
+            let error = install_without_replace(
+                &child.parent,
+                &parent_path,
+                OsStr::new(".staged.tmp"),
+                &child.parent,
+                &parent_path,
+                &child.name,
+                refused_link,
+            )
+            .expect_err("MoveFileExW must not replace the file");
+            assert_eq!(error.kind(), ErrorKind::AlreadyExists);
+            assert_eq!(
+                fs::read_to_string(nested_path(&project, &components)).expect("read the file"),
+                relative
+            );
+        }
+    }
+
+    /// The macOS fallback takes directory handles. The paths are wrong on
+    /// purpose: a pass proves that `renameatx_np` does not use them.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn macos_exclusive_rename_moves_and_never_replaces() {
+        let project = temporary_project();
+        let root = Dir::open_ambient_dir(&project.path, ambient_authority()).expect("open root");
+        let notes = root.open_dir("notes").expect("open the notes folder");
+        let unused = Path::new("/nonexistent-deckmark-path");
+
+        root.write("a.md", "# A\n").expect("write a.md");
+        rename_without_replace_at(
+            &root,
+            unused,
+            OsStr::new("a.md"),
+            &notes,
+            unused,
+            OsStr::new("a.md"),
+        )
+        .expect("move a.md into notes");
+        assert!(!project.path.join("a.md").exists());
+        assert_eq!(
+            fs::read_to_string(project.path.join("notes").join("a.md")).expect("read a.md"),
+            "# A\n"
+        );
+
+        root.write("b.md", "# B\n").expect("write b.md");
+        notes
+            .write("b.md", "# Kept\n")
+            .expect("write the existing b.md");
+        let error = rename_without_replace_at(
+            &root,
+            unused,
+            OsStr::new("b.md"),
+            &notes,
+            unused,
+            OsStr::new("b.md"),
+        )
+        .expect_err("RENAME_EXCL must refuse an existing target");
+        assert_eq!(error.kind(), ErrorKind::AlreadyExists);
+        assert_eq!(
+            fs::read_to_string(project.path.join("notes").join("b.md")).expect("read kept b.md"),
+            "# Kept\n"
+        );
+        assert_eq!(
+            fs::read_to_string(project.path.join("b.md")).expect("read source b.md"),
+            "# B\n"
         );
     }
 
