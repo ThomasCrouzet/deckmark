@@ -301,6 +301,27 @@ test('labels a CR-only file and converts it to LF', async ({ page }, info: TestI
 	await info.attach('line-endings-cr.txt', { body: text, contentType: 'text/plain' });
 });
 
+test('undoes and redoes a line ending conversion', async ({ page }) => {
+	await resetAppState(page);
+	const crlf = 'print("a")\r\nprint("b")\r\n';
+	const lf = 'print("a")\nprint("b")\n';
+	await importCode(page, 'history.py', crlf);
+	const label = page.getByTestId('code-eol');
+	await expect(label).toHaveText('CRLF');
+	await page.getByTestId('code-eol-toggle').click();
+	await expect(label).toHaveText('LF');
+	await expect.poll(() => savedContent(page)).toBe(lf);
+
+	await page.locator('.cm-content').first().click();
+	await page.keyboard.press('ControlOrMeta+z');
+	await expect(label).toHaveText('CRLF');
+	await expect.poll(() => savedContent(page)).toBe(crlf);
+
+	await page.keyboard.press('ControlOrMeta+Shift+z');
+	await expect(label).toHaveText('LF');
+	await expect.poll(() => savedContent(page)).toBe(lf);
+});
+
 test('uses an explicit plain-text fallback for an unknown code language', async ({ page }) => {
 	await resetAppState(page);
 	await importCode(page, 'script.rb', 'puts "hello"\n');
