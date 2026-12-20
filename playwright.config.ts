@@ -148,7 +148,8 @@ const webkitCore = [
 	'**/prompt-keyboard.spec.ts',
 	'**/export-profiles.spec.ts',
 	'**/shell-scroll-lock.spec.ts',
-	'**/read-data-uri-image.spec.ts'
+	'**/read-data-uri-image.spec.ts',
+	'**/table-dividers.spec.ts'
 ];
 
 const webkitFull = [
