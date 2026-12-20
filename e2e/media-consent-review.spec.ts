@@ -235,3 +235,66 @@ test('keeps passive HTML URL references without fetching them', async ({ page },
 	expect(html).toContain('href="/media-consent-probe-link"');
 	expect(evidence.get(page)!.requests).toEqual([]);
 });
+
+test('removes remote SVG resource references and keeps local fragments', async ({ page }, info) => {
+	// SECURITY-1: gradients, patterns and text paths can load an external
+	// document through href or xlink:href. Only local fragments may stay.
+	await render(
+		page,
+		`# Media consent probe
+
+<svg width="120" height="40"><defs><linearGradient id="remote-gradient" xlink:href="/media-consent-probe-gradient.svg#a"><stop stop-color="red"/></linearGradient><radialGradient id="remote-radial" href="/media-consent-probe-radial.svg#b"/><pattern id="remote-pattern" href="/media-consent-probe-pattern.svg#c" width="4" height="4"/><linearGradient id="local-base"><stop stop-color="blue"/></linearGradient><linearGradient id="local-gradient" href="#local-base"/><path id="curve" d="M0 30 L120 30"/></defs><rect width="20" height="20" fill="url(#remote-gradient)"/><rect x="30" width="20" height="20" fill="url(#local-gradient)"/><text><textPath id="remote-text" href="/media-consent-probe-text.svg#p">remote</textPath><textPath id="local-text" href="#curve">local</textPath></text></svg>`
+	);
+	const preview = page.locator('.mdsh-preview');
+	for (const id of ['remote-gradient', 'remote-radial', 'remote-pattern', 'remote-text']) {
+		await expect.soft(preview.locator(`[id="${id}"]`)).toHaveCount(1);
+		await expect.soft(preview.locator(`[id="${id}"]`)).not.toHaveAttribute('href');
+		await expect.soft(preview.locator(`[id="${id}"]`)).not.toHaveAttribute('xlink:href');
+	}
+	await expect(preview.locator('[id="local-gradient"]')).toHaveAttribute('href', '#local-base');
+	await expect(preview.locator('[id="local-text"]')).toHaveAttribute('href', '#curve');
+	expect(await exportHtml(page, info)).toBe('download');
+	const html = await readFile(evidence.get(page)!.downloads[0]!, 'utf8');
+	expect(html).not.toContain('media-consent-probe');
+	expect(html).toContain('href="#curve"');
+	expect(evidence.get(page)!.requests).toEqual([]);
+});
+
+test('opens protocol-relative and other scheme links outside the app tab', async ({ page }) => {
+	// SECURITY-2: a protocol-relative or ftp link is external. It must not
+	// replace the DeckMark tab.
+	await page
+		.context()
+		.route('**/media-consent-probe-external*', (route) =>
+			route.fulfill({ status: 200, contentType: 'text/html', body: '<title>external</title>' })
+		);
+	await render(
+		page,
+		`# Media consent probe
+
+[Relative scheme](//127.0.0.2/media-consent-probe-external)
+
+[File transfer](ftp://127.0.0.2/media-consent-probe-ftp)
+
+[Secure](https://127.0.0.2/media-consent-probe-https)
+
+[Section](#media-consent-probe)
+
+[Mail](mailto:someone@example.invalid)`
+	);
+	const preview = page.locator('.mdsh-preview');
+	for (const name of ['Relative scheme', 'File transfer', 'Secure']) {
+		const link = preview.getByRole('link', { name, exact: true });
+		await expect.soft(link).toHaveAttribute('target', '_blank');
+		await expect.soft(link).toHaveAttribute('rel', 'noopener noreferrer');
+	}
+	for (const name of ['Section', 'Mail']) {
+		await expect(preview.getByRole('link', { name, exact: true })).not.toHaveAttribute('target');
+	}
+	const appUrl = page.url();
+	const popup = page.waitForEvent('popup');
+	await preview.getByRole('link', { name: 'Relative scheme', exact: true }).click();
+	await (await popup).close();
+	expect(page.url()).toBe(appUrl);
+	await expect(preview).toContainText('Media consent probe');
+});
