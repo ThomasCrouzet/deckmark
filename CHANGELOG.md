@@ -5,6 +5,15 @@ All notable changes to **DeckMark** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.0.1](https://github.com/ThomasCrouzet/deckmark/compare/v4.0.0...v4.0.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* **editor:** let the Source shortcut win inside a code block ([0514930](https://github.com/ThomasCrouzet/deckmark/commit/0514930bbed2c64931e0cd87196438d57e63caf3))
+* **editor:** make existing code blocks editable when Edit mode opens ([0514930](https://github.com/ThomasCrouzet/deckmark/commit/0514930bbed2c64931e0cd87196438d57e63caf3))
+* **status:** keep the offline state visible in the status bar ([0514930](https://github.com/ThomasCrouzet/deckmark/commit/0514930bbed2c64931e0cd87196438d57e63caf3))
+
 ## [4.0.0](https://github.com/ThomasCrouzet/deckmark/compare/v3.1.0...v4.0.0) (2026-12-20)
 
 
