@@ -2043,7 +2043,9 @@ class FilesStore {
 		const ids = [...this.selectedIds];
 		return this.pinned('export', ids, async () => {
 			await this.ensureContent(ids, 'export');
-			await exportSelectionZipOp(this.selectedIds, this.exportDeps);
+			// Export the ids that were pinned and loaded. A selection change
+			// during the load must not change the archive.
+			await exportSelectionZipOp(new Set(ids), this.exportDeps);
 		});
 	}
 
