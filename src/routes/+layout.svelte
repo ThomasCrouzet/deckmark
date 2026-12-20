@@ -27,6 +27,18 @@
 			cleanups.push(() => query.removeEventListener('change', update));
 		}
 		cleanups.push(pwaInstall.init());
+		// The root has `overflow: hidden` on the viewport, so a script scroll
+		// can still move it when content is taller than the window. Then the
+		// whole shell moves up and the top bar goes out of view. Put the root
+		// back at the origin. A touch browser moves the root to show a focused
+		// field above the software keyboard, so do not change the root there.
+		const resetRoot = () => {
+			if (document.documentElement.dataset.touchCapable === 'true') return;
+			const root = document.scrollingElement;
+			if (root && (root.scrollTop !== 0 || root.scrollLeft !== 0)) root.scrollTo(0, 0);
+		};
+		window.addEventListener('scroll', resetRoot, { passive: true });
+		cleanups.push(() => window.removeEventListener('scroll', resetRoot));
 		// Publish the keyboard inset of the visual viewport so focus controls and
 		// editor carets stay above the software keyboard.
 		const viewport = window.visualViewport;

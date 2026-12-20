@@ -386,22 +386,27 @@
 		background: var(--color-page);
 		border-bottom: 1px solid var(--color-line);
 	}
+	/* The shell clips, so a control past the end of the row is out of reach.
+	   When the controls do not fit (a narrow window, CSS zoom), the row wraps.
+	   The title starts from its minimum width, so the row wraps only when the
+	   minimum widths do not fit. One row keeps the 48 px (touch 52 px) height. */
 	.toolbar-layout {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: 8px;
-		height: var(--topbar-h, 48px);
-		padding: 0 8px;
+		min-height: var(--topbar-h, 48px);
+		padding: 4px 8px;
 	}
 	.is-touch .toolbar-layout,
 	.is-phone .toolbar-layout {
-		height: 52px;
+		min-height: 52px;
 		gap: 2px;
 		padding: 0 4px;
 	}
 	.document-title {
 		display: flex;
-		flex: 1 1 auto;
+		flex: 1 1 0;
 		min-width: 72px;
 		align-items: center;
 		gap: 6px;
@@ -617,21 +622,10 @@
 	}
 	/* A very narrow window (320 px at 200 percent zoom gives 160 CSS px): the
 	   menu, More and palette controls need 146 px. The title gives up its
-	   minimum width, the brand name hides and the row can wrap, so the top
-	   bar never scrolls the shell to the side. */
+	   minimum width and the brand name hides. The row wraps as at every
+	   width. */
 	@container (max-width: 239px) {
-		.toolbar-layout {
-			flex-wrap: wrap;
-			height: auto;
-			min-height: var(--topbar-h, 48px);
-		}
-		.is-touch .toolbar-layout,
-		.is-phone .toolbar-layout {
-			height: auto;
-			min-height: 52px;
-		}
 		.document-title {
-			flex-basis: 0;
 			min-width: 0;
 		}
 		/* An open document keeps a usable 64 px title; the More and palette

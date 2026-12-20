@@ -257,10 +257,18 @@
 /* ==========================================================================
    Base
    ========================================================================== */
+/* The shell fills the window and the page never scrolls. `overflow: hidden`
+   still makes a scroll container: scrollIntoView, focus() without
+   preventScroll and the WebKit caret reveal can move it, and the top bar
+   then goes under the window title bar. `clip` makes no scroll container.
+   The root keeps `hidden` on the viewport (CSS Overflow 3), so the layout
+   script also puts the root back at the origin. An engine without `clip`
+   keeps the `hidden` value. */
 html,
 body {
 	height: 100%;
 	overflow: hidden;
+	overflow: clip;
 	overscroll-behavior: none;
 }
 
@@ -462,11 +470,24 @@ body.typewriter-mode .mdsh-editor {
 .mdsh-shell {
 	position: relative;
 	isolation: isolate;
+	/* Clip, not hidden: content that is taller than the shell must not make
+	   the shell a scroll container that a script scroll can move. This rule
+	   is not in a layer, so it wins over the `overflow-hidden` utility, which
+	   stays as the value for an engine without `clip`. */
+	overflow: clip;
 	background-color: var(--color-bg);
 	padding-top: var(--mdsh-safe-top);
 	padding-right: var(--mdsh-safe-right);
 	padding-bottom: var(--mdsh-safe-bottom);
 	padding-left: var(--mdsh-safe-left);
+}
+
+/* The shell clips, so all of it must fit in the window. `100dvh` does not
+   follow CSS zoom on the root: at `zoom: 2` it is twice the body height and
+   the status bar is cut off. Keep the shell inside the body. A touch screen
+   keeps `100dvh` alone for its browser bars and software keyboard. */
+:root:not([data-touch-capable='true']) .mdsh-shell {
+	max-height: 100%;
 }
 
 .mdsh-workspace {
