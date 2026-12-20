@@ -80,3 +80,35 @@ test('imports a folder as a project with its paths, assets and links', async ({ 
 	await expect(page.locator('.mdsh-preview')).toContainText('The reference page.');
 	await expect(page.locator('#app-toolbar input')).toHaveValue('api');
 });
+
+test('a selection stays unused when the Projects panel cannot load', async ({ page }) => {
+	// B-9: a failed panel load must not keep the selection for the next open.
+	await resetAppState(page);
+	let blocked = false;
+	await page.route('**/_app/immutable/**/*.js', async (route) => {
+		const response = await route.fetch();
+		const body = await response.text();
+		if (!blocked && body.includes('migration-report')) {
+			blocked = true;
+			await route.abort();
+			return;
+		}
+		await route.fulfill({ response, body });
+	});
+	await openPalette(page);
+	const palette = page.getByRole('dialog', { name: 'Palette de commandes' });
+	await palette.getByRole('combobox').fill('Importer un dossier');
+	const chooser = page.waitForEvent('filechooser', { timeout: 10_000 });
+	await palette.getByRole('option', { name: /Importer un dossier/ }).click();
+	await (await chooser).setFiles(join(root, 'Handbook'));
+	const failure = page.getByRole('alert').filter({ hasText: 'Fermer' });
+	await expect(failure).toBeVisible();
+	expect(blocked).toBe(true);
+	await failure.getByRole('button').click();
+
+	await page.getByTestId('projects-open').click();
+	const panel = page.getByRole('dialog', { name: 'Projets Markdown' });
+	await expect(panel).toBeVisible();
+	await expect(panel.getByTestId('migration-report')).toHaveCount(0);
+	await expect(page.locator('[data-project-root-name="Handbook"]')).toHaveCount(0);
+});

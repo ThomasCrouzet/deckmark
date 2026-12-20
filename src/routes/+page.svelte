@@ -1281,7 +1281,16 @@
 		{:catch _error}
 			<div role="alert" class="fixed inset-0 z-[var(--z-dialog)] bg-bg p-6 text-fg">
 				{t('projects.operationFailed')}
-				<button onclick={() => (projectsOpen = false)}>{t('projects.close')}</button>
+				<button
+					onclick={() => {
+						// The panel did not load, so it did not take the folder
+						// selection. Drop it, so the next open does not import it.
+						projectFolderImport.take();
+						projectsOpen = false;
+					}}
+				>
+					{t('projects.close')}
+				</button>
 			</div>
 		{/await}
 	{/if}
