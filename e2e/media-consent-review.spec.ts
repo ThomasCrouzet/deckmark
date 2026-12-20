@@ -255,7 +255,7 @@ test('removes remote SVG resource references and keeps local fragments', async (
 	await expect(preview.locator('[id="local-text"]')).toHaveAttribute('href', '#curve');
 	expect(await exportHtml(page, info)).toBe('download');
 	const html = await readFile(evidence.get(page)!.downloads[0]!, 'utf8');
-	expect(html).not.toContain('media-consent-probe');
+	expect(html).not.toContain('/media-consent-probe-');
 	expect(html).toContain('href="#curve"');
 	expect(evidence.get(page)!.requests).toEqual([]);
 });

@@ -84,6 +84,10 @@ export function neutralizeRemoteStyleUrls(node: SanitizeNode): void {
 	if (cleaned === '') node.removeAttribute?.('style');
 }
 
+function isSvgElement(node: SanitizeNode): boolean {
+	return (node as { namespaceURI?: string | null }).namespaceURI === 'http://www.w3.org/2000/svg';
+}
+
 /** SVG paint servers and use-elements may also fetch URLs outside img/src. */
 export function neutralizeRemoteSvgReferences(node: SanitizeNode): void {
 	if (typeof node.getAttribute !== 'function') return;
@@ -100,7 +104,11 @@ export function neutralizeRemoteSvgReferences(node: SanitizeNode): void {
 		const value = node.getAttribute(attribute);
 		if (value && stripRemoteStyleUrls(value) === '') node.removeAttribute?.(attribute);
 	}
-	if (node.tagName?.toLowerCase() !== 'use') return;
+	// Gradients, patterns, text paths and `use` can load an external document
+	// through a reference. Keep local fragments only. SVG links and images
+	// follow the link and the media policies.
+	const tag = node.tagName?.toLowerCase();
+	if (!tag || tag === 'a' || tag === 'image' || (tag !== 'use' && !isSvgElement(node))) return;
 	for (const attribute of ['href', 'xlink:href']) {
 		const value = node.getAttribute(attribute);
 		if (value && !/^#[a-z_][a-z0-9_.:-]*$/i.test(value.trim())) node.removeAttribute?.(attribute);
