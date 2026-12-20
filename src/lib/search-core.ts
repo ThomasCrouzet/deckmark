@@ -100,7 +100,12 @@ export function matchInCorpus(
 		matcher = (line) => {
 			const target = opts.caseSensitive ? line : line.toLowerCase();
 			const idx = target.indexOf(needle);
-			return idx === -1 ? null : { idx, len: q.length };
+			if (idx === -1) return null;
+			if (target.length === line.length) return { idx, len: q.length };
+			// Some characters, such as U+0130, have a longer lower case. Map
+			// the match back to the offsets of the original line.
+			const start = sourceOffset(line, idx);
+			return { idx: start, len: sourceOffset(line, idx + needle.length) - start };
 		};
 	}
 
@@ -126,6 +131,22 @@ export function matchInCorpus(
 		}
 	}
 	return { hits: out, regexError: null };
+}
+
+/**
+ * Returns the offset in `line` of the character that holds `lowered` in
+ * `line.toLowerCase()`. An offset inside the lower case of one character
+ * moves to the end of that character.
+ */
+function sourceOffset(line: string, lowered: number): number {
+	let source = 0;
+	let target = 0;
+	for (const character of line) {
+		if (target >= lowered) break;
+		target += character.toLowerCase().length;
+		source += character.length;
+	}
+	return source;
 }
 
 /**
