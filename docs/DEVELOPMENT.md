@@ -200,13 +200,19 @@ the Read mode embed of selected files or remote images. The source file is only 
 - The original stays when the result is above 90 % of its size, or above the source size after a resize.
   A kept original loses its Exif, XMP, IPTC and PNG text data without a re-encode.
   A kept JPEG keeps only its JFIF, ICC profile and Adobe application segments, and loses all bytes
-  after its end (for example the second image of an MPO file).
+  after its end (for example the second image of an MPO file). The JFIF segment loses its thumbnail,
+  and a JFXX segment (a thumbnail that can be a JPEG with its own Exif block) is removed.
   A kept JPEG, PNG or WebP with an orientation other than 1 gets a minimal Exif segment, `eXIf` chunk
   or `EXIF` chunk with only the Orientation tag. A corrupt Exif block gives no orientation.
 - An AVIF file (still image or sequence) loses its metadata in place, and no byte moves: the data of
-  each Exif, XMP and URI item becomes zero bytes (an Exif item becomes an empty Exif block), and the
-  movie user data, track metadata and `uuid` boxes become `free` boxes of the same size. The item
-  locations, the sample offsets and the frames stay the same, so an AVIF sequence still plays.
+  each Exif, XMP and URI item becomes zero bytes (an Exif item becomes an empty Exif block), and these
+  boxes become `free` boxes of the same size: the top-level `udta` and `uuid` boxes and a second
+  top-level `meta` box, the `udta`, `meta` and `uuid` boxes in `moov` and `trak`, and the `uuid` boxes
+  in `meta`, `iprp` and `ipco`. The item locations, the sample offsets and the frames stay the same,
+  so an AVIF sequence still plays.
+  The structure is unknown, and the parser returns no result, when a metadata item has no `iloc`
+  entry, when an Exif item has less than 18 bytes (the size of an empty Exif block), or when an item
+  extent is not fully in the body of a top-level `mdat` box or of the `idat` box.
 - A static AVIF follows the rule for the other formats: it keeps its image data when the re-encoded
   result is not smaller. So the stored file is the smallest result without metadata. When the
   smallest result is above 2 MB, the import is rejected with the size message.

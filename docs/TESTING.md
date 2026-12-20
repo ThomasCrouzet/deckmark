@@ -518,7 +518,10 @@ that is decoded after the Read mode budget is full; and blocked storage that sho
 than the import uses. Review round 3 added: an animated AVIF that keeps its Exif or XMP item or its
 movie location, or that stops to play after the metadata removal; bytes after the JPEG end (a second
 MPO image); a JPEG application block other than the ICC profile; a static AVIF that is stored larger
-than its source; and a remote image that an HTML export embeds with its GPS position.
+than its source; and a remote image that an HTML export embeds with its GPS position. Review round 4
+added: a JFXX thumbnail or a JFIF thumbnail in a kept JPEG; a `uuid` box in the AVIF `meta` or `ipco`
+box; and an AVIF metadata item with no location, with less than 18 bytes of Exif data, or with an
+extent over the box tree.
 
 Run:
 
@@ -528,6 +531,10 @@ E2E_PORT=4419 npx playwright test e2e/image-optimize.spec.ts --project=chromium 
 
 The spec generates its fixtures in the page and in Node. The exception is three small AVIF files in
 base64, because no browser engine can encode AVIF; the spec records the commands that made them.
+Two more files in base64 come from the third review: a JPEG with a JFXX thumbnail that holds an
+Exif block, and an AVIF with an XMP `uuid` box in `meta`. The spec builds the other round 4 AVIF
+files in Node. A `uuid` box directly in `iprp` is not an E2E case: Chromium, Firefox and WebKit do
+not decode such a file, so the import rejects it before the store.
 The spec adds Exif, XMP and location metadata to the animated AVIF in Node. The animated AVIF case
 reads each frame with `ImageDecoder`, or samples an `<img>` element for 2.5 s when the engine has no
 `ImageDecoder`, and attaches `animated-avif.json`.
