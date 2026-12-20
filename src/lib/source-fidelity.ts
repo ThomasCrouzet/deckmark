@@ -512,6 +512,19 @@ export class SourceFidelity {
 		return false;
 	}
 
+	private hintMatches(markdown: string, hint: SourceFidelityHint): boolean {
+		return (
+			hint.previousFrom >= 0 &&
+			hint.previousFrom <= hint.previousTo &&
+			hint.previousTo <= this.markdown.length &&
+			hint.nextFrom >= 0 &&
+			hint.nextFrom <= hint.nextTo &&
+			hint.nextTo <= markdown.length &&
+			hint.nextTo - hint.nextFrom - (hint.previousTo - hint.previousFrom) ===
+				markdown.length - this.markdown.length
+		);
+	}
+
 	/** First baseline block whose start offset is not before `offset`. */
 	private findBlockStart(before: MarkdownNode[], offset: number): number {
 		let low = 0;
@@ -525,6 +538,10 @@ export class SourceFidelity {
 	}
 
 	private restoreTextBlock(markdown: string, hint?: SourceFidelityHint): ScopedRestore | null {
+		// A hint from another coordinate space (the image round trip can change
+		// the length after the editor computed it) would cut the new text. Use
+		// a hint only when its span matches the length change.
+		if (hint && !this.hintMatches(markdown, hint)) hint = undefined;
 		const before = this.baseline.children ?? [];
 		const originals = this.originalBlocks();
 		if (!originals) return null;
