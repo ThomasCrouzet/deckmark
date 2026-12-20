@@ -48,4 +48,27 @@ test.describe('selection ZIP export', () => {
 		});
 		expect(names).toEqual(['Alpha.md', 'Gamma.md']);
 	});
+
+	test.describe('in a time zone ahead of UTC', () => {
+		test.use({ timezoneId: 'Pacific/Kiritimati' });
+
+		test('names the archive with the local date', async ({ page }) => {
+			// 12:00 UTC on 20 December is 02:00 on 21 December in UTC+14.
+			await page.clock.setFixedTime(new Date('2026-12-20T12:00:00Z'));
+			await resetAppState(page);
+			await seedFiles(page, [
+				{ name: 'Alpha.md', content: '# Alpha' },
+				{ name: 'Beta.md', content: '# Beta' }
+			]);
+			const rows = page.locator('aside ul[aria-label*="Fichiers ouverts"] button[data-file-id]');
+			await expect(rows).toHaveCount(2);
+			await rows.filter({ hasText: 'Alpha' }).click({ modifiers: ['ControlOrMeta'] });
+			await rows.filter({ hasText: 'Beta' }).click({ modifiers: ['ControlOrMeta'] });
+			const group = page.getByRole('group', { name: 'Actions sur la sélection' });
+			const downloadPromise = page.waitForEvent('download', { timeout: 10_000 });
+			await group.getByRole('button', { name: 'Exporter la sélection en ZIP' }).click();
+			const download = await downloadPromise;
+			expect(download.suggestedFilename()).toBe('deckmark-selection-2026-12-21.zip');
+		});
+	});
 });
