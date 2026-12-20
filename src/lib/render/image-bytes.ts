@@ -522,8 +522,12 @@ function freeUuidBoxes(bytes: Uint8Array, metaChildren: IsoBox[]): boolean {
 	return true;
 }
 
-/** Overwrites the Exif, XMP and URI items of a `meta` box. Returns false for an unknown structure. */
-function neutralizeItems(bytes: Uint8Array, meta: IsoBox): boolean {
+/**
+ * Overwrites the Exif, XMP and URI items of a `meta` box. The data of an item
+ * must be in the body of a top-level `mdat` box (`mdats`) or of the `idat`
+ * box. Returns false for an unknown structure.
+ */
+function neutralizeItems(bytes: Uint8Array, meta: IsoBox, mdats: IsoBox[]): boolean {
 	// `meta` is a full box: version 0 and flags first.
 	if (meta.body + 4 > meta.end || bytes[meta.body] !== 0) return false;
 	const children = isoBoxes(bytes, meta.body + 4, meta.end);
@@ -547,12 +551,13 @@ function neutralizeItems(bytes: Uint8Array, meta: IsoBox): boolean {
 		const length = list.reduce((total, extent) => total + extent.length, 0);
 		if (items.get(id) === 'Exif' && length < EMPTY_EXIF_ITEM.length) return false;
 		for (const extent of list) {
-			const regionStart = extent.method === 1 ? idat?.body : 0;
-			const regionEnd = extent.method === 1 ? idat?.end : bytes.length;
-			if (regionStart === undefined || regionEnd === undefined) return false;
-			const start = regionStart + extent.offset;
+			const base = extent.method === 1 ? idat?.body : 0;
+			if (base === undefined) return false;
+			const start = base + extent.offset;
 			const end = start + extent.length;
-			if (end > regionEnd) return false;
+			// A range outside the data boxes would overwrite the box tree or the file end.
+			const regions = extent.method === 1 ? [idat!] : mdats;
+			if (!regions.some((box) => box.body <= start && end <= box.end)) return false;
 			ranges.push({ id, start, end });
 		}
 	}
@@ -592,10 +597,11 @@ function stripAvif(bytes: Uint8Array): Uint8Array<ArrayBuffer> | null {
 	const out = new Uint8Array(bytes);
 	const boxes = isoBoxes(out, 0, out.length);
 	if (!boxes || boxes[0]?.type !== 'ftyp') return null;
+	const mdats = boxes.filter((box) => box.type === 'mdat');
 	let meta = false;
 	for (const box of boxes) {
 		if (box.type === 'meta' && !meta) {
-			if (!neutralizeItems(out, box)) return null;
+			if (!neutralizeItems(out, box, mdats)) return null;
 			meta = true;
 		} else if (box.type === 'meta' || box.type === 'udta' || box.type === 'uuid') {
 			freeBox(out, box);
