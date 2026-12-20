@@ -127,9 +127,19 @@ async function scale(
 	return target;
 }
 
+const ALPHA_BAND_ROWS = 256;
+
+/**
+ * Reads the alpha of every pixel in bands of rows. One read of a 32 MP surface
+ * would allocate a second copy of 128 MB.
+ */
 function hasAlpha(surface: Surface): boolean {
-	const { data } = context(surface, true).getImageData(0, 0, surface.width, surface.height);
-	for (let index = 3; index < data.length; index += 4) if (data[index]! < 255) return true;
+	const draw = context(surface, true);
+	for (let top = 0; top < surface.height; top += ALPHA_BAND_ROWS) {
+		const rows = Math.min(ALPHA_BAND_ROWS, surface.height - top);
+		const { data } = draw.getImageData(0, top, surface.width, rows);
+		for (let index = 3; index < data.length; index += 4) if (data[index]! < 255) return true;
+	}
 	return false;
 }
 
