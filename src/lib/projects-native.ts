@@ -1570,6 +1570,7 @@ async function moveNativeProjectEntriesInternal(
 			await undo();
 		} catch (rollbackError) {
 			reportError('project move rollback', rollbackError);
+			if (typeof error === 'object' && error !== null) moveUndoFailures.add(error);
 		}
 		throw error;
 	}
@@ -1590,6 +1591,16 @@ async function moveNativeProjectEntriesInternal(
 			settled = true;
 		}
 	};
+}
+
+const moveUndoFailures = new WeakSet<object>();
+
+/**
+ * Tells if the undo of a failed move also failed, so the disk can hold a part
+ * of the move. An error value that is not an object counts as failed too.
+ */
+export function moveUndoFailed(error: unknown): boolean {
+	return typeof error !== 'object' || error === null || moveUndoFailures.has(error);
 }
 
 /**

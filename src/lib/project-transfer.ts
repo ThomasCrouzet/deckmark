@@ -661,12 +661,14 @@ export async function transferProjectSelection(
 				updatedAt: Date.now()
 			});
 		}
-		const { moveNativeProjectEntries } = await import('./projects-native');
+		const { moveNativeProjectEntries, moveUndoFailed } = await import('./projects-native');
 		try {
 			nativeMove = await moveNativeProjectEntries(sourceProjectId, moves);
 		} catch (error) {
-			// The receipt already undid the disk moves.
-			await removeMoveJournals().catch((cleanup) => reportError('project move journal', cleanup));
+			// When the undo also failed, the disk can hold a part of the move.
+			// The journals then stay for the recovery at the next start.
+			if (!moveUndoFailed(error))
+				await removeMoveJournals().catch((cleanup) => reportError('project move journal', cleanup));
 			throw error;
 		}
 	}

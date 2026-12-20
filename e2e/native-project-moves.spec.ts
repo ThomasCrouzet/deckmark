@@ -24,6 +24,9 @@ async function mockNativeProject(page: Page, files: Record<string, FakeFile>): P
 				localStorage.setItem('__nativeMoveDisk', JSON.stringify(Object.fromEntries(disk)));
 			// The number of renames that still complete before the next one hangs.
 			let renamesBeforeHang = -1;
+			// One-based numbers of the rename calls that fail, counted from the request.
+			let failingRenames = new Set<number>();
+			let renameCalls = 0;
 			const calls: Array<{ command: string; args: Record<string, unknown> }> = [];
 			const bytes = (text: string) => new TextEncoder().encode(text);
 			const revision = async (text: string) => {
@@ -83,6 +86,9 @@ async function mockNativeProject(page: Page, files: Record<string, FakeFile>): P
 					case 'project_rename': {
 						const from = String(args.fromPath);
 						const to = String(args.toPath);
+						renameCalls++;
+						if (failingRenames.has(renameCalls))
+							throw { code: 'io', detail: `rename ${renameCalls} failed` };
 						const current = disk.get(from);
 						if (!current || (await revision(current.content)) !== args.expectedRevision)
 							throw { code: 'revision_conflict', detail: `stale ${from}` };
@@ -118,6 +124,10 @@ async function mockNativeProject(page: Page, files: Record<string, FakeFile>): P
 					paths: () => [...disk.keys()].sort(),
 					read: (path: string) => disk.get(path)?.content ?? null,
 					calls: () => calls.map((call) => call.command),
+					failRenames: (...calls: number[]) => {
+						failingRenames = new Set(calls);
+						renameCalls = 0;
+					},
 					hangNextRename: (completeFirst = 0) => {
 						renamesBeforeHang = completeFirst;
 					}
@@ -290,6 +300,48 @@ test.describe('disk-linked project rename recovery', () => {
 			body: JSON.stringify({ paths: await diskPaths(page) }, null, 2),
 			contentType: 'application/json'
 		});
+	});
+
+	test('a failed move whose undo also fails keeps its journal for the next start', async ({
+		page
+	}) => {
+		// B-8: the first file moves, the second move fails, and the undo of
+		// the first move fails too. The disk then holds a partial move.
+		await mockNativeProject(page, {
+			'README.md': {
+				kind: 'markdown',
+				content: '# Home\n\n[A](notes/a.md)\n\n[B](notes/b.md)\n'
+			},
+			'notes/a.md': { kind: 'markdown', content: '# A\n' },
+			'notes/b.md': { kind: 'markdown', content: '# B\n' }
+		});
+		await openDiskProject(page);
+		await closePanel(page);
+		const root = page.locator(diskRoot);
+		await expandFolder(root);
+		const notes = root.locator('[data-project-folder="notes"]');
+		await expandFolder(notes);
+		await page.evaluate(() =>
+			(
+				window as unknown as { __nativeMoveDisk: { failRenames(...calls: number[]): void } }
+			).__nativeMoveDisk.failRenames(2, 3)
+		);
+		await notes.locator('[data-project-action="rename-folder"]').click();
+		const prompt = page.getByRole('dialog', { name: 'Renommer le dossier' });
+		await prompt.getByRole('textbox').fill('docs');
+		await prompt.getByRole('button', { name: 'Renommer le dossier' }).click();
+		await expect.poll(() => diskPaths(page)).toEqual(['README.md', 'docs/a.md', 'notes/b.md']);
+
+		// The next start uses the kept journal to repair the moved note.
+		await page.reload();
+		const panel = await openPanel(page);
+		await expect(panel.locator(diskRoot)).toBeVisible();
+		await expect(panel.getByTestId('projects-busy')).toHaveCount(0);
+		await panel.getByRole('button', { name: 'Enregistrer le projet sur disque' }).click();
+		await expect
+			.poll(() => diskRead(page, 'README.md'))
+			.toBe('# Home\n\n[A](docs/a.md)\n\n[B](notes/b.md)\n');
+		expect(await diskPaths(page)).toEqual(['README.md', 'docs/a.md', 'notes/b.md']);
 	});
 
 	test('a crash after a deeper folder move repairs the links inside the moved note', async ({
