@@ -93,9 +93,13 @@ function buildMarked(): Marked {
 				if (!safe) return alt;
 				const titleAttr = title ? ` title="${escapeHTML(title)}"` : '';
 				// As in the app, a remote image needs consent. Keep the address
-				// inert so that opening the file sends no request.
-				if (isRemoteImage(safe))
-					return `<img data-mdsh-remote-src="${escapeHTML(safe)}" alt="${alt}"${titleAttr} referrerpolicy="no-referrer">`;
+				// inert so that opening the file sends no request. A visible
+				// placeholder with the alt text shows where the image was.
+				if (isRemoteImage(safe)) {
+					const label = alt ? `Remote image not loaded: ${alt}` : 'Remote image not loaded';
+					const hint = title ? titleAttr : ` title="${escapeHTML(safe)}"`;
+					return `<span class="mdsh-remote-image" data-mdsh-remote-src="${escapeHTML(safe)}"${hint}>${label}</span>`;
+				}
 				return `<img src="${escapeHTML(safe)}" alt="${alt}"${titleAttr}>`;
 			},
 			code({ text, lang }) {
@@ -238,6 +242,7 @@ hr { border: 0; border-top: 1px solid #d6d3d1; margin: 2rem 0; }
 .mdsh-frontmatter dt { min-width: 7rem; color: #57534e; font-weight: 600; }
 .mdsh-frontmatter dd { margin: 0; }
 .mdsh-frontmatter-tag { display: inline-block; margin-right: 0.35rem; padding: 0.05rem 0.4rem; border: 1px solid #d6d3d1; border-radius: 999px; font-size: 0.85em; }
+.mdsh-remote-image { display: inline-block; padding: 0.2rem 0.5rem; border: 1px dashed #a8a29e; border-radius: 0.25rem; color: #57534e; font-size: 0.9em; }
 .wiki-link { text-decoration-style: dotted; }
 .contains-task-list { list-style: none; padding-left: 1rem; }
 @media print {

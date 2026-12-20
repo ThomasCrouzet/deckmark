@@ -416,9 +416,11 @@ features:
 - No Mermaid SVG rendering. Diagram source stays in a code block.
 - No highlight theme. Code has `hljs` classes but no stylesheet theme.
 - No project image embedding. Local image paths stay as written.
-- No remote image load. An image URL with a scheme or a `//` prefix keeps its
-  address in `data-mdsh-remote-src` and has no `src`. Thus the file sends no
-  request when it opens. The app export applies the same rule by default.
+- No remote image load. An image URL with a scheme or a `//` prefix becomes a
+  visible placeholder: "Remote image not loaded" and the alt text. The
+  placeholder keeps the address in `data-mdsh-remote-src` and has no `src`.
+  Thus the file sends no request when it opens. The app export applies the same
+  rule by default.
 - No heading permalink control.
 - No presentation HTML export. Use the GUI for a slide show or slide PDF.
 - No PDF export. Use the GUI print dialog.

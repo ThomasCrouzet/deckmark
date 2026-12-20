@@ -183,6 +183,12 @@ describe('deckmark CLI', () => {
 		expect(result.stdout).toContain('data-mdsh-remote-src="https://tracker.example/pixel.png"');
 		expect(result.stdout).toContain('data-mdsh-remote-src="//cdn.example/a.png"');
 		expect(result.stdout).toContain('<img src="assets/logo.svg" alt="logo">');
+		// A reader must see where an image was left out, with its alt text.
+		expect(result.stdout).toMatch(
+			/<span class="mdsh-remote-image" data-mdsh-remote-src="https:\/\/tracker\.example\/pixel\.png"[^>]*>Remote image not loaded: pixel<\/span>/
+		);
+		expect(result.stdout).toContain('>Remote image not loaded: wide</span>');
+		expect(result.stdout).toContain('.mdsh-remote-image {');
 		// The policy must also refuse a remote image if a later change emits a
 		// live address. A relative local image needs 'self'.
 		const imageSources = /img-src ([^;"]*)/.exec(result.stdout)?.[1]?.trim().split(/\s+/);
