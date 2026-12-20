@@ -430,11 +430,11 @@
 			max-width: 12ch;
 		}
 	}
-	/* From 480 px (wider than any phone) the counts and the save state fit
-	   whole, so the end group gives up its width first and the backup label
-	   truncates. Below 480 px the phone rule above stays: the counts shrink
-	   first. */
-	@container statusbar (min-width: 480px) and (max-width: 899px) {
+	/* From 560 px the counts, the shortest reminder (icon and close button)
+	   and the save state fit together, so the counts keep their width and the
+	   backup label truncates. Below 560 px the phone rule above stays: the
+	   counts shrink first, so the end group never clips the save state. */
+	@container statusbar (min-width: 560px) and (max-width: 899px) {
 		.mdsh-status-group:not(.mdsh-status-end) {
 			flex-shrink: 0;
 		}

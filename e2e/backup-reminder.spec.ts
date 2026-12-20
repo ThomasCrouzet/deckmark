@@ -483,3 +483,53 @@ test('the backup age and reminder windows still decide the reminder', async ({ p
 	}
 	await attach(info, 'backup-reminder-windows.json', { now, results });
 });
+
+// Re-review R4: on a 500 or 510 px bar (the window less the 264 px sidebar
+// and the 320 px Contents column) with the reminder due and four digit counts,
+// the save state must stay whole inside the bar. Before the fix a 510 px bar
+// clipped the end group by 11 px.
+test('a 500 to 510 px status bar keeps the save state whole with the reminder due', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 1094, height: 800 });
+	await resetAppState(page);
+	await createFirstFile(page);
+	await writeSourceContent(page, `# Long note\n\n${'one two\n'.repeat(1200)}`);
+	await seedTimestamps(page, Date.now() - 60 * DAY, null);
+	await page.reload();
+	await ready(page);
+	await expect(reminder(page)).toBeVisible();
+	const saveState = page.locator('#app-statusbar [data-testid="save-state"]');
+	await expect(saveState).toBeVisible();
+
+	for (const [window, width] of [
+		[1084, 500],
+		[1094, 510]
+	] as const) {
+		await page.setViewportSize({ width: window, height: 800 });
+		await expect
+			.poll(() =>
+				page.evaluate(() =>
+					Math.round(document.querySelector('#app-statusbar')!.getBoundingClientRect().width)
+				)
+			)
+			.toBe(width);
+		const layout = await page.evaluate(() => {
+			const bar = document.querySelector('#app-statusbar')!;
+			const end = bar.querySelector('.mdsh-status-end')!;
+			const save = bar.querySelector('[data-testid="save-state"]')!;
+			const label = bar.querySelector('.mdsh-backup-open')!;
+			const barBox = bar.getBoundingClientRect();
+			return {
+				endClipped: end.scrollWidth - end.clientWidth,
+				saveClipped: save.scrollWidth - save.clientWidth,
+				saveRight: save.getBoundingClientRect().right - barBox.right,
+				labelTruncated: label.scrollWidth > label.clientWidth
+			};
+		});
+		expect(layout.endClipped).toBeLessThanOrEqual(1);
+		expect(layout.saveClipped).toBeLessThanOrEqual(1);
+		expect(layout.saveRight).toBeLessThanOrEqual(0.5);
+		expect(layout.labelTruncated).toBe(true);
+	}
+});
