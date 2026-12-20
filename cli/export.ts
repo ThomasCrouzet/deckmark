@@ -1,5 +1,5 @@
-import { stat } from 'node:fs/promises';
-import { basename, dirname, resolve } from 'node:path';
+import { realpath, stat } from 'node:fs/promises';
+import { basename, dirname, join, resolve } from 'node:path';
 import { IMPORT_LIMITS } from '../src/lib/config';
 import { documentKindForFile, isTextDocumentKind } from '../src/lib/document-kind';
 import { stripMdExtension } from '../src/lib/file-names';
@@ -66,7 +66,16 @@ async function exportZip(
 	} catch (error) {
 		if (!(error instanceof CliError) || error.code !== 'input-not-found') throw error;
 		root = await requireDirectory(resolve(input.input));
-		const paths = await walkFiles(root, { deadline });
+		// An archive written inside the project is output, not input. A later
+		// run must not embed the archive of the previous run.
+		const realTarget = join(
+			await realpath(dirname(target)).catch(() => dirname(target)),
+			basename(target)
+		);
+		const realRoot = await realpath(root);
+		const paths = (await walkFiles(root, { deadline })).filter(
+			(path) => resolve(realRoot, path) !== realTarget
+		);
 		documentPaths = paths.filter((path) => MARKDOWN_EXTENSION.test(path));
 		assetPaths = paths.filter((path) => !MARKDOWN_EXTENSION.test(path));
 	}

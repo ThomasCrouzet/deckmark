@@ -240,6 +240,23 @@ describe('deckmark CLI', () => {
 		expect(Object.keys(zip.files)).toContain('.mdsh/link-report.json');
 	});
 
+	it('does not embed its own archive when the output is inside the project', async () => {
+		const folder = join(temporaryRoot, 'zip-inside');
+		await cp(fixtureRoot, folder, { recursive: true });
+		const args = ['export', '.', '--format', 'zip', '--out', 'project.zip', '--name', 'my-project'];
+		const first = run(folder, args);
+		expect(first.status).toBe(0);
+		const firstBytes = await readFile(join(folder, 'project.zip'));
+		const second = run(folder, args);
+		expect(second.status).toBe(0);
+		const secondBytes = await readFile(join(folder, 'project.zip'));
+		const zip = await JSZip.loadAsync(secondBytes);
+		expect(Object.keys(zip.files)).not.toContain('project.zip');
+		expect(createHash('sha256').update(secondBytes).digest('hex')).toBe(
+			createHash('sha256').update(firstBytes).digest('hex')
+		);
+	});
+
 	it('rejects path traversal and unsupported targets', () => {
 		const traversal = run(project, ['render', 'README.md', '--out', '../escape.html', '--json']);
 		expect(traversal.status).toBe(4);
