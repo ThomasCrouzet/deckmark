@@ -1758,6 +1758,10 @@ class FilesStore {
 			// Callers that transform a body must hydrate it first. Refuse the
 			// write instead of replacing the durable text with a placeholder.
 			void this.hydrateContent(id);
+			// No caller reaches this branch today. In development, a new caller
+			// that skips the hydration fails loudly instead of losing its text.
+			if (import.meta.env.DEV)
+				throw new Error(`updateContent refused a write to the deferred body of ${id}`);
 			return;
 		}
 		this.queueEditorContent(id, content);
