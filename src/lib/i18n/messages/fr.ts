@@ -437,6 +437,8 @@ export const fr: Record<MessageKey, string> = {
 	'nativeError.operationFailed': "L'opération de bureau a échoué.",
 	'nativeError.pathChanged':
 		'Le fichier ou le dossier a changé depuis son autorisation. Sélectionnez-le de nouveau.',
+	'nativeError.projectEntryInvalid':
+		"Un autre fichier du projet n'est pas valide ou a changé pendant la vérification : {path}. Corrigez ou supprimez ce fichier, puis réessayez.",
 	'nativeError.registryInvalid':
 		"Les paramètres d'accès du bureau enregistrés ne sont pas valides.",
 	'nativeError.saveAsSameFile':

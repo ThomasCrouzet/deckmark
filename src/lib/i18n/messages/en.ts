@@ -428,6 +428,8 @@ export const en = {
 	'nativeError.invalidPath': 'The file or folder name is not valid.',
 	'nativeError.operationFailed': 'The desktop operation failed.',
 	'nativeError.pathChanged': 'The file or folder changed since it was approved. Select it again.',
+	'nativeError.projectEntryInvalid':
+		'Another project file is not valid or changed during the check: {path}. Correct or remove that file, then try again.',
 	'nativeError.registryInvalid': 'Saved desktop access settings are not valid.',
 	'nativeError.saveAsSameFile': 'Save As cannot select the linked source. Choose another name.',
 	'nativeError.tooManyFiles': 'The selection contains too many files.',

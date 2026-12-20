@@ -10,6 +10,10 @@ use std::fmt;
 pub struct NativeError {
     pub code: &'static str,
     pub detail: String,
+    /// Project-relative path of the entry that caused the error, when it is
+    /// not the entry of the command. The frontend shows it in the message.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
 }
 
 impl NativeError {
@@ -17,6 +21,19 @@ impl NativeError {
         Self {
             code,
             detail: detail.into(),
+            path: None,
+        }
+    }
+
+    /// Typed construction that names the project entry that caused the error.
+    pub fn with_path(
+        code: &'static str,
+        detail: impl Into<String>,
+        path: impl Into<String>,
+    ) -> Self {
+        Self {
+            path: Some(path.into()),
+            ..Self::new(code, detail)
         }
     }
 

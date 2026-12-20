@@ -1488,11 +1488,34 @@ fn write_entry(
     // same project here. Only the entries that changed since a read are read.
     for entry in &entries {
         if entry.relative_path != relative_path && !content_checked_before(session, entry) {
-            read_entry(session, &entry.relative_path)?;
+            read_entry(session, &entry.relative_path)
+                .map_err(|error| other_entry_error(error, &entry.relative_path))?;
         }
     }
     atomic_project_replace(session, relative_path, contents, expected_revision)?;
     read_entry(session, relative_path)
+}
+
+/// Gives the error of the check of another entry its own code and path. The
+/// saved entry is valid and did not change, so the codes of the entry itself
+/// (for example `unsupported_content` or `path_changed`) do not apply. Errors
+/// of the session or the root keep their code.
+fn other_entry_error(error: NativeError, relative_path: &str) -> NativeError {
+    match error.code {
+        "unsupported_content"
+        | "content_too_large"
+        | "path_changed"
+        | "unsupported_path"
+        | "invalid_path" => NativeError::with_path(
+            "project_entry_invalid",
+            format!(
+                "another native project entry is not valid: {}",
+                error.detail
+            ),
+            relative_path,
+        ),
+        _ => error,
+    }
 }
 
 fn rename_entry(
@@ -1810,13 +1833,54 @@ mod tests {
         );
         assert_eq!(
             error_code(write_markdown(&project_session, "notes/new.md", b"# New\n")),
-            "unsupported_content"
+            "project_entry_invalid"
         );
         assert!(!notes.join("new.md").exists());
 
         fs::write(notes.join("binary.md"), "# Repaired\n").expect("repair the note");
         write_markdown(&project_session, "notes/new.md", b"# New\n").expect("write a new note");
         collect_snapshot(&project_session).expect("refresh the project");
+    }
+
+    /// An invalid other note blocks the write. The error must not blame the
+    /// saved note: it uses its own code and names the invalid note.
+    #[test]
+    fn a_write_blocked_by_another_note_names_that_note() {
+        let project = temporary_project();
+        let notes = project.path.join("notes");
+        fs::write(notes.join("x.md"), b"\xff\xfe").expect("write a note that is not UTF-8");
+        let project_session = session(&project);
+
+        let error = write_markdown(&project_session, "notes/a.md", b"# A\n")
+            .err()
+            .expect("the write must fail");
+        assert_eq!(error.code, "project_entry_invalid");
+        let payload = serde_json::to_value(&error).expect("serialize the error");
+        assert_eq!(payload["path"], "notes/x.md");
+        assert!(!notes.join("a.md").exists());
+    }
+
+    /// A change of another note during the check is not a change of the
+    /// saved note. The error must not tell the user to select the saved note
+    /// again.
+    #[test]
+    fn another_note_that_changes_during_the_check_is_not_a_path_change() {
+        let error = other_entry_error(
+            NativeError::from("native project entry changed during read"),
+            "notes/x.md",
+        );
+        assert_eq!(error.code, "project_entry_invalid");
+        let payload = serde_json::to_value(&error).expect("serialize the error");
+        assert_eq!(payload["path"], "notes/x.md");
+
+        let session_error = other_entry_error(
+            NativeError::new(
+                "capability_expired",
+                "invalid or expired native project root",
+            ),
+            "notes/x.md",
+        );
+        assert_eq!(session_error.code, "capability_expired");
     }
 
     /// The check of the other notes must not read every body for each write.
@@ -1853,7 +1917,7 @@ mod tests {
                 "notes/second.md",
                 b"# Second\n"
             )),
-            "unsupported_content"
+            "project_entry_invalid"
         );
     }
 
