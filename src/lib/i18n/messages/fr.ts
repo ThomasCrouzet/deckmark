@@ -276,7 +276,7 @@ export const fr: Record<MessageKey, string> = {
 	'backup.capacityDocuments':
 		'La bibliothèque contient {count} des 3 000 documents qu’une sauvegarde accepte. Supprimez des documents ou exportez les projets en fichiers ZIP avant que la limite bloque vos sauvegardes.',
 	'backup.capacityText':
-		'Le texte de la bibliothèque fait environ {size} Mio sur les 64 Mio qu’une sauvegarde accepte. Supprimez de gros documents ou exportez les projets en fichiers ZIP avant que la limite bloque vos sauvegardes.',
+		'Les données de la bibliothèque font environ {size} Mio sur les 64 Mio qu’une sauvegarde accepte. Supprimez de gros documents ou exportez les projets en fichiers ZIP avant que la limite bloque vos sauvegardes.',
 	'backup.capacityDocument':
 		'Le document « {title} » fait environ {size} Mio. Une sauvegarde accepte 16 Mio par document. Scindez ce document avant que la limite bloque vos sauvegardes.',
 	'backup.encryptedInvalidJson': 'Fichier chiffré illisible : ce n’est pas du JSON valide.',

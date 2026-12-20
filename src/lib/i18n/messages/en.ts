@@ -273,7 +273,7 @@ export const en = {
 	'backup.capacityDocuments':
 		'The library has {count} of the 3,000 documents that a backup allows. Delete documents or export projects as ZIP files before the limit stops your backups.',
 	'backup.capacityText':
-		'The library text is about {size} MiB of the 64 MiB that a backup allows. Delete large documents or export projects as ZIP files before the limit stops your backups.',
+		'The library data is about {size} MiB of the 64 MiB that a backup allows. Delete large documents or export projects as ZIP files before the limit stops your backups.',
 	'backup.capacityDocument':
 		'The document "{title}" is about {size} MiB. A backup allows 16 MiB per document. Split this document before the limit stops your backups.',
 	'backup.encryptedInvalidJson': 'Unreadable encrypted file: this is not valid JSON.',
