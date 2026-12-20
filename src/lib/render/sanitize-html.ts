@@ -169,11 +169,15 @@ export function applyRemoteImagePolicy(html: string, allowRemoteImages: boolean)
 	return template.innerHTML;
 }
 
-/** Forces `target=_blank` + `rel=noopener noreferrer` on external http(s) links. */
+/**
+ * Forces `target=_blank` + `rel=noopener noreferrer` on external links: any
+ * scheme other than `mailto:` and `tel:`, and protocol-relative URLs. A
+ * browser reads `//host`, `\\host` and `/\host` as another origin.
+ */
 export function hardenExternalLink(node: SanitizeNode): void {
 	if (node.tagName?.toLowerCase() !== 'a' || !node.hasAttribute?.('href')) return;
-	const href = node.getAttribute?.('href') ?? '';
-	if (/^https?:/i.test(href)) {
+	const href = (node.getAttribute?.('href') ?? '').replace(/[\t\n\r]/g, '').trimStart();
+	if (/^(?:[a-z][a-z0-9+.-]*:|[\\/]{2})/i.test(href) && !/^(?:mailto|tel):/i.test(href)) {
 		node.setAttribute?.('target', '_blank');
 		node.setAttribute?.('rel', 'noopener noreferrer');
 	}
