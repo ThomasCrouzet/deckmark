@@ -683,7 +683,11 @@ fn collect_relative_paths(
     children.sort_by_key(|entry| entry.file_name());
     for child in children {
         let name = child.file_name();
-        let name_utf8 = name.to_str().ok_or("native project path is not UTF-8")?;
+        // A name that is not UTF-8 cannot cross IPC as a project path. Skip it,
+        // as the disk walk does, so one such name does not block the project.
+        let Some(name_utf8) = name.to_str() else {
+            continue;
+        };
         let file_type = child.file_type().map_err(|error| error.to_string())?;
         if file_type.is_symlink() {
             continue;
@@ -1478,6 +1482,35 @@ mod tests {
             path: project.path.clone(),
             identity: directory_identity(&project.path).expect("read root identity"),
         }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_name_that_is_not_utf8_does_not_block_the_project() {
+        use std::os::unix::ffi::OsStrExt;
+
+        let project = temporary_project();
+        fs::write(project.path.join("notes").join("start.md"), "# Start\n")
+            .expect("write a valid note");
+        let latin1 = std::ffi::OsStr::from_bytes(b"caf\xe9.md");
+        fs::write(project.path.join("notes").join(latin1), "# Latin-1\n")
+            .expect("write a note with a Latin-1 name");
+        let latin1_folder = project
+            .path
+            .join(std::ffi::OsStr::from_bytes(b"d\xe9j\xe0"));
+        fs::create_dir_all(&latin1_folder).expect("create a folder with a Latin-1 name");
+        fs::write(latin1_folder.join("inside.md"), "# Inside\n")
+            .expect("write a note in the Latin-1 folder");
+        let project_session = session(&project);
+
+        let snapshot = collect_snapshot(&project_session).expect("read the snapshot");
+        let paths: Vec<_> = snapshot
+            .iter()
+            .map(|entry| entry.relative_path.as_str())
+            .collect();
+        assert_eq!(paths, vec!["notes/start.md"]);
+        let manifest = collect_manifest(&project_session, false).expect("read the manifest");
+        assert_eq!(manifest.len(), 1);
     }
 
     #[test]
