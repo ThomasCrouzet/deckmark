@@ -504,12 +504,31 @@ function itemExtents(
 	return found;
 }
 
+/**
+ * Overwrites the `uuid` boxes in `meta`, in `iprp` and in `ipco` (for example
+ * XMP data) with `free` boxes of the same size. Returns false for an unknown
+ * structure.
+ */
+function freeUuidBoxes(bytes: Uint8Array, metaChildren: IsoBox[]): boolean {
+	const children = (list: IsoBox[], type: string): IsoBox[] | null => {
+		const box = list.find((entry) => entry.type === type);
+		return box ? isoBoxes(bytes, box.body, box.end) : [];
+	};
+	const iprp = children(metaChildren, 'iprp');
+	const ipco = iprp && children(iprp, 'ipco');
+	if (!iprp || !ipco) return false;
+	for (const box of [...metaChildren, ...iprp, ...ipco])
+		if (box.type === 'uuid') freeBox(bytes, box);
+	return true;
+}
+
 /** Overwrites the Exif, XMP and URI items of a `meta` box. Returns false for an unknown structure. */
 function neutralizeItems(bytes: Uint8Array, meta: IsoBox): boolean {
 	// `meta` is a full box: version 0 and flags first.
 	if (meta.body + 4 > meta.end || bytes[meta.body] !== 0) return false;
 	const children = isoBoxes(bytes, meta.body + 4, meta.end);
 	if (!children) return false;
+	if (!freeUuidBoxes(bytes, children)) return false;
 	const iinf = children.find((box) => box.type === 'iinf');
 	if (!iinf) return true;
 	const items = metadataItems(bytes, iinf);
