@@ -537,7 +537,8 @@ function neutralizeItems(bytes: Uint8Array, meta: IsoBox): boolean {
 	const iloc = children.find((box) => box.type === 'iloc');
 	if (!iloc) return false;
 	const extents = itemExtents(bytes, iloc, items);
-	if (!extents) return false;
+	// A metadata item without a location has data that cannot be found and cleared.
+	if (!extents || extents.size !== items.size) return false;
 	const idat = children.find((box) => box.type === 'idat');
 	// Check all ranges before the first write.
 	const ranges: { id: number; start: number; end: number }[] = [];
