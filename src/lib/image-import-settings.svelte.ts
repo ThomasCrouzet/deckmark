@@ -40,12 +40,24 @@ function parseQuality(value: string | null): ImageQuality {
 	return IMAGE_QUALITIES.includes(value as ImageQuality) ? (value as ImageQuality) : 'balanced';
 }
 
+// Values that storage did not accept. They apply for this session, so the
+// import uses the values that the settings show.
+const unsaved: Record<string, string | undefined> = {};
+
+function read(key: string): string | null {
+	return unsaved[key] ?? readPreference(key);
+}
+
+function write(key: string, value: string): void {
+	unsaved[key] = writePreference(key, value) ? undefined : value;
+}
+
 /** Reads the current values. Each import reads them again, so other tabs agree. */
 export function readImageImportSettings(): ImageImportSettings {
 	return {
-		enabled: parseEnabled(readPreference(IMAGE_OPTIMIZE_KEY)),
-		maxEdge: parseMaxEdge(readPreference(IMAGE_MAX_EDGE_KEY)),
-		quality: parseQuality(readPreference(IMAGE_QUALITY_KEY))
+		enabled: parseEnabled(read(IMAGE_OPTIMIZE_KEY)),
+		maxEdge: parseMaxEdge(read(IMAGE_MAX_EDGE_KEY)),
+		quality: parseQuality(read(IMAGE_QUALITY_KEY))
 	};
 }
 
@@ -69,17 +81,17 @@ class ImageImportSettingsStore {
 
 	setEnabled(enabled: boolean): void {
 		this.enabled = enabled;
-		writePreference(IMAGE_OPTIMIZE_KEY, enabled ? '1' : '0');
+		write(IMAGE_OPTIMIZE_KEY, enabled ? '1' : '0');
 	}
 
 	setMaxEdge(maxEdge: ImageMaxEdge): void {
 		this.maxEdge = maxEdge;
-		writePreference(IMAGE_MAX_EDGE_KEY, String(maxEdge));
+		write(IMAGE_MAX_EDGE_KEY, String(maxEdge));
 	}
 
 	setQuality(quality: ImageQuality): void {
 		this.quality = quality;
-		writePreference(IMAGE_QUALITY_KEY, quality);
+		write(IMAGE_QUALITY_KEY, quality);
 	}
 }
 
