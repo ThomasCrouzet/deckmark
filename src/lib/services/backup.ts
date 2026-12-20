@@ -31,7 +31,7 @@ import {
 	type CommentRow
 } from '../db';
 import { encryptString, decryptString, isEncryptedEnvelope } from '../crypto';
-import { t } from '#lib/i18n/index.js';
+import { t, type MessageKey } from '#lib/i18n/index.js';
 import { rewriteWikiLinkTargets } from '../wiki-links';
 import { documentKind } from '../document-kind';
 import { imageMime, pathKey, projectPath } from '../project-paths';
@@ -1162,17 +1162,41 @@ export function validateBackupValue(raw: unknown, trusted?: BackupValidationOpti
 		comments:
 			raw.comments === undefined ? 0 : (raw.comments as unknown[]).length - commentRows.length
 	};
-	if (
+	const invalidCount =
 		skipped.drafts +
-			skipped.workspaces +
-			skipped.templates +
-			skipped.snippets +
-			skipped.projects +
-			skipped.projectAssets +
-			(skipped.comments ?? 0) >
-		0
-	) {
-		throw new BackupParseError(t('backup.notMdshBackup'));
+		skipped.workspaces +
+		skipped.templates +
+		skipped.snippets +
+		skipped.projects +
+		skipped.projectAssets +
+		(skipped.comments ?? 0);
+	if (invalidCount > 0) {
+		// Name the count and the first invalid entry. The file is a backup with
+		// damaged rows, not a file of an other type.
+		// The message names the item kind in the user language and counts
+		// positions from 1.
+		const sections: Array<[MessageKey, unknown, (row: unknown) => boolean]> = [
+			['backup.itemDocument', raw.drafts, validDraft],
+			['backup.itemWorkspace', raw.workspaces, validWorkspace],
+			['backup.itemTemplate', raw.templates, validTemplate],
+			['backup.itemSnippet', raw.snippets, validSnippetRow],
+			['backup.itemProject', schemaVersion >= 2 ? raw.projects : [], validProject],
+			['backup.itemProjectAsset', schemaVersion >= 2 ? raw.projectAssets : [], validProjectAsset],
+			['backup.itemComment', raw.comments, validComment]
+		];
+		let entry = '';
+		for (const [section, rows, valid] of sections) {
+			if (!Array.isArray(rows)) continue;
+			const index = rows.findIndex((row) => !valid(row));
+			if (index === -1) continue;
+			const title = rowTitle(rows[index]);
+			const item = { kind: t(section), position: index + 1 };
+			entry = title
+				? t('backup.invalidItemTitled', { ...item, title })
+				: t('backup.invalidItem', item);
+			break;
+		}
+		throw new BackupParseError(t('backup.invalidRows', { count: invalidCount, entry }));
 	}
 	const drafts = draftRows.map(normalizeDraft);
 	const workspaces = workspaceRows.map((workspace) => ({

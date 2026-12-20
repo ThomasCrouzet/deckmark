@@ -14,6 +14,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { renderMarkdown } from './markdown';
+import { parseMarkdownSource } from './markdown-parser';
 
 /** The document size that the release report quotes. */
 const LARGE_CHARS = 50_000;
@@ -99,4 +100,38 @@ describe('renderMarkdown - performance benchmark', () => {
 			expect(perCharacter).toBeLessThan(PER_CHARACTER_LIMIT);
 		}
 	);
+});
+
+describe('parseMarkdownSource - image syntax without a destination', () => {
+	// WR1-F2: the data image reader looked for `](` from every `![`. Text
+	// dense with `![` and no `](` then scanned the rest of the document at each
+	// opener, so the work grew with the square of the length. Marked itself
+	// is not linear on this input, so a time ratio cannot isolate the reader.
+	// The case counts the characters that the reader scans for `](` instead.
+	// The count does not depend on the host speed.
+	it('scans a bounded length for "](" at each "![" opener', async () => {
+		const openers = 20_000;
+		const content = '![x '.repeat(openers);
+		const native = String.prototype.indexOf;
+		let scanned = 0;
+		String.prototype.indexOf = function (this: string, search: string, position?: number) {
+			if (search === '](') scanned += this.length - (position ?? 0);
+			return native.call(this, search, position);
+		};
+		try {
+			await parseMarkdownSource({
+				content,
+				wikiLinks: false,
+				headingPermalinks: false,
+				codeLabel: 'Code',
+				codeLanguageLabel: 'Language'
+			});
+		} finally {
+			String.prototype.indexOf = native;
+		}
+		console.log(
+			`[bench] image syntax without destination: scanned=${scanned} perOpener=${(scanned / openers).toFixed(0)}`
+		);
+		expect(scanned / openers).toBeLessThan(2_100);
+	});
 });

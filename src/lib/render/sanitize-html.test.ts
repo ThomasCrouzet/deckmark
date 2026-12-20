@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
+	sanitizeHtml,
 	sanitizeMermaidPreviewHtml,
 	stripRemoteStyleUrls,
 	applyRemoteImagePolicy,
@@ -104,6 +105,28 @@ describe('hardenExternalLink', () => {
 		hardenExternalLink(anchor);
 		expect(anchor.getAttribute('rel')).toBe('noopener noreferrer');
 		expect(anchor.getAttribute('target')).toBe('_blank');
+	});
+
+	it('hardens an SVG anchor that has only xlink:href', async () => {
+		const html = await sanitizeHtml(
+			'<svg><a xlink:href="//evil.example/x"><text>t</text></a></svg>',
+			{ USE_PROFILES: { html: true, svg: true } }
+		);
+		const anchor = new DOMParser()
+			.parseFromString(`<body>${html}</body>`, 'text/html')
+			.querySelector('svg a');
+		expect(anchor?.getAttribute('target')).toBe('_blank');
+		expect(anchor?.getAttribute('rel')).toBe('noopener noreferrer');
+	});
+
+	it('hardens a link that starts with a C0 control or a space, as the URL parser strips them', () => {
+		for (let code = 0x01; code <= 0x20; code++) {
+			const anchor = document.createElement('a');
+			anchor.setAttribute('href', `${String.fromCharCode(code)}//evil.example/login`);
+			hardenExternalLink(anchor);
+			expect(anchor.getAttribute('target'), `U+${code.toString(16)}`).toBe('_blank');
+			expect(anchor.getAttribute('rel')).toBe('noopener noreferrer');
+		}
 	});
 });
 

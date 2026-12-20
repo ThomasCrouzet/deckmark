@@ -504,14 +504,37 @@ test('a 500 to 510 px status bar keeps the save state whole with the reminder du
 }) => {
 	await page.setViewportSize({ width: 1094, height: 800 });
 	await resetAppState(page);
-	await createFirstFile(page);
-	// Four digit counts need about 1200 lines. Fill the source editor at once:
-	// typing them takes longer than the test timeout on WebKit.
-	await page.locator('button[data-mode="source"]').click();
-	await page.locator('.cm-content').fill(`# Long note\n\n${'one two\n'.repeat(1200)}`);
+	// Four digit counts need about 1200 lines. Import the note as a file.
+	// A locator fill sends the text through the native contenteditable
+	// insertion, which takes about 30 s for 1200 lines on WebKit under load.
+	await page.locator('input[type=file][accept*="text/markdown"]').setInputFiles({
+		name: 'Long note.md',
+		mimeType: 'text/markdown',
+		buffer: Buffer.from(`# Long note\n\n${'one two\n'.repeat(1200)}`)
+	});
+	await page.getByRole('button', { name: 'Fermer le bilan d’import', exact: true }).click();
 	await expect(page.locator('#app-statusbar')).toContainText(/1\s?20\d lignes/);
-	// Wait for the 400 ms save delay, as writeSourceContent does.
-	await page.waitForTimeout(600);
+	// The reload reads the stored draft. Wait for its write, not for a delay.
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() =>
+					new Promise<number>((resolve, reject) => {
+						const request = indexedDB.open('mdsh');
+						request.onerror = () => reject(request.error);
+						request.onsuccess = () => {
+							const rows = request.result.transaction('drafts').objectStore('drafts').getAll();
+							rows.onerror = () => reject(rows.error);
+							rows.onsuccess = () => {
+								request.result.close();
+								const row = (rows.result as { content: string }[])[0];
+								resolve(row ? row.content.split('\n').length : 0);
+							};
+						};
+					})
+			)
+		)
+		.toBe(1203);
 	await seedTimestamps(page, Date.now() - 60 * DAY, null);
 	await page.reload();
 	await ready(page);

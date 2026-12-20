@@ -103,12 +103,19 @@ test('keeps a long outline reachable and honors focus and visibility preferences
 }, testInfo) => {
 	await page.setViewportSize({ width: 1440, height: 900 });
 	await resetAppState(page);
-	await createFirstFile(page);
 	const longFixture = Array.from(
 		{ length: 300 },
 		(_, index) => `## Section ${index + 1}\n\nParagraph ${index + 1}.`
 	).join('\n\n');
-	await writeSourceContent(page, longFixture);
+	// Import the note as a file. Typed text goes through the native
+	// contenteditable insertion, which used most of the 30 s budget on WebKit.
+	await page.locator('input[type=file][accept*="text/markdown"]').setInputFiles({
+		name: 'Long outline.md',
+		mimeType: 'text/markdown',
+		buffer: Buffer.from(longFixture)
+	});
+	await page.getByRole('button', { name: 'Fermer le bilan d’import', exact: true }).click();
+	await expect(page.locator('.cm-content')).toBeVisible();
 	const toc = page.locator('.mdsh-toc-col nav');
 	await expect(toc.getByRole('button')).toHaveCount(300);
 	const last = toc.getByRole('button', { name: 'Section 300', exact: true });

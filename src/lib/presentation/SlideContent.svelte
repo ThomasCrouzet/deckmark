@@ -20,6 +20,8 @@
 		priority?: 'active' | 'background';
 		/** A projected slide never shows the authoring placeholder text. */
 		suppressPlaceholder?: boolean;
+		/** The editor hint that an empty text box shows. It is never content. */
+		emptyTextHint?: string;
 	}
 
 	const RENDER_LIMIT = 4;
@@ -57,7 +59,8 @@
 		fileId,
 		hideTextId,
 		priority = 'background',
-		suppressPlaceholder = false
+		suppressPlaceholder = false,
+		emptyTextHint
 	}: Props = $props();
 	let renderedContent = new SvelteMap<string, RenderedElement>();
 	let failedElements = new SvelteSet<string>();
@@ -182,8 +185,15 @@
 				<!-- eslint-disable-next-line svelte/no-at-html-tags - Renderer creates this SVG from validated geometry. -->
 				{@html render.connector}
 			{:else}
-				<!-- eslint-disable-next-line svelte/no-at-html-tags - Markdown and image HTML use the shared sanitizer and media policy. -->
-				<div class="mdsh-slide-element-content">{@html contentFor(element)}</div>
+				<div
+					class="mdsh-slide-element-content"
+					data-empty-hint={emptyTextHint && element.type === 'text' && !element.content.trim()
+						? emptyTextHint
+						: undefined}
+				>
+					<!-- eslint-disable-next-line svelte/no-at-html-tags - Markdown and image HTML use the shared sanitizer and media policy. -->
+					{@html contentFor(element)}
+				</div>
 			{/if}
 		</div>
 	{/each}
@@ -228,6 +238,11 @@
 		color: var(--element-color, #0f172a);
 		font-size: var(--element-font-size, 24px);
 		text-align: var(--element-text-align, left);
+	}
+
+	.mdsh-slide-element-content[data-empty-hint]::before {
+		content: attr(data-empty-hint);
+		opacity: 0.5;
 	}
 
 	.mdsh-slide-element-content {

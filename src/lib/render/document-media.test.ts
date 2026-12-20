@@ -1,4 +1,4 @@
-import { describe, expect, it, vi, afterEach, beforeEach } from 'vitest';
+import { describe, expect, it, vi, afterEach, beforeEach, onTestFinished } from 'vitest';
 import { incorporateDocumentImages, markdownImageDestinations } from './document-media';
 
 const PNG_BASE64 =
@@ -9,6 +9,15 @@ const OTHER_PNG_BASE64 =
 const OTHER_PNG_BYTES = Uint8Array.from(atob(OTHER_PNG_BASE64), (character) =>
 	character.charCodeAt(0)
 );
+
+/**
+ * The budget cases store each file as it is: optimization is off, so no
+ * decode or re-encode changes the size of the fixture.
+ */
+function withoutOptimization(): void {
+	localStorage.setItem('mdsh:image-optimize', '0');
+	onTestFinished(() => localStorage.removeItem('mdsh:image-optimize'));
+}
 
 function selectedFile(
 	name: string,
@@ -214,6 +223,7 @@ describe('mixed resource traversal', () => {
 	);
 
 	it('limits selected files and keeps sources beyond the limit', async () => {
+		withoutOptimization();
 		const bytes = new Uint8Array(2 * 1024 * 1024);
 		bytes.set(PNG_BYTES);
 		const files = Array.from(
@@ -268,6 +278,7 @@ describe('mixed resource traversal', () => {
 	});
 
 	it('does not read a remote image after the aggregate budget is full', async () => {
+		withoutOptimization();
 		const large = new Uint8Array(2 * 1024 * 1024);
 		large.set(PNG_BYTES);
 		const sources = Array.from({ length: 5 }, (_, index) => `https://example.org/${index}.png`);

@@ -3,6 +3,7 @@ import { EditorState, StateEffect } from '@codemirror/state';
 import { history, invertedEffects } from '@codemirror/commands';
 import { advanceHistoryBytes, initialHistoryBytes } from './editor-history';
 import { EDITOR_STATE_CACHE_BYTES } from './editor-history-constants';
+import { lineEndingEffect, lineEndingHistory } from './code/line-ending-history';
 
 describe('inactive native history accounting', () => {
 	it('keeps accumulated charges through recache, including removed text and selection events', () => {
@@ -30,5 +31,26 @@ describe('inactive native history accounting', () => {
 		expect(advanceHistoryBytes(EDITOR_STATE_CACHE_BYTES + 1, [change])).toBe(
 			EDITOR_STATE_CACHE_BYTES + 1
 		);
+	});
+
+	it('retains a line ending conversion and charges both texts', () => {
+		const before = 'a\r\nb\r\n';
+		const after = 'a\nb\n';
+		const state = EditorState.create({ doc: 'a\nb\n', extensions: [history(), lineEndingHistory] });
+		const initial = initialHistoryBytes(before.length, state);
+		expect(initial).toBeLessThanOrEqual(EDITOR_STATE_CACHE_BYTES);
+		const toggle = state.update({ effects: lineEndingEffect.of({ before, after }) });
+		const charged = advanceHistoryBytes(initial, [toggle]);
+		expect(charged).toBeLessThanOrEqual(EDITOR_STATE_CACHE_BYTES);
+		expect(charged).toBeGreaterThanOrEqual(initial + 4 * (before.length + after.length));
+	});
+
+	it('still refuses an unknown provider next to the line ending history', () => {
+		const effect = StateEffect.define<unknown>();
+		const state = EditorState.create({
+			doc: 'text',
+			extensions: [history(), lineEndingHistory, invertedEffects.of(() => [effect.of(1)])]
+		});
+		expect(initialHistoryBytes(4, state)).toBeGreaterThan(EDITOR_STATE_CACHE_BYTES);
 	});
 });

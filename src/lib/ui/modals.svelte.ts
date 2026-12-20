@@ -60,7 +60,7 @@ export interface ModalsOptions {
 	getMode: () => EditMode;
 	setMode: (m: EditMode) => void;
 	getFilesStoreActive: () => { id: string; content?: string } | null;
-	getFilesStoreSetActive: () => (id: string) => void;
+	getFilesStoreSetActive: () => (id: string) => void | Promise<void>;
 	getSourceEditorRef: () => SourceEditorRef | null;
 	// Callback to post a contextual accessibility announcement
 	announceContext: (msg: string) => void;
@@ -363,11 +363,19 @@ export function createModals(opts: ModalsOptions) {
 	// to the target file in source mode, scrolls to the line and preloads
 	// the query into the CodeMirror panel. If the SourceEditor is not yet
 	// mounted, its own `goToLine` method buffers the request.
-	function handleOpenHit(fileId: string, line: number, query: string) {
+	async function handleOpenHit(fileId: string, line: number, query: string): Promise<void> {
 		const changedFile = opts.getFilesStoreActive()?.id !== fileId;
-		opts.getFilesStoreSetActive()(fileId);
+		// A closed note can need a body read before it becomes active. Wait for
+		// it, or the line jump applies to the note that was active before.
+		try {
+			await opts.getFilesStoreSetActive()(fileId);
+		} catch (error) {
+			opts.setPendingGoToHit(null);
+			reportError('open search hit', error);
+			return;
+		}
 		const hitFile = opts.getFilesStoreActive();
-		if (!hitFile || documentKindForFile(hitFile) === 'image') {
+		if (!hitFile || hitFile.id !== fileId || documentKindForFile(hitFile) === 'image') {
 			opts.setPendingGoToHit(null);
 			return;
 		}

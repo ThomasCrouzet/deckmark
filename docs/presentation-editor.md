@@ -86,6 +86,12 @@ Markdown keeps presenter notes in the presentation data.
 - Produce exactly one PDF page for each slide.
 - Print each slide on one logical page.
 
+A change of aspect ratio scales the content to fit the new frame and centers
+it. The change never makes the content larger. Thus a round trip can make it
+smaller: 16:9 to 4:3 keeps the size and moves the content down, and 4:3 back
+to 16:9 scales it to 75%, so a 40 px title becomes 30 px. Use **Undo** to get
+the previous sizes back.
+
 ## Failure risks
 
 Pointer movement can serialize large images repeatedly and interrupt a drag.

@@ -602,7 +602,7 @@
 			imageInput?.click();
 			return;
 		}
-		const id = editor.add(type, type === 'text' ? t('slides.newText') : '');
+		const id = editor.add(type, '');
 		// The text tool creates an editable object: open it for typing at once.
 		if (type === 'text') void textEdit.begin(id);
 	}
@@ -626,10 +626,14 @@
 			return false;
 		}
 		try {
-			const { embedImageFile } = await import('#lib/render/image-media.js');
+			const [{ embedImageFile }, { prepareImportedImage }] = await Promise.all([
+				import('#lib/render/image-media.js'),
+				import('#lib/render/image-optimize.js')
+			]);
 			if (!targetIsCurrent()) return;
 			for (const file of files) {
-				const image = await embedImageFile(file);
+				// Resize and recompress a new image. The source file is only read.
+				const image = await embedImageFile(await prepareImportedImage(file));
 				if (!targetIsCurrent()) return;
 				const id = editor.add('image', image.dataUri);
 				const element = editor.slide.elements.find((entry) => entry.id === id)!;
@@ -688,6 +692,14 @@
 			return;
 		}
 		const modifier = event.ctrlKey || event.metaKey;
+		// Object keys act only from the canvas, the object list or the editor
+		// root. The selection toolbar also deletes. A thumbnail or a header
+		// button keeps its own keys.
+		const target = event.target as HTMLElement;
+		const onObjects =
+			target === root ||
+			Boolean(target.closest('.slide-viewport, [data-testid="slide-object-list-item"]'));
+		const onSelectionTools = onObjects || Boolean(target.closest('.selection-tools'));
 		if (modifier && ['c', 'x', 'v'].includes(event.key.toLowerCase())) {
 			startClipboardShortcut(event.key.toLowerCase());
 		} else if (modifier && event.key.toLowerCase() === 'z') {
@@ -713,14 +725,14 @@
 			textEdit.finish();
 			void filesStore.flushPendingAwait().catch((error) => reportError('save presentation', error));
 		} else if (event.key === 'Delete' || event.key === 'Backspace') {
-			if (editor.selected.length) {
+			if (editor.selected.length && onSelectionTools) {
 				event.preventDefault();
 				editor.remove();
 			}
 		} else if (isClosingEscape(event)) {
 			if (editor.selected.length) editor.selected = [];
 			else if (sourceOpen) cancelSource();
-		} else if (event.key.startsWith('Arrow') && editor.selected.length) {
+		} else if (event.key.startsWith('Arrow') && editor.selected.length && onObjects) {
 			event.preventDefault();
 			const step = event.shiftKey ? 10 : 1;
 			editor.moveSelection(
@@ -1824,6 +1836,7 @@
 									{fileId}
 									priority="active"
 									suppressPlaceholder={presenting}
+									{...presenting ? {} : { emptyTextHint: t('slides.newText') }}
 									{...textEdit.editingId ? { hideTextId: textEdit.editingId } : {}}
 								/>
 							</div>
@@ -1899,6 +1912,7 @@
 										bind:this={textInput}
 										data-testid="slide-text-editor"
 										aria-label={t('slides.editText')}
+										placeholder={t('slides.newText')}
 										value={editingElement.content}
 										style:left={`${editingElement.x}px`}
 										style:top={`${editingElement.y}px`}

@@ -117,7 +117,9 @@ export function draftManifestDerived(row: ManifestSource): DraftManifestDerived 
 		kind: row.kind ?? documentKindForFile(row),
 		contentLength: row.content.length,
 		contentBytes: row.projectId ? new TextEncoder().encode(row.content).byteLength : 0,
-		binaryBytes: row.projectId ? binaryDataBytes(row.data) : 0,
+		// A standalone copy of a binary document keeps its data, and a backup
+		// writes it, so every row with data reports its length.
+		binaryBytes: binaryDataBytes(row.data),
 		hasData: Boolean(row.data)
 	};
 }

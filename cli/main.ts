@@ -4,8 +4,13 @@ import { runCheck } from './check';
 import { CliError, EXIT } from './exit';
 import { runExport, type ExportFormat } from './export';
 import { runInspect } from './inspect';
-import { displayPath, readText, requireFile, resolveOutput, writeOutput } from './paths';
-import { buildStandaloneHtml, renderMarkdownToHtml } from './render';
+import { Deadline, displayPath, readText, requireFile, resolveOutput, writeOutput } from './paths';
+import {
+	buildStandaloneHtml,
+	renderMarkdownToHtml,
+	renderWarnings,
+	reportWarnings
+} from './render';
 import { runSearch } from './search';
 import { documentKindForFile } from '../src/lib/document-kind';
 import { stripMdExtension } from '../src/lib/file-names';
@@ -78,6 +83,7 @@ Options:
   --no-frontmatter        Omit the front matter block.
   --json                  Write the deckmark-render/1 report.
   --timeout <ms>          Stop after this time. Default: 30000. 0 disables.
+  --concurrency <n>       Accepted for scripts. One file has no parallel reads.
 `;
 
 const EXPORT_HELP = `Usage: deckmark export <path> --format <md|html|zip> --out <file> [options]
@@ -144,8 +150,11 @@ function onePositional(args: ParsedArgs, command: string, fallback?: string): st
 async function renderCommand(args: ParsedArgs): Promise<number> {
 	const input = onePositional(args, 'render');
 	const common = commonOptions(args);
+	// One file has nothing to read in parallel, so only the timeout applies.
+	const deadline = new Deadline(common.timeoutMs);
 	const file = await requireFile(resolve(input));
 	const content = await readText(dirname(file), basename(file));
+	deadline.check();
 	const kind = documentKindForFile({ name: file, content });
 	if (kind !== 'note')
 		throw new CliError(
@@ -153,12 +162,18 @@ async function renderCommand(args: ParsedArgs): Promise<number> {
 			'unsupported-format',
 			`render supports Markdown notes only. The input is ${kind}.`
 		);
-	const rendered = await renderMarkdownToHtml(content, {
-		showFrontmatter: !hasOption(args, 'no-frontmatter')
-	});
-	const title = option(args, 'title')?.trim() || rendered.title || stripMdExtension(basename(file));
 	const lang = option(args, 'lang');
+	const rendered = await renderMarkdownToHtml(content, {
+		showFrontmatter: !hasOption(args, 'no-frontmatter'),
+		...(lang ? { lang } : {}),
+		runSync: (work) => deadline.runSync(work)
+	});
+	deadline.check();
+	const warnings = renderWarnings(displayPath(file), rendered.frontmatterError);
+	if (!common.json) reportWarnings(warnings);
+	const title = option(args, 'title')?.trim() || rendered.title || stripMdExtension(basename(file));
 	const html = buildStandaloneHtml(rendered.html, { title, ...(lang ? { lang } : {}) });
+	deadline.check();
 	const out = option(args, 'out');
 	if (!out) {
 		if (common.json) {
@@ -170,6 +185,7 @@ async function renderCommand(args: ParsedArgs): Promise<number> {
 						output: null,
 						title,
 						bytes: Buffer.byteLength(html, 'utf8'),
+						warnings,
 						html
 					},
 					null,
@@ -189,7 +205,8 @@ async function renderCommand(args: ParsedArgs): Promise<number> {
 					input: displayPath(file),
 					output: displayPath(target),
 					title,
-					bytes: Buffer.byteLength(html, 'utf8')
+					bytes: Buffer.byteLength(html, 'utf8'),
+					warnings
 				},
 				null,
 				2
@@ -255,7 +272,7 @@ async function run(argv: readonly string[]): Promise<number> {
 		case 'render':
 			return renderCommand(
 				parseArgs(tokens, {
-					values: ['out', 'title', 'lang', 'timeout'],
+					values: ['out', 'title', 'lang', 'timeout', 'concurrency'],
 					flags: ['json', 'no-frontmatter']
 				})
 			);

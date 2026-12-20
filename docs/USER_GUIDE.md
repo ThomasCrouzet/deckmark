@@ -134,6 +134,13 @@ use DeckMark Desktop.
 ## Portable projects
 
 Select **Projects** in the sidebar. Create a project, import a ZIP, or import a folder.
+In DeckMark Web, the command palette command **Import a folder** also imports
+the folder as a project. The project gets the folder name. Notes keep their
+relative paths, images and other files become project assets, and links between
+them still resolve. The import report names the files that are kept only as
+assets, the files with a name that a project cannot hold, and the ignored
+folders, such as `.git` and `node_modules`. The project
+limits apply. DeckMark Desktop keeps its linked Markdown import for this command.
 Documents keep their paths, so `README.md` and `notes/README.md` remain separate documents.
 Relative Markdown links and images resolve inside the project. Wiki paths also stay within the source project.
 

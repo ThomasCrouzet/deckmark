@@ -23,6 +23,7 @@
 	let targetFolder = $state('');
 	let busy = $state(false);
 	let error = $state(false);
+	let diskLinkedRefusal = $state(false);
 	let firstField = $state<HTMLSelectElement | null>(null);
 
 	$effect(() => {
@@ -65,6 +66,7 @@
 			}
 		} catch (failure) {
 			error = true;
+			diskLinkedRefusal = failure instanceof Error && failure.name === 'DiskLinkedMoveError';
 			reportError('project transfer', failure);
 		} finally {
 			busy = false;
@@ -139,7 +141,7 @@
 					/>
 				</label>
 				{#if error}<p role="alert" class="ui-field-error">
-						{t('projects.transferFailed')}
+						{t(diskLinkedRefusal ? 'projects.diskLinkedMoveRefused' : 'projects.transferFailed')}
 					</p>{/if}
 			</div>
 			<div class="ui-dialog-actions">

@@ -79,14 +79,19 @@ test('imports a folder with ignored trees before path and entry checks', async (
 	expect((await readProjectDocuments(page)).map((row) => row.relativePath)).toEqual(['README.md']);
 });
 
-test('rejects an unsafe folder path outside an ignored tree', async ({ page }) => {
+test('imports a folder and names an unsafe file name in the report', async ({ page }) => {
+	// B-2: one file name that a project cannot hold must not stop the import.
 	await importFolder(page, [
 		{ path: 'workspace/README.md', text: '# Doc' },
-		{ path: 'workspace/bad:name.md', text: '# Unsafe' }
+		{ path: 'workspace/Meeting: Q1.md', text: '# Unsafe' },
+		{ path: 'workspace/Icon\r', text: '' }
 	]);
 	const panel = page.getByRole('dialog', { name: 'Projets Markdown' });
-	await expect(panel.getByRole('alert')).toBeVisible();
-	expect(await readProjectDocuments(page)).toEqual([]);
+	await expect(panel.getByRole('alert')).toHaveCount(0);
+	const report = panel.getByTestId('migration-report');
+	await expect(report).toContainText('Meeting: Q1.md');
+	await expect(report).toContainText('Icon');
+	expect((await readProjectDocuments(page)).map((row) => row.relativePath)).toEqual(['README.md']);
 });
 
 async function downloadBuffer(page: Page, action: () => Promise<void>): Promise<Buffer> {

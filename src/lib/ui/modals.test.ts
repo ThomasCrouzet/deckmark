@@ -29,10 +29,14 @@ describe('createModals', () => {
 		vi.clearAllMocks();
 	});
 
-	it('waits for the new source editor when a search opens another document', () => {
-		const { opts, goToLine } = makeOpts('source');
-		opts.getFilesStoreActive.mockReturnValue({ id: 'old' });
-		createModals(opts).handleOpenHit('next', 12, 'needle');
+	it('waits for the new source editor when a search opens another document', async () => {
+		const { opts, goToLine, setActive } = makeOpts('source');
+		let active = 'old';
+		opts.getFilesStoreActive.mockImplementation(() => ({ id: active }));
+		setActive.mockImplementation(async (id: string) => {
+			active = id;
+		});
+		await createModals(opts).handleOpenHit('next', 12, 'needle');
 		expect(goToLine).not.toHaveBeenCalled();
 		expect(opts.setPendingGoToHit).toHaveBeenCalledWith({ line: 12, query: 'needle' });
 	});

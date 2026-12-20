@@ -98,7 +98,8 @@
 	margin: 0.25em 0;
 }
 
-/* Tables: a rounded Line box, a Chrome header row and row dividers only. */
+/* Tables: a rounded Line box, a Chrome header row, row dividers and 1 px
+   Line column dividers between cells. The table border draws the outer edge. */
 :where(.milkdown .ProseMirror, .mdsh-preview) table {
 	border-collapse: separate;
 	border-spacing: 0;
@@ -128,6 +129,10 @@
 
 :where(.milkdown .ProseMirror, .mdsh-preview) tr:last-child > :is(th, td) {
 	border-bottom: none;
+}
+
+:where(.milkdown .ProseMirror, .mdsh-preview) :is(th, td) + :is(th, td) {
+	border-left: 1px solid var(--color-line);
 }
 
 :where(.milkdown .ProseMirror, .mdsh-preview) th {

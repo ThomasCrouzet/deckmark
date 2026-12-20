@@ -15,11 +15,14 @@
 	interface Props {
 		file: FileItem;
 		active: boolean;
+		/** The row has a visible row above or below it. */
+		canMoveUp: boolean;
+		canMoveDown: boolean;
 		onMove: (id: string, direction: number) => void;
 		onDelete: (id: string) => void;
 	}
 
-	let { file, active, onMove, onDelete }: Props = $props();
+	let { file, active, canMoveUp, canMoveDown, onMove, onDelete }: Props = $props();
 
 	let open = $state(false);
 	let trigger = $state<HTMLButtonElement | null>(null);
@@ -40,7 +43,6 @@
 
 	const items = $derived.by((): MenuEntry[] => {
 		if (!open) return [];
-		const index = filesStore.files.findIndex((entry) => entry.id === file.id);
 		const close = keyboardStore.label('close-file');
 		return [
 			{ kind: 'group', id: 'group-document', label: t('sidebar.fileActions') },
@@ -50,7 +52,7 @@
 				label: t('sidebar.moveUp'),
 				icon: ArrowUp,
 				shortcut: 'Alt+↑',
-				disabled: index <= 0,
+				disabled: !canMoveUp,
 				onSelect: () => onMove(file.id, -1)
 			},
 			{
@@ -58,7 +60,7 @@
 				label: t('sidebar.moveDown'),
 				icon: ArrowDown,
 				shortcut: 'Alt+↓',
-				disabled: index === -1 || index >= filesStore.files.length - 1,
+				disabled: !canMoveDown,
 				onSelect: () => onMove(file.id, 1)
 			},
 			{

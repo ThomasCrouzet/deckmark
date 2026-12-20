@@ -1,4 +1,5 @@
 import { db, newId, type DraftRow, type ProjectAssetRow } from './db';
+import { reportError } from './report';
 import { filesStore } from './files.svelte';
 import { IMPORT_LIMITS, MAX_IMAGE_BYTES } from './config';
 import {
@@ -316,6 +317,17 @@ export async function transferProjectSelection(
 	const folder = selection.folder ? projectPath(selection.folder) : undefined;
 	if (folder && targetFolder && (targetFolder === folder || targetFolder.startsWith(`${folder}/`)))
 		throw new Error('A folder cannot move into itself');
+	// The native layer can move a file inside its folder but cannot delete it.
+	// A move to another project would leave the source file on disk.
+	const nativeSource =
+		options.mode === 'move' && sourceProjectId
+			? !!(await db.projects.get(sourceProjectId))?.nativeRootId
+			: false;
+	if (nativeSource && sourceProjectId !== options.targetProjectId) {
+		const refused = new Error('A disk-linked project cannot move entries out of the project');
+		refused.name = 'DiskLinkedMoveError';
+		throw refused;
+	}
 
 	// Read source identity and paths first. Bodies load only for the selected
 	// entries, except for a move where inbound links can come from any
@@ -621,98 +633,162 @@ export async function transferProjectSelection(
 			unresolved: []
 		});
 	};
-	await db.transaction('rw', db.projects, db.drafts, db.projectAssets, db.versions, async () => {
-		if (!(await db.projects.get(options.targetProjectId)))
-			throw new Error('Project no longer exists');
-		if (sourceProjectId) {
-			for (const row of selectedDocuments) {
-				const current = await db.drafts.get(row.id);
-				if (
-					!current ||
-					current.projectId !== sourceProjectId ||
-					current.relativePath !== row.oldPath ||
-					current.content !== row.content ||
-					current.updatedAt !== row.updatedAt
-				)
-					throw new Error('The document changed during the transfer');
-			}
-			for (const row of changedExisting) {
-				const original = documents.find((entry) => entry.id === row.id);
-				const current = await db.drafts.get(row.id);
-				if (
-					!original ||
-					!current ||
-					current.relativePath !== original.oldPath ||
-					current.content !== original.content ||
-					current.updatedAt !== original.updatedAt
-				)
-					throw new Error('The document changed during the transfer');
-			}
-		} else {
-			for (const planned of plannedDocuments) {
-				const current = await db.drafts.get(planned.source.id);
-				if (
-					!current ||
-					current.projectId ||
-					current.relativePath ||
-					current.content !== planned.source.content ||
-					current.updatedAt !== planned.source.updatedAt
-				)
-					throw new Error('The document changed during the transfer');
-			}
+	// A same-project move in a disk-linked project moves the files on disk
+	// first. The receipt undoes the disk moves when the rows cannot change.
+	// A rename journal entry for each move lets the next start repair the
+	// rows and links when the app stops between the disk move and the rows.
+	let nativeMove: import('./projects-native').NativeRenameReceipt | undefined;
+	const moveJournalIds: string[] = [];
+	const removeMoveJournals = async () => {
+		const { removeProjectRenameJournal } = await import('./project-rename-journal');
+		for (const id of moveJournalIds) await removeProjectRenameJournal(id);
+	};
+	if (nativeSource && sourceProjectId) {
+		const moves = [
+			...plannedDocuments.map((planned) => ({ from: planned.source.oldPath, to: planned.newPath })),
+			...plannedAssets.map((planned) => ({ from: planned.source.path, to: planned.newPath }))
+		];
+		const { writeProjectRenameJournal } = await import('./project-rename-journal');
+		for (const move of moves) {
+			const id = newId();
+			moveJournalIds.push(id);
+			await writeProjectRenameJournal({
+				id,
+				projectId: sourceProjectId,
+				oldPath: move.from,
+				newPath: move.to,
+				stage: 'prepared',
+				updatedAt: Date.now()
+			});
 		}
-		const [durableDocuments, durableAssetPaths] = await Promise.all([
-			projectDocumentMetadata(options.targetProjectId),
-			projectAssetPathList(options.targetProjectId)
-		]);
-		const stillOccupied = occupiedFromPaths(
-			durableDocuments.map((doc) => doc.relativePath),
-			durableAssetPaths,
-			options.mode === 'move' ? excludeKeys : new Set()
-		);
-		for (const planned of [...plannedDocuments, ...plannedAssets]) {
-			const occupiedNow = stillOccupied.has(pathKey(planned.newPath));
-			const plannedVariant = conflicts.some(
-				(conflict) => pathKey(conflict.path) === pathKey(planned.newPath)
+		const { moveNativeProjectEntries, moveUndoFailed } = await import('./projects-native');
+		try {
+			nativeMove = await moveNativeProjectEntries(sourceProjectId, moves);
+		} catch (error) {
+			// When the undo also failed, the disk can hold a part of the move.
+			// The journals then stay for the recovery at the next start.
+			if (!moveUndoFailed(error))
+				await removeMoveJournals().catch((cleanup) => reportError('project move journal', cleanup));
+			throw error;
+		}
+	}
+	try {
+		await db.transaction('rw', db.projects, db.drafts, db.projectAssets, db.versions, async () => {
+			if (!(await db.projects.get(options.targetProjectId)))
+				throw new Error('Project no longer exists');
+			if (sourceProjectId) {
+				for (const row of selectedDocuments) {
+					const current = await db.drafts.get(row.id);
+					if (
+						!current ||
+						current.projectId !== sourceProjectId ||
+						current.relativePath !== row.oldPath ||
+						current.content !== row.content ||
+						current.updatedAt !== row.updatedAt
+					)
+						throw new Error('The document changed during the transfer');
+				}
+				for (const row of changedExisting) {
+					const original = documents.find((entry) => entry.id === row.id);
+					const current = await db.drafts.get(row.id);
+					if (
+						!original ||
+						!current ||
+						current.relativePath !== original.oldPath ||
+						current.content !== original.content ||
+						current.updatedAt !== original.updatedAt
+					)
+						throw new Error('The document changed during the transfer');
+				}
+			} else {
+				for (const planned of plannedDocuments) {
+					const current = await db.drafts.get(planned.source.id);
+					if (
+						!current ||
+						current.projectId ||
+						current.relativePath ||
+						current.content !== planned.source.content ||
+						current.updatedAt !== planned.source.updatedAt
+					)
+						throw new Error('The document changed during the transfer');
+				}
+			}
+			const [durableDocuments, durableAssetPaths] = await Promise.all([
+				projectDocumentMetadata(options.targetProjectId),
+				projectAssetPathList(options.targetProjectId)
+			]);
+			const stillOccupied = occupiedFromPaths(
+				durableDocuments.map((doc) => doc.relativePath),
+				durableAssetPaths,
+				options.mode === 'move' ? excludeKeys : new Set()
 			);
-			if (occupiedNow && !plannedVariant) throw new Error('Project path already exists');
-		}
-		const replacingDocuments =
-			sourceProjectId === options.targetProjectId && options.mode === 'move'
-				? [...selectedDocuments, ...changedExisting]
-				: [];
-		const replacingAssets =
-			sourceProjectId === options.targetProjectId && options.mode === 'move' ? selectedAssets : [];
-		const occupancy = await projectOccupancy(options.targetProjectId);
-		assertProjectCapacity(occupancy, {
-			documents: written.length - replacingDocuments.length,
-			assets: writtenAssets.length - replacingAssets.length,
-			bytes:
-				written.reduce((total, row) => total + draftPayloadBytes(row), 0) +
-				writtenAssets.reduce((total, asset) => total + asset.data.byteLength, 0) -
-				replacingDocuments.reduce((total, row) => total + draftPayloadBytes(row), 0) -
-				replacingAssets.reduce((total, asset) => total + asset.data.byteLength, 0)
-		});
-		if (options.mode === 'move') {
-			for (const row of [...selectedDocuments, ...changedExisting]) {
-				await db.versions.add({
-					id: newId(),
-					draftId: row.id,
-					name: row.name,
-					content: row.content,
-					createdAt: now
-				});
+			for (const planned of [...plannedDocuments, ...plannedAssets]) {
+				const occupiedNow = stillOccupied.has(pathKey(planned.newPath));
+				const plannedVariant = conflicts.some(
+					(conflict) => pathKey(conflict.path) === pathKey(planned.newPath)
+				);
+				if (occupiedNow && !plannedVariant) throw new Error('Project path already exists');
 			}
-			await db.drafts.bulkPut(written);
-			if (writtenAssets.length) await db.projectAssets.bulkPut(writtenAssets);
-		} else {
-			await db.drafts.bulkAdd(written);
-			if (writtenAssets.length) await db.projectAssets.bulkAdd(writtenAssets);
+			const replacingDocuments =
+				sourceProjectId === options.targetProjectId && options.mode === 'move'
+					? [...selectedDocuments, ...changedExisting]
+					: [];
+			const replacingAssets =
+				sourceProjectId === options.targetProjectId && options.mode === 'move'
+					? selectedAssets
+					: [];
+			const occupancy = await projectOccupancy(options.targetProjectId);
+			assertProjectCapacity(occupancy, {
+				documents: written.length - replacingDocuments.length,
+				assets: writtenAssets.length - replacingAssets.length,
+				bytes:
+					written.reduce((total, row) => total + draftPayloadBytes(row), 0) +
+					writtenAssets.reduce((total, asset) => total + asset.data.byteLength, 0) -
+					replacingDocuments.reduce((total, row) => total + draftPayloadBytes(row), 0) -
+					replacingAssets.reduce((total, asset) => total + asset.data.byteLength, 0)
+			});
+			if (options.mode === 'move') {
+				for (const row of [...selectedDocuments, ...changedExisting]) {
+					await db.versions.add({
+						id: newId(),
+						draftId: row.id,
+						name: row.name,
+						content: row.content,
+						createdAt: now
+					});
+				}
+				await db.drafts.bulkPut(written);
+				if (writtenAssets.length) await db.projectAssets.bulkPut(writtenAssets);
+			} else {
+				await db.drafts.bulkAdd(written);
+				if (writtenAssets.length) await db.projectAssets.bulkAdd(writtenAssets);
+			}
+			await db.projects.update(options.targetProjectId, { updatedAt: now });
+			if (sourceProjectId && sourceProjectId !== options.targetProjectId)
+				await db.projects.update(sourceProjectId, { updatedAt: now });
+		});
+	} catch (error) {
+		if (nativeMove) {
+			try {
+				await nativeMove.rollback();
+				await removeMoveJournals();
+			} catch (rollbackError) {
+				// The journal stays, so the next start reconciles the rows with the disk.
+				reportError('project move rollback', rollbackError);
+			}
 		}
-		await db.projects.update(options.targetProjectId, { updatedAt: now });
-		if (sourceProjectId && sourceProjectId !== options.targetProjectId)
-			await db.projects.update(sourceProjectId, { updatedAt: now });
-	});
+		throw error;
+	}
+	if (nativeMove) {
+		try {
+			await nativeMove.commit();
+		} catch (error) {
+			// The files and the rows already moved. A later refresh repairs the
+			// baseline, so a baseline write failure must not fail the move.
+			reportError('project move baseline', error);
+		}
+		await removeMoveJournals().catch((error) => reportError('project move journal', error));
+	}
 	filesStore.acceptProjectRows(
 		options.mode === 'move' ? written : written.filter((row) => !row.open),
 		options.mode === 'move' ? expected : undefined,

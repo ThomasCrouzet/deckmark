@@ -406,7 +406,8 @@ function hasTreeSegment(relative: string, segments: ReadonlySet<string>): boolea
 /**
  * Returns the portable path of an admitted folder entry. Ignored trees are
  * recognized from the raw path before validation. A vault metadata path that
- * fails validation is skipped, while every other unsafe path still rejects.
+ * fails validation is skipped. Every other unsafe path throws, and the folder
+ * reader lists it in the report.
  */
 function admittedFolderPath(file: File): string | null {
 	const relative = folderRelativePath(file);
@@ -426,12 +427,28 @@ export async function readProjectFolder(files: readonly File[]): Promise<Project
 	const name = (first.webkitRelativePath || first.name).split('/')[0] || 'Project';
 	const entries: Array<{ file: File; path: string }> = [];
 	const skipped: string[] = [];
+	const ignoredTrees = new Set<string>();
 	for (const file of files) {
-		const path = admittedFolderPath(file);
+		let path: string | null;
+		try {
+			path = admittedFolderPath(file);
+		} catch {
+			// A name that a project cannot hold, such as "Meeting: Q1.md" or the
+			// macOS "Icon\r" file, is named in the report. The import continues.
+			skipped.push(folderRelativePath(file));
+			continue;
+		}
 		if (path) entries.push({ file, path });
 		else if (hasTreeSegment(folderRelativePath(file), VAULT_INTERNAL_SEGMENTS))
 			skipped.push(folderRelativePath(file));
+		else {
+			// Report an ignored tree once, by its folder path, not file by file.
+			const parts = folderRelativePath(file).replace(/\\/g, '/').split('/');
+			const index = parts.findIndex((part) => IGNORED_FOLDER_SEGMENTS.has(part.toLowerCase()));
+			if (index >= 0) ignoredTrees.add(`${parts.slice(0, index + 1).join('/')}/`);
+		}
 	}
+	skipped.push(...ignoredTrees);
 	if (entries.length > PROJECT_LIMITS.maxEntries) throw new Error('Project entry limit');
 	const manifestEntry = entries.find((entry) => entry.path === PROJECT_MANIFEST_PATH);
 	if (manifestEntry && manifestEntry.file.size > PROJECT_MANIFEST_BYTES)

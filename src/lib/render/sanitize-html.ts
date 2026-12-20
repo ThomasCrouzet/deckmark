@@ -84,6 +84,10 @@ export function neutralizeRemoteStyleUrls(node: SanitizeNode): void {
 	if (cleaned === '') node.removeAttribute?.('style');
 }
 
+function isSvgElement(node: SanitizeNode): boolean {
+	return (node as { namespaceURI?: string | null }).namespaceURI === 'http://www.w3.org/2000/svg';
+}
+
 /** SVG paint servers and use-elements may also fetch URLs outside img/src. */
 export function neutralizeRemoteSvgReferences(node: SanitizeNode): void {
 	if (typeof node.getAttribute !== 'function') return;
@@ -100,7 +104,11 @@ export function neutralizeRemoteSvgReferences(node: SanitizeNode): void {
 		const value = node.getAttribute(attribute);
 		if (value && stripRemoteStyleUrls(value) === '') node.removeAttribute?.(attribute);
 	}
-	if (node.tagName?.toLowerCase() !== 'use') return;
+	// Gradients, patterns, text paths and `use` can load an external document
+	// through a reference. Keep local fragments only. SVG links and images
+	// follow the link and the media policies.
+	const tag = node.tagName?.toLowerCase();
+	if (!tag || tag === 'a' || tag === 'image' || (tag !== 'use' && !isSvgElement(node))) return;
 	for (const attribute of ['href', 'xlink:href']) {
 		const value = node.getAttribute(attribute);
 		if (value && !/^#[a-z_][a-z0-9_.:-]*$/i.test(value.trim())) node.removeAttribute?.(attribute);
@@ -161,11 +169,24 @@ export function applyRemoteImagePolicy(html: string, allowRemoteImages: boolean)
 	return template.innerHTML;
 }
 
-/** Forces `target=_blank` + `rel=noopener noreferrer` on external http(s) links. */
+/**
+ * Forces `target=_blank` + `rel=noopener noreferrer` on external links: any
+ * scheme other than `mailto:` and `tel:`, and protocol-relative URLs. A
+ * browser reads `//host`, `\\host` and `/\host` as another origin.
+ */
 export function hardenExternalLink(node: SanitizeNode): void {
-	if (node.tagName?.toLowerCase() !== 'a' || !node.hasAttribute?.('href')) return;
-	const href = node.getAttribute?.('href') ?? '';
-	if (/^https?:/i.test(href)) {
+	if (node.tagName?.toLowerCase() !== 'a') return;
+	// An SVG link can carry its target in xlink:href only.
+	const raw = node.getAttribute?.('href') ?? node.getAttribute?.('xlink:href');
+	if (raw === null || raw === undefined) return;
+	// The URL parser removes leading C0 controls and spaces, and every tab and
+	// newline, before it reads the scheme. Do the same, so a control prefix
+	// cannot hide a link to another site.
+	const href = raw
+		.replace(/[\t\n\r]/g, '')
+		// eslint-disable-next-line no-control-regex
+		.replace(/^[\u0000-\u0020]+/, '');
+	if (/^(?:[a-z][a-z0-9+.-]*:|[\\/]{2})/i.test(href) && !/^(?:mailto|tel):/i.test(href)) {
 		node.setAttribute?.('target', '_blank');
 		node.setAttribute?.('rel', 'noopener noreferrer');
 	}

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { Download, TextSelect, X } from '@lucide/svelte';
 	import { focusTrap, visualViewportPanel } from '#lib/a11y/focusTrap.js';
 	import { isClosingEscape } from '#lib/ui/keyboard-escape.js';
@@ -16,7 +16,9 @@
 		type CommentAnchor
 	} from '#lib/comments.js';
 	import { t } from '#lib/i18n/index.js';
+	import { promptStore } from '#lib/prompt.svelte.js';
 	import { triggerDownload } from '#lib/services/export.js';
+	import { reportPersistenceError } from '#lib/storage.js';
 
 	let { open, onClose }: { open: boolean; onClose: () => void } = $props();
 
@@ -35,6 +37,7 @@
 		boundId ? filesStore.library.find((entry) => entry.id === boundId) : undefined
 	);
 	let anchors = $state<Record<string, CommentAnchor>>({});
+	let panel = $state<HTMLDivElement | null>(null);
 	let anchorJob = 0;
 	// A close request that arrives during a durable write waits for the write.
 	let closeAfterSave = false;
@@ -198,14 +201,43 @@
 		}
 	}
 
+	// A failed write keeps the list unchanged and reports the storage error.
+	async function reloadAfterWrite(): Promise<void> {
+		try {
+			await load();
+		} catch {
+			error = t('comments.refreshFailed');
+		}
+	}
+
 	async function setStatus(comment: CommentRow, status: CommentRow['status']) {
-		await db.comments.put({ ...comment, status, updatedAt: Date.now() });
-		await load();
+		try {
+			await db.comments.put({ ...comment, status, updatedAt: Date.now() });
+		} catch (reason) {
+			reportPersistenceError(reason, 'save');
+			return;
+		}
+		await reloadAfterWrite();
 	}
 
 	async function remove(comment: CommentRow) {
-		await db.comments.delete(comment.id);
-		await load();
+		const confirmed = await promptStore.confirm({
+			title: t('comments.deleteConfirmTitle'),
+			message: t('comments.deleteConfirmMessage'),
+			confirmLabel: t('comments.delete'),
+			danger: true
+		});
+		if (!confirmed) return;
+		try {
+			await db.comments.delete(comment.id);
+		} catch (reason) {
+			reportPersistenceError(reason, 'delete');
+			return;
+		}
+		await reloadAfterWrite();
+		// The deleted row had the focus. Keep the focus in the panel.
+		await tick();
+		(panel?.querySelector<HTMLElement>('.comment-status') ?? panel)?.focus();
 	}
 
 	async function exportReport() {
@@ -238,6 +270,7 @@
 {#if open}
 	<div class="comments-backdrop panel-sheet-host" use:visualViewportPanel={'.comments-panel'}>
 		<div
+			bind:this={panel}
 			class="comments-panel panel-sheet"
 			role="dialog"
 			aria-modal="true"

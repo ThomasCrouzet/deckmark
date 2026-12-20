@@ -12,6 +12,7 @@ import {
 	type FileHandle
 } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, relative, resolve, sep } from 'node:path';
+import { runInNewContext } from 'node:vm';
 import { CliError, EXIT } from './exit';
 
 export const MAX_FILE_BYTES = 16 * 1024 * 1024;
@@ -142,7 +143,7 @@ export async function walkFiles(root: string, options: WalkOptions = {}): Promis
 			if (entry.isDirectory()) names.push({ name: entry.name, directory: true });
 			else if (entry.isFile()) names.push({ name: entry.name, directory: false });
 		}
-		names.sort((left, right) => (left.name < right.name ? -1 : left.name > right.name ? 1 : 0));
+		names.sort((left, right) => compareCodePoints(left.name, right.name));
 		// Push folders in reverse so files keep a stable lexical visit order.
 		const folders: Array<{ directory: string; depth: number }> = [];
 		for (const entry of names) {
@@ -159,7 +160,26 @@ export async function walkFiles(root: string, options: WalkOptions = {}): Promis
 		}
 		for (let index = folders.length - 1; index >= 0; index--) stack.push(folders[index]!);
 	}
-	return found.sort();
+	return found.sort(compareCodePoints);
+}
+
+/**
+ * Compares two strings by Unicode code point, the documented path order. The
+ * default string order compares UTF-16 code units and puts a character above
+ * U+FFFF before U+E000 to U+FFFF.
+ */
+export function compareCodePoints(left: string, right: string): number {
+	let leftIndex = 0;
+	let rightIndex = 0;
+	while (leftIndex < left.length && rightIndex < right.length) {
+		const leftPoint = left.codePointAt(leftIndex)!;
+		const rightPoint = right.codePointAt(rightIndex)!;
+		if (leftPoint !== rightPoint) return leftPoint < rightPoint ? -1 : 1;
+		leftIndex += leftPoint > 0xffff ? 2 : 1;
+		rightIndex += rightPoint > 0xffff ? 2 : 1;
+	}
+	if (leftIndex < left.length) return 1;
+	return rightIndex < right.length ? -1 : 0;
 }
 
 const READ_CHUNK_BYTES = 256 * 1024;
@@ -439,6 +459,10 @@ async function writeApproved(
 			0o644
 		);
 		if (expected) await assertDirectoryIdentity(directory, expected, target);
+		// The rename replaces the inode. Keep the mode of a replaced regular
+		// file, so that a private file does not become readable by others.
+		const previous = await lstat(target).catch(() => null);
+		if (previous?.isFile()) await handle.chmod(previous.mode & 0o7777);
 		await handle.writeFile(data);
 		await handle.close();
 		handle = undefined;
@@ -504,9 +528,29 @@ export class Deadline {
 	}
 
 	check(): void {
-		if (this.expires !== null && Date.now() > this.expires)
-			throw new CliError(EXIT.ABORTED, 'timeout', 'Operation timed out');
+		if (this.expires !== null && Date.now() > this.expires) throw timedOut();
 	}
+
+	/**
+	 * Runs synchronous work and stops it when the deadline expires. A timer
+	 * cannot interrupt synchronous work, but a script timeout can.
+	 */
+	runSync<T>(work: () => T): T {
+		this.check();
+		if (this.expires === null) return work();
+		const timeout = Math.max(1, Math.ceil(this.expires - Date.now()));
+		try {
+			return runInNewContext('work()', { work }, { timeout }) as T;
+		} catch (error) {
+			if ((error as { code?: unknown } | null)?.code === 'ERR_SCRIPT_EXECUTION_TIMEOUT')
+				throw timedOut();
+			throw error;
+		}
+	}
+}
+
+function timedOut(): CliError {
+	return new CliError(EXIT.ABORTED, 'timeout', 'Operation timed out');
 }
 
 /** Runs tasks with a fixed concurrency and keeps the result order. */

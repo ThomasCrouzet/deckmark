@@ -312,7 +312,8 @@
 		>
 			{#if backupDue && onOpenSettings && filesStore.library.some((file) => file.contentDeferred || file.content.trim())}
 				<span class="mdsh-backup-reminder">
-					<Archive size={16} aria-hidden="true" class="shrink-0 text-accent" />
+					<!-- The icon is part of the button, so the button keeps a visible
+					     sign when its label truncates to nothing on a narrow bar. -->
 					<button
 						class="mdsh-backup-open min-w-0 truncate"
 						title={t('statusBar.backupDue')}
@@ -321,6 +322,7 @@
 							onOpenSettings?.();
 						}}
 					>
+						<Archive size={16} aria-hidden="true" class="mdsh-backup-icon text-accent" />
 						{t('statusBar.backupDue')}
 					</button>
 					<button
@@ -497,7 +499,13 @@
 		gap: 6px;
 	}
 	.mdsh-backup-open {
+		min-width: 16px;
 		color: var(--color-ink);
+	}
+	.mdsh-backup-open :global(.mdsh-backup-icon) {
+		display: inline-block;
+		margin-right: 6px;
+		vertical-align: -3px;
 	}
 	.mdsh-backup-open:hover {
 		text-decoration: underline;

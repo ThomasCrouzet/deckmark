@@ -347,7 +347,7 @@ export class PresentationEditor {
 			x: 100 + offset,
 			y: 100 + offset,
 			content,
-			color: type === 'text' && this.deck.theme === 'dark' ? '#f8fafc' : '#172033'
+			color: type === 'text' && this.darkBackground() ? '#f8fafc' : '#172033'
 		});
 		this.constrain(element);
 		this.change(() => {
@@ -355,6 +355,21 @@ export class PresentationEditor {
 			this.selected = [element.id];
 		});
 		return element.id;
+	}
+
+	/**
+	 * Tells if the current slide background is dark, so new text can contrast
+	 * with it. A background that is not a hex color follows the deck theme.
+	 */
+	private darkBackground(): boolean {
+		const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(this.slide.background.trim())?.[1];
+		if (!hex) return this.deck.theme === 'dark';
+		const full = hex.length === 3 ? [...hex].map((digit) => digit + digit).join('') : hex;
+		const [r, g, b] = [0, 2, 4].map((start) => {
+			const channel = Number.parseInt(full.slice(start, start + 2), 16) / 255;
+			return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+		});
+		return 0.2126 * r! + 0.7152 * g! + 0.0722 * b! < 0.179;
 	}
 
 	setProperty(key: keyof PresentationElement, value: string | number) {
@@ -631,16 +646,22 @@ export class PresentationEditor {
 	setAspect(aspect: string) {
 		const height = aspect === '4:3' ? 960 : aspect === '1:1' ? 1280 : 720;
 		this.change(() => {
-			const ratioX = 1280 / this.deck.width;
-			const ratioY = height / this.deck.height;
+			// Scale both axes by the same factor so that no object changes
+			// shape, then center the old slide area on the new one.
+			const scale = Math.min(1280 / this.deck.width, height / this.deck.height);
+			const offsetX = (1280 - this.deck.width * scale) / 2;
+			const offsetY = (height - this.deck.height * scale) / 2;
 			this.deck.width = 1280;
 			this.deck.height = height;
 			for (const slide of this.deck.slides)
 				for (const element of slide.elements) {
-					element.x *= ratioX;
-					element.y *= ratioY;
-					element.width *= ratioX;
-					element.height *= ratioY;
+					element.x = element.x * scale + offsetX;
+					element.y = element.y * scale + offsetY;
+					element.width *= scale;
+					element.height *= scale;
+					if (scale === 1) continue;
+					element.fontSize = Math.max(1, Math.round(element.fontSize * scale * 10) / 10);
+					element.strokeWidth = Math.round(element.strokeWidth * scale * 10) / 10;
 				}
 		}, 'deck');
 	}

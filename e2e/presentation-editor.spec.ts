@@ -1075,7 +1075,8 @@ test('formats selected slide text, then ends the edit with Escape and one undo s
 	await expect(editor.getByTestId('slide-source-editor')).toHaveValue(/\*\*Beta\*\*/);
 	await editor.getByTestId('slide-source-cancel').click();
 	await editor.getByTestId('slide-undo').click();
-	await expect(rendered).toContainText('Your text');
+	await expect(rendered).toHaveText('');
+	await expect(rendered.locator('[data-empty-hint="Your text"]')).toHaveCount(1);
 	await expect(rendered).not.toContainText('Alpha');
 	expect(pageErrors).toEqual([]);
 	await testInfo.attach('presentation-text-session.json', {
@@ -1085,7 +1086,7 @@ test('formats selected slide text, then ends the edit with Escape and one undo s
 				formatted: 'Alpha **Beta**',
 				selectionAfterFormat: [8, 12],
 				escapeRestoresEditorFocus: true,
-				undoReturnsPreviousText: 'Your text',
+				undoReturnsPreviousText: '',
 				pageErrors
 			},
 			null,

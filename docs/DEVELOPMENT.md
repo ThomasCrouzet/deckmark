@@ -147,6 +147,9 @@ Generate brand assets with [BRANDING.md](BRANDING.md). Do not use a separate ico
 | `src/lib/render/sanitize-html.ts` | Shared HTML, CSS, SVG, and remote-image controls. |
 | `src/lib/render/image-media.ts` | Image validation, size limits, and portable bytes. |
 | `src/lib/render/document-media.ts` | Rewrites image destinations after explicit file selection or consent. |
+| `src/lib/render/image-optimize.ts` | Resizes and recompresses a new image at import. Runs the image worker or the main thread fallback. |
+| `src/lib/render/image-optimize-core.ts` | Shared resize, classification and encode steps for the worker and the fallback. |
+| `src/lib/render/image-bytes.ts` | Animation checks and metadata removal without a re-encode. |
 | `src/lib/render/image-markdown.ts` | Preserves image alternatives, captions, and scale metadata. |
 | `src/lib/services/export.ts`, `export-ops.ts` | Export snapshots, downloads, native saves, and feedback. |
 | `src/lib/render/print.ts`, `print-desktop.ts` | Print documents, asset preparation, and platform dispatch. |
@@ -179,6 +182,75 @@ Keep the KaTeX override linked to the direct dependency through `$katex`.
 This shares one parser version across Milkdown, Mermaid, and Markdown rendering.
 Regenerate the bundled CSS and fonts after a KaTeX update.
 The visual editor loads its Milkdown plugin imports through one deferred module.
+
+### Images at import
+
+A new image that a user brings into a document goes through `prepareImportedImage` before validation.
+The paths are: paste, drop and the file picker in Edit mode, a window drop, the slide editor, and
+the Read mode embed of selected files or remote images. The source file is only read.
+
+- JPEG, PNG, static WebP and static AVIF are candidates. GIF and SVG do not change.
+  An animated PNG, WebP or AVIF keeps its frames and loses its metadata.
+- The long edge is scaled down to the setting (1280, 1920 or 2560 px, default 1920) in steps of one half.
+- The EXIF orientation is applied in the pixels. The canvas encode drops all metadata.
+- Photos become JPEG. Graphics and alpha images become WebP when the engine can encode it, or PNG.
+  The smallest valid candidate wins. A runtime probe reads the first bytes of each encode,
+  because Safari and WKWebView return PNG for a WebP request.
+- A source of 100 KB or less that needs no resize keeps its image data.
+- The original stays when the result is above 90 % of its size, or above the source size after a resize.
+  A kept original loses its Exif, XMP, IPTC and PNG text data without a re-encode.
+  A kept JPEG is made again from an allow list: SOI, one frame header (SOF), DHT, DQT, DRI, DAC,
+  each SOS with its entropy-coded data and restart markers, and EOI. Of the application segments,
+  only the first JFIF segment (without its thumbnail, length 16), the ICC profile chunks (APP2) and
+  an Adobe segment of exactly 12 bytes (APP14, made again from its color transform) stay. COM, all
+  other application segments (for example JFXX thumbnails, MPF, XMP, IPTC) and JPG0 to JPG13 are
+  removed, also between the scans. All bytes after EOI go (for example the second image of an MPO
+  file). Each other marker, a table or header segment with bytes after its fields, ICC chunks that
+  are not numbered 1 to N in order, or a scan without a frame header give no result.
+  A kept JPEG, PNG or WebP with an orientation other than 1 gets a minimal Exif segment, `eXIf` chunk
+  or `EXIF` chunk with only the Orientation tag. A corrupt Exif block gives no orientation.
+- An AVIF file (still image or sequence) loses its metadata in place with an allow list, and no
+  byte moves. The parser walks the whole box tree. Only the boxes that a decoder needs stay: `ftyp`,
+  `mdat`, the first `meta` (with `hdlr` of type `pict`, `pitm`, `iloc`, `iinf` and `infe`, `iref`,
+  `iprp` with `ipco` and `ipma`, `idat`, `dinf`, `grpl`) and the known item properties (`ispe`,
+  `pixi`, `av1C`, `colr`, `pasp`, `clap`, `irot`, `imir`, `auxC`, `a1op`, `lsel`, `a1lx`, `clli`,
+  `mdcv`), and for a sequence `moov` with `mvhd` and the sample table tree of each picture track.
+  Each other box in these containers (for example `uuid`, `udta`, `xml `, `free` and a track that
+  does not hold pictures) becomes a `free` box of the same size with zero bytes. The text fields
+  become `_` or zero bytes: the handler names, the item names and content types, and the compressor
+  name of the `av01` sample entry. The `ftyp` box keeps its known brands; its minor version and the
+  unknown compatible brands become zero bytes. In the `mdat` and `idat` boxes, only the data of the
+  `av01`, `grid` and `iovl` items and the samples of the picture tracks stay. All other bytes become
+  zero bytes, and an Exif item becomes an empty Exif block. A color profile in `colr` stays.
+  The structure is unknown, and the parser returns no result, when a box that can come only once
+  comes twice (for example a second `iprp` or `ipco`), when an item ID has two `iloc` entries, when
+  a box that the parser reads has bytes after its fields, when a box below the top level has the size
+  0, when an item that is not an image item has no `iloc` entry, when an Exif item has less than 18
+  bytes (the size of an empty Exif block), when an item extent or a sample is not fully in the body of
+  a top-level `mdat` box or of the `idat` box, or when the data of a cleared item overlaps an image
+  item.
+- A static AVIF follows the rule for the other formats: it keeps its image data when the re-encoded
+  result is not smaller. So the stored file is the smallest result without metadata. When the
+  smallest result is above 2 MB, the import is rejected with the size message.
+- No path keeps the metadata of a candidate. A source whose structure the metadata parser cannot
+  read always gets the re-encoded result. An AVIF sequence cannot be re-encoded, so it is rejected
+  as unreadable. When the decode or the worker fails, the original stays without its metadata, or the
+  import is rejected as unreadable.
+- A candidate source can have up to 16 MB when the setting is on, also a remote source in Read mode.
+  The stored result keeps the 2 MB limit.
+- The work runs in `src/lib/workers/image-optimize.worker.ts`, one job at a time.
+  Without OffscreenCanvas in a worker, the same steps run on the main thread.
+  A cancelled import stops its worker job. A job with no answer in 60 s stops the worker.
+- When storage does not accept a setting, the value applies for the session.
+
+An export or a copy that embeds a remote image after the consent removes its metadata without a
+re-encode, with the rules of a kept original, when the setting is on. A remote image whose structure
+the parser cannot read is not embedded, and the export reports it.
+
+Project folder files, archives, vaults, backups, duplicates and templates do not go through this step.
+A project image linked to a folder on disk keeps its bytes, because the original file on disk never
+changes.
+The settings are in Settings, Editor, Images (`src/lib/image-import-settings.svelte.ts`).
 
 ### Milkdown image proxy patch
 

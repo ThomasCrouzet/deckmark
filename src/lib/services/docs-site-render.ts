@@ -189,9 +189,30 @@ function applyRemoteMediaPolicy(
 			const resolved = resolveSiteDestination(plan, page.sourcePath, source, 'image');
 			if (resolved.kind === 'asset' || resolved.kind === 'file') {
 				if (resolved.href) image.setAttribute(attribute, resolved.href);
-			} else {
-				image.removeAttribute(attribute);
+				continue;
 			}
+			// Report the removed source as the <img> path does.
+			issues.push(
+				resolved.kind === 'external'
+					? docsSiteIssue(
+							'image-external',
+							'warning',
+							page.sourcePath,
+							source,
+							`Remote image "${source}" is not downloaded. The export removes its source.`
+						)
+					: docsSiteIssue(
+							'image-missing',
+							'error',
+							page.sourcePath,
+							source,
+							// The same words as the plan check, so the report says why.
+							resolved.kind === 'outside-project'
+								? `"${source}" is outside the project.`
+								: `Missing image "${source}".`
+						)
+			);
+			image.removeAttribute(attribute);
 		}
 	}
 }

@@ -54,32 +54,42 @@ export async function appendImagesToActive(images: File[], store: ImageDropStore
 		return;
 	}
 	// Image decoding is needed only after a drop, not at application startup.
-	const media = await import('#lib/render/image-media.js').catch((error: unknown) => {
+	const modules = await Promise.all([
+		import('#lib/render/image-media.js'),
+		import('#lib/render/image-optimize.js')
+	]).catch((error: unknown) => {
 		reportWarning('load image decoder', error);
 		notify.error(t('imageDrop.unreadable', { n: images.length }));
 		return null;
 	});
-	if (!media) return;
-	const { embedImageFile, ImageFileError } = media;
+	if (!modules) return;
+	const [{ embedImageFile, ImageFileError }, { importSourceLimit, prepareImportedImage }] = modules;
 
 	const blocks: string[] = [];
 	const tooLarge: string[] = [];
+	let tooLargeLimit = MAX_IMAGE_BYTES;
 	let unreadable = 0;
 	for (const img of images) {
-		if (img.size > MAX_IMAGE_BYTES) {
+		const sourceLimit = importSourceLimit(img);
+		if (img.size > sourceLimit) {
 			tooLarge.push(img.name);
+			tooLargeLimit = Math.max(tooLargeLimit, sourceLimit);
 			reportWarning(
 				`image "${img.name}" skipped`,
-				`size ${(img.size / 1024).toFixed(0)} KB > ${MAX_IMAGE_BYTES / 1024} KB`
+				`size ${(img.size / 1024).toFixed(0)} KB > ${sourceLimit / 1024} KB`
 			);
 			continue;
 		}
 		let embedded;
+		let prepared: File;
 		try {
-			embedded = await embedImageFile(img);
+			// Resize and recompress a new image. The source file is only read.
+			prepared = await prepareImportedImage(img);
+			embedded = await embedImageFile(prepared);
 		} catch (error) {
 			if (error instanceof ImageFileError && error.code === 'too-large') {
 				tooLarge.push(img.name);
+				tooLargeLimit = Math.max(tooLargeLimit, error.limitBytes);
 			} else {
 				unreadable++;
 			}
@@ -107,7 +117,7 @@ export async function appendImagesToActive(images: File[], store: ImageDropStore
 				]);
 				source = relativeDestination(
 					active.relativePath,
-					await addProjectImage(active.projectId, img, {
+					await addProjectImage(active.projectId, prepared, {
 						data: embedded.data,
 						mime: embedded.mime
 					})
@@ -124,7 +134,7 @@ export async function appendImagesToActive(images: File[], store: ImageDropStore
 	// §#6 - User feedback on skipped images (before the possible early
 	// return): dropping an image that is too large / unreadable must not be a
 	// silent non-event.
-	const limitMb = (MAX_IMAGE_BYTES / (1024 * 1024)).toFixed(0);
+	const limitMb = (tooLargeLimit / (1024 * 1024)).toFixed(0);
 	if (tooLarge.length === 1) {
 		notify.error(t('imageDrop.tooLargeOne', { name: tooLarge[0]!, limitMb }));
 	} else if (tooLarge.length > 1) {

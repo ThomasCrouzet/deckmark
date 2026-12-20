@@ -7,12 +7,18 @@ import { HeadingIdAllocator, preprocessWikiLinks, slugify } from '../src/lib/wik
 export interface RenderOptions {
 	showFrontmatter?: boolean;
 	wikiLinks?: boolean;
+	/** Document language. It selects the language of the generated placeholder text. */
+	lang?: string;
+	/** Runs the synchronous render. A caller uses it to stop the work at a deadline. */
+	runSync?: <T>(work: () => T) => T;
 }
 
 export interface RenderedMarkdown {
 	html: string;
 	frontmatter: Record<string, unknown>;
 	title: string;
+	/** The YAML parser message when the front matter block does not parse. */
+	frontmatterError?: string;
 }
 
 const MAX_HIGHLIGHT_CHARS = 100_000;
@@ -42,6 +48,15 @@ function safeImage(source: string): string | null {
 	return safeUrl(source, true);
 }
 
+/**
+ * A URL with a scheme or a protocol-relative URL makes the browser fetch it
+ * when the file opens. A relative project path stays local.
+ */
+function isRemoteImage(source: string): boolean {
+	const compact = compactUrl(source);
+	return !/^data:/i.test(compact) && /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(compact);
+}
+
 function highlightCode(code: string, language: string | undefined): string {
 	const known = language && hljs.getLanguage(language) ? language : null;
 	if (code.length > MAX_HIGHLIGHT_CHARS) return escapeHTML(code);
@@ -55,7 +70,17 @@ function highlightCode(code: string, language: string | undefined): string {
 	return escapeHTML(code);
 }
 
-function buildMarked(): Marked {
+/**
+ * Placeholder text for a remote image that is not loaded, with and without
+ * its alt text. English is the default.
+ */
+function remoteImageLabel(lang: string | undefined, alt: string): string {
+	if (/^fr(?:-|$)/i.test((lang ?? '').trim()))
+		return alt ? `Image distante non chargée : ${alt}` : 'Image distante non chargée';
+	return alt ? `Remote image not loaded: ${alt}` : 'Remote image not loaded';
+}
+
+function buildMarked(lang?: string): Marked {
 	const marked = new Marked({ gfm: true, breaks: false, pedantic: false });
 	const headingIds = new HeadingIdAllocator();
 	marked.use({
@@ -81,6 +106,14 @@ function buildMarked(): Marked {
 				const alt = escapeHTML(text);
 				if (!safe) return alt;
 				const titleAttr = title ? ` title="${escapeHTML(title)}"` : '';
+				// As in the app, a remote image needs consent. Keep the address
+				// inert so that opening the file sends no request. A visible
+				// placeholder with the alt text shows where the image was.
+				if (isRemoteImage(safe)) {
+					const label = remoteImageLabel(lang, alt);
+					const hint = title ? titleAttr : ` title="${escapeHTML(safe)}"`;
+					return `<span class="mdsh-remote-image" data-mdsh-remote-src="${escapeHTML(safe)}"${hint}>${label}</span>`;
+				}
 				return `<img src="${escapeHTML(safe)}" alt="${alt}"${titleAttr}>`;
 			},
 			code({ text, lang }) {
@@ -155,15 +188,46 @@ export async function renderMarkdownToHtml(
 	options: RenderOptions = {}
 ): Promise<RenderedMarkdown> {
 	const parsed = await parseFrontmatter(markdown);
-	const source = options.wikiLinks === false ? parsed.content : preprocessWikiLinks(parsed.content);
-	const raw = buildMarked().parse(source, { async: false });
-	let html = typeof raw === 'string' ? raw : '';
-	if (options.showFrontmatter !== false) html = frontmatterBlock(parsed.data) + html;
+	const runSync = options.runSync ?? (<T>(work: () => T): T => work());
+	// The front matter parse is asynchronous, so the bounded call cannot hold
+	// it. The bounded call checks the deadline first, then runs all the
+	// synchronous stages under the limit.
+	const { html, title } = runSync(() => {
+		const source =
+			options.wikiLinks === false ? parsed.content : preprocessWikiLinks(parsed.content);
+		const raw = buildMarked(options.lang).parse(source, { async: false });
+		let body = typeof raw === 'string' ? raw : '';
+		if (options.showFrontmatter !== false) body = frontmatterBlock(parsed.data) + body;
+		return { html: body, title: getTitle(parsed.data, parsed.content, '') };
+	});
 	return {
 		html,
 		frontmatter: parsed.data,
-		title: getTitle(parsed.data, parsed.content, '')
+		title,
+		...(parsed.error ? { frontmatterError: parsed.error } : {})
 	};
+}
+
+export interface RenderWarning {
+	code: 'frontmatter-invalid';
+	message: string;
+}
+
+/** Lists the render problems that do not stop the command. */
+export function renderWarnings(input: string, frontmatterError?: string): RenderWarning[] {
+	return frontmatterError
+		? [
+				{
+					code: 'frontmatter-invalid',
+					message: `${input}: invalid front matter, shown as body text: ${frontmatterError.split('\n', 1)[0]}`
+				}
+			]
+		: [];
+}
+
+/** Writes warnings to standard error for a human reader. */
+export function reportWarnings(warnings: readonly RenderWarning[]): void {
+	for (const warning of warnings) process.stderr.write(`deckmark: warning: ${warning.message}\n`);
 }
 
 function resolveLanguage(lang: string | undefined): string {
@@ -200,6 +264,7 @@ hr { border: 0; border-top: 1px solid #d6d3d1; margin: 2rem 0; }
 .mdsh-frontmatter dt { min-width: 7rem; color: #57534e; font-weight: 600; }
 .mdsh-frontmatter dd { margin: 0; }
 .mdsh-frontmatter-tag { display: inline-block; margin-right: 0.35rem; padding: 0.05rem 0.4rem; border: 1px solid #d6d3d1; border-radius: 999px; font-size: 0.85em; }
+.mdsh-remote-image { display: inline-block; padding: 0.2rem 0.5rem; border: 1px dashed #a8a29e; border-radius: 0.25rem; color: #57534e; font-size: 0.9em; }
 .wiki-link { text-decoration-style: dotted; }
 .contains-task-list { list-style: none; padding-left: 1rem; }
 @media print {
@@ -223,7 +288,7 @@ export function buildStandaloneHtml(bodyHtml: string, options: StandaloneOptions
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data: https: http:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data: blob: 'self'; base-uri 'none'; form-action 'none'">
 <meta name="generator" content="DeckMark CLI">
 <title>${title}</title>
 <style>

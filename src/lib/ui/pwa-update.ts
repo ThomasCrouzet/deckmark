@@ -24,6 +24,8 @@ interface UpdateLifecycle {
 	readyAnnounced: boolean;
 	/** One re-offer per foregrounding, reset when the page becomes hidden. */
 	reofferedInForeground: boolean;
+	/** The visible update notice. Its action belongs to one waiting worker. */
+	updateNotice: number | null;
 }
 
 let generation = 0;
@@ -41,10 +43,17 @@ export async function applyPwaUpdate(
 ): Promise<boolean> {
 	try {
 		await ensureDurable();
-		await activateUpdate(true);
-		return true;
 	} catch {
 		notify.error(t('storage.saveFailed'));
+		return false;
+	}
+	try {
+		await activateUpdate(true);
+		return true;
+	} catch (error) {
+		// Nothing failed to save. The new version did not take control.
+		reportWarning('activate application update', error);
+		notify.error(t('pwa.updateFailed'));
 		return false;
 	}
 }
@@ -82,7 +91,10 @@ async function activateWorker(worker: ServiceWorker): Promise<void> {
 
 function presentUpdate(current: UpdateLifecycle, worker: ServiceWorker): void {
 	current.offered.add(worker);
-	notify.actionable(t('pwa.updateAvailable'), {
+	// A newer waiting worker replaces the previous one. Replace the notice too,
+	// so its action never targets a redundant worker.
+	if (current.updateNotice !== null) notify.dismiss(current.updateNotice);
+	current.updateNotice = notify.actionable(t('pwa.updateAvailable'), {
 		label: t('pwa.reload'),
 		run: () => void applyPwaUpdate(() => activateWorker(worker))
 	});
@@ -112,6 +124,16 @@ function trackInstallation(worker: ServiceWorker): void {
 	const handleState = () => {
 		// A replaced registration must not change the visible offline state.
 		if (lifecycle !== current) return;
+		if (
+			worker.state === 'redundant' &&
+			!navigator.serviceWorker.controller &&
+			!current.registration.active &&
+			!current.readyAnnounced
+		) {
+			// The first install failed. Report it so Retry can start again.
+			offlineState.status = 'error';
+			return;
+		}
 		if (worker.state !== 'installed') return;
 		if (navigator.serviceWorker.controller) {
 			offerUpdate(current, worker);
@@ -168,7 +190,8 @@ function attachRegistration(registration: ServiceWorkerRegistration): void {
 		tracked: new WeakSet(),
 		offered: new WeakSet(),
 		readyAnnounced: false,
-		reofferedInForeground: false
+		reofferedInForeground: false,
+		updateNotice: null
 	};
 	lifecycle = current;
 	document.addEventListener('visibilitychange', onVisibilityChange);
@@ -217,16 +240,20 @@ function startRegistration(supersede: boolean): void {
 		return;
 	}
 
-	if (lifecycle) return;
+	// An explicit retry replaces a registration whose first install failed.
+	if (lifecycle && !supersede) return;
 	// Ordinary entries share the attempt in flight. An explicit retry may
 	// replace a hung attempt; only the newest generation controls the state.
 	if (inFlight && !supersede) return;
+	disposeLifecycle();
 	beginAttempt();
 }
 
 /** Retry service worker registration after a failed offline preparation. */
 export function retryOfflineSetup(): void {
-	startRegistration(true);
+	// A ready registration keeps its lifecycle. Only a failed or pending
+	// preparation starts again.
+	startRegistration(offlineState.status !== 'ready');
 }
 
 export function registerPwaUpdates(): void {

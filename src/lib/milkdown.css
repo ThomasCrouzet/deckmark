@@ -904,8 +904,10 @@ milkdown-editor,
 	opacity: 0.85;
 }
 
-/* Editor table and block controls keep a 24px minimum hit area. */
-.milkdown .milkdown-table-block .handle {
+/* Editor table and block controls keep a 24px minimum hit area. The add row
+   and add column lines also have the class handle. They stay 2 px thin, and
+   their round add button keeps the 24 px target. */
+.milkdown .milkdown-table-block .handle:not(.line-handle) {
 	box-sizing: border-box;
 	min-width: 24px;
 	min-height: 24px;
@@ -939,8 +941,9 @@ milkdown-editor,
 }
 
 /* Tables: a rounded Line box, a Chrome header row, 36 px rows with row
-   dividers only. The cell keeps a 2 px Focus ring when it holds the node
-   selection. */
+   dividers and 1 px Line column dividers between cells. The table border
+   draws the outer edge. The cell keeps a 2 px Focus ring when it holds the
+   node selection. */
 .milkdown .milkdown-table-block table {
 	border-collapse: separate;
 	border-spacing: 0;
@@ -961,6 +964,9 @@ milkdown-editor,
 .milkdown .milkdown-table-block tr:last-child > :is(th, td) {
 	border-bottom: none;
 }
+.milkdown .milkdown-table-block :is(th, td) + :is(th, td) {
+	border-left: 1px solid var(--color-line);
+}
 .milkdown .milkdown-table-block th {
 	background: var(--color-chrome);
 	color: var(--color-ink);
@@ -978,6 +984,11 @@ milkdown-editor,
 .milkdown .milkdown-table-block .selectedCell::after {
 	background-color: var(--color-text-sel);
 	opacity: 0.6;
+}
+/* The overlay fills the padding box. Extend it over the column divider, so
+   a selected row is highlighted edge to edge without 1 px gaps. */
+.milkdown .milkdown-table-block :is(th, td) + .selectedCell::after {
+	left: -1px;
 }
 
 /* Column and row handles: a 6 px bar inside the 24 px hit area. */

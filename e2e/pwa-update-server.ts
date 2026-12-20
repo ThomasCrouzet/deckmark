@@ -22,6 +22,8 @@ export async function createPwaUpdateServer(buildDirectory: string, basePath = '
 	}
 	await visit(buildDirectory);
 	let version = 1;
+	// Paths that answer 503, to make a service worker install fail.
+	const failing = new Set<string>();
 	const types: Record<string, string> = {
 		'.html': 'text/html',
 		'.js': 'application/javascript',
@@ -42,6 +44,10 @@ export async function createPwaUpdateServer(buildDirectory: string, basePath = '
 			prefix && pathname.startsWith(prefix) ? pathname.slice(prefix.length) || '/' : pathname;
 		const key = relativePath === '/' ? '/index.html' : relativePath;
 		let body = assets.get(key);
+		if (failing.has(key)) {
+			response.writeHead(503, { 'Cache-Control': 'no-store' }).end();
+			return;
+		}
 		if (!body) {
 			response.writeHead(404).end();
 			return;
@@ -73,6 +79,12 @@ export async function createPwaUpdateServer(buildDirectory: string, basePath = '
 		origin: `http://127.0.0.1:${address.port}`,
 		publishNextVersion() {
 			version += 1;
+		},
+		failAsset(path: string) {
+			failing.add(path);
+		},
+		restoreAssets() {
+			failing.clear();
 		},
 		async close() {
 			server.closeAllConnections();

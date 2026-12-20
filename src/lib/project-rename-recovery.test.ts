@@ -3,6 +3,7 @@ import { recoverPendingProjectRenames } from './project-rename-recovery';
 import { listProjectRenameJournals, removeProjectRenameJournal } from './project-rename-journal';
 import { i18n } from './i18n/i18n.svelte';
 import { en } from './i18n/messages/en';
+import { clearDiagnostics, diagnosticEvents } from './report';
 
 vi.mock('./project-rename-journal', () => ({
 	listProjectRenameJournals: vi.fn(),
@@ -36,6 +37,23 @@ describe('project rename recovery failures', () => {
 		expect(failures[0]?.message).toContain(en['nativeError.diskConflict']);
 		expect(failures[0]?.message).not.toContain('[object Object]');
 		expect(failures[0]?.message).not.toContain('native project conflict:');
+	});
+
+	it('logs a kept journal with its path and age', async () => {
+		clearDiagnostics();
+		vi.mocked(listProjectRenameJournals).mockResolvedValue([journal]);
+		const refresh = vi
+			.fn()
+			.mockRejectedValue(new Error('The document changed during rename recovery'));
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		await recoverPendingProjectRenames(refresh);
+		expect(removeProjectRenameJournal).not.toHaveBeenCalled();
+		const event = diagnosticEvents().find((entry) => entry.scope === 'project_rename_recovery');
+		expect(event?.level).toBe('warning');
+		const detail = String(warn.mock.calls.at(-1)?.[1]);
+		expect(detail).toContain('old.md -> new.md');
+		expect(detail).toContain('kept for the next start');
+		warn.mockRestore();
 	});
 
 	it('reports a typed journal read failure without an object placeholder', async () => {

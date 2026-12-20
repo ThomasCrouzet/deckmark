@@ -263,18 +263,15 @@ class AiStore {
 		if (this.settings.privacyMode === 'local')
 			throw new AiProviderError('disabled', t('settings.aiLocalUnavailable'));
 		if (!this.settings.baseUrl.trim())
-			throw new AiProviderError('invalid-response', 'Set a provider base URL.');
+			throw new AiProviderError('invalid-response', t('ai.errorMissingBaseUrl'));
 		if (requiresModel && !this.settings.model.trim())
-			throw new AiProviderError('invalid-response', 'Select a model before sending a request.');
+			throw new AiProviderError('invalid-response', t('ai.errorMissingModel'));
 		if (this.usesNativeVault) {
 			if (!this.vaultKeyPresent) throw new AiProviderError('missing-key', t('ai.errorMissingKey'));
 			return;
 		}
 		if (!this.settings.allowBrowserKey)
-			throw new AiProviderError(
-				'privacy-consent',
-				'Confirm that a browser-resident API key is exposed to this page.'
-			);
+			throw new AiProviderError('privacy-consent', t('ai.errorBrowserKeyConsent'));
 		if (!this.browserKey) throw new AiProviderError('missing-key', t('ai.errorMissingKey'));
 	}
 }

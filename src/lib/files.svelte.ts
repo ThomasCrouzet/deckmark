@@ -1114,10 +1114,37 @@ class FilesStore {
 		const detached = this.detachFromView(id);
 		if (!detached) return;
 		this.closedFiles.push(detached.file);
+		if (detached.file.contentDeferred) {
+			// A tab that was not activated after a reload holds no body. Read the
+			// durable body first, so the closed row keeps the exact text. Closes
+			// read one body at a time: a bulk close must not hold every body.
+			const { file, index } = detached;
+			const run = this.closedHydrationTail.then(() =>
+				this.persistClosedAfterHydration(file, index)
+			);
+			this.closedHydrationTail = run;
+			return;
+		}
 		this.saveQueue.persist(this.capturedDraftRow(detached.file, detached.index, false));
 		void this.flushPendingAwait()
 			.then(() => this.reclaimClosedBodies())
 			.catch(() => undefined);
+	}
+
+	/** The last deferred close. The next one starts after it. */
+	private closedHydrationTail: Promise<void> = Promise.resolve();
+
+	private async persistClosedAfterHydration(file: FileItem, order: number): Promise<void> {
+		try {
+			const hydrated = await this.hydrateContent(file.id);
+			// A reopen, a deletion or a reload during the read owns the row now.
+			if (hydrated !== file || file.contentDeferred || !this.closedFiles.includes(file)) return;
+			this.saveQueue.persist(this.capturedDraftRow(file, order, false));
+			await this.flushPendingAwait();
+			await this.reclaimClosedBodies();
+		} catch (error) {
+			reportPersistenceError(error, 'save');
+		}
 	}
 
 	/** Reclaims closed bodies after their durable row is flushed. */
@@ -1731,6 +1758,10 @@ class FilesStore {
 			// Callers that transform a body must hydrate it first. Refuse the
 			// write instead of replacing the durable text with a placeholder.
 			void this.hydrateContent(id);
+			// No caller reaches this branch today. In development, a new caller
+			// that skips the hydration fails loudly instead of losing its text.
+			if (import.meta.env.DEV)
+				throw new Error(`updateContent refused a write to the deferred body of ${id}`);
 			return;
 		}
 		this.queueEditorContent(id, content);
@@ -1739,7 +1770,8 @@ class FilesStore {
 
 	async rename(id: string, name: string): Promise<boolean> {
 		this.dispatchEditorFlush();
-		const file = this.files.find((f) => f.id === id);
+		// A closed document can be renamed too, for example from the project tree.
+		const file = this.library.find((f) => f.id === id);
 		if (!file) return Promise.resolve(false);
 		if (file.projectId && file.relativePath) {
 			return import('./projects').then(({ renameProjectDocument }) =>
@@ -2012,7 +2044,9 @@ class FilesStore {
 		const ids = [...this.selectedIds];
 		return this.pinned('export', ids, async () => {
 			await this.ensureContent(ids, 'export');
-			await exportSelectionZipOp(this.selectedIds, this.exportDeps);
+			// Export the ids that were pinned and loaded. A selection change
+			// during the load must not change the archive.
+			await exportSelectionZipOp(new Set(ids), this.exportDeps);
 		});
 	}
 
@@ -2351,7 +2385,9 @@ class FilesStore {
 	}
 	async refreshBrokenLinks(): Promise<void> {
 		const { refreshBrokenLinks } = await import('./disk-sync');
-		return refreshBrokenLinks(this.files, (id) => this.files.find((f) => f.id === id));
+		// A closed document keeps its disk link and its Library badge.
+		const all = () => [...this.files, ...this.closedFiles];
+		return refreshBrokenLinks(all(), (id) => all().find((f) => f.id === id));
 	}
 
 	// ─── MetaIndex (delegation → meta-index.ts) ──────────────────────────────

@@ -273,13 +273,24 @@ export const en = {
 	'backup.capacityDocuments':
 		'The library has {count} of the 3,000 documents that a backup allows. Delete documents or export projects as ZIP files before the limit stops your backups.',
 	'backup.capacityText':
-		'The library text is about {size} MiB of the 64 MiB that a backup allows. Delete large documents or export projects as ZIP files before the limit stops your backups.',
+		'The library data is about {size} MiB of the 64 MiB that a backup allows. Delete large documents or export projects as ZIP files before the limit stops your backups.',
 	'backup.capacityDocument':
 		'The document "{title}" is about {size} MiB. A backup allows 16 MiB per document. Split this document before the limit stops your backups.',
 	'backup.encryptedInvalidJson': 'Unreadable encrypted file: this is not valid JSON.',
 	'backup.futureVersion':
 		'Backup created by a newer version of DeckMark (schema v{version}). Update the app.',
 	'backup.invalidJson': 'Unreadable file: this is not valid JSON.',
+	'backup.invalidRows':
+		'Invalid backup: {count} stored item(s) are not valid. First invalid item: {entry}. Nothing was restored.',
+	'backup.invalidItem': '{kind} {position}',
+	'backup.invalidItemTitled': '{kind} {position} "{title}"',
+	'backup.itemDocument': 'document',
+	'backup.itemWorkspace': 'workspace',
+	'backup.itemTemplate': 'template',
+	'backup.itemSnippet': 'snippet',
+	'backup.itemProject': 'project',
+	'backup.itemProjectAsset': 'project asset',
+	'backup.itemComment': 'comment',
 	'backup.invalidSchema': 'Invalid backup: schema version missing or inconsistent.',
 	'backup.notEncrypted': 'This file is not encrypted.',
 	'backup.notMdshBackup': 'This file is not a DeckMark backup.',
@@ -426,6 +437,8 @@ export const en = {
 	'nativeError.invalidPath': 'The file or folder name is not valid.',
 	'nativeError.operationFailed': 'The desktop operation failed.',
 	'nativeError.pathChanged': 'The file or folder changed since it was approved. Select it again.',
+	'nativeError.projectEntryInvalid':
+		'Another project file is not valid or changed during the check: {path}. Correct or remove that file, then try again.',
 	'nativeError.registryInvalid': 'Saved desktop access settings are not valid.',
 	'nativeError.saveAsSameFile': 'Save As cannot select the linked source. Choose another name.',
 	'nativeError.tooManyFiles': 'The selection contains too many files.',
@@ -534,6 +547,8 @@ export const en = {
 	// diskLinks
 	'diskLinks.close': 'Close',
 	'diskLinks.count': '{n} link(s)',
+	'diskLinks.emptyNoShortcut':
+		'No file linked to disk. Open a local file or use Save to create a link.',
 	'diskLinks.empty':
 		'No file linked to disk. Open a local file or use Save ({shortcut}) to create a link.',
 	'diskLinks.legendBroken': 'broken',
@@ -733,6 +748,7 @@ export const en = {
 	'collection.empty': 'No notes with front matter.',
 	'collection.missingBodies':
 		'Some notes are unavailable because their saved body is missing ({n}). Reopen the panel to retry.',
+	'collection.noValue': 'No value',
 	'collection.all': 'All notes',
 	'collection.note':
 		'Views read Markdown only. Property changes use the typed front matter editor.',
@@ -750,6 +766,9 @@ export const en = {
 	'comments.resolve': 'Resolve',
 	'comments.reopen': 'Reopen',
 	'comments.delete': 'Delete',
+	'comments.deleteConfirmTitle': 'Delete this comment?',
+	'comments.deleteConfirmMessage':
+		'The comment is removed from this device. You cannot undo this action.',
 	'comments.export': 'Export review report',
 	'comments.note':
 		'Comments stay in local storage and never enter the Markdown, PDF, HTML or backup exports.',
@@ -819,6 +838,9 @@ export const en = {
 	'ai.errorNetwork': 'The native request failed. Check the network and the base URL.',
 	'ai.errorInvalidEndpoint':
 		'This endpoint is not allowed. Use https, or a local http address on 127.0.0.1, localhost or [::1].',
+	'ai.errorMissingBaseUrl': 'Set a provider base URL.',
+	'ai.errorMissingModel': 'Select a model before sending a request.',
+	'ai.errorBrowserKeyConsent': 'Confirm that a browser-resident API key is exposed to this page.',
 	'ai.errorMissingKey': 'No saved key matches this provider. Add it in Settings.',
 	'ai.errorDisabled': 'AI is disabled. Enable it in Settings.',
 	'ai.errorCancelled': 'Request cancelled',
@@ -909,7 +931,10 @@ export const en = {
 	'palette.htmlCopied': 'HTML copied.',
 	'palette.importDirectory': 'Import a folder…',
 	'palette.importDirectoryFailed': 'Folder import failed.',
-	'palette.importDirectoryHint': 'All .md in a folder (recursive)',
+	'palette.importDirectoryHint': 'As a project, with subfolders and assets',
+	'palette.importDirectoryNotFolder':
+		'Select a folder, not single files. This browser may not let you select a folder.',
+	'palette.importDirectoryDesktopHint': 'All .md in a folder (recursive)',
 	'palette.importMd': 'Import .md',
 	'palette.importedFiles': '{n} file(s) imported.',
 	'palette.importedFilesTruncated': '{n} file(s) imported (limit reached, folder truncated).',
@@ -982,6 +1007,7 @@ export const en = {
 	// pwa
 	'pwa.offlineReady': 'DeckMark is ready to work offline.',
 	'pwa.reload': 'Reload',
+	'pwa.updateFailed': 'The update could not finish. Reload the page to finish the update.',
 	'pwa.updateAvailable': 'A new version of deckmark is available.',
 
 	// read
@@ -1043,6 +1069,18 @@ export const en = {
 	'settings.display': 'Display',
 	'settings.editor': 'Editor',
 	'settings.editorWidth': 'Editor width',
+	'settings.images': 'Images',
+	'settings.imageOptimize': 'Optimize imported images',
+	'settings.imageOptimizeHint':
+		'New images are resized and recompressed. Your original file does not change.',
+	'settings.imageMaxEdge': 'Maximum size',
+	'settings.imageMaxEdgeHint': 'Longest edge in pixels.',
+	'settings.imageMaxEdgeOriginal': 'Original',
+	'settings.imageQuality': 'Quality',
+	'settings.imageQualityHint': 'Photos only. Graphics keep a high quality.',
+	'settings.imageQualitySmall': 'Smaller',
+	'settings.imageQualityBalanced': 'Balanced',
+	'settings.imageQualityHigh': 'Higher',
 	'settings.encryptBackupMessage':
 		'Choose a passphrase. Without it, the backup will be unrecoverable.',
 	'settings.encryptBackupTitle': 'Encrypt the backup',
@@ -1102,6 +1140,7 @@ export const en = {
 	'sidebar.exportZip': 'Export ZIP',
 	'sidebar.filesPanel': 'Files panel',
 	'sidebar.filterByTag': 'Filter by tag {tag}',
+	'sidebar.importFile': 'Import a markdown file, Import .md',
 	'sidebar.importFileWithShortcut': 'Import a markdown file, Import .md {shortcut}',
 	'sidebar.importMd': 'Import .md',
 	'sidebar.newFile': 'New file',

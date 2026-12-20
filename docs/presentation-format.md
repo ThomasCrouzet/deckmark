@@ -94,7 +94,8 @@ The Markdown body controls slide order and source-backed content.
 Version 1 uses slide coordinates in CSS pixels. The default slide size is 1280 by 720.
 A 4:3 deck can use 960 by 720. Custom sizes are valid within the documented limits.
 
-The order of the `slides` array is the slide order.
+The serializer writes the `slides` array in the slide order of the body.
+When the two orders differ, the body order wins and the next save writes the array again.
 The order of each `elements` array is its stacking order.
 The last element renders above earlier elements.
 

@@ -79,6 +79,13 @@ export async function exportMarkdown(id: string, deps: ExportDeps): Promise<Expo
 	return runExportMarkdown(id, deps);
 }
 
+/** The local calendar day as YYYY-MM-DD, for an archive name. */
+function localDateStamp(date: Date): string {
+	const month = String(date.getMonth() + 1).padStart(2, '0');
+	const day = String(date.getDate()).padStart(2, '0');
+	return `${date.getFullYear()}-${month}-${day}`;
+}
+
 /**
  * Exports all files into a timestamped ZIP.
  * Spinner toast during generation (jszip lazy-loaded in the service).
@@ -91,7 +98,7 @@ export async function exportAllZip(deps: ExportDeps): Promise<void> {
 	const controller = new AbortController();
 	const dismiss = spinnerStore.show(t('export.creatingZip'), () => controller.abort());
 	try {
-		const stamp = new Date().toISOString().slice(0, 10);
+		const stamp = localDateStamp(new Date());
 		const ok = await exportZip(snapshot, `deckmark-export-${stamp}.zip`, {
 			signal: controller.signal
 		});
@@ -188,7 +195,7 @@ export async function exportSelectionZip(
 	const controller = new AbortController();
 	const dismiss = spinnerStore.show(t('export.creatingZip'), () => controller.abort());
 	try {
-		const stamp = new Date().toISOString().slice(0, 10);
+		const stamp = localDateStamp(new Date());
 		const ok = await exportZip(files, `deckmark-selection-${stamp}.zip`, {
 			signal: controller.signal
 		});

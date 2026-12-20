@@ -99,6 +99,7 @@
 	let indentStyle = $state<'space' | 'tab'>('space');
 	let indentSize = $state(2);
 	const eol = $derived(detectLineEnding(content));
+	const eolLabel = $derived(eol === '\r\n' ? 'CRLF' : eol === '\r' ? 'CR' : 'LF');
 	let optionCompartments: {
 		indent: import('@codemirror/state').Compartment;
 		wrap: import('@codemirror/state').Compartment;
@@ -125,6 +126,9 @@
 	let jsonManual = $state(false);
 	let jsonTimer: ReturnType<typeof setTimeout> | undefined;
 	let isolateHistoryRef: typeof import('@codemirror/commands').isolateHistory | null = null;
+	// The history effect of a line ending conversion (line-ending-history.ts).
+	let lineEndingEffectRef:
+		typeof import('#lib/code/line-ending-history.js').lineEndingEffect | null = null;
 	// A physical line above the guard limit selects a plain-text configuration.
 	// The requested options stay unchanged; the effective options are reduced
 	// and the toolbar shows the difference.
@@ -413,7 +417,8 @@
 					{ closeBrackets },
 					languageSupport,
 					{ invisibleLineEnds: invisibleEnds },
-					editorHistory
+					editorHistory,
+					{ lineEndingEffect, lineEndingHistory }
 				] = await Promise.all([
 					import('@codemirror/state'),
 					import('@codemirror/commands'),
@@ -424,7 +429,8 @@
 						? Promise.resolve<import('@codemirror/state').Extension>([])
 						: loadCodeLanguage(language.id),
 					import('#lib/code/invisibles.js'),
-					import('#lib/editor-history-cache.js')
+					import('#lib/editor-history-cache.js'),
+					import('#lib/code/line-ending-history.js')
 				]);
 				const {
 					EditorView,
@@ -439,6 +445,7 @@
 				historyApi = editorHistory;
 				historyFieldRef = historyField as import('@codemirror/state').StateField<unknown>;
 				isolateHistoryRef = isolateHistory;
+				lineEndingEffectRef = lineEndingEffect;
 				indentUnitRef = indentUnit;
 				invisiblesRef = [highlightWhitespace(), highlightTrailingWhitespace(), invisibleEnds];
 				featureRefs = { bracketMatching, foldGutter, closeBrackets, indentOnInput };
@@ -455,6 +462,12 @@
 					lineNumbers(),
 					highlightActiveLine(),
 					history(),
+					lineEndingHistory,
+					EditorView.updateListener.of((update) => {
+						for (const transaction of update.transactions)
+							for (const effect of transaction.effects)
+								if (effect.is(lineEndingEffect)) applyLineEnding(effect.value.after);
+					}),
 					features.of(featureExtensions()),
 					search({ top: false }),
 					// Mod-/ belongs to the global Source mode command. Keep the
@@ -533,7 +546,7 @@
 							borderLeftWidth: '2px'
 						},
 						'.cm-gutters': {
-							backgroundColor: 'transparent',
+							backgroundColor: 'var(--color-page)',
 							color: 'var(--color-dim)',
 							border: 'none',
 							fontFamily: 'var(--font-mono)',
@@ -684,10 +697,23 @@
 	});
 
 	function toggleLineEnding() {
+		if (!view || !publish.buffer || !lineEndingEffectRef) return;
+		publish.flushPublish();
+		// CR and CRLF convert to LF. LF converts to CRLF.
+		const next = eol === '\n' ? '\r\n' : '\n';
+		const before = publish.buffer.getText();
+		const after = convertLineEndings(before, next);
+		// The update listener applies the text. Undo and redo send the same
+		// effect with the other text.
+		view.dispatch({
+			effects: lineEndingEffectRef.of({ before, after }),
+			annotations: isolateHistoryRef ? isolateHistoryRef.of('full') : []
+		});
+	}
+
+	function applyLineEnding(updated: string) {
 		if (!view || !publish.buffer) return;
 		publish.flushPublish();
-		const next = eol === '\r\n' ? '\n' : '\r\n';
-		const updated = convertLineEndings(publish.buffer.getText(), next);
 		publish.buffer = publish.createText(updated, view.state.doc);
 		publish.lastEmitted = updated;
 		onChange(updated);
@@ -732,9 +758,9 @@
 				</span>
 			{/if}
 			<span class="code-spacer" aria-hidden="true"></span>
-			<span class="code-eol" data-testid="code-eol">{eol === '\r\n' ? 'CRLF' : 'LF'}</span>
+			<span class="code-eol" data-testid="code-eol">{eolLabel}</span>
 			<button type="button" onclick={toggleLineEnding} data-testid="code-eol-toggle">
-				{eol === '\r\n' ? t('code.toLf') : t('code.toCrlf')}
+				{eol === '\n' ? t('code.toCrlf') : t('code.toLf')}
 			</button>
 			<button
 				type="button"

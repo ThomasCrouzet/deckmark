@@ -198,8 +198,20 @@ export function fastFrontmatter(raw: string): { title?: string; tags?: string[] 
 			}
 			result.tags = tags;
 			index = cursor - 1;
-		} else if (tagValue.startsWith('[') && tagValue.endsWith(']')) {
-			result.tags = splitYamlList(tagValue.slice(1, -1));
+		} else if (tagValue.startsWith('[')) {
+			// A flow sequence can continue on indented or blank lines.
+			let flow = tagValue;
+			let cursor = index + 1;
+			for (; !flow.endsWith(']') && cursor < lines.length; cursor++) {
+				const next = lines[cursor]!;
+				if (next.trim() !== '' && !/^[ \t]/.test(next)) break;
+				const part = stripYamlComment(next.trim()).trim();
+				if (part) flow += ` ${part}`;
+			}
+			if (flow.endsWith(']')) {
+				result.tags = splitYamlList(flow.slice(1, -1));
+				index = cursor - 1;
+			} else result.tags = splitYamlList(tagValue);
 		} else {
 			result.tags = splitYamlList(tagValue);
 		}

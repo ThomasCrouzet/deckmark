@@ -71,6 +71,52 @@ describe('ordered CLI search', () => {
 		}
 	});
 
+	it('reports the limit when the last file holds more matches than the budget', async () => {
+		const files = { 'only.md': 'needle\nneedle\nneedle\nneedle\nneedle' };
+		const result = await searchPathsInOrder(['only.md'], {
+			...base,
+			maxResults: 2,
+			concurrency: 1,
+			read: delayedReader(files, {})
+		});
+		expect(result.matches).toHaveLength(2);
+		expect(result.truncated).toBe(true);
+	});
+
+	it('does not report the limit when no match was left out', async () => {
+		const files = { 'a.md': 'needle', 'b.md': 'needle', 'c.md': 'nothing here' };
+		for (const concurrency of [1, 3]) {
+			const result = await searchPathsInOrder(['a.md', 'b.md', 'c.md'], {
+				...base,
+				maxResults: 2,
+				concurrency,
+				read: delayedReader(files, { 'a.md': 10 })
+			});
+			expect(pathsOf(result.matches)).toEqual(['a.md', 'b.md']);
+			expect(result.truncated).toBe(false);
+		}
+		const single = await searchPathsInOrder(['only.md'], {
+			...base,
+			maxResults: 2,
+			concurrency: 1,
+			read: delayedReader({ 'only.md': 'needle\nneedle' }, {})
+		});
+		expect(single.matches).toHaveLength(2);
+		expect(single.truncated).toBe(false);
+	});
+
+	it('reports the limit when a later file holds the next match', async () => {
+		const files = { 'a.md': 'needle', 'b.md': 'needle', 'c.md': 'needle' };
+		const result = await searchPathsInOrder(['a.md', 'b.md', 'c.md'], {
+			...base,
+			maxResults: 2,
+			concurrency: 1,
+			read: delayedReader(files, {})
+		});
+		expect(pathsOf(result.matches)).toEqual(['a.md', 'b.md']);
+		expect(result.truncated).toBe(true);
+	});
+
 	it('skips a delayed first file with no match', async () => {
 		const files = { 'a.md': 'nothing here', 'b.md': 'needle' };
 		const result = await searchPathsInOrder(['a.md', 'b.md'], {
@@ -161,6 +207,47 @@ describe('ordered CLI search', () => {
 		expect(error).toBeInstanceOf(CliError);
 		expect((error as CliError).code).toBe('timeout');
 		expect((error as CliError).exitCode).toBe(EXIT.ABORTED);
+	});
+
+	// Risk (B-11): the search reads on after a full list to prove truncation.
+	// A timeout during that extra scan must not lose the full list that the
+	// search had before, so the result is the list with the limit reached.
+	it('keeps a full list when the timeout expires during the truncation scan', async () => {
+		const files: Record<string, string> = { 'a.md': 'needle' };
+		const delays: Record<string, number> = {};
+		const paths = ['a.md'];
+		for (let index = 0; index < 5; index++) {
+			const path = `b${index}.md`;
+			paths.push(path);
+			files[path] = 'nothing here';
+			delays[path] = 40;
+		}
+		const result = await searchPathsInOrder(paths, {
+			...base,
+			maxResults: 1,
+			concurrency: 1,
+			deadline: new Deadline(60),
+			read: delayedReader(files, delays)
+		});
+		expect(pathsOf(result.matches)).toEqual(['a.md']);
+		expect(result.truncated).toBe(true);
+	});
+
+	it('still times out when the list is not full', async () => {
+		const files: Record<string, string> = { 'a.md': 'nothing', 'b.md': 'needle' };
+		let error: unknown;
+		try {
+			await searchPathsInOrder(['a.md', 'b.md'], {
+				...base,
+				maxResults: 1,
+				concurrency: 1,
+				deadline: new Deadline(10),
+				read: delayedReader(files, { 'a.md': 40 })
+			});
+		} catch (caught) {
+			error = caught;
+		}
+		expect((error as CliError).code).toBe('timeout');
 	});
 
 	it('reports an invalid regular expression', async () => {

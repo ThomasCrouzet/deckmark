@@ -29,6 +29,8 @@ export const projectEn = {
 	'projects.keepBoth': 'Keep both',
 	'projects.transferFailed':
 		'The move failed. The project is unchanged. Check the paths and try again.',
+	'projects.diskLinkedMoveRefused':
+		'A project linked to a disk folder cannot move files to another project or to the Library. Use Copy, then delete the originals in this project.',
 	'projects.importFailed':
 		'The import failed. The project is unchanged. Use supported files and safe relative paths.',
 	'projects.unsupportedFile': 'Unsupported file: {path}',

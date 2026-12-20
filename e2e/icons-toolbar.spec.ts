@@ -35,6 +35,12 @@ async function mockSavePicker(page: Page, name: string) {
 	}, name);
 }
 
+const storageStatus = (page: Page) => page.locator('#app-toolbar [data-testid^="storage-status-"]');
+
+/**
+ * Chromium refuses a read (NotReadableError) while a writable stream replaces
+ * the same file. Read only after the app reports that its write finished.
+ */
 function readOpfs(page: Page, name: string): Promise<string> {
 	return page.evaluate(async (target) => {
 		const root = await navigator.storage.getDirectory();
@@ -109,21 +115,33 @@ test('Export menu Save, menu Save As, menu Save to disk and Download still work'
 	await createFirstFile(page);
 	await writeSourceContent(page, '# Actions\n\nFirst body');
 
-	// Save to disk works from the Actions menu and links the draft.
+	// Save to disk works from the Actions menu and links the draft. The link
+	// reports a saved state when the write closed the file.
 	await mockSavePicker(page, 'disk-copy.md');
 	await clickAction(page, 'Enregistrer sur le disque');
-	await expect.poll(() => readOpfs(page, 'disk-copy.md')).toContain('First body');
+	await expect(storageStatus(page)).toHaveAttribute('data-origin', 'disk');
+	await expect(storageStatus(page)).toHaveAttribute('data-sync', 'saved');
+	expect(await readOpfs(page, 'disk-copy.md')).toContain('First body');
 
 	// Save in the Export menu writes the linked file in place.
+	// The edit marks the link pending until a write. An automatic disk write
+	// can end before the check, so saved is also a valid state here.
 	await writeSourceContent(page, '# Actions\n\nSecond body');
+	await expect(storageStatus(page)).toHaveAttribute('data-sync', /^(pending|saved)$/);
 	await clickExport(page, 'Enregistrer');
-	await expect.poll(() => readOpfs(page, 'disk-copy.md')).toContain('Second body');
+	await expect(storageStatus(page)).toHaveAttribute('data-sync', 'saved');
+	expect(await readOpfs(page, 'disk-copy.md')).toContain('Second body');
 
-	// Save As writes a second file and keeps the link unchanged.
+	// Save As writes a second file and keeps the link unchanged. Its notice
+	// follows the write.
 	await mockSavePicker(page, 'actions-copy.md');
 	await clickAction(page, 'Enregistrer sous');
-	await expect.poll(() => readOpfs(page, 'actions-copy.md')).toContain('Second body');
+	await expect(
+		page.getByText('Copie enregistrée sous « actions-copy.md ». La source liée reste inchangée.')
+	).toBeVisible();
+	expect(await readOpfs(page, 'actions-copy.md')).toContain('Second body');
 	expect(await readOpfs(page, 'disk-copy.md')).toContain('Second body');
+	await expect(storageStatus(page)).toHaveAttribute('data-sync', 'saved');
 
 	// Export stays on the toolbar. It opens the menu; Download writes the file.
 	const pending = page.waitForEvent('download');

@@ -2,6 +2,7 @@ import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import {
 	blockPreferenceStorage,
 	openPalette,
+	renameActiveFile,
 	resetAppState,
 	seedFiles,
 	writeSourceContent
@@ -962,4 +963,31 @@ test('shows recoverable errors for rejected index, count and query operations', 
 		),
 		contentType: 'application/json'
 	});
+});
+
+test('shows the new file name after a rename and a rebuild', async ({ page }, info: TestInfo) => {
+	await resetAppState(page);
+	await seedFiles(page, [
+		{ name: 'Alpha', content: '# Handbook\n\nDocumentation for the editor.\n' }
+	]);
+	await openSemantic(page);
+	await page.getByTestId('semantic-enabled').check();
+	await page.getByTestId('semantic-model').selectOption('cooccurrence-v1');
+	await page.getByTestId('semantic-index').click();
+	await expect(page.getByTestId('semantic-panel')).toContainText('1 document');
+	await page.getByTestId('semantic-query').fill('documentation');
+	await expect(page.getByTestId('semantic-hit').first().locator('strong')).toHaveText('Alpha.md');
+	await closeSemantic(page);
+
+	await renameActiveFile(page, 'Omega');
+	await openSemantic(page);
+	await page.getByTestId('semantic-index').click();
+	await expect(page.getByTestId('semantic-panel')).toContainText('1 document');
+	await page.getByTestId('semantic-query').fill('documentation');
+	const label = page.getByTestId('semantic-hit').first().locator('strong');
+	await info.attach('semantic-rename.json', {
+		body: JSON.stringify({ label: await label.textContent() }),
+		contentType: 'application/json'
+	});
+	await expect(label).toHaveText('Omega.md');
 });

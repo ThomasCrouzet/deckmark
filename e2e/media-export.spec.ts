@@ -31,6 +31,24 @@ async function expectDecodedImage(page: Page, selector: string, count = 1) {
 		.toEqual(Array.from({ length: count }, () => [192, 192]));
 }
 
+async function storedDraftContents(page: Page): Promise<string[]> {
+	return page.evaluate(
+		() =>
+			new Promise<string[]>((resolve, reject) => {
+				const request = indexedDB.open('mdsh');
+				request.onerror = () => reject(request.error);
+				request.onsuccess = () => {
+					const rows = request.result.transaction('drafts').objectStore('drafts').getAll();
+					rows.onerror = () => reject(rows.error);
+					rows.onsuccess = () => {
+						request.result.close();
+						resolve((rows.result as { content?: string }[]).map((row) => row.content ?? ''));
+					};
+				};
+			})
+	);
+}
+
 async function capturePrint(page: Page) {
 	let captured = '';
 	await page.exposeFunction('captureMediaPrint', (html: string) => {
@@ -101,7 +119,14 @@ test.describe('Durable images and PDF export', () => {
 			'![pwa-192x192](data:image/png;base64,'
 		);
 		await expect(page.locator('.cm-content')).not.toContainText('blob:');
-		await page.waitForTimeout(700);
+		// The reload reads the stored draft. Wait for the complete image in the
+		// stored row, not for a fixed delay.
+		const imageMarkdown = `![pwa-192x192](data:image/png;base64,${original})`;
+		await expect
+			.poll(async () =>
+				(await storedDraftContents(page)).some((content) => content.includes(imageMarkdown))
+			)
+			.toBe(true);
 		await page.reload();
 		await visualEditor(page);
 		await expectDecodedImage(page, '.milkdown-image-block img');
@@ -137,11 +162,11 @@ test.describe('Durable images and PDF export', () => {
 			const bytes = Uint8Array.from(atob(encoded), (character) => character.charCodeAt(0));
 			const transfer = new DataTransfer();
 			transfer.items.add(new File([bytes], 'pasted.png', { type: 'image/png' }));
-			document
-				.querySelector('.ProseMirror')
-				?.dispatchEvent(
-					new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: transfer })
-				);
+			// Firefox drops File items from a constructed ClipboardEvent. Give
+			// the event the same DataTransfer, as a real paste carries it.
+			const paste = new ClipboardEvent('paste', { bubbles: true, cancelable: true });
+			Object.defineProperty(paste, 'clipboardData', { value: transfer });
+			document.querySelector('.ProseMirror')?.dispatchEvent(paste);
 		}, base64);
 		await expectDecodedImage(page, '.milkdown-image-block img');
 		await page.evaluate((encoded) => {

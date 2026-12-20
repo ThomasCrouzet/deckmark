@@ -198,8 +198,11 @@
 			</div>
 
 			<footer class="border-t border-line bg-chrome px-5 py-3 text-xs text-dim">
-				{t('workspaces.footerCount', { n: workspaceStore.workspaces.length })}
-				· {t('workspaces.footerHint')}
+				<!-- The count is a fact only after a successful read of the list. -->
+				{#if workspaceStore.loaded && !loadError}
+					{t('workspaces.footerCount', { n: workspaceStore.workspaces.length })} ·
+				{/if}
+				{t('workspaces.footerHint')}
 			</footer>
 		</div>
 	</div>

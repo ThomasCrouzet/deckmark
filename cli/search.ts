@@ -73,7 +73,10 @@ export interface OrderedSearchOptions {
 export interface OrderedSearchResult {
 	matches: SearchMatch[];
 	regexError: string | null;
-	/** True only when the result limit stopped the scan before every path was examined. */
+	/**
+	 * True when a match was left out, or when the timeout expired after the
+	 * list was full and before every path was examined.
+	 */
 	truncated: boolean;
 }
 
@@ -94,6 +97,10 @@ export async function searchPathsInOrder(
 	const matches: SearchMatch[] = [];
 	let nextToStart = 0;
 	let nextToCommit = 0;
+	// True when a match exists after the first N. The search reads on after a
+	// full list until it finds one more match or runs out of files. A timeout
+	// in that scan also sets it, because the search cannot prove that no
+	// match was left out.
 	let stopped = false;
 	let regexError: string | null = null;
 
@@ -103,12 +110,31 @@ export async function searchPathsInOrder(
 			pending.delete(nextToCommit);
 			nextToCommit += 1;
 			for (const match of fileMatches) {
-				matches.push(match);
 				if (matches.length >= options.maxResults) {
 					stopped = true;
 					break;
 				}
+				matches.push(match);
 			}
+		}
+	};
+
+	// After a full list, the scan only looks for one more match. A timeout
+	// in that scan keeps the full list and reports the limit as reached, as
+	// the search did before it read on. False means: continue.
+	const timedOutWithFullList = (): boolean => {
+		try {
+			options.deadline?.check();
+			return false;
+		} catch (error) {
+			if (
+				!(error instanceof CliError) ||
+				error.code !== 'timeout' ||
+				matches.length < options.maxResults
+			)
+				throw error;
+			stopped = true;
+			return true;
 		}
 	};
 
@@ -118,9 +144,9 @@ export async function searchPathsInOrder(
 			const index = nextToStart++;
 			if (index >= total) return;
 			const path = paths[index]!;
-			options.deadline?.check();
+			if (timedOutWithFullList()) return;
 			const content = await options.read(path);
-			options.deadline?.check();
+			if (timedOutWithFullList()) return;
 			if (stopped || regexError) return;
 			const result = matchInCorpus(
 				[{ id: path, name: basename(path), content }],
@@ -130,7 +156,8 @@ export async function searchPathsInOrder(
 					wholeWord: options.wholeWord,
 					useRegex: options.regex
 				},
-				options.maxResults
+				// One extra hit shows whether this file holds more than the budget.
+				options.maxResults + 1
 			);
 			if (result.regexError) {
 				regexError = result.regexError;
@@ -158,7 +185,8 @@ export async function searchPathsInOrder(
 	return {
 		matches,
 		regexError,
-		truncated: matches.length >= options.maxResults && nextToCommit < total
+		// The documented rule: true when at least one match was left out.
+		truncated: stopped
 	};
 }
 

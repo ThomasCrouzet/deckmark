@@ -10,6 +10,7 @@
 	import type { EditMode } from '#lib/types.js';
 	import { keyboardStore } from '#lib/ui/keyboard.svelte.js';
 	import { t } from '#lib/i18n/index.js';
+	import { withShortcut } from '#lib/shortcut-title.js';
 
 	interface Props {
 		mode: EditMode;
@@ -62,7 +63,7 @@
 	>
 		<button
 			onclick={() => onSetMode('wysiwyg')}
-			title={`${t('toolbar.wysiwygEdit')} (${keyboardStore.label('mode-wysiwyg') ?? ''})`}
+			title={withShortcut(t('toolbar.wysiwygEdit'), keyboardStore.label('mode-wysiwyg'))}
 			aria-label={t('toolbar.wysiwygMode')}
 			aria-keyshortcuts={keyboardStore.aria('mode-wysiwyg')}
 			role="radio"
@@ -74,7 +75,7 @@
 		</button>
 		<button
 			onclick={() => onSetMode('source')}
-			title={`${t('toolbar.sourceMarkdown')} (${keyboardStore.label('mode-source') ?? ''})`}
+			title={withShortcut(t('toolbar.sourceMarkdown'), keyboardStore.label('mode-source'))}
 			aria-label={t('toolbar.sourceMode')}
 			aria-keyshortcuts={keyboardStore.aria('mode-source')}
 			role="radio"
@@ -86,7 +87,7 @@
 		</button>
 		<button
 			onclick={() => onSetMode('read')}
-			title={`${t('toolbar.reading')} (${keyboardStore.label('mode-read') ?? ''})`}
+			title={withShortcut(t('toolbar.reading'), keyboardStore.label('mode-read'))}
 			aria-label={t('toolbar.readingMode')}
 			aria-keyshortcuts={keyboardStore.aria('mode-read')}
 			role="radio"

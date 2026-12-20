@@ -207,7 +207,11 @@ test('toggles invisibles, wrapping and indentation', async ({ page }, info: Test
 	await expect(page.locator('.cm-content')).toHaveClass(/cm-lineWrapping/);
 
 	await page.getByTestId('code-indent-style').selectOption('tab');
-	await page.getByTestId('code-editor').locator('.cm-content').click();
+	const content = page.getByTestId('code-editor').locator('.cm-content');
+	await content.click();
+	// A touch click focuses the editor after a delay. A key sent before that
+	// reaches the page, so the Enter was lost while the next Tab arrived.
+	await expect(content).toBeFocused();
 	await page.keyboard.press('ControlOrMeta+End');
 	await page.keyboard.press('Enter');
 	await page.keyboard.press('Tab');
@@ -215,6 +219,8 @@ test('toggles invisibles, wrapping and indentation', async ({ page }, info: Test
 
 	await page.getByTestId('code-indent-style').selectOption('space');
 	await page.getByTestId('code-indent-size').selectOption('4');
+	await content.click();
+	await expect(content).toBeFocused();
 	await page.keyboard.press('ControlOrMeta+End');
 	await page.keyboard.press('Tab');
 	await expect.poll(() => savedContent(page)).toBe('fn main() {}\n\n\t    ');
@@ -284,6 +290,42 @@ test('reports and converts line endings without changing the extension', async (
 	await page.getByTestId('code-eol-toggle').click();
 	await expect(page.getByTestId('code-eol')).toHaveText('CRLF');
 	await info.attach('line-endings.txt', { body: text, contentType: 'text/plain' });
+});
+
+test('labels a CR-only file and converts it to LF', async ({ page }, info: TestInfo) => {
+	await resetAppState(page);
+	await importCode(page, 'classic.py', 'print("a")\rprint("b")\r');
+	await expect(page.getByTestId('code-eol')).toHaveText('CR');
+	await page.getByTestId('code-eol-toggle').click();
+	await expect(page.getByTestId('code-eol')).toHaveText('LF');
+	await page.waitForTimeout(600);
+
+	const downloadPromise = page.waitForEvent('download');
+	await exportFromToolbar(page);
+	const text = await readFile((await (await downloadPromise).path())!, 'utf8');
+	expect(text).toBe('print("a")\nprint("b")\n');
+	await info.attach('line-endings-cr.txt', { body: text, contentType: 'text/plain' });
+});
+
+test('undoes and redoes a line ending conversion', async ({ page }) => {
+	await resetAppState(page);
+	const crlf = 'print("a")\r\nprint("b")\r\n';
+	const lf = 'print("a")\nprint("b")\n';
+	await importCode(page, 'history.py', crlf);
+	const label = page.getByTestId('code-eol');
+	await expect(label).toHaveText('CRLF');
+	await page.getByTestId('code-eol-toggle').click();
+	await expect(label).toHaveText('LF');
+	await expect.poll(() => savedContent(page)).toBe(lf);
+
+	await page.locator('.cm-content').first().click();
+	await page.keyboard.press('ControlOrMeta+z');
+	await expect(label).toHaveText('CRLF');
+	await expect.poll(() => savedContent(page)).toBe(crlf);
+
+	await page.keyboard.press('ControlOrMeta+Shift+z');
+	await expect(label).toHaveText('LF');
+	await expect.poll(() => savedContent(page)).toBe(lf);
 });
 
 test('uses an explicit plain-text fallback for an unknown code language', async ({ page }) => {

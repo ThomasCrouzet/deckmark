@@ -55,6 +55,9 @@ const firefoxCore = [
 	'**/markdown-blank-lines.spec.ts',
 	'**/table-editing.spec.ts',
 	'**/image-layout.spec.ts',
+	'**/image-block-upload.spec.ts',
+	'**/import-folder-project.spec.ts',
+	'**/image-optimize.spec.ts',
 	'**/rich-text-publication.spec.ts',
 	'**/editor-tab.spec.ts',
 	'**/code-editor.spec.ts',
@@ -67,7 +70,8 @@ const firefoxCore = [
 	'**/ime-dialogs.spec.ts',
 	'**/prompt-keyboard.spec.ts',
 	'**/export-profiles.spec.ts',
-	'**/shell-scroll-lock.spec.ts'
+	'**/shell-scroll-lock.spec.ts',
+	'**/read-data-uri-image.spec.ts'
 ];
 
 const firefoxFull = [
@@ -134,6 +138,9 @@ const webkitCore = [
 	'**/markdown-blank-lines.spec.ts',
 	'**/table-editing.spec.ts',
 	'**/image-layout.spec.ts',
+	'**/image-block-upload.spec.ts',
+	'**/import-folder-project.spec.ts',
+	'**/image-optimize.spec.ts',
 	'**/rich-text-publication.spec.ts',
 	'**/editor-tab.spec.ts',
 	'**/code-editor.spec.ts',
@@ -146,7 +153,9 @@ const webkitCore = [
 	'**/ime-dialogs.spec.ts',
 	'**/prompt-keyboard.spec.ts',
 	'**/export-profiles.spec.ts',
-	'**/shell-scroll-lock.spec.ts'
+	'**/shell-scroll-lock.spec.ts',
+	'**/read-data-uri-image.spec.ts',
+	'**/table-dividers.spec.ts'
 ];
 
 const webkitFull = [
@@ -288,7 +297,8 @@ export default defineConfig({
 				'**/presentation-responsive-tasks.spec.ts',
 				'**/presentation-visual-viewport.spec.ts',
 				'**/safe-area.spec.ts',
-				'**/frontmatter-number-touch.spec.ts'
+				'**/frontmatter-number-touch.spec.ts',
+				'**/image-optimize.spec.ts'
 			]
 		},
 		{
@@ -309,7 +319,8 @@ export default defineConfig({
 			testMatch: [
 				'**/mobile.spec.ts',
 				'**/presentation-mobile.spec.ts',
-				'**/frontmatter-number-touch.spec.ts'
+				'**/frontmatter-number-touch.spec.ts',
+				'**/image-optimize.spec.ts'
 			]
 		}
 	],

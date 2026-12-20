@@ -276,13 +276,24 @@ export const fr: Record<MessageKey, string> = {
 	'backup.capacityDocuments':
 		'La bibliothèque contient {count} des 3 000 documents qu’une sauvegarde accepte. Supprimez des documents ou exportez les projets en fichiers ZIP avant que la limite bloque vos sauvegardes.',
 	'backup.capacityText':
-		'Le texte de la bibliothèque fait environ {size} Mio sur les 64 Mio qu’une sauvegarde accepte. Supprimez de gros documents ou exportez les projets en fichiers ZIP avant que la limite bloque vos sauvegardes.',
+		'Les données de la bibliothèque font environ {size} Mio sur les 64 Mio qu’une sauvegarde accepte. Supprimez de gros documents ou exportez les projets en fichiers ZIP avant que la limite bloque vos sauvegardes.',
 	'backup.capacityDocument':
 		'Le document « {title} » fait environ {size} Mio. Une sauvegarde accepte 16 Mio par document. Scindez ce document avant que la limite bloque vos sauvegardes.',
 	'backup.encryptedInvalidJson': 'Fichier chiffré illisible : ce n’est pas du JSON valide.',
 	'backup.futureVersion':
 		'Sauvegarde créée par une version plus récente de DeckMark (schéma v{version}). Mettez l’application à jour.',
 	'backup.invalidJson': 'Fichier illisible : ce n’est pas du JSON valide.',
+	'backup.invalidRows':
+		'Sauvegarde invalide : {count} élément(s) enregistré(s) ne sont pas valides. Premier élément invalide : {entry}. Rien n’a été restauré.',
+	'backup.invalidItem': '{kind} {position}',
+	'backup.invalidItemTitled': '{kind} {position} «\u00a0{title}\u00a0»',
+	'backup.itemDocument': 'document',
+	'backup.itemWorkspace': 'espace de travail',
+	'backup.itemTemplate': 'modèle',
+	'backup.itemSnippet': 'extrait',
+	'backup.itemProject': 'projet',
+	'backup.itemProjectAsset': 'ressource de projet',
+	'backup.itemComment': 'commentaire',
 	'backup.invalidSchema': 'Sauvegarde invalide : version de schéma absente ou incohérente.',
 	'backup.notEncrypted': 'Ce fichier n’est pas chiffré.',
 	'backup.notMdshBackup': 'Ce fichier n’est pas une sauvegarde DeckMark.',
@@ -435,6 +446,8 @@ export const fr: Record<MessageKey, string> = {
 	'nativeError.operationFailed': "L'opération de bureau a échoué.",
 	'nativeError.pathChanged':
 		'Le fichier ou le dossier a changé depuis son autorisation. Sélectionnez-le de nouveau.',
+	'nativeError.projectEntryInvalid':
+		"Un autre fichier du projet n'est pas valide ou a changé pendant la vérification : {path}. Corrigez ou supprimez ce fichier, puis réessayez.",
 	'nativeError.registryInvalid':
 		"Les paramètres d'accès du bureau enregistrés ne sont pas valides.",
 	'nativeError.saveAsSameFile':
@@ -554,6 +567,8 @@ export const fr: Record<MessageKey, string> = {
 	// diskLinks
 	'diskLinks.close': 'Fermer',
 	'diskLinks.count': '{n} lien(s)',
+	'diskLinks.emptyNoShortcut':
+		'Aucun fichier lié au disque. Ouvrez un fichier local ou utilisez Enregistrer pour créer un lien.',
 	'diskLinks.empty':
 		'Aucun fichier lié au disque. Ouvrez un fichier local ou utilisez Enregistrer ({shortcut}) pour créer un lien.',
 	'diskLinks.legendBroken': 'cassé',
@@ -758,6 +773,7 @@ export const fr: Record<MessageKey, string> = {
 	'collection.empty': 'Aucune note avec front matter.',
 	'collection.missingBodies':
 		'Certaines notes sont indisponibles car leur contenu enregistré est absent ({n}). Rouvrez le panneau pour réessayer.',
+	'collection.noValue': 'Sans valeur',
 	'collection.all': 'Toutes les notes',
 	'collection.note':
 		'Les vues lisent uniquement le Markdown. Les propriétés se modifient avec l’éditeur typé.',
@@ -775,6 +791,9 @@ export const fr: Record<MessageKey, string> = {
 	'comments.resolve': 'Résoudre',
 	'comments.reopen': 'Rouvrir',
 	'comments.delete': 'Supprimer',
+	'comments.deleteConfirmTitle': 'Supprimer ce commentaire ?',
+	'comments.deleteConfirmMessage':
+		'Le commentaire est supprimé de cet appareil. Cette action est définitive.',
 	'comments.export': 'Exporter le rapport de relecture',
 	'comments.note':
 		'Les commentaires restent dans le stockage local et n’entrent jamais dans le Markdown, le PDF, le HTML ou les sauvegardes.',
@@ -845,6 +864,10 @@ export const fr: Record<MessageKey, string> = {
 	'ai.errorNetwork': 'La requête native a échoué. Vérifiez le réseau et l’URL de base.',
 	'ai.errorInvalidEndpoint':
 		'Cette adresse n’est pas autorisée. Utilisez https, ou une adresse http locale sur 127.0.0.1, localhost ou [::1].',
+	'ai.errorMissingBaseUrl': 'Indiquez l’URL de base du fournisseur.',
+	'ai.errorMissingModel': 'Choisissez un modèle avant d’envoyer une requête.',
+	'ai.errorBrowserKeyConsent':
+		'Confirmez que la clé d’API stockée dans le navigateur est exposée à cette page.',
 	'ai.errorMissingKey':
 		'Aucune clé enregistrée ne correspond à ce fournisseur. Ajoutez-la dans les réglages.',
 	'ai.errorDisabled': 'L’IA est désactivée. Activez-la dans les réglages.',
@@ -939,7 +962,10 @@ export const fr: Record<MessageKey, string> = {
 	'palette.htmlCopied': 'HTML copié.',
 	'palette.importDirectory': 'Importer un dossier…',
 	'palette.importDirectoryFailed': "L'import du dossier a échoué.",
-	'palette.importDirectoryHint': 'Tous les .md d’un dossier (récursif)',
+	'palette.importDirectoryHint': 'En projet, avec les sous-dossiers et les ressources',
+	'palette.importDirectoryNotFolder':
+		'Sélectionnez un dossier, pas des fichiers isolés. Ce navigateur ne vous permet peut-être pas de sélectionner un dossier.',
+	'palette.importDirectoryDesktopHint': 'Tous les .md d’un dossier (récursif)',
 	'palette.importMd': 'Importer .md',
 	'palette.importedFiles': '{n} fichier(s) importé(s).',
 	'palette.importedFilesTruncated': '{n} fichier(s) importé(s) (limite atteinte, dossier tronqué).',
@@ -1013,6 +1039,8 @@ export const fr: Record<MessageKey, string> = {
 	// pwa
 	'pwa.offlineReady': 'DeckMark est prêt à fonctionner hors ligne.',
 	'pwa.reload': 'Recharger',
+	'pwa.updateFailed':
+		'La mise à jour n’a pas pu se terminer. Rechargez la page pour terminer la mise à jour.',
 	'pwa.updateAvailable': 'Nouvelle version de DeckMark disponible.',
 
 	// read
@@ -1075,6 +1103,18 @@ export const fr: Record<MessageKey, string> = {
 	'settings.display': 'Affichage',
 	'settings.editor': 'Éditeur',
 	'settings.editorWidth': "Largeur de l'éditeur",
+	'settings.images': 'Images',
+	'settings.imageOptimize': 'Optimiser les images importées',
+	'settings.imageOptimizeHint':
+		'Les nouvelles images sont redimensionnées et recompressées. Votre fichier d’origine ne change pas.',
+	'settings.imageMaxEdge': 'Taille maximale',
+	'settings.imageMaxEdgeHint': 'Plus grand côté, en pixels.',
+	'settings.imageMaxEdgeOriginal': 'Originale',
+	'settings.imageQuality': 'Qualité',
+	'settings.imageQualityHint': 'Photos uniquement. Les graphiques gardent une qualité élevée.',
+	'settings.imageQualitySmall': 'Réduite',
+	'settings.imageQualityBalanced': 'Équilibrée',
+	'settings.imageQualityHigh': 'Élevée',
 	'settings.encryptBackupMessage':
 		'Choisissez une phrase secrète. Sans elle, la sauvegarde sera irrécupérable.',
 	'settings.encryptBackupTitle': 'Chiffrer la sauvegarde',
@@ -1134,6 +1174,7 @@ export const fr: Record<MessageKey, string> = {
 	'sidebar.exportZip': 'Exporter ZIP',
 	'sidebar.filesPanel': 'Panneau des fichiers',
 	'sidebar.filterByTag': 'Filtrer par tag {tag}',
+	'sidebar.importFile': 'Importer un fichier markdown, Importer .md',
 	'sidebar.importFileWithShortcut': 'Importer un fichier markdown, Importer .md {shortcut}',
 	'sidebar.importMd': 'Importer .md',
 	'sidebar.newFile': 'Nouveau fichier',

@@ -508,3 +508,106 @@ test('rolls back cancelled highlighter and eraser gestures and matches pointer i
 		contentType: 'application/json'
 	});
 });
+
+test('erases ink only and keeps the image pixels on screen and in the export', async ({
+	page
+}, info: TestInfo) => {
+	await resetAppState(page);
+	await importImage(page);
+	const size = await bitmapSize(page);
+	const point = { x: 96, y: 96 };
+	const close = (
+		a: { r: number; g: number; b: number; a: number },
+		b: { r: number; g: number; b: number; a: number }
+	) =>
+		Math.abs(a.r - b.r) <= 2 &&
+		Math.abs(a.g - b.g) <= 2 &&
+		Math.abs(a.b - b.b) <= 2 &&
+		Math.abs(a.a - b.a) <= 2;
+	const baseline = await imagePixel(page, point.x, point.y);
+	// The sample must cover an opaque image pixel, or a hole cannot show.
+	expect(baseline.a).toBe(255);
+	await page.getByTestId('image-pen').click();
+	await page.getByTestId('image-color-1').click();
+	await drawImageLine(page, size, { x: 60, y: 96 }, { x: 130, y: 96 });
+	const inked = await imagePixel(page, point.x, point.y);
+	expect(isRed(inked)).toBe(true);
+	await page.getByTestId('image-eraser').click();
+	await startImageLine(page, size, { x: 60, y: 96 }, { x: 130, y: 96 });
+	await inkFrame(page);
+	const during = await imagePixel(page, point.x, point.y);
+	await page.mouse.up();
+	await inkFrame(page);
+	const after = await imagePixel(page, point.x, point.y);
+	const download = page.waitForEvent('download');
+	await page.getByTestId('image-export').click();
+	const exported = await readFile((await (await download).path())!);
+	const exportedErased = await exportedPixel(page, exported, point.x, point.y);
+	await info.attach('image-eraser-pixels.json', {
+		body: JSON.stringify({ point, baseline, inked, during, after, exported: exportedErased }),
+		contentType: 'application/json'
+	});
+	await info.attach('image-eraser-export.png', { body: exported, contentType: 'image/png' });
+	expect(close(during, baseline)).toBe(true);
+	expect(close(after, baseline)).toBe(true);
+	expect(close(exportedErased, baseline)).toBe(true);
+});
+
+// WR1-F6: each pointer move composited the full canvas (clear, photo, ink)
+// although only the new segment changed. The case counts the area that the
+// visible canvas clears during the moves of one stroke. The count does not
+// depend on the host speed.
+test('a pen move redraws only the area of the new segment', async ({ page }, info) => {
+	await resetAppState(page);
+	await importImage(page);
+	await page.getByTestId('image-pen').click();
+	await page.getByTestId('image-color-1').click();
+	const size = await bitmapSize(page);
+	await page.getByTestId('image-canvas').evaluate((element) => {
+		const state = { area: 0, calls: 0, active: false };
+		(window as unknown as { __inkClears: typeof state }).__inkClears = state;
+		const native = CanvasRenderingContext2D.prototype.clearRect;
+		CanvasRenderingContext2D.prototype.clearRect = function (
+			this: CanvasRenderingContext2D,
+			x: number,
+			y: number,
+			w: number,
+			h: number
+		) {
+			if (state.active && this.canvas === element) {
+				state.area += Math.abs(w * h);
+				state.calls += 1;
+			}
+			return native.call(this, x, y, w, h);
+		};
+	});
+	const from = await bitmapPoint(page, size, { x: size.width * 0.3, y: size.height * 0.5 });
+	const to = await bitmapPoint(page, size, { x: size.width * 0.7, y: size.height * 0.5 });
+	await page.mouse.move(from.x, from.y);
+	await page.mouse.down();
+	await inkFrame(page);
+	await page.evaluate(() => {
+		(window as unknown as { __inkClears: { active: boolean } }).__inkClears.active = true;
+	});
+	await page.mouse.move(to.x, to.y, { steps: 16 });
+	await inkFrame(page);
+	const clears = await page.evaluate(() => {
+		const state = (window as unknown as { __inkClears: { active: boolean } }).__inkClears;
+		state.active = false;
+		return state as unknown as { area: number; calls: number };
+	});
+	await page.mouse.up();
+	const canvasArea = size.width * size.height;
+	await info.attach('ink-move-clears.json', {
+		body: JSON.stringify({ ...clears, canvasArea }, null, 2),
+		contentType: 'application/json'
+	});
+	expect(clears.calls).toBeGreaterThan(0);
+	// Sixteen moves along 40 % of the width. A full composite clears the
+	// whole canvas at each move; the segments cover a small band.
+	expect(clears.area).toBeLessThan(canvasArea);
+	// The stroke is still on the canvas.
+	expect(
+		isRed(await imagePixel(page, Math.round(size.width * 0.5), Math.round(size.height * 0.5)))
+	).toBe(true);
+});

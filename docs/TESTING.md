@@ -503,6 +503,54 @@ before a bitmap decode. Run
 and the WebKit project. The reports record the decoded size, generated previews,
 revoked object URLs, import counters and available heap values.
 
+## Image optimization at import risks
+
+The retained failure modes are: a large photo that is rejected instead of resized, an EXIF
+orientation that is lost or applied two times, a GPS position that stays in the stored bytes, a
+kept original that is re-encoded, an alpha image that loses its transparency, an animated GIF or
+PNG that loses its frames, an engine that returns PNG for a WebP request, a project asset whose
+name does not match its type, and a setting that does not persist or does not apply. Review round 2
+added: metadata that stays on a worker failure, a timeout or an unknown structure; a kept PNG or WebP
+that loses its orientation or keeps its GPS position; an AVIF that keeps its Exif item; an animated
+WebP or AVIF that loses its frames; a corrupt Exif block that turns a kept JPEG; a cancelled job that
+blocks the next import; a failed encoder probe that stays cached; a remote source above 2 MB; a file
+that is decoded after the Read mode budget is full; and blocked storage that shows other settings
+than the import uses. Review round 3 added: an animated AVIF that keeps its Exif or XMP item or its
+movie location, or that stops to play after the metadata removal; bytes after the JPEG end (a second
+MPO image); a JPEG application block other than the ICC profile; a static AVIF that is stored larger
+than its source; and a remote image that an HTML export embeds with its GPS position. Review round 4
+added: a JFXX thumbnail or a JFIF thumbnail in a kept JPEG; a `uuid` box in the AVIF `meta` or `ipco`
+box; and an AVIF metadata item with no location, with less than 18 bytes of Exif data, or with an
+extent over the box tree. Review round 5 added: a COM, APP14 or JPGn segment with private text in a
+kept JPEG, before or after the scan data; an AVIF Exif item with two `iloc` entries; a `udta` or
+`xml ` box in the AVIF `meta` box, a second `iprp` box, a `free` box with data, bytes in `mdat` that
+no item uses, and `uuid` or `udta` boxes deep in the track of an AVIF sequence. An AVIF with two
+`iloc` entries for one item or with a second `iprp` box is not decoded by Chromium, Firefox or
+WebKit, so those cases prove that no engine stores it; the Node probes of the review prove the
+parser result.
+
+Run:
+
+```sh
+E2E_PORT=4419 npx playwright test e2e/image-optimize.spec.ts --project=chromium --project=firefox --project=webkit --project=mobile-chromium --project=mobile-webkit --workers=4
+```
+
+The spec generates its fixtures in the page and in Node. The exception is three small AVIF files in
+base64, because no browser engine can encode AVIF; the spec records the commands that made them.
+Two more files in base64 come from the third review: a JPEG with a JFXX thumbnail that holds an
+Exif block, and an AVIF with an XMP `uuid` box in `meta`. The spec builds the other round 4 AVIF
+files in Node. A `uuid` box directly in `iprp` is not an E2E case: Chromium, Firefox and WebKit do
+not decode such a file, so the import rejects it before the store.
+The spec adds Exif, XMP and location metadata to the animated AVIF in Node. The animated AVIF case
+reads each frame with `ImageDecoder`, or samples an `<img>` element for 2.5 s when the engine has no
+`ImageDecoder`, and attaches `animated-avif.json`.
+The worker failure cases replace the worker script with a route. The 60 s worker limit runs on the
+Playwright clock, so the case does not wait. It attaches `large-photo.json`, `alpha.json`,
+`settings.json` and `original-size.json` with the source and stored sizes.
+WebKit skips the image block picker case: on WebKit 4.0.0 an image block upload stores Markdown
+that ends inside the data URI, with or without optimization. The phone projects skip the project
+and Read mode cases, because those controls are in a drawer there. The desktop projects cover them.
+
 ## Project media cache epochs
 
 A repeated resolve of an unchanged project image must return the resolved data
@@ -2116,6 +2164,45 @@ a second refresh, a restart, an injected metadata failure, recreate, keep local
 and a later save. That workflow requires the native smoke binary on a desktop
 session. The browser suite cannot run these Tauri commands.
 
+### Native project move risks
+
+A folder rename or a move inside a disk-linked project must move the files on
+disk. If only the project rows change, a later save writes a second copy at the
+new path and keeps the old file. A move to another project must not start,
+because the native layer has no delete command. `e2e/native-project-moves.spec.ts`
+replaces the native project commands with an in-memory disk. It renames a
+folder, saves, and checks the disk paths and the rewritten link. It also checks
+that a move to another project fails and keeps the disk unchanged. A third case
+stops the app after the disk rename of a document and before the project rows
+change, then reloads. Startup recovery must repair the inbound link. The default
+Web suite skips it. Serve a Desktop build and set `NATIVE_PROJECT_DESKTOP=1`:
+
+```sh
+npm run build:desktop
+cat > review-reports/native-moves.config.ts <<'EOF'
+import base from '../playwright.config';
+
+const { webServer: _webServer, reporter: _reporter, ...rest } = base;
+
+export default {
+  ...rest,
+  testDir: '../e2e',
+  reporter: [['list'], ['json', { outputFile: 'native-moves.json' }]],
+  webServer: {
+    command: 'node scripts/preview-build.mjs --host 127.0.0.1 --port 4427',
+    cwd: '..',
+    url: 'http://127.0.0.1:4427/manifest.webmanifest',
+    reuseExistingServer: false
+  },
+  use: { ...rest.use, baseURL: 'http://127.0.0.1:4427/' }
+};
+EOF
+NATIVE_PROJECT_DESKTOP=1 npx playwright test --config=review-reports/native-moves.config.ts \
+  e2e/native-project-moves.spec.ts --project=chromium --workers=1 --retries=0
+```
+
+The fixture proves the frontend command sequence, not the Rust file system code.
+
 ## Collections saved views and ARIA indices
 
 `e2e/collection-views.spec.ts` and `e2e/collection-accessibility.spec.ts` retain
@@ -2442,8 +2529,11 @@ Keep this isolated differential check for those concrete boundaries, not coverag
 Run `npx vitest run src/lib/stats.test.ts --maxWorkers=1`.
 
 The stats cases in `navigation-stats-scroll.spec.ts` check selection in Source,
-Edit and Read, coalesced edits across file switches, and fresh counts without
-focus loss for deterministic 1 MB and 5 MB multiline and single-line notes.
+Edit and Read and coalesced edits across file switches.
+`navigation-stats-large.spec.ts` checks fresh counts without focus loss for
+deterministic 1 MB and 5 MB multiline and single-line notes. It runs without a
+trace: the 5 MB outline has about 85 000 entries, and a trace snapshots the whole
+page at each action.
 They also hold the on-demand statistics module during a file switch and reject
 its first load. The latest file must win. Editing and local saves must remain
 available, and a reload must recover both the edit and the counters.
@@ -2451,8 +2541,9 @@ The two asset-failure cases block service workers so the network fixture can hol
 or reject the module request. They do not prove offline use.
 They find the unique runtime export in the served build instead of guessing its
 hash-only filename. This also works with the prebuilt CI artifact.
-Run `npx playwright test e2e/navigation-stats-scroll.spec.ts --project=chromium
---workers=1 --grep 'counts the current selection|stats '`.
+Run `npx playwright test e2e/navigation-stats-scroll.spec.ts
+e2e/navigation-stats-large.spec.ts --project=chromium --workers=1
+--grep 'counts the current selection|stats '`.
 Keep the standard source metadata and attached fixture hashes, counts, publication
 intervals and screenshots. These workflow assertions are not timing budgets.
 Counter-only heap and timing diagnostics must retain raw samples, fixture hashes,

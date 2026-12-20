@@ -27,6 +27,26 @@ describe('nativeErrorMessage', () => {
 	});
 });
 
+describe('nativeErrorMessage for a blocked project write', () => {
+	it('names the other invalid file instead of the saved file', () => {
+		const error = {
+			code: 'project_entry_invalid',
+			detail: 'native Markdown entry is not UTF-8',
+			path: 'notes/x.md'
+		};
+		i18n.set('en');
+		const english = nativeErrorMessage(error);
+		expect(english).not.toBe(en['nativeError.unsupportedContent']);
+		expect(english).not.toBe(en['nativeError.operationFailed']);
+		expect(english).toContain('notes/x.md');
+		i18n.set('fr');
+		const french = nativeErrorMessage(error);
+		expect(french).toContain('notes/x.md');
+		expect(french).not.toBe(fr['nativeError.operationFailed']);
+		i18n.set('en');
+	});
+});
+
 describe('nativeErrorDetail', () => {
 	it('keeps the typed code or the internal reason for diagnostics', () => {
 		expect(nativeErrorDetail({ code: 'content_conflict', detail: 'raw' })).toBe('content_conflict');

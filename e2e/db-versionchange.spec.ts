@@ -5,7 +5,7 @@ async function readDraftContent(page: Page): Promise<string> {
 	return page.evaluate(
 		() =>
 			new Promise<string>((resolve) => {
-				const request = indexedDB.open('mdsh', 190);
+				const request = indexedDB.open('mdsh', 200);
 				request.onerror = () => resolve('');
 				request.onsuccess = () => {
 					const database = request.result;

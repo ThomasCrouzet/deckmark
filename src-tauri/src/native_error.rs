@@ -10,6 +10,10 @@ use std::fmt;
 pub struct NativeError {
     pub code: &'static str,
     pub detail: String,
+    /// Project-relative path of the entry that caused the error, when it is
+    /// not the entry of the command. The frontend shows it in the message.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
 }
 
 impl NativeError {
@@ -17,6 +21,19 @@ impl NativeError {
         Self {
             code,
             detail: detail.into(),
+            path: None,
+        }
+    }
+
+    /// Typed construction that names the project entry that caused the error.
+    pub fn with_path(
+        code: &'static str,
+        detail: impl Into<String>,
+        path: impl Into<String>,
+    ) -> Self {
+        Self {
+            path: Some(path.into()),
+            ..Self::new(code, detail)
         }
     }
 
@@ -77,6 +94,7 @@ impl NativeError {
             || text.contains("more than 300")
             || text.contains("entry limit")
             || text.contains("document limit")
+            || text.contains("supported entries")
         {
             "too_many_files"
         } else if text.contains("extension not allowed") {
@@ -180,6 +198,14 @@ mod tests {
             ("extension not allowed: .html", "extension_not_allowed"),
             ("disk file exceeds the 16 MiB limit", "content_too_large"),
             ("selection exceeds the 300 file limit", "too_many_files"),
+            (
+                "native project contains more than 6500 supported entries",
+                "too_many_files",
+            ),
+            (
+                "native project contains more than 3000 Markdown documents",
+                "too_many_files",
+            ),
             (
                 "native project conflict: entry changed since refresh",
                 "content_conflict",

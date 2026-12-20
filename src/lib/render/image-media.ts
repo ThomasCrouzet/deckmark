@@ -23,9 +23,11 @@ export type ImageFileErrorCode =
 	'unsupported-type' | 'too-large' | 'invalid-content' | 'dimensions' | 'unreadable';
 
 export class ImageFileError extends Error {
+	/** `limitBytes` names the limit that a `too-large` file went above. */
 	constructor(
 		public readonly code: ImageFileErrorCode,
-		message: string
+		message: string,
+		public readonly limitBytes = MAX_IMAGE_BYTES
 	) {
 		super(message);
 		this.name = 'ImageFileError';
@@ -83,7 +85,8 @@ function bytesToBase64(bytes: Uint8Array): string {
 	return btoa(binary);
 }
 
-function blobBytes(blob: Blob): Promise<ArrayBuffer> {
+/** Reads a blob. Some engines and test environments have no `Blob.arrayBuffer`. */
+export function blobBytes(blob: Blob): Promise<ArrayBuffer> {
 	if (typeof blob.arrayBuffer === 'function') return blob.arrayBuffer();
 	return new Promise((resolve, reject) => {
 		const reader = new FileReader();
@@ -117,14 +120,14 @@ function extensionMime(name: string): string | null {
 	}
 }
 
-function normalizedMime(file: Blob & { name?: string }): string | null {
+export function normalizedMime(file: Blob & { name?: string }): string | null {
 	const declared = file.type.toLowerCase().split(';', 1)[0]?.trim() ?? '';
 	if (IMAGE_MIME_TYPES.has(declared)) return declared;
 	if (declared !== '' && declared !== 'application/octet-stream') return null;
 	return extensionMime(file.name ?? '');
 }
 
-function hasExpectedSignature(bytes: Uint8Array, mime: string): boolean {
+export function hasExpectedSignature(bytes: Uint8Array, mime: string): boolean {
 	if (mime === 'image/png') {
 		return [137, 80, 78, 71, 13, 10, 26, 10].every((value, index) => bytes[index] === value);
 	}
@@ -349,11 +352,60 @@ function errorReason(error: unknown): MediaIssueReason {
 	return 'fetch-failed';
 }
 
+const STRIPPABLE_MIME_TYPES = new Set(['image/avif', 'image/jpeg', 'image/png', 'image/webp']);
+
+/**
+ * Removes the metadata of a remote image that an export embeds, with the rule
+ * of an imported image (`prepareImportedImage`): no re-encode, the image data
+ * stays. A structure that the metadata parser cannot read is not embedded.
+ * The setting "Optimize imported images" controls this step.
+ */
+async function withoutMetadata(file: File): Promise<File> {
+	const mime = normalizedMime(file);
+	if (!mime || !STRIPPABLE_MIME_TYPES.has(mime)) return file;
+	const [{ readImageImportSettings }, { stripImageMetadata }] = await Promise.all([
+		import('../image-import-settings.svelte'),
+		import('./image-bytes')
+	]);
+	if (!readImageImportSettings().enabled) return file;
+	const bytes = new Uint8Array(await blobBytes(file));
+	// The validation reports a wrong signature with its own message.
+	if (!hasExpectedSignature(bytes, mime)) return file;
+	const stripped = stripImageMetadata(bytes, mime);
+	if (!stripped) throw new ImageFileError('unreadable', 'The image metadata cannot be removed');
+	return new File([stripped], file.name, { type: mime });
+}
+
 export async function fetchAndEmbedImage(
 	source: string,
 	remainingBytes = MAX_MEDIA_TOTAL_BYTES,
 	signal?: AbortSignal
 ): Promise<EmbeddedImage> {
+	// A `blob:` source is local content of this session, not a remote image.
+	const remote = !/^blob:/i.test(source.trim());
+	return fetchImage(source, Math.min(MAX_IMAGE_BYTES, remainingBytes), signal, (file, timed) =>
+		abortable((remote ? withoutMetadata(file) : Promise.resolve(file)).then(embedImageBlob), timed)
+	);
+}
+
+/**
+ * Reads one remote image into a file of at most `limitBytes`, with the same
+ * network rules as `fetchAndEmbedImage`. The caller validates the content.
+ */
+export async function fetchImageFile(
+	source: string,
+	limitBytes: number,
+	signal?: AbortSignal
+): Promise<File> {
+	return fetchImage(source, limitBytes, signal, async (file) => file);
+}
+
+async function fetchImage<T>(
+	source: string,
+	limitBytes: number,
+	signal: AbortSignal | undefined,
+	use: (file: File, timed: AbortSignal) => Promise<T>
+): Promise<T> {
 	const url = new URL(source, window.location.href);
 	if (url.username || url.password) throw new Error('Image URLs cannot include credentials');
 	const sameOrigin = url.origin === window.location.origin;
@@ -374,23 +426,19 @@ export async function fetchAndEmbedImage(
 		});
 		if (!response.ok) throw new Error(`HTTP ${response.status}`);
 		const contentLength = Number(response.headers.get('content-length'));
-		if (
-			Number.isFinite(contentLength) &&
-			contentLength > Math.min(MAX_IMAGE_BYTES, remainingBytes)
-		) {
+		if (Number.isFinite(contentLength) && contentLength > limitBytes) {
 			throw new ImageFileError('too-large', 'The image exceeds the export limit');
 		}
 		const reader = response.body?.getReader();
 		if (!reader) throw new ImageFileError('unreadable', 'The image response cannot be streamed');
 		const chunks: Uint8Array<ArrayBuffer>[] = [];
 		let total = 0;
-		const limit = Math.min(MAX_IMAGE_BYTES, remainingBytes);
 		try {
 			while (true) {
 				const { done, value } = await reader.read();
 				if (done) break;
 				total += value.byteLength;
-				if (total > limit) {
+				if (total > limitBytes) {
 					await reader.cancel();
 					throw new ImageFileError('too-large', 'The streamed image exceeds its limit');
 				}
@@ -402,8 +450,7 @@ export async function fetchAndEmbedImage(
 		const name = url.pathname.split('/').pop() || 'image';
 		const type =
 			response.headers.get('content-type')?.split(';', 1)[0]?.trim() || extensionMime(name) || '';
-		const file = new File(chunks, name, { type });
-		return await abortable(embedImageBlob(file), controller.signal);
+		return await use(new File(chunks, name, { type }), controller.signal);
 	} finally {
 		clearTimeout(timeout);
 		signal?.removeEventListener('abort', abort);

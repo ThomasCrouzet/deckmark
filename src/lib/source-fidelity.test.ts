@@ -54,6 +54,15 @@ function editor(source: string, baseline?: string) {
 }
 
 describe('source span preservation', () => {
+	it('ignores a hint whose span does not match the length change', () => {
+		// The image round trip can lengthen the text after the editor computed
+		// the hint, so the hint can end before the new text ends.
+		const fidelity = editor('', '');
+		const image = '![1.00](data:image/jpeg;base64,AAAA//2Q==)';
+		const hint = { previousFrom: 0, previousTo: 0, nextFrom: 0, nextTo: image.length - 6 };
+		expect(fidelity.restore(image, true, hint)).toBe(image);
+	});
+
 	it('changes one word and keeps nearby syntax', () => {
 		const fidelity = editor('Heading\n=======\n\nA small bird. Keep &amp; this.\n');
 		expect(fidelity.restore('# Heading\n\nA bright bird. Keep & this.\n')).toBe(

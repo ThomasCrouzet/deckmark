@@ -324,3 +324,57 @@ test('rejects Command-only app shortcuts on Linux and keeps Control', async ({ p
 	await page.keyboard.press('Control+n');
 	await expect(page.getByTestId('create-presentation')).toBeVisible();
 });
+
+test('keeps Shift in a punctuation chord on the physical key', async ({ page }) => {
+	await page.addInitScript(() => {
+		Object.defineProperty(navigator, 'platform', { get: () => 'Linux x86_64' });
+	});
+	await resetAppState(page);
+	await createFirstFile(page);
+	// Focus mode is offered only while Read is selected.
+	await page.locator('button[data-mode="read"]').click();
+	await expect(page.locator('.mdsh-preview')).toBeVisible({ timeout: 20_000 });
+	const body = page.locator('body');
+	const settings = page.getByRole('dialog', { name: 'Réglages' });
+
+	// Focus mode is Ctrl+Shift+. The chord without Shift must do nothing.
+	await page.keyboard.press('Control+Period');
+	await page.waitForTimeout(300);
+	await expect(body).not.toHaveClass(/focus-mode/);
+	await page.keyboard.press('Control+Shift+Period');
+	await expect(body).toHaveClass(/focus-mode/);
+	await page.keyboard.press('Control+Shift+Period');
+	await expect(body).not.toHaveClass(/focus-mode/);
+
+	await page.keyboard.press('Control+Comma');
+	await expect(settings).toBeVisible();
+});
+
+test('runs a custom punctuation chord that differs from another one only by Shift', async ({
+	page
+}) => {
+	await page.addInitScript(() => {
+		Object.defineProperty(navigator, 'platform', { get: () => 'Linux x86_64' });
+		// Focus mode moves to Ctrl+Shift+, . Settings keeps Ctrl+, . The reset
+		// page clears the storage, so seed only the application page.
+		if (!location.pathname.includes('__mdsh_e2e_reset__'))
+			localStorage.setItem(
+				'mdsh:shortcuts:web',
+				JSON.stringify({ focus: { key: ',', shift: true } })
+			);
+	});
+	await resetAppState(page);
+	await createFirstFile(page);
+	await page.locator('button[data-mode="read"]').click();
+	await expect(page.locator('.mdsh-preview')).toBeVisible({ timeout: 20_000 });
+	const body = page.locator('body');
+	const settings = page.getByRole('dialog', { name: 'Réglages' });
+
+	await page.keyboard.press('Control+Shift+Comma');
+	await expect(body).toHaveClass(/focus-mode/);
+	await expect(settings).toHaveCount(0);
+	await page.keyboard.press('Control+Shift+Comma');
+	await expect(body).not.toHaveClass(/focus-mode/);
+	await page.keyboard.press('Control+Comma');
+	await expect(settings).toBeVisible();
+});

@@ -5,6 +5,8 @@ import type { MessageKey } from './i18n/index.js';
 export interface NativeErrorPayload {
 	code: string;
 	detail?: string;
+	/** Project-relative path of another entry that caused the error. */
+	path?: string;
 }
 
 /** Error raised by the desktop bridge before a command reaches Rust. */
@@ -43,6 +45,7 @@ const MESSAGE_KEYS: Record<string, MessageKey> = {
 	invalid_path: 'nativeError.invalidPath',
 	operation_failed: 'nativeError.operationFailed',
 	path_changed: 'nativeError.pathChanged',
+	project_entry_invalid: 'nativeError.projectEntryInvalid',
 	registry_invalid: 'nativeError.registryInvalid',
 	root_revoked: 'nativeError.registryInvalid',
 	save_as_same_file: 'nativeError.saveAsSameFile',
@@ -55,7 +58,10 @@ const MESSAGE_KEYS: Record<string, MessageKey> = {
 /** Select a localized message from the typed code. Raw details stay out of the UI. */
 export function nativeErrorMessage(error: unknown): string {
 	const code = nativeErrorCode(error);
-	return t((code && MESSAGE_KEYS[code]) || 'nativeError.operationFailed');
+	const path = (error as { path?: unknown } | null)?.path;
+	return t((code && MESSAGE_KEYS[code]) || 'nativeError.operationFailed', {
+		path: typeof path === 'string' ? path : ''
+	});
 }
 
 /** Diagnostic reason for logs and tests: the typed code, or the internal error text. Not shown as UI text. */

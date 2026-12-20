@@ -354,9 +354,20 @@ fn write_atomic_snapshot(
         file.write_all(payload)?;
         file.sync_all()?;
         drop(file);
-        // A hard link creates the target only when the name is free.
-        root.handle.hard_link(&temp, &root.handle, name)?;
-        let _ = root.handle.remove_file(&temp);
+        // A hard link creates the target only when the name is free. A volume
+        // without hard links uses a no-replace rename.
+        let installed = crate::projects::install_without_replace(
+            &root.handle,
+            &root.path,
+            std::ffi::OsStr::new(&temp),
+            &root.handle,
+            &root.path,
+            std::ffi::OsStr::new(name),
+            || root.handle.hard_link(&temp, &root.handle, name),
+        )?;
+        if installed == crate::projects::Installed::Linked {
+            let _ = root.handle.remove_file(&temp);
+        }
         #[cfg(unix)]
         {
             if let Ok(directory) = root.handle.try_clone() {

@@ -100,15 +100,81 @@
 		context.restore();
 	}
 
+	// Ink has its own layer above the image. The eraser removes ink from this
+	// layer only, so it never makes image pixels transparent.
+	let inkLayer: HTMLCanvasElement | null = null;
+
+	function paintInk(
+		layer: HTMLCanvasElement,
+		layerWidth: number,
+		layerHeight: number,
+		list: readonly Stroke[],
+		scale: number
+	): CanvasRenderingContext2D | null {
+		if (layer.width !== layerWidth) layer.width = layerWidth;
+		if (layer.height !== layerHeight) layer.height = layerHeight;
+		const ink = layer.getContext('2d');
+		if (!ink) return null;
+		ink.setTransform(1, 0, 0, 1, 0, 0);
+		ink.clearRect(0, 0, layerWidth, layerHeight);
+		for (const stroke of list) drawStroke(ink, stroke, scale);
+		return ink;
+	}
+
+	interface Area {
+		x: number;
+		y: number;
+		width: number;
+		height: number;
+	}
+
+	/**
+	 * Draws the photo and the ink layer on the visible canvas. With an area,
+	 * only that area is cleared and drawn. The clip keeps the same transform
+	 * and sampling, so the pixels are the same as a full composite.
+	 */
+	function composite(
+		context: CanvasRenderingContext2D,
+		photo: HTMLImageElement | null,
+		layer: HTMLCanvasElement,
+		area?: Area
+	) {
+		const target = context.canvas;
+		context.setTransform(1, 0, 0, 1, 0, 0);
+		const left = area ? Math.max(0, Math.floor(area.x)) : 0;
+		const top = area ? Math.max(0, Math.floor(area.y)) : 0;
+		const right = area ? Math.min(target.width, Math.ceil(area.x + area.width)) : target.width;
+		const bottom = area ? Math.min(target.height, Math.ceil(area.y + area.height)) : target.height;
+		if (right <= left || bottom <= top) return;
+		context.save();
+		if (area) {
+			context.beginPath();
+			context.rect(left, top, right - left, bottom - top);
+			context.clip();
+		}
+		context.clearRect(left, top, right - left, bottom - top);
+		if (photo) context.drawImage(photo, 0, 0, target.width, target.height);
+		context.drawImage(layer, 0, 0);
+		context.restore();
+	}
+
+	function inkContext(): CanvasRenderingContext2D | null {
+		return inkLayer?.getContext('2d') ?? null;
+	}
+
+	function showInk(area?: Area) {
+		const context = canvas?.getContext('2d');
+		if (context && inkLayer) composite(context, image, inkLayer, area);
+	}
+
 	function redraw() {
 		const element = canvas;
 		if (!element) return;
 		const context = element.getContext('2d');
 		if (!context) return;
-		context.setTransform(1, 0, 0, 1, 0, 0);
-		context.clearRect(0, 0, element.width, element.height);
-		if (image) context.drawImage(image, 0, 0, element.width, element.height);
-		for (const stroke of strokes) drawStroke(context, stroke, renderScale);
+		inkLayer ??= document.createElement('canvas');
+		if (!paintInk(inkLayer, element.width, element.height, strokes, renderScale)) return;
+		composite(context, image, inkLayer);
 	}
 
 	function pointFrom(event: PointerEvent): Point {
@@ -126,14 +192,16 @@
 		activePointer = event.pointerId;
 		pointerRect = canvas.getBoundingClientRect();
 		current = { tool, color, size, points: [pointFrom(event)] };
-		const context = canvas.getContext('2d');
-		if (context) drawStroke(context, current, renderScale);
+		const context = inkContext();
+		if (!context) return;
+		drawStroke(context, current, renderScale);
+		showInk();
 	}
 
 	function move(event: PointerEvent) {
 		if (activePointer !== event.pointerId || !current || !canvas) return;
 		event.preventDefault();
-		const context = canvas.getContext('2d');
+		const context = inkContext();
 		if (!context) return;
 		context.save();
 		context.scale(renderScale, renderScale);
@@ -152,6 +220,10 @@
 		// One path per animation frame sample instead of one per pointer event.
 		const samples =
 			typeof event.getCoalescedEvents === 'function' ? event.getCoalescedEvents() : [event];
+		let minX = Infinity;
+		let minY = Infinity;
+		let maxX = -Infinity;
+		let maxY = -Infinity;
 		for (const sample of samples.length ? samples : [event]) {
 			const point = pointFrom(sample);
 			const previous = current.points[current.points.length - 1]!;
@@ -161,8 +233,23 @@
 			context.moveTo(previous.x, previous.y);
 			context.lineTo(point.x, point.y);
 			context.stroke();
+			minX = Math.min(minX, previous.x, point.x);
+			minY = Math.min(minY, previous.y, point.y);
+			maxX = Math.max(maxX, previous.x, point.x);
+			maxY = Math.max(maxY, previous.y, point.y);
 		}
+		const lineWidth = context.lineWidth;
 		context.restore();
+		if (maxX < minX) return;
+		// Redraw only the new segments, with half the line width and a margin
+		// for the round caps and the antialiasing.
+		const pad = lineWidth / 2 + 2;
+		showInk({
+			x: (minX - pad) * renderScale,
+			y: (minY - pad) * renderScale,
+			width: (maxX - minX + 2 * pad) * renderScale,
+			height: (maxY - minY + 2 * pad) * renderScale
+		});
 	}
 
 	function releasePointer(event: PointerEvent) {
@@ -313,8 +400,9 @@
 		output.height = exportHeight;
 		const context = output.getContext('2d');
 		if (!context) return;
-		context.drawImage(exportImage, 0, 0, exportWidth, exportHeight);
-		for (const stroke of exportStrokes) drawStroke(context, stroke, 1);
+		const layer = document.createElement('canvas');
+		if (!paintInk(layer, exportWidth, exportHeight, exportStrokes, 1)) return;
+		composite(context, exportImage, layer);
 		const blob = await new Promise<Blob | null>((resolve) => output.toBlob(resolve, 'image/png'));
 		if (!blob) {
 			notify.error(t('documents.imageExportFailed'));

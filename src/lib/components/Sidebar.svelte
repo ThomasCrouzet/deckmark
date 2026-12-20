@@ -323,10 +323,17 @@
 		if (isMobile) onClose();
 	}
 
+	// A move uses the neighbour in the visible list. A tag filter or a project
+	// document can put tabs between two visible rows.
+	function visibleNeighbour(id: string, direction: number): string | undefined {
+		const index = filteredFiles.findIndex((file) => file.id === id);
+		if (index === -1) return undefined;
+		return filteredFiles[index + direction]?.id;
+	}
+
 	function moveFile(id: string, direction: number) {
-		const index = filesStore.files.findIndex((file) => file.id === id);
-		const target = filesStore.files[index + direction];
-		if (target) filesStore.reorder(id, target.id);
+		const target = visibleNeighbour(id, direction);
+		if (target) filesStore.reorder(id, target);
 	}
 	async function deleteFile(id: string) {
 		if (
@@ -397,13 +404,9 @@
 		if (!e.altKey) return;
 		if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
 		const dir = e.key === 'ArrowUp' ? -1 : 1;
-		const idx = filesStore.files.findIndex((f) => f.id === id);
-		if (idx === -1) return;
-		const targetIdx = idx + dir;
-		if (targetIdx < 0 || targetIdx >= filesStore.files.length) return;
+		const targetId = visibleNeighbour(id, dir);
+		if (!targetId) return;
 		e.preventDefault();
-		// invariant: targetIdx is within bounds after the guard above.
-		const targetId = filesStore.files[targetIdx]!.id;
 		filesStore.reorder(id, targetId);
 		await tick();
 		fileList?.querySelector<HTMLButtonElement>(`button[data-file-id="${id}"]`)?.focus();
@@ -633,9 +636,9 @@
 			type="button"
 			class="ui-icon-btn"
 			onclick={() => void handleImportFromSidebar()}
-			aria-label={t('sidebar.importFileWithShortcut', {
-				shortcut: keyboardStore.label('import') ?? ''
-			})}
+			aria-label={keyboardStore.label('import')
+				? t('sidebar.importFileWithShortcut', { shortcut: keyboardStore.label('import') ?? '' })
+				: t('sidebar.importFile')}
 			title={t('sidebar.importMd')}
 		>
 			<Upload size={touchCapable ? 20 : 16} aria-hidden="true" />
@@ -644,7 +647,9 @@
 			type="button"
 			class="ui-icon-btn"
 			onclick={handleNewFromSidebar}
-			aria-label={t('sidebar.newFileWithShortcut', { shortcut: keyboardStore.label('new') ?? '' })}
+			aria-label={keyboardStore.label('new')
+				? t('sidebar.newFileWithShortcut', { shortcut: keyboardStore.label('new') ?? '' })
+				: t('sidebar.newFile')}
 			title={t('sidebar.newFile')}
 		>
 			<SquarePen size={touchCapable ? 20 : 16} aria-hidden="true" />
@@ -846,14 +851,23 @@
 								<FileStatusBadge {file} />
 							</button>
 							<!-- The close button stays the last control of the row. -->
-							<RowMenu {file} active={isActive} onMove={moveFile} onDelete={deleteFile} />
+							<RowMenu
+								{file}
+								active={isActive}
+								canMoveUp={!!visibleNeighbour(file.id, -1)}
+								canMoveDown={!!visibleNeighbour(file.id, 1)}
+								onMove={moveFile}
+								onDelete={deleteFile}
+							/>
 							<button
 								class="mdsh-file-close ui-icon-btn"
 								onclick={() => handleClose(file.id)}
 								aria-label={t('sidebar.closeFile', { label })}
-								title={t('sidebar.closeWithShortcut', {
-									shortcut: keyboardStore.label('close-file') ?? ''
-								})}
+								title={keyboardStore.label('close-file')
+									? t('sidebar.closeWithShortcut', {
+											shortcut: keyboardStore.label('close-file') ?? ''
+										})
+									: t('sidebar.close')}
 							>
 								<X size={touchCapable ? 20 : 16} aria-hidden="true" />
 							</button>

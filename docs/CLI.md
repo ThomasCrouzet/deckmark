@@ -217,7 +217,7 @@ The JSON output uses the `deckmark-search/1` schema:
 | `root` | string | Search root. `.` is the current directory. |
 | `options` | object | Case, whole-word, regex, and maximum values. |
 | `total` | number | Count of matches. |
-| `truncated` | boolean | True when the result reached the maximum. |
+| `truncated` | boolean | True when the search found more matches than the maximum. Also true when the timeout expired after the list was full: the search then did not examine every file. The list then holds the first `maxResults` matches. |
 | `matches[].path` | string | Project path. |
 | `matches[].line` | number | One-based line. |
 | `matches[].column` | number | One-based start column. |
@@ -233,13 +233,16 @@ deckmark render notes/guide.md --json
 
 `render` writes one self-contained HTML file. It uses Marked with escaped raw
 HTML. The file has an inline style and a restrictive content security policy.
-It has no script and no network dependency.
+The policy accepts images only from `data:`, `blob:`, and the origin of the
+file, so a relative local image path still loads. It has no script and no
+network dependency.
 
 Options:
 
 - `--out <file>` writes a file. Without it, the HTML goes to standard output.
 - `--title <text>` overrides the document title.
-- `--lang <tag>` sets the HTML language. The default is `en`.
+- `--lang <tag>` sets the HTML language. The default is `en`. A `fr` tag also
+  gives French placeholder text.
 - `--no-frontmatter` omits the front matter block.
 - `--json` writes a report. If `--out` is absent, the report contains the HTML.
 
@@ -252,7 +255,12 @@ The JSON output uses the `deckmark-render/1` schema:
 | `output` | string or null | Output path. Null means standard output. |
 | `title` | string | Document title. |
 | `bytes` | number | HTML byte count. |
+| `warnings` | array | Problems that do not stop the render. Each item has a `code` and a `message`. |
 | `html` | string | HTML text. Present only when `--out` is absent. |
+
+A front matter block that does not parse stays in the page as body text, as in
+the app. The command then reports the `frontmatter-invalid` warning: in
+`warnings` with `--json`, else on standard error. The exit code stays 0.
 
 ## export
 
@@ -294,6 +302,7 @@ The JSON output uses the `deckmark-export/1` schema:
 | `documents` | number | Exported document count. |
 | `assets` | number | Exported asset count. |
 | `bytes` | number | Output byte count. |
+| `warnings` | array | Render warnings for `html`, as in `render`. Empty for `md` and `zip`. |
 
 ## inspect
 
@@ -322,8 +331,12 @@ The JSON output uses the `deckmark-inspect/1` schema:
 | `links.anchors` | number | In-document anchors. |
 | `links.total` | number | Markdown, image, and wiki count. |
 | `statistics.lines` | number | Source line count. |
-| `statistics.words` | number | Word count without front matter. |
+| `statistics.words` | number | Source word count without front matter. Words are split on white space. |
 | `statistics.characters` | number | Source character count. |
+
+The `statistics` values are source counts. They are not the counts of the app
+status bar. The status bar leaves out code, link targets, and some Markdown
+syntax, so the two values can be different.
 
 Image and PDF inspection are not supported. The command exits `3` for a binary
 document and writes no report.
@@ -375,8 +388,12 @@ The CLI does not follow symbolic links during a directory scan. It ignores
 `playwright-report`, `target`, and `test-results`.
 
 `SIGINT` stops the process with exit code `7`. A timeout uses the same code.
-The timeout is checked between file reads and before output. A synchronous
-check pass is not interrupted in the middle.
+The timeout is checked between file reads and before output.
+If the `search` list is full when the timeout expires, `search` exits with `0`
+and reports the list with `truncated: true`.
+The Markdown render of `render` and `export --format html` stops when the
+timeout expires.
+A synchronous check pass is not interrupted in the middle.
 
 ## Output path safety
 
@@ -403,8 +420,13 @@ features:
 - No KaTeX formula rendering. Formula source stays visible as text.
 - No Mermaid SVG rendering. Diagram source stays in a code block.
 - No highlight theme. Code has `hljs` classes but no stylesheet theme.
-- No remote image download and no project image embedding. Local and remote
-  image paths stay as written.
+- No project image embedding. Local image paths stay as written.
+- No remote image load. An image URL with a scheme or a `//` prefix becomes a
+  visible placeholder: "Remote image not loaded" and the alt text. With
+  `--lang fr`, the text is "Image distante non chargée". The
+  placeholder keeps the address in `data-mdsh-remote-src` and has no `src`.
+  Thus the file sends no request when it opens. The app export applies the same
+  rule by default.
 - No heading permalink control.
 - No presentation HTML export. Use the GUI for a slide show or slide PDF.
 - No PDF export. Use the GUI print dialog.
