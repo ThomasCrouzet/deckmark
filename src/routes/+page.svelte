@@ -979,6 +979,21 @@
 		handleKeydown(event);
 	}
 
+	// The Source mode command must win over the CodeMirror view of a Milkdown
+	// code block. That view binds Mod-/ to toggleComment (defaultKeymap and
+	// basicSetup) and cannot drop the binding. Its read-only state is set when
+	// the view starts and refreshed only on a node update, so toggleComment
+	// sometimes runs: it comments the line and prevents the event, and the
+	// bubble handler then skips the mode switch. In the capture phase the app
+	// runs first. Its preventDefault stops the CodeMirror handlers, which skip
+	// a prevented event, and the bubble handler skips it too.
+	function handleWindowKeydownCapture(event: KeyboardEvent) {
+		const target = event.target instanceof Element ? event.target : null;
+		if (!target?.closest('.milkdown-code-block')) return;
+		if (keyboardStore.match(event)?.id !== 'mode-source') return;
+		handleWindowKeydown(event);
+	}
+
 	function handleWindowDrag(event: DragEvent, handler: (event: DragEvent) => void | Promise<void>) {
 		if (captureRequested || event.defaultPrevented) return;
 		if (
@@ -1001,6 +1016,7 @@
 	bind:innerWidth={viewportWidth}
 	bind:innerHeight={viewportHeight}
 	onkeydown={handleWindowKeydown}
+	onkeydowncapture={handleWindowKeydownCapture}
 	ondropcapture={() => {
 		// A project row stops the drop event before it reaches the window, and
 		// its import consumes the files. Clear the overlay in the capture phase
