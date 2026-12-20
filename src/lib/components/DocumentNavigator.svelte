@@ -170,9 +170,15 @@
 
 <svelte:window
 	onkeydown={(event) => {
+		// Escape also closes the bar from the document. A dialog, or a control
+		// that used the key first, keeps the bar open. The visual editor always
+		// uses Escape (it selects the parent node), so it does not count.
+		const target = event.target as HTMLElement | null;
 		if (
 			isClosingEscape(event) &&
-			(event.target as HTMLElement)?.closest?.('[data-document-navigation]')
+			(target?.closest?.('[data-document-navigation]') ||
+				(!target?.closest?.('[role="dialog"], [aria-modal="true"]') &&
+					(!event.defaultPrevented || target?.closest?.('.ProseMirror'))))
 		) {
 			event.stopPropagation();
 			closeNavigation();
