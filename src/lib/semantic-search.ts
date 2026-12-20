@@ -377,8 +377,10 @@ export function indexFiles(
 		const previous = byDraft.get(file.id);
 		// A 32-bit contentHash is only a hint. Reuse needs the wide source
 		// revision, so a colliding digest still rebuilds the row and its chunks.
+		// A rename keeps the source, so the stored path must match too.
 		if (
 			previous?.sourceRevision === revision &&
+			previous.path === (file.relativePath ?? file.name) &&
 			previous.modelId === embedder.modelId &&
 			previous.modelRevision === embedder.revision
 		) {
