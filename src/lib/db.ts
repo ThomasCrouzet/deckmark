@@ -397,6 +397,22 @@ class MdshDB extends Dexie {
 					})
 			);
 
+		// v19: a standalone draft with a binary payload, such as an edited copy
+		// of a project image, now reports its payload length in the manifest.
+		// The upgrade rewrites the keys of those rows only.
+		this.version(19)
+			.stores({
+				drafts: 'id, updatedAt, order, projectId, &[projectId+relativePath], manifest, metadata'
+			})
+			.upgrade((transaction) =>
+				transaction
+					.table<DraftRow>('drafts')
+					.filter((row) => Boolean(row.data) && !row.projectId)
+					.modify((row) => {
+						row.manifest = encodeDraftManifest(row);
+					})
+			);
+
 		this.projectAssets.hook('creating', (_primaryKey, row) => {
 			row.bytes = row.data.byteLength;
 		});
