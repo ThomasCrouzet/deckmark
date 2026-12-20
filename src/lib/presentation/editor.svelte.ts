@@ -646,16 +646,22 @@ export class PresentationEditor {
 	setAspect(aspect: string) {
 		const height = aspect === '4:3' ? 960 : aspect === '1:1' ? 1280 : 720;
 		this.change(() => {
-			const ratioX = 1280 / this.deck.width;
-			const ratioY = height / this.deck.height;
+			// Scale both axes by the same factor so that no object changes
+			// shape, then center the old slide area on the new one.
+			const scale = Math.min(1280 / this.deck.width, height / this.deck.height);
+			const offsetX = (1280 - this.deck.width * scale) / 2;
+			const offsetY = (height - this.deck.height * scale) / 2;
 			this.deck.width = 1280;
 			this.deck.height = height;
 			for (const slide of this.deck.slides)
 				for (const element of slide.elements) {
-					element.x *= ratioX;
-					element.y *= ratioY;
-					element.width *= ratioX;
-					element.height *= ratioY;
+					element.x = element.x * scale + offsetX;
+					element.y = element.y * scale + offsetY;
+					element.width *= scale;
+					element.height *= scale;
+					if (scale === 1) continue;
+					element.fontSize = Math.max(1, Math.round(element.fontSize * scale * 10) / 10);
+					element.strokeWidth = Math.round(element.strokeWidth * scale * 10) / 10;
 				}
 		}, 'deck');
 	}
