@@ -14,11 +14,20 @@ test('the desktop edition start page describes device storage only', async ({ pa
 	await page.goto('/');
 	await page.locator('.mdsh-shell[aria-busy="false"]:not([inert])').waitFor();
 
-	// Decision O1 replaced the feature cards with one start column and a facts
-	// list. The column must not name browser storage or an install step.
+	// Decision O1 replaced the feature cards with one start column: a title
+	// about the device, a lead about owned Markdown files, and a facts list.
+	// None of them names browser storage or an install step.
 	const start = page.locator('.welcome-console');
-	await expect(start.locator('.welcome-facts')).toBeVisible();
-	await expect(start).not.toContainText('Drafts stay in this browser');
-	await expect(start).not.toContainText('Install the app');
+	await expect(start.locator('.welcome-title-text')).toHaveText(
+		'Markdown notes and slides, on your device'
+	);
+	await expect(start.locator('.welcome-lead')).toHaveText(
+		'Write notes and build slide decks in one library. Each document is a plain Markdown file that you own.'
+	);
+	await expect(start.locator('.welcome-facts li')).toHaveText([
+		'No account',
+		'Works offline',
+		'Free and open source'
+	]);
 	await expect(page.getByTestId('welcome-desktop-link')).toHaveCount(0);
 });
