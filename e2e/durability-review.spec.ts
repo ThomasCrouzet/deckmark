@@ -132,6 +132,15 @@ function eventTime(events: ReviewEvent[], type: string) {
 	return event!.at;
 }
 
+// Every review event goes into one array in the page, in the order it occurs.
+// Compare that order, not the times: performance.now() is clamped, so two
+// events can share one time (1801.2 and 1801.2).
+function eventIndex(events: ReviewEvent[], type: string) {
+	const index = events.findIndex((event) => event.type === type);
+	expect(index, `Missing event: ${type}`).toBeGreaterThanOrEqual(0);
+	return index;
+}
+
 async function reloadWithEvidence(page: Page) {
 	await page.evaluate(() => {
 		if (window.durabilityReview) {
@@ -216,8 +225,8 @@ test('single delete rollback retains fresh visual input after an aborted trash t
 	expect(
 		eventTime(events, 'delete-confirm') - eventTime(events, 'trusted-local-input')
 	).toBeLessThan(200);
-	expect(eventTime(events, 'trash-transaction-abort')).toBeGreaterThan(
-		eventTime(events, 'delete-confirm')
+	expect(eventIndex(events, 'trash-transaction-abort')).toBeGreaterThan(
+		eventIndex(events, 'delete-confirm')
 	);
 	expect((await storedState(page)).trash).toHaveLength(0);
 	await reloadWithEvidence(page);
@@ -309,14 +318,15 @@ test('cross-tab read contention retains input made after the initial editor flus
 	);
 	const events = await page.evaluate(() => window.durabilityReview.events);
 	const inputAt = eventTime(events, 'trusted-local-input');
-	expect(eventTime(events, 'transaction-acquired')).toBeLessThan(
-		eventTime(events, 'remote-message-posted')
+	const input = eventIndex(events, 'trusted-local-input');
+	expect(eventIndex(events, 'transaction-acquired')).toBeLessThan(
+		eventIndex(events, 'remote-message-posted')
 	);
-	expect(eventTime(events, 'editor-flush')).toBeLessThan(
-		eventTime(events, 'cross-tab-read-queued')
+	expect(eventIndex(events, 'editor-flush')).toBeLessThan(
+		eventIndex(events, 'cross-tab-read-queued')
 	);
-	expect(eventTime(events, 'cross-tab-read-queued')).toBeLessThan(inputAt);
-	expect(eventTime(events, 'transaction-release')).toBeGreaterThanOrEqual(inputAt);
+	expect(eventIndex(events, 'cross-tab-read-queued')).toBeLessThan(input);
+	expect(eventIndex(events, 'transaction-release')).toBeGreaterThan(input);
 	expect(eventTime(events, 'cross-tab-read-completed') - inputAt).toBeLessThan(200);
 	expect(events.find((event) => event.type === 'cross-tab-read-completed')?.content).toBe(remote);
 	await expect.soft(page.locator('.ProseMirror')).toContainText(localToken);
