@@ -221,7 +221,13 @@ the Read mode embed of selected files or remote images. The source file is only 
   A cancelled import stops its worker job. A job with no answer in 60 s stops the worker.
 - When storage does not accept a setting, the value applies for the session.
 
+An export or a copy that embeds a remote image after the consent removes its metadata without a
+re-encode, with the rules of a kept original, when the setting is on. A remote image whose structure
+the parser cannot read is not embedded, and the export reports it.
+
 Project folder files, archives, vaults, backups, duplicates and templates do not go through this step.
+A project image linked to a folder on disk keeps its bytes, because the original file on disk never
+changes.
 The settings are in Settings, Editor, Images (`src/lib/image-import-settings.svelte.ts`).
 
 ### Milkdown image proxy patch

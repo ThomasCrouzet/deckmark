@@ -352,13 +352,39 @@ function errorReason(error: unknown): MediaIssueReason {
 	return 'fetch-failed';
 }
 
+const STRIPPABLE_MIME_TYPES = new Set(['image/avif', 'image/jpeg', 'image/png', 'image/webp']);
+
+/**
+ * Removes the metadata of a remote image that an export embeds, with the rule
+ * of an imported image (`prepareImportedImage`): no re-encode, the image data
+ * stays. A structure that the metadata parser cannot read is not embedded.
+ * The setting "Optimize imported images" controls this step.
+ */
+async function withoutMetadata(file: File): Promise<File> {
+	const mime = normalizedMime(file);
+	if (!mime || !STRIPPABLE_MIME_TYPES.has(mime)) return file;
+	const [{ readImageImportSettings }, { stripImageMetadata }] = await Promise.all([
+		import('../image-import-settings.svelte'),
+		import('./image-bytes')
+	]);
+	if (!readImageImportSettings().enabled) return file;
+	const bytes = new Uint8Array(await blobBytes(file));
+	// The validation reports a wrong signature with its own message.
+	if (!hasExpectedSignature(bytes, mime)) return file;
+	const stripped = stripImageMetadata(bytes, mime);
+	if (!stripped) throw new ImageFileError('unreadable', 'The image metadata cannot be removed');
+	return new File([stripped], file.name, { type: mime });
+}
+
 export async function fetchAndEmbedImage(
 	source: string,
 	remainingBytes = MAX_MEDIA_TOTAL_BYTES,
 	signal?: AbortSignal
 ): Promise<EmbeddedImage> {
+	// A `blob:` source is local content of this session, not a remote image.
+	const remote = !/^blob:/i.test(source.trim());
 	return fetchImage(source, Math.min(MAX_IMAGE_BYTES, remainingBytes), signal, (file, timed) =>
-		abortable(embedImageBlob(file), timed)
+		abortable((remote ? withoutMetadata(file) : Promise.resolve(file)).then(embedImageBlob), timed)
 	);
 }
 
