@@ -323,8 +323,11 @@ export async function transferProjectSelection(
 		options.mode === 'move' && sourceProjectId
 			? !!(await db.projects.get(sourceProjectId))?.nativeRootId
 			: false;
-	if (nativeSource && sourceProjectId !== options.targetProjectId)
-		throw new Error('A disk-linked project cannot move entries to another project');
+	if (nativeSource && sourceProjectId !== options.targetProjectId) {
+		const refused = new Error('A disk-linked project cannot move entries out of the project');
+		refused.name = 'DiskLinkedMoveError';
+		throw refused;
+	}
 
 	// Read source identity and paths first. Bodies load only for the selected
 	// entries, except for a move where inbound links can come from any

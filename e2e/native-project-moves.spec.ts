@@ -234,7 +234,10 @@ test.describe('disk-linked project moves', () => {
 		const dialog = page.getByRole('dialog', { name: 'Déplacer ou copier' });
 		await dialog.getByTestId('project-move-project').selectOption({ label: 'Other' });
 		await dialog.getByTestId('project-move-submit').click();
-		await expect(page.getByText(/Le déplacement a échoué/).first()).toBeVisible();
+		// The message says why and what to do instead.
+		await expect(dialog.getByRole('alert')).toHaveText(
+			'Un projet lié à un dossier du disque ne peut pas déplacer de fichiers vers un autre projet ou vers la bibliothèque. Utilisez Copier, puis supprimez les originaux dans ce projet.'
+		);
 		await expect(root.locator('[data-project-folder="notes"]')).toBeVisible();
 		expect(await diskPaths(page)).toEqual(['notes/guide.md']);
 	});

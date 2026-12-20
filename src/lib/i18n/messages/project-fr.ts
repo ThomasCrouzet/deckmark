@@ -32,6 +32,8 @@ export const projectFr: Record<ProjectMessageKey, string> = {
 	'projects.keepBoth': 'Conserver les deux',
 	'projects.transferFailed':
 		'Le déplacement a échoué. Le projet est inchangé. Vérifiez les chemins et réessayez.',
+	'projects.diskLinkedMoveRefused':
+		'Un projet lié à un dossier du disque ne peut pas déplacer de fichiers vers un autre projet ou vers la bibliothèque. Utilisez Copier, puis supprimez les originaux dans ce projet.',
 	'projects.importFailed':
 		'L’importation a échoué. Le projet est inchangé. Utilisez des fichiers pris en charge et des chemins relatifs sûrs.',
 	'projects.unsupportedFile': 'Fichier non pris en charge : {path}',
