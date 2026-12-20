@@ -65,10 +65,12 @@ versions can affect raster output.
 
 ## Capture the README hero and gallery
 
-The README top shows `docs/hero-dark.webp` or `docs/hero-light.webp`, an animated
-demo of about 22 seconds. The "What you can do" gallery uses
-`docs/screenshots/readme-*-dark.webp` and `readme-*-light.webp`. GitHub selects the
-variant from the reader's color scheme.
+The README top shows `docs/hero-dark.webp` or `docs/hero-light.webp`, a still of
+Split view at 1920 pixels wide. A link under it opens `docs/hero.mp4`, a demo of
+about 23 seconds. The README does not show an animated image: at the README column
+width, an animated WebP or GIF makes small interface text blurry. The "What you can
+do" gallery uses `docs/screenshots/readme-*-dark.webp` and `readme-*-light.webp`.
+GitHub selects the variant from the reader's color scheme.
 
 Install the capture fonts first. The app uses the system font stack, and a Linux
 host would show DejaVu. On Debian, run `sudo apt install fonts-inter
@@ -89,16 +91,19 @@ and the end card. Camera moves are CSS transforms, so the interface stays sharp.
 The story: type a checklist in a note, edit a Mermaid diagram in Split view, select
 a slide element, present the ORBIT deck, and end on the logo. Frames come from the
 Chrome DevTools screencast at 1920 by 1080 pixels. `capture-hero-compose.mjs` keeps
-the real frame timing and writes `hero.mp4`, `hero.webp` and `hero.gif` to
-`test-results/capture-hero/<theme>/`. Copy each `hero.webp` to
-`docs/hero-<theme>.webp`, the dark `hero.mp4` to `docs/hero.mp4`, and the dark
-`hero.gif` to `docs/demo.gif` for places that do not show WebP. Keep the GIF under
-8 MB.
+the real frame timing and writes `hero.mp4` (1920 by 1080) and `hero.gif` to
+`test-results/capture-hero/<theme>/`. Copy the dark `hero.mp4` to `docs/hero.mp4`
+and the dark `hero.gif` to `docs/demo.gif` for places that do not play video. Keep
+the GIF under 8 MB. The README video is the dark `hero.mp4`, uploaded to GitHub as
+an attachment so that GitHub shows a player.
 
 `capture-showcase.mjs` captures the write, split, slide editor, present and palette
 views in both themes with the same fonts. It writes to
-`test-results/capture-showcase/`. Copy each output to
-`docs/screenshots/readme-<name>-<theme>.webp`. Inspect every frame before you commit.
+`test-results/capture-showcase/`. Copy `split-<theme>.webp` to
+`docs/hero-<theme>.webp` and each other output to
+`docs/screenshots/readme-<name>-<theme>.webp`. The split still closes the file
+panel and draws the interface 1.2 times larger, so its text stays readable in the
+README. Inspect every frame before you commit.
 
 Source, reading, and palette captures also have `-light` variants. The four
 desktop PWA images are 2560 by 1600 pixels. `relay-mobile.webp` is 390 by 844 pixels.

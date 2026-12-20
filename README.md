@@ -5,11 +5,11 @@
   </picture>
 </p>
 
-<h3 align="center">Your Markdown. On your device.</h3>
+<h3 align="center">Notes and slides from the same Markdown files.</h3>
 
 <p align="center">
-  Write notes, draw diagrams, and present slides from plain Markdown files.<br>
-  It opens in a browser tab, works offline, and never asks for an account.
+  Write notes, render math and diagrams, and present slides on your own device.<br>
+  DeckMark opens in a browser tab, works offline, and never asks for an account.
 </p>
 
 <p align="center">
@@ -20,18 +20,34 @@
 
 <p align="center">
   <a href="https://github.com/ThomasCrouzet/deckmark/releases/latest"><img src="https://img.shields.io/github/v/release/ThomasCrouzet/deckmark?logo=github&label=web" alt="Latest web release"></a>
+  <a href="https://github.com/ThomasCrouzet/deckmark/actions/workflows/deploy.yml"><img src="https://github.com/ThomasCrouzet/deckmark/actions/workflows/deploy.yml/badge.svg?branch=main" alt="Web CI status"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/ThomasCrouzet/deckmark?color=green" alt="License: MIT"></a>
-  <img src="https://img.shields.io/badge/100%25_client--side-2ea44f" alt="100% client-side">
-  <img src="https://img.shields.io/badge/offline_first_PWA-8a6fd1" alt="Offline-first PWA">
 </p>
 
 <p align="center">
   <a href="https://www.deckmark.dev/">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/hero-dark.webp">
-      <img src="docs/hero-light.webp" alt="DeckMark demo: type a checklist in a note, edit a Mermaid diagram in split view, then present a slide deck from the same workspace." width="960">
+      <img src="docs/hero-light.webp" alt="DeckMark in Split view: Markdown source on the left; the rendered heading, formula, Mermaid flowchart, and task list on the right." width="960">
     </picture>
   </a>
+</p>
+
+<details>
+<summary><strong>&#9654; Watch the 23-second demo</strong>: write a note, edit a diagram, present a deck.</summary>
+
+https://github.com/user-attachments/assets/1550e5d7-edff-40ca-8d1b-6028a56e43fe
+
+</details>
+
+<p align="center">
+  <a href="#why-deckmark">Why</a> ·
+  <a href="#get-started">Get started</a> ·
+  <a href="#what-you-can-do">Features</a> ·
+  <a href="#private-by-design">Privacy</a> ·
+  <a href="#editions-and-support">Editions</a> ·
+  <a href="#documentation">Documentation</a> ·
+  <a href="#develop">Develop</a>
 </p>
 
 <!-- readme:section positioning -->
@@ -41,8 +57,11 @@
   same library. Link them, search them, export them, open them in any other editor.
 - **Nothing leaves your device.** No server, no account, no telemetry. Drafts stay in
   your browser storage, and every export is a plain file you own.
-- **Starts in a tab, grows with you.** Use it at [deckmark.dev](https://www.deckmark.dev/)
-  with no install, keep it offline as a PWA, or take the desktop app for native files.
+- **Starts in a tab, grows with you.** Use it in a browser with no install, keep it
+  offline as a PWA, or take the desktop app for native files.
+
+<details>
+<summary><strong>How DeckMark compares</strong> with Obsidian, Typora, and Joplin</summary>
 
 | | DeckMark | Obsidian | Typora | Joplin |
 | --- | :---: | :---: | :---: | :---: |
@@ -54,6 +73,8 @@
 | Plugins and sync services | None | Community plugins, paid Sync | Themes only | Plugins, several sync services |
 
 <sub>Checked 27 November 2026 against each project's license file, pricing page, and documentation. Verify each product's current terms.</sub>
+
+</details>
 
 <!-- readme:section get-started -->
 ## Get started
@@ -67,24 +88,20 @@
 search, and export then work without a connection.
 See [PWA installation](docs/USER_GUIDE.md#install-the-pwa).
 
-**On the desktop.** [DeckMark Desktop](https://github.com/ThomasCrouzet/deckmark/releases/latest)
-adds native file access, in-place saves, an optional local Git panel, and OS integration
-on macOS, Windows, and Linux. On a Mac, install it with Homebrew:
+**On the desktop.** DeckMark Desktop adds native file access, in-place saves, an
+optional local Git panel, and OS integration on macOS, Windows, and Linux.
+See [Install the desktop app](#install-the-desktop-app) for every platform.
+On a Mac, install it with Homebrew:
 
 ```sh
 brew install --cask thomascrouzet/tap/deckmark
 ```
 
-Other platforms and the manual downloads: [Install the desktop app](#install-the-desktop-app).
-
-**Coming from Obsidian or Notion.** Open **Projects**, then import your vault as a ZIP or a
-folder. DeckMark detects an Obsidian vault by its `.obsidian` folder and a Notion export by
-the 32-character ids in file names. It keeps your wiki links and Markdown links working,
-copies images and other files as project assets, skips `.obsidian`, `.trash`, and `.git`,
-and shows a report of renamed paths and links it could not resolve. Obsidian canvas, base,
-and Excalidraw files stay as assets and do not render. A project holds up to 300 documents,
-1,300 entries, and 64 MiB in DeckMark Web (3,000 documents and 256 MiB in DeckMark Desktop).
-A larger import fails with a limit message. Split a big vault into several ZIP files.
+**Coming from Obsidian or Notion.** Open **Projects**, then import a ZIP or folder.
+DeckMark detects both formats, preserves wiki and Markdown links, copies assets, and
+reports renamed paths and unresolved links. See
+[Import an Obsidian vault or a Notion export](docs/USER_GUIDE.md#import-an-obsidian-vault-or-a-notion-export)
+and [Portable projects](docs/USER_GUIDE.md#portable-projects) for limits and exceptions.
 
 <!-- readme:section capabilities -->
 <a id="notes-and-presentations"></a>
@@ -101,12 +118,12 @@ A larger import fails with a limit message. Split a big vault into several ZIP f
     <sub>Edit, Source, and Read modes. Tables, task lists, KaTeX, Mermaid, front matter, tags, and wiki links with backlinks.</sub>
   </td>
   <td width="50%" valign="top">
-    <strong>See the source and the result</strong><br>
+    <strong>Find any command</strong><br>
     <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/readme-split-dark.webp">
-      <img src="docs/screenshots/readme-split-light.webp" alt="Split view: Markdown source on the left, rendered KaTeX and Mermaid on the right.">
+      <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/readme-palette-dark.webp">
+      <img src="docs/screenshots/readme-palette-light.webp" alt="The command palette filtered to the export commands, with their shortcuts.">
     </picture>
-    <sub>Split view renders formulas and diagrams as you type.</sub>
+    <sub>Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> (<kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> on macOS) to search every command.</sub>
   </td>
 </tr>
 <tr>
@@ -129,25 +146,21 @@ A larger import fails with a limit message. Split a big vault into several ZIP f
 </tr>
 </table>
 
+Visual edits keep formatting outside the change. Some structural edits need the
+**Source** view.
+
 **Keep a library, not a pile of files.** Wiki links, backlinks, a link graph, and
 search across documents. Snippets, templates, linked content blocks, and version
-history. Import a folder or ZIP (DeckMark Web keeps a project to 300 documents), check its
-links offline, and export a project ZIP or a static docs site.
+history. Import a folder or ZIP, check its links offline, and export a project ZIP
+or a static docs site.
 
 **More than notes.** Open code and JSON files with syntax highlighting, formatting,
 and validation. Import images and annotate them, or view imported PDFs.
 
-**Every command, one search away.** Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd>
-(<kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> on macOS).
-
-**Scriptable.** A Node [CLI](docs/CLI.md) validates links, anchors, and front matter
+**Scriptable.** The Node [CLI](docs/CLI.md) validates links, anchors, and front matter
 and exports projects from scripts and CI. A local [MCP server](docs/MCP.md) exposes
-read, search, check, and patch-proposal tools. Both ship as standalone archives on
-each [GitHub release](https://github.com/ThomasCrouzet/deckmark/releases/latest) with
-a bundled Node runtime: `.tar.gz` for Linux x64 and macOS ARM64, `.zip` for Windows
-x64. Download an archive, check it against `SHA256SUMS`, extract it, and add its
-`bin` directory to `PATH`. A source checkout and `npm ci` remain the contributor
-path. Steps: [CLI and MCP installation](docs/CLI-MCP-INSTALLATION.md).
+read, search, check, and patch-proposal tools. Standalone archives ship with each
+release. See [CLI and MCP installation](docs/CLI-MCP-INSTALLATION.md).
 
 <!-- readme:section privacy -->
 <a id="privacy-and-limits"></a>
@@ -175,14 +188,15 @@ Data flows and controls: [SECURITY.md](SECURITY.md).
 
 DeckMark Web is stable and free, not a trial. Web and Desktop share one portable format.
 Out of scope today: cloud sync, shared editing, accounts, and plugins. The hard limit in
-DeckMark Web is 300 documents per project; the working target is about 200 to 300. Details: [edition matrix](docs/EDITIONS.md).
+DeckMark Web is 300 documents per project; the working target is 200 to 300.
+Details: [edition matrix](docs/EDITIONS.md).
 
 <a id="install-the-desktop-app"></a>
 <details>
 <summary><strong>Install the desktop app</strong></summary>
 
-Each release ships the four installers, `SHA256SUMS` and its Sigstore signature bundle
-beside the source. [Open the latest release](https://github.com/ThomasCrouzet/deckmark/releases/latest)
+Each release ships the four installers, `SHA256SUMS`, its Sigstore signature bundle,
+and provenance attestations. [Open the latest release](https://github.com/ThomasCrouzet/deckmark/releases/latest)
 and download from **Assets**:
 
 | Platform | File |
@@ -194,33 +208,20 @@ and download from **Assets**:
 
 The macOS disk image is signed with a Developer ID certificate and notarized by Apple,
 so Gatekeeper opens it without a warning. The Windows installer is not signed, so
-SmartScreen can warn on first launch. Check each download before you install:
-
-```sh
-sha256sum --check SHA256SUMS
-cosign verify-blob --bundle SHA256SUMS.sigstore.json \
-  --certificate-identity https://github.com/ThomasCrouzet/deckmark/.github/workflows/desktop.yml@refs/heads/main \
-  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  SHA256SUMS
-gh attestation verify DeckMark_<version>_macOS_Apple-Silicon.dmg --repo ThomasCrouzet/deckmark
-```
-
-The same three commands check `DeckMark_<version>_amd64.deb` and
-`DeckMark_<version>_amd64.AppImage`.
+SmartScreen can warn on first launch. See the
+[Desktop guide](docs/USER_GUIDE.md#desktop-complete-app) for checksum, signature,
+and attestation commands.
 
 **macOS with Homebrew** (Apple Silicon, macOS 14 Sonoma or later):
 
 ```sh
-brew install --cask thomascrouzet/tap/deckmark   # install
-brew upgrade --cask deckmark                     # update to the newest release
-brew uninstall --cask deckmark                   # remove the app
-brew uninstall --cask --zap deckmark             # also remove settings and caches
+brew install --cask thomascrouzet/tap/deckmark
+brew upgrade --cask deckmark
 ```
 
-Use the full `thomascrouzet/tap/deckmark` name for the first install. Homebrew then
-adds the [tap](https://github.com/ThomasCrouzet/homebrew-tap) and trusts the cask. The
-release workflow updates the cask after each desktop release, so `brew upgrade` finds
-new versions. The zap step deletes local app data: export a backup first.
+The app does not update itself. Use `brew upgrade --cask deckmark`, or install each
+release manually. The guide covers manual installation, removal, and older unsigned
+macOS releases.
 
 **Other platforms:**
 
@@ -229,14 +230,6 @@ new versions. The zap step deletes local app data: export a backup first.
 - **Linux:** install the `.deb` with your package manager, or mark the `.AppImage`
   executable.
 
-DeckMark Desktop 2.8.0 is the first signed macOS release. Earlier disk images are
-unsigned. For those files only, choose **Open Anyway** in **System Settings > Privacy &
-Security**, or run `xattr -dr com.apple.quarantine /Applications/DeckMark.app`.
-
-The app does not update itself. Use `brew upgrade --cask deckmark`, or install each
-release manually. See the
-[Desktop guide](docs/USER_GUIDE.md#desktop-complete-app).
-
 </details>
 
 <!-- readme:section documentation -->
@@ -244,18 +237,18 @@ release manually. See the
 
 - [User guide](docs/USER_GUIDE.md) · [Editions](docs/EDITIONS.md) ·
   [Presentation editor](docs/presentation-editor.md) · [File format](docs/presentation-format.md)
-- [CLI](docs/CLI.md) · [Local MCP server](docs/MCP.md)
+- [CLI](docs/CLI.md) · [Local MCP server](docs/MCP.md) ·
+  [CLI and MCP installation](docs/CLI-MCP-INSTALLATION.md)
 - [Architecture](ARCHITECTURE.md) · [Development map](docs/DEVELOPMENT.md) ·
-  [Testing](docs/TESTING.md) · [Contributing](CONTRIBUTING.md)
+  [Testing](docs/TESTING.md)
 - [Security policy](SECURITY.md) · [Support](SUPPORT.md) · [Changelog](CHANGELOG.md) ·
   [Documentation index](docs/README.md)
 
-Visual edits keep formatting outside the change; some structural edits need the
-**Source** view. The [source fidelity harness](docs/testing/source-fidelity.md) tracks
-exported Markdown.
-
 Questions and ideas: [Discussions](https://github.com/ThomasCrouzet/deckmark/discussions).
 Bugs: [Issues](https://github.com/ThomasCrouzet/deckmark/issues).
+
+Contributions are welcome for bug fixes, accessibility, performance, documentation,
+and translations. Read [CONTRIBUTING.md](CONTRIBUTING.md) before you start.
 
 ## Develop
 
@@ -268,22 +261,9 @@ npm ci --legacy-peer-deps
 npm run dev
 ```
 
-<details>
-<summary><strong>Checks before a pull request</strong></summary>
-
-```sh
-npm run check && npm run lint && npm test && npm run build && npm run size
-npx playwright install --with-deps chromium firefox webkit
-npx playwright test --ignore-snapshots --grep-invert "Snapshots visuels"
-```
-
-On Linux without a display, prefix the final command with `xvfb-run -a`.
-
-</details>
-
 Built with **Svelte 5, SvelteKit, TypeScript, Milkdown, CodeMirror, Dexie, and Tauri 2.**
-Code rules and module reference: [CONTRIBUTING.md](CONTRIBUTING.md) and
-[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+Code rules, pull request checks, and module reference:
+[CONTRIBUTING.md](CONTRIBUTING.md) and [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
 <!-- readme:section license -->
 ## License

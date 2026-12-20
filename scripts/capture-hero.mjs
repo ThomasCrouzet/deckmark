@@ -51,7 +51,7 @@ const FRAMES = join(OUT, 'frames');
 
 const STAGE = { width: 1280, height: 720 };
 /**
- * 1.5x renders 1920x1080 frames: supersampled for the 1280x720 output, and
+ * 1.5x renders 1920x1080 frames, the size of the output video, and stays
  * light enough for the screencast to keep close to 30 fps on a busy host.
  */
 const DPR = 1.5;
@@ -133,7 +133,7 @@ const TYPE_MAX = 46;
 const SLOW_KEYS = new Set(['[', ']', '*', '#']);
 const SCREENCAST = {
 	format: 'jpeg',
-	quality: 86,
+	quality: 94,
 	everyNthFrame: 1,
 	maxWidth: 1920,
 	maxHeight: 1080
@@ -532,13 +532,14 @@ async function recordDeck(director, page, app, dir) {
 	await panel.getByRole('button', { name: 'Open Launch briefing.md', exact: true }).click();
 	const slides = app.getByTestId('presentation-editor');
 	await expect(slides.getByTestId('slide-thumbnail')).toHaveCount(3, { timeout: 25_000 });
-	await expect(slides.getByTestId('slide-present')).toBeEnabled({ timeout: 20_000 });
+	// The slide header moves into #app-toolbar-slot, outside the editor element.
+	await expect(app.getByTestId('slide-present')).toBeEnabled({ timeout: 20_000 });
 	if (await panel.isVisible()) {
 		const close = panel.getByRole('button', { name: 'Close projects', exact: true });
 		if (await close.isVisible()) await close.click();
 	}
 	// Give the slide canvas the room: hide the presenter notes and the side panel.
-	const notes = slides.getByTestId('slide-notes-toggle');
+	const notes = app.getByTestId('slide-notes-toggle');
 	if ((await notes.getAttribute('aria-pressed')) === 'true') await notes.click();
 	const panelToggle = app.locator('button[aria-controls="files-panel"]:visible').first();
 	await panelToggle.click();
@@ -562,7 +563,7 @@ async function recordDeck(director, page, app, dir) {
 	const title = slides.getByTestId('slide-canvas').locator('[data-element-id="orbit-element-2"]');
 	await director.click(title, { duration: 520 });
 	await page.waitForTimeout(700);
-	await director.click(slides.getByTestId('slide-present'), { duration: 650 });
+	await director.click(app.getByTestId('slide-present'), { duration: 650 });
 	await expect(slides.locator('.present-position')).toHaveText('1 / 3');
 	await director.fire('hideCursor');
 
