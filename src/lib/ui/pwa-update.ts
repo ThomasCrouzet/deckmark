@@ -112,6 +112,16 @@ function trackInstallation(worker: ServiceWorker): void {
 	const handleState = () => {
 		// A replaced registration must not change the visible offline state.
 		if (lifecycle !== current) return;
+		if (
+			worker.state === 'redundant' &&
+			!navigator.serviceWorker.controller &&
+			!current.registration.active &&
+			!current.readyAnnounced
+		) {
+			// The first install failed. Report it so Retry can start again.
+			offlineState.status = 'error';
+			return;
+		}
 		if (worker.state !== 'installed') return;
 		if (navigator.serviceWorker.controller) {
 			offerUpdate(current, worker);
@@ -217,16 +227,20 @@ function startRegistration(supersede: boolean): void {
 		return;
 	}
 
-	if (lifecycle) return;
+	// An explicit retry replaces a registration whose first install failed.
+	if (lifecycle && !supersede) return;
 	// Ordinary entries share the attempt in flight. An explicit retry may
 	// replace a hung attempt; only the newest generation controls the state.
 	if (inFlight && !supersede) return;
+	disposeLifecycle();
 	beginAttempt();
 }
 
 /** Retry service worker registration after a failed offline preparation. */
 export function retryOfflineSetup(): void {
-	startRegistration(true);
+	// A ready registration keeps its lifecycle. Only a failed or pending
+	// preparation starts again.
+	startRegistration(offlineState.status !== 'ready');
 }
 
 export function registerPwaUpdates(): void {
