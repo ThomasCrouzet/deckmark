@@ -253,6 +253,35 @@ test.describe('disk-linked project moves', () => {
 		await expect(root.locator('[data-project-folder="notes"]')).toBeVisible();
 		expect(await diskPaths(page)).toEqual(['notes/guide.md']);
 	});
+
+	test('a drag out of a disk-linked project explains the refusal', async ({ page }) => {
+		// B-6: the drag uses the same refusal as the move dialog.
+		await mockNativeProject(page, {
+			'notes/guide.md': { kind: 'markdown', content: '# Guide\n' }
+		});
+		await openDiskProject(page);
+		const panel = page.getByRole('dialog', { name: 'Projets Markdown' });
+		await panel.getByRole('button', { name: 'Nouveau projet' }).click();
+		const name = page.getByRole('dialog', { name: 'Nom du projet' }).getByRole('textbox');
+		await name.fill('Other');
+		await page.keyboard.press('Enter');
+		await expect(panel.locator('[data-project-root-name="Other"]')).toBeVisible();
+		await closePanel(page);
+		const root = page.locator(diskRoot);
+		await expandFolder(root);
+		const notes = root.locator('[data-project-folder="notes"]');
+		await expandFolder(notes);
+		const other = page.locator('[data-project-root-name="Other"]');
+		await notes
+			.locator('[data-project-document="notes/guide.md"]')
+			.dragTo(other.locator('summary').first());
+		await expect(
+			page.getByText(
+				'Un projet lié à un dossier du disque ne peut pas déplacer de fichiers vers un autre projet ou vers la bibliothèque. Utilisez Copier, puis supprimez les originaux dans ce projet.'
+			)
+		).toBeVisible();
+		expect(await diskPaths(page)).toEqual(['notes/guide.md']);
+	});
 });
 
 test.describe('disk-linked project rename recovery', () => {

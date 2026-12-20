@@ -218,7 +218,15 @@
 			}
 		} catch (error) {
 			reportError('project drop', error);
-			notify.error(t('projects.transferFailed'));
+			// The same words as the move dialog for a refused move out of a
+			// disk-linked project.
+			notify.error(
+				t(
+					error instanceof Error && error.name === 'DiskLinkedMoveError'
+						? 'projects.diskLinkedMoveRefused'
+						: 'projects.transferFailed'
+				)
+			);
 		}
 	}
 
