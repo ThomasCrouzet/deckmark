@@ -121,25 +121,50 @@
 		return ink;
 	}
 
+	interface Area {
+		x: number;
+		y: number;
+		width: number;
+		height: number;
+	}
+
+	/**
+	 * Draws the photo and the ink layer on the visible canvas. With an area,
+	 * only that area is cleared and drawn. The clip keeps the same transform
+	 * and sampling, so the pixels are the same as a full composite.
+	 */
 	function composite(
 		context: CanvasRenderingContext2D,
 		photo: HTMLImageElement | null,
-		layer: HTMLCanvasElement
+		layer: HTMLCanvasElement,
+		area?: Area
 	) {
 		const target = context.canvas;
 		context.setTransform(1, 0, 0, 1, 0, 0);
-		context.clearRect(0, 0, target.width, target.height);
+		const left = area ? Math.max(0, Math.floor(area.x)) : 0;
+		const top = area ? Math.max(0, Math.floor(area.y)) : 0;
+		const right = area ? Math.min(target.width, Math.ceil(area.x + area.width)) : target.width;
+		const bottom = area ? Math.min(target.height, Math.ceil(area.y + area.height)) : target.height;
+		if (right <= left || bottom <= top) return;
+		context.save();
+		if (area) {
+			context.beginPath();
+			context.rect(left, top, right - left, bottom - top);
+			context.clip();
+		}
+		context.clearRect(left, top, right - left, bottom - top);
 		if (photo) context.drawImage(photo, 0, 0, target.width, target.height);
 		context.drawImage(layer, 0, 0);
+		context.restore();
 	}
 
 	function inkContext(): CanvasRenderingContext2D | null {
 		return inkLayer?.getContext('2d') ?? null;
 	}
 
-	function showInk() {
+	function showInk(area?: Area) {
 		const context = canvas?.getContext('2d');
-		if (context && inkLayer) composite(context, image, inkLayer);
+		if (context && inkLayer) composite(context, image, inkLayer, area);
 	}
 
 	function redraw() {
@@ -195,6 +220,10 @@
 		// One path per animation frame sample instead of one per pointer event.
 		const samples =
 			typeof event.getCoalescedEvents === 'function' ? event.getCoalescedEvents() : [event];
+		let minX = Infinity;
+		let minY = Infinity;
+		let maxX = -Infinity;
+		let maxY = -Infinity;
 		for (const sample of samples.length ? samples : [event]) {
 			const point = pointFrom(sample);
 			const previous = current.points[current.points.length - 1]!;
@@ -204,9 +233,23 @@
 			context.moveTo(previous.x, previous.y);
 			context.lineTo(point.x, point.y);
 			context.stroke();
+			minX = Math.min(minX, previous.x, point.x);
+			minY = Math.min(minY, previous.y, point.y);
+			maxX = Math.max(maxX, previous.x, point.x);
+			maxY = Math.max(maxY, previous.y, point.y);
 		}
+		const lineWidth = context.lineWidth;
 		context.restore();
-		showInk();
+		if (maxX < minX) return;
+		// Redraw only the new segments, with half the line width and a margin
+		// for the round caps and the antialiasing.
+		const pad = lineWidth / 2 + 2;
+		showInk({
+			x: (minX - pad) * renderScale,
+			y: (minY - pad) * renderScale,
+			width: (maxX - minX + 2 * pad) * renderScale,
+			height: (maxY - minY + 2 * pad) * renderScale
+		});
 	}
 
 	function releasePointer(event: PointerEvent) {
