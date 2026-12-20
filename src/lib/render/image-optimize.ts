@@ -66,6 +66,17 @@ export function importSourceLimit(file: Blob & { name?: string }): number {
 		: MAX_IMAGE_BYTES;
 }
 
+/**
+ * The byte limit for one remote source. Its type is known only after the
+ * read, so the source limit applies when optimization is on. A file that is
+ * not optimized still meets the stored limit when it is embedded.
+ */
+export function remoteSourceLimit(remainingBytes: number): number {
+	return readImageImportSettings().enabled
+		? IMAGE_IMPORT.maxSourceBytes
+		: Math.min(MAX_IMAGE_BYTES, remainingBytes);
+}
+
 function renamed(name: string, mime: string): string {
 	const extension = EXTENSIONS[mime];
 	if (!extension) return name;

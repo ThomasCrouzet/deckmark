@@ -357,26 +357,26 @@ export async function fetchAndEmbedImage(
 	remainingBytes = MAX_MEDIA_TOTAL_BYTES,
 	signal?: AbortSignal
 ): Promise<EmbeddedImage> {
-	return fetchImage(source, remainingBytes, signal, (file, timed) =>
+	return fetchImage(source, Math.min(MAX_IMAGE_BYTES, remainingBytes), signal, (file, timed) =>
 		abortable(embedImageBlob(file), timed)
 	);
 }
 
 /**
- * Reads one remote image into a file with the same limits as
- * `fetchAndEmbedImage`. The caller validates the content.
+ * Reads one remote image into a file of at most `limitBytes`, with the same
+ * network rules as `fetchAndEmbedImage`. The caller validates the content.
  */
 export async function fetchImageFile(
 	source: string,
-	remainingBytes = MAX_MEDIA_TOTAL_BYTES,
+	limitBytes: number,
 	signal?: AbortSignal
 ): Promise<File> {
-	return fetchImage(source, remainingBytes, signal, async (file) => file);
+	return fetchImage(source, limitBytes, signal, async (file) => file);
 }
 
 async function fetchImage<T>(
 	source: string,
-	remainingBytes: number,
+	limitBytes: number,
 	signal: AbortSignal | undefined,
 	use: (file: File, timed: AbortSignal) => Promise<T>
 ): Promise<T> {
@@ -400,23 +400,19 @@ async function fetchImage<T>(
 		});
 		if (!response.ok) throw new Error(`HTTP ${response.status}`);
 		const contentLength = Number(response.headers.get('content-length'));
-		if (
-			Number.isFinite(contentLength) &&
-			contentLength > Math.min(MAX_IMAGE_BYTES, remainingBytes)
-		) {
+		if (Number.isFinite(contentLength) && contentLength > limitBytes) {
 			throw new ImageFileError('too-large', 'The image exceeds the export limit');
 		}
 		const reader = response.body?.getReader();
 		if (!reader) throw new ImageFileError('unreadable', 'The image response cannot be streamed');
 		const chunks: Uint8Array<ArrayBuffer>[] = [];
 		let total = 0;
-		const limit = Math.min(MAX_IMAGE_BYTES, remainingBytes);
 		try {
 			while (true) {
 				const { done, value } = await reader.read();
 				if (done) break;
 				total += value.byteLength;
-				if (total > limit) {
+				if (total > limitBytes) {
 					await reader.cancel();
 					throw new ImageFileError('too-large', 'The streamed image exceeds its limit');
 				}

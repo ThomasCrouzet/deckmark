@@ -6,7 +6,7 @@ import {
 	type MediaIssue
 } from './image-media';
 import { projectDestinations } from '../project-links';
-import { importSourceLimit, prepareImportedImage } from './image-optimize';
+import { importSourceLimit, prepareImportedImage, remoteSourceLimit } from './image-optimize';
 import { abortable, checkAborted, isAbortError } from '../abort';
 
 export interface MarkdownImageDestination {
@@ -193,7 +193,8 @@ export async function incorporateDocumentImages(
 				continue;
 			}
 			// Resize and recompress a new image. The source file is only read.
-			const input = file ?? (await fetchImageFile(source, remaining, opts.signal));
+			const input =
+				file ?? (await fetchImageFile(source, remoteSourceLimit(remaining), opts.signal));
 			const prepared = await abortable(prepareImportedImage(input, opts.signal), opts.signal);
 			const image = await abortable(embedImageFile(prepared), opts.signal);
 			// A late result must not reach the source after a file change or Stop.
