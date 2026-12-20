@@ -5,7 +5,12 @@ import { CliError, EXIT } from './exit';
 import { runExport, type ExportFormat } from './export';
 import { runInspect } from './inspect';
 import { displayPath, readText, requireFile, resolveOutput, writeOutput } from './paths';
-import { buildStandaloneHtml, renderMarkdownToHtml } from './render';
+import {
+	buildStandaloneHtml,
+	renderMarkdownToHtml,
+	renderWarnings,
+	reportWarnings
+} from './render';
 import { runSearch } from './search';
 import { documentKindForFile } from '../src/lib/document-kind';
 import { stripMdExtension } from '../src/lib/file-names';
@@ -156,6 +161,8 @@ async function renderCommand(args: ParsedArgs): Promise<number> {
 	const rendered = await renderMarkdownToHtml(content, {
 		showFrontmatter: !hasOption(args, 'no-frontmatter')
 	});
+	const warnings = renderWarnings(displayPath(file), rendered.frontmatterError);
+	if (!common.json) reportWarnings(warnings);
 	const title = option(args, 'title')?.trim() || rendered.title || stripMdExtension(basename(file));
 	const lang = option(args, 'lang');
 	const html = buildStandaloneHtml(rendered.html, { title, ...(lang ? { lang } : {}) });
@@ -170,6 +177,7 @@ async function renderCommand(args: ParsedArgs): Promise<number> {
 						output: null,
 						title,
 						bytes: Buffer.byteLength(html, 'utf8'),
+						warnings,
 						html
 					},
 					null,
@@ -189,7 +197,8 @@ async function renderCommand(args: ParsedArgs): Promise<number> {
 					input: displayPath(file),
 					output: displayPath(target),
 					title,
-					bytes: Buffer.byteLength(html, 'utf8')
+					bytes: Buffer.byteLength(html, 'utf8'),
+					warnings
 				},
 				null,
 				2

@@ -252,7 +252,12 @@ The JSON output uses the `deckmark-render/1` schema:
 | `output` | string or null | Output path. Null means standard output. |
 | `title` | string | Document title. |
 | `bytes` | number | HTML byte count. |
+| `warnings` | array | Problems that do not stop the render. Each item has a `code` and a `message`. |
 | `html` | string | HTML text. Present only when `--out` is absent. |
+
+A front matter block that does not parse stays in the page as body text, as in
+the app. The command then reports the `frontmatter-invalid` warning: in
+`warnings` with `--json`, else on standard error. The exit code stays 0.
 
 ## export
 
@@ -294,6 +299,7 @@ The JSON output uses the `deckmark-export/1` schema:
 | `documents` | number | Exported document count. |
 | `assets` | number | Exported asset count. |
 | `bytes` | number | Output byte count. |
+| `warnings` | array | Render warnings for `html`, as in `render`. Empty for `md` and `zip`. |
 
 ## inspect
 

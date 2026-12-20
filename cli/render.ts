@@ -13,6 +13,8 @@ export interface RenderedMarkdown {
 	html: string;
 	frontmatter: Record<string, unknown>;
 	title: string;
+	/** The YAML parser message when the front matter block does not parse. */
+	frontmatterError?: string;
 }
 
 const MAX_HIGHLIGHT_CHARS = 100_000;
@@ -175,8 +177,31 @@ export async function renderMarkdownToHtml(
 	return {
 		html,
 		frontmatter: parsed.data,
-		title: getTitle(parsed.data, parsed.content, '')
+		title: getTitle(parsed.data, parsed.content, ''),
+		...(parsed.error ? { frontmatterError: parsed.error } : {})
 	};
+}
+
+export interface RenderWarning {
+	code: 'frontmatter-invalid';
+	message: string;
+}
+
+/** Lists the render problems that do not stop the command. */
+export function renderWarnings(input: string, frontmatterError?: string): RenderWarning[] {
+	return frontmatterError
+		? [
+				{
+					code: 'frontmatter-invalid',
+					message: `${input}: invalid front matter, shown as body text: ${frontmatterError.split('\n', 1)[0]}`
+				}
+			]
+		: [];
+}
+
+/** Writes warnings to standard error for a human reader. */
+export function reportWarnings(warnings: readonly RenderWarning[]): void {
+	for (const warning of warnings) process.stderr.write(`deckmark: warning: ${warning.message}\n`);
 }
 
 function resolveLanguage(lang: string | undefined): string {

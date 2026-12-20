@@ -26,7 +26,13 @@ import {
 	walkFiles,
 	writeOutput
 } from './paths';
-import { buildStandaloneHtml, renderMarkdownToHtml } from './render';
+import {
+	buildStandaloneHtml,
+	renderMarkdownToHtml,
+	renderWarnings,
+	reportWarnings,
+	type RenderWarning
+} from './render';
 
 export type ExportFormat = OutputFormat;
 
@@ -53,6 +59,7 @@ async function exportZip(
 	documents: number;
 	assets: number;
 	bytes: number;
+	warnings: RenderWarning[];
 }> {
 	const target = await resolveOutput(input.out, 'zip');
 	let root: string;
@@ -140,7 +147,8 @@ async function exportZip(
 		output: target,
 		documents: documents.length,
 		assets: assets.length,
-		bytes: archive.byteLength
+		bytes: archive.byteLength,
+		warnings: []
 	};
 }
 
@@ -153,6 +161,7 @@ async function exportHtml(
 	documents: number;
 	assets: number;
 	bytes: number;
+	warnings: RenderWarning[];
 }> {
 	const file = await requireFile(resolve(input.input));
 	const declaredKind = documentKindForFile({ name: file });
@@ -178,6 +187,7 @@ async function exportHtml(
 		);
 	const target = await resolveOutput(input.out, 'html');
 	const rendered = await renderMarkdownToHtml(content);
+	const warnings = renderWarnings(displayPath(file), rendered.frontmatterError);
 	const title = rendered.title || stripMdExtension(basename(file));
 	const html = buildStandaloneHtml(rendered.html, {
 		title,
@@ -190,7 +200,8 @@ async function exportHtml(
 		title,
 		documents: 1,
 		assets: 0,
-		bytes: Buffer.byteLength(html, 'utf8')
+		bytes: Buffer.byteLength(html, 'utf8'),
+		warnings
 	};
 }
 
@@ -203,6 +214,7 @@ async function exportMarkdown(
 	documents: number;
 	assets: number;
 	bytes: number;
+	warnings: RenderWarning[];
 }> {
 	const file = await requireFile(resolve(input.input));
 	const declaredKind = documentKindForFile({ name: file });
@@ -221,7 +233,8 @@ async function exportMarkdown(
 		title: stripMdExtension(basename(file)),
 		documents: 1,
 		assets: 0,
-		bytes: Buffer.byteLength(content, 'utf8')
+		bytes: Buffer.byteLength(content, 'utf8'),
+		warnings: []
 	};
 }
 
@@ -246,13 +259,15 @@ export async function runExport(input: ExportInput): Promise<number> {
 					title: 'title' in result ? result.title : null,
 					documents: result.documents,
 					assets: result.assets,
-					bytes: result.bytes
+					bytes: result.bytes,
+					warnings: result.warnings
 				},
 				null,
 				2
 			)}\n`
 		);
 	} else {
+		reportWarnings(result.warnings);
 		process.stdout.write(
 			`Exported ${result.documents} document${result.documents === 1 ? '' : 's'} and ${result.assets} asset${result.assets === 1 ? '' : 's'} to ${displayPath(result.output)} (${result.bytes} bytes).\n`
 		);

@@ -185,6 +185,33 @@ describe('deckmark CLI', () => {
 		expect(result.stdout).toContain('<img src="assets/logo.svg" alt="logo">');
 	});
 
+	it('warns when the front matter does not parse', async () => {
+		const folder = join(temporaryRoot, 'invalid-frontmatter');
+		await mkdir(folder, { recursive: true });
+		await writeFile(join(folder, 'note.md'), '---\ntitle: Hello\ntags: [a, b\n---\n# Body\n');
+		const text = run(folder, ['render', 'note.md', '--out', 'note.html']);
+		expect(text.status).toBe(0);
+		expect(text.stderr).toContain('deckmark: warning: note.md: invalid front matter');
+		const json = run(folder, ['render', 'note.md', '--json']);
+		expect(json.status).toBe(0);
+		expect(JSON.parse(json.stdout).warnings).toEqual([
+			{ code: 'frontmatter-invalid', message: expect.stringContaining('note.md') }
+		]);
+		const exported = run(folder, [
+			'export',
+			'note.md',
+			'--format',
+			'html',
+			'--out',
+			'out.html',
+			'--json'
+		]);
+		expect(exported.status).toBe(0);
+		expect(JSON.parse(exported.stdout).warnings[0].code).toBe('frontmatter-invalid');
+		const valid = run(project, ['render', 'README.md', '--json']);
+		expect(JSON.parse(valid.stdout).warnings).toEqual([]);
+	});
+
 	it('exports HTML and Markdown without the GUI', async () => {
 		const htmlTarget = join(temporaryRoot, 'valid.html');
 		const html = run(project, [
