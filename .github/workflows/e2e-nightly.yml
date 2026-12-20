@@ -73,6 +73,12 @@ jobs:
         with:
           persist-credentials: false
 
+      # actions/checkout writes safe.directory under a temporary HOME. The steps
+      # below use the job HOME, so trust the workspace there. Git also needs this
+      # entry when the checkout owner differs from the container user.
+      - name: Trust the checked-out workspace for Git provenance
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
       - name: Setup Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
