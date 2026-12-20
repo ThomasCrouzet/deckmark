@@ -536,6 +536,8 @@ export const en = {
 	// diskLinks
 	'diskLinks.close': 'Close',
 	'diskLinks.count': '{n} link(s)',
+	'diskLinks.emptyNoShortcut':
+		'No file linked to disk. Open a local file or use Save to create a link.',
 	'diskLinks.empty':
 		'No file linked to disk. Open a local file or use Save ({shortcut}) to create a link.',
 	'diskLinks.legendBroken': 'broken',
@@ -1112,6 +1114,7 @@ export const en = {
 	'sidebar.exportZip': 'Export ZIP',
 	'sidebar.filesPanel': 'Files panel',
 	'sidebar.filterByTag': 'Filter by tag {tag}',
+	'sidebar.importFile': 'Import a markdown file, Import .md',
 	'sidebar.importFileWithShortcut': 'Import a markdown file, Import .md {shortcut}',
 	'sidebar.importMd': 'Import .md',
 	'sidebar.newFile': 'New file',

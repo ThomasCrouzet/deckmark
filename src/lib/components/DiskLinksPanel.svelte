@@ -208,7 +208,9 @@
 					<p class="links-empty">{t('diskLinks.loading')}</p>
 				{:else if entries.length === 0}
 					<p class="links-empty">
-						{t('diskLinks.empty', { shortcut: keyboardStore.label('save') ?? '' })}
+						{keyboardStore.label('save')
+							? t('diskLinks.empty', { shortcut: keyboardStore.label('save') ?? '' })
+							: t('diskLinks.emptyNoShortcut')}
 					</p>
 				{:else}
 					<ul class="links-list" aria-label={t('diskLinks.listLabel')}>

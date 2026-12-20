@@ -556,6 +556,8 @@ export const fr: Record<MessageKey, string> = {
 	// diskLinks
 	'diskLinks.close': 'Fermer',
 	'diskLinks.count': '{n} lien(s)',
+	'diskLinks.emptyNoShortcut':
+		'Aucun fichier lié au disque. Ouvrez un fichier local ou utilisez Enregistrer pour créer un lien.',
 	'diskLinks.empty':
 		'Aucun fichier lié au disque. Ouvrez un fichier local ou utilisez Enregistrer ({shortcut}) pour créer un lien.',
 	'diskLinks.legendBroken': 'cassé',
@@ -1146,6 +1148,7 @@ export const fr: Record<MessageKey, string> = {
 	'sidebar.exportZip': 'Exporter ZIP',
 	'sidebar.filesPanel': 'Panneau des fichiers',
 	'sidebar.filterByTag': 'Filtrer par tag {tag}',
+	'sidebar.importFile': 'Importer un fichier markdown, Importer .md',
 	'sidebar.importFileWithShortcut': 'Importer un fichier markdown, Importer .md {shortcut}',
 	'sidebar.importMd': 'Importer .md',
 	'sidebar.newFile': 'Nouveau fichier',

@@ -636,9 +636,9 @@
 			type="button"
 			class="ui-icon-btn"
 			onclick={() => void handleImportFromSidebar()}
-			aria-label={t('sidebar.importFileWithShortcut', {
-				shortcut: keyboardStore.label('import') ?? ''
-			})}
+			aria-label={keyboardStore.label('import')
+				? t('sidebar.importFileWithShortcut', { shortcut: keyboardStore.label('import') ?? '' })
+				: t('sidebar.importFile')}
 			title={t('sidebar.importMd')}
 		>
 			<Upload size={touchCapable ? 20 : 16} aria-hidden="true" />
@@ -647,7 +647,9 @@
 			type="button"
 			class="ui-icon-btn"
 			onclick={handleNewFromSidebar}
-			aria-label={t('sidebar.newFileWithShortcut', { shortcut: keyboardStore.label('new') ?? '' })}
+			aria-label={keyboardStore.label('new')
+				? t('sidebar.newFileWithShortcut', { shortcut: keyboardStore.label('new') ?? '' })
+				: t('sidebar.newFile')}
 			title={t('sidebar.newFile')}
 		>
 			<SquarePen size={touchCapable ? 20 : 16} aria-hidden="true" />
@@ -861,9 +863,11 @@
 								class="mdsh-file-close ui-icon-btn"
 								onclick={() => handleClose(file.id)}
 								aria-label={t('sidebar.closeFile', { label })}
-								title={t('sidebar.closeWithShortcut', {
-									shortcut: keyboardStore.label('close-file') ?? ''
-								})}
+								title={keyboardStore.label('close-file')
+									? t('sidebar.closeWithShortcut', {
+											shortcut: keyboardStore.label('close-file') ?? ''
+										})
+									: t('sidebar.close')}
 							>
 								<X size={touchCapable ? 20 : 16} aria-hidden="true" />
 							</button>
