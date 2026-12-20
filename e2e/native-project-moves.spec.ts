@@ -15,7 +15,14 @@ type FakeFile = { kind: 'markdown' | 'asset'; content: string };
 async function mockNativeProject(page: Page, files: Record<string, FakeFile>): Promise<void> {
 	await page.addInitScript(
 		({ files, rootId, token }) => {
-			const disk = new Map<string, FakeFile>(Object.entries(files));
+			// The disk survives a reload, as a real folder does.
+			const stored = localStorage.getItem('__nativeMoveDisk');
+			const disk = new Map<string, FakeFile>(
+				Object.entries(stored ? (JSON.parse(stored) as Record<string, FakeFile>) : files)
+			);
+			const persist = () =>
+				localStorage.setItem('__nativeMoveDisk', JSON.stringify(Object.fromEntries(disk)));
+			let hangNextRename = false;
 			const calls: Array<{ command: string; args: Record<string, unknown> }> = [];
 			const bytes = (text: string) => new TextEncoder().encode(text);
 			const revision = async (text: string) => {
@@ -69,6 +76,7 @@ async function mockNativeProject(page: Page, files: Record<string, FakeFile>): P
 						if ((current ? await revision(current.content) : null) !== expected)
 							throw { code: 'revision_conflict', detail: `stale ${path}` };
 						disk.set(path, { kind: 'markdown', content: String(args.content) });
+						persist();
 						return entry(path);
 					}
 					case 'project_rename': {
@@ -80,6 +88,9 @@ async function mockNativeProject(page: Page, files: Record<string, FakeFile>): P
 						if (disk.has(to)) throw { code: 'already_exists', detail: `exists ${to}` };
 						disk.delete(from);
 						disk.set(to, current);
+						persist();
+						// A crash after the disk rename: the app never gets the result.
+						if (hangNextRename) return new Promise(() => {});
 						return entry(to);
 					}
 					case 'project_revoke':
@@ -104,7 +115,10 @@ async function mockNativeProject(page: Page, files: Record<string, FakeFile>): P
 				value: {
 					paths: () => [...disk.keys()].sort(),
 					read: (path: string) => disk.get(path)?.content ?? null,
-					calls: () => calls.map((call) => call.command)
+					calls: () => calls.map((call) => call.command),
+					hangNextRename: () => {
+						hangNextRename = true;
+					}
 				},
 				configurable: true
 			});
@@ -223,5 +237,53 @@ test.describe('disk-linked project moves', () => {
 		await expect(page.getByText(/Le déplacement a échoué/).first()).toBeVisible();
 		await expect(root.locator('[data-project-folder="notes"]')).toBeVisible();
 		expect(await diskPaths(page)).toEqual(['notes/guide.md']);
+	});
+});
+
+test.describe('disk-linked project rename recovery', () => {
+	test.skip(
+		process.env.NATIVE_PROJECT_DESKTOP !== '1',
+		'Requires a DeckMark Desktop build and NATIVE_PROJECT_DESKTOP=1.'
+	);
+
+	test('a crash after the disk rename still repairs the inbound links', async ({ page }, info) => {
+		await mockNativeProject(page, {
+			'README.md': { kind: 'markdown', content: '# Home\n\n[Guide](notes/guide.md)\n' },
+			'notes/guide.md': { kind: 'markdown', content: '# Guide\n' }
+		});
+		await openDiskProject(page);
+		await closePanel(page);
+		const root = page.locator(diskRoot);
+		await expandFolder(root);
+		const notes = root.locator('[data-project-folder="notes"]');
+		await expandFolder(notes);
+		// The tree renames an open document. Open it first.
+		await notes.getByRole('button', { name: 'guide (notes/guide.md)' }).click();
+		await expect(page.locator('.cm-content')).toContainText('# Guide');
+		await page.evaluate(() =>
+			(
+				window as unknown as { __nativeMoveDisk: { hangNextRename(): void } }
+			).__nativeMoveDisk.hangNextRename()
+		);
+		await notes.locator('[data-project-action="rename-document"]').click();
+		const prompt = page.getByRole('dialog', { name: 'Renommer le document' });
+		await prompt.getByRole('textbox').fill('manual');
+		await prompt.getByRole('button', { name: 'Renommer le document' }).click();
+		await expect.poll(() => diskPaths(page)).toEqual(['README.md', 'notes/manual.md']);
+
+		// The app stops before the project rows change, then starts again.
+		await page.reload();
+		const panel = await openPanel(page);
+		await expect(panel.locator(diskRoot)).toBeVisible();
+		await expect(panel.getByTestId('projects-busy')).toHaveCount(0);
+		await panel.getByRole('button', { name: 'Enregistrer le projet sur disque' }).click();
+		await expect
+			.poll(() => diskRead(page, 'README.md'))
+			.toBe('# Home\n\n[Guide](notes/manual.md)\n');
+		expect(await diskPaths(page)).toEqual(['README.md', 'notes/manual.md']);
+		await info.attach('native-rename-recovery.json', {
+			body: JSON.stringify({ paths: await diskPaths(page) }, null, 2),
+			contentType: 'application/json'
+		});
 	});
 });

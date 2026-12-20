@@ -19,7 +19,8 @@ import { reportError } from './report';
 import {
 	removeProjectRenameJournal,
 	updateProjectRenameStage,
-	writeProjectRenameJournal
+	writeProjectRenameJournal,
+	type ProjectRenameJournal
 } from './project-rename-journal';
 import {
 	manifestNativeProject,
@@ -509,7 +510,10 @@ export async function reopenNativeProjects(): Promise<NativeProjectFailure[]> {
 	}
 	try {
 		failed.push(
-			...(await recoverPendingProjectRenames((id) => refreshNativeProjectFromDiskInternal(id)))
+			...(await recoverPendingProjectRenames(async (id, journal) => {
+				await refreshNativeProjectFromDiskInternal(id);
+				await repairRenamedLinks(journal);
+			}))
 		);
 	} catch {
 		/* Recovery stays best effort. The journal remains for the next start. */
@@ -1575,6 +1579,87 @@ export function renameNativeProjectDocument(
 	);
 }
 
+/**
+ * Returns the link rewrite for a document rename. `snapshot` holds the project
+ * documents with the renamed document still at `oldPath`.
+ */
+function renameLinkRewriter(
+	snapshot: FileItem[],
+	id: string,
+	oldPath: string,
+	newPath: string
+): (content: string, fileId: string) => string {
+	return (content, fileId) => {
+		const file = snapshot.find((entry) => entry.id === fileId)!;
+		const kind = documentKindForFile(file);
+		if (kind !== 'note' && kind !== 'presentation') return content;
+		const from = file.relativePath!;
+		const linked = renameProjectLinks(content, from, oldPath, newPath);
+		if (kind !== 'note') return linked;
+		return rewriteWikiLinkTargets(linked, (target) => {
+			const candidates = projectWikiCandidates(file, target, snapshot);
+			if (candidates.length !== 1 || candidates[0]!.id !== id || target === id) return target;
+			const suffix = target.match(/#.*$/)?.[0] ?? '';
+			const next = relativeDestination(from === oldPath ? newPath : from, newPath);
+
+			return (
+				(/\.(?:md|markdown|mdx|txt)$/i.test(target.split('#', 1)[0]!)
+					? next
+					: next.replace(/\.(?:md|markdown|mdx|txt)$/i, '')) + suffix
+			);
+		});
+	};
+}
+
+/**
+ * Repairs the inbound links of a rename that stopped after the disk rename.
+ * The refresh already moved the document row to `newPath`. A second run finds
+ * no old link and changes nothing.
+ */
+async function repairRenamedLinks(journal: ProjectRenameJournal): Promise<void> {
+	if (journal.stage === 'db-rewritten') return;
+	await filesStore.ensureProjectContent(journal.projectId);
+	const documents = filesStore.library.filter(
+		(file) => file.projectId === journal.projectId && file.relativePath
+	);
+	const renamed = documents.find(
+		(file) => pathKey(file.relativePath!) === pathKey(journal.newPath)
+	);
+	if (
+		!renamed ||
+		documents.some((file) => pathKey(file.relativePath!) === pathKey(journal.oldPath))
+	)
+		return;
+	const snapshot = documents.map((file) =>
+		file.id === renamed.id ? { ...file, relativePath: journal.oldPath } : { ...file }
+	);
+	const rewrite = renameLinkRewriter(snapshot, renamed.id, journal.oldPath, journal.newPath);
+	const changed = snapshot
+		.filter((file) => file.id !== renamed.id)
+		.map((file) => ({ file, content: rewrite(file.content, file.id) }))
+		.filter((entry) => entry.content !== entry.file.content);
+	if (!changed.length) return;
+	const rows = await db.transaction('rw', db.drafts, db.versions, async () => {
+		const result: DraftRow[] = [];
+		for (const entry of changed) {
+			const before = await db.drafts.get(entry.file.id);
+			if (!before || before.content !== entry.file.content)
+				throw new Error('The document changed during rename recovery');
+			await db.versions.add({
+				id: newId(),
+				draftId: before.id,
+				name: before.name,
+				content: before.content,
+				createdAt: Date.now()
+			});
+			result.push({ ...before, content: entry.content, updatedAt: Date.now() });
+		}
+		await db.drafts.bulkPut(result);
+		return result;
+	});
+	filesStore.acceptProjectRows(rows, new Map(snapshot.map((file) => [file.id, file])), rewrite);
+}
+
 // Rename orchestration stays in this lazy bundle to keep the boot bundle within
 // its size budget. The journal and native receipt remain the source of truth
 // for crash recovery.
@@ -1600,26 +1685,7 @@ export function renameProjectDocument(id: string, requested: string): Promise<bo
 				const snapshot = filesStore.library
 					.filter((file) => file.projectId === document.projectId)
 					.map((file) => ({ ...file }));
-				const rewrite = (content: string, fileId: string) => {
-					const file = snapshot.find((entry) => entry.id === fileId)!;
-					const kind = documentKindForFile(file);
-					if (kind !== 'note' && kind !== 'presentation') return content;
-					const from = file.relativePath!;
-					const linked = renameProjectLinks(content, from, oldPath, newPath);
-					if (kind !== 'note') return linked;
-					return rewriteWikiLinkTargets(linked, (target) => {
-						const candidates = projectWikiCandidates(file, target, snapshot);
-						if (candidates.length !== 1 || candidates[0]!.id !== id || target === id) return target;
-						const suffix = target.match(/#.*$/)?.[0] ?? '';
-						const next = relativeDestination(from === oldPath ? newPath : from, newPath);
-
-						return (
-							(/\.(?:md|markdown|mdx|txt)$/i.test(target.split('#', 1)[0]!)
-								? next
-								: next.replace(/\.(?:md|markdown|mdx|txt)$/i, '')) + suffix
-						);
-					});
-				};
+				const rewrite = renameLinkRewriter(snapshot, id, oldPath, newPath);
 				const rewritten = snapshot
 					.map((file) => {
 						const content = rewrite(file.content, file.id);

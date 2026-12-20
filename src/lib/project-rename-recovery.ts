@@ -1,5 +1,9 @@
 import { nativeErrorMessage } from './native-error';
-import { listProjectRenameJournals, removeProjectRenameJournal } from './project-rename-journal';
+import {
+	listProjectRenameJournals,
+	removeProjectRenameJournal,
+	type ProjectRenameJournal
+} from './project-rename-journal';
 
 export interface RenameRecoveryFailure {
 	path: string;
@@ -9,11 +13,12 @@ export interface RenameRecoveryFailure {
 
 /**
  * Reconciles disk and IndexedDB after a crash between the native rename and
- * baseline commit. A successful refresh re-reads the disk path and stores the
- * new baseline. A failed refresh keeps the journal for the next start.
+ * baseline commit. A successful refresh re-reads the disk path, stores the new
+ * baseline and repairs the links to the renamed path. A failed refresh keeps
+ * the journal for the next start.
  */
 export async function recoverPendingProjectRenames(
-	refreshProject: (projectId: string) => Promise<unknown>
+	refreshProject: (projectId: string, journal: ProjectRenameJournal) => Promise<unknown>
 ): Promise<RenameRecoveryFailure[]> {
 	const failures: RenameRecoveryFailure[] = [];
 	let journals;
@@ -30,7 +35,7 @@ export async function recoverPendingProjectRenames(
 	if (journals.length === 0) return failures;
 	for (const journal of journals) {
 		try {
-			await refreshProject(journal.projectId);
+			await refreshProject(journal.projectId, journal);
 			await removeProjectRenameJournal(journal.id);
 		} catch (error) {
 			failures.push({

@@ -2124,7 +2124,9 @@ new path and keeps the old file. A move to another project must not start,
 because the native layer has no delete command. `e2e/native-project-moves.spec.ts`
 replaces the native project commands with an in-memory disk. It renames a
 folder, saves, and checks the disk paths and the rewritten link. It also checks
-that a move to another project fails and keeps the disk unchanged. The default
+that a move to another project fails and keeps the disk unchanged. A third case
+stops the app after the disk rename of a document and before the project rows
+change, then reloads. Startup recovery must repair the inbound link. The default
 Web suite skips it. Serve a Desktop build and set `NATIVE_PROJECT_DESKTOP=1`:
 
 ```sh
