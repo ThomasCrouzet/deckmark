@@ -22,7 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * **docs:** apply the DeckMark 4 documentation site export design ([198353d](https://github.com/ThomasCrouzet/deckmark/commit/198353dc09b14e945c8970a9e9cc212e61e43518))
 * **editor:** restyle Edit mode and add the link chord and keyboard bar ([198353d](https://github.com/ThomasCrouzet/deckmark/commit/198353dc09b14e945c8970a9e9cc212e61e43518))
 * **export:** apply the DeckMark 4 export profiles dialog ([198353d](https://github.com/ThomasCrouzet/deckmark/commit/198353dc09b14e945c8970a9e9cc212e61e43518))
-* **graph:** add the always visible text view and the DeckMark 4 graph design ([198353d](https://github.com/ThomasCrouzet/deckmark/commit/198353dc09b14e945c8970a9e9cc212e61e43518))
+* **graph:** show the existing text view beside the graph and apply the DeckMark 4 graph design ([198353d](https://github.com/ThomasCrouzet/deckmark/commit/198353dc09b14e945c8970a9e9cc212e61e43518))
 * **import:** apply the DeckMark 4 import progress and report card ([198353d](https://github.com/ThomasCrouzet/deckmark/commit/198353dc09b14e945c8970a9e9cc212e61e43518))
 * **library:** apply the DeckMark 4 library table with a stacked fallback ([198353d](https://github.com/ThomasCrouzet/deckmark/commit/198353dc09b14e945c8970a9e9cc212e61e43518))
 * **new-document:** apply the DeckMark 4 dialog design ([198353d](https://github.com/ThomasCrouzet/deckmark/commit/198353dc09b14e945c8970a9e9cc212e61e43518))
