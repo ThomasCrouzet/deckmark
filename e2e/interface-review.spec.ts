@@ -195,3 +195,37 @@ test('under 400 px the backup reminder button still shows its icon', async ({ pa
 	expect(layout.iconInside).toBe(true);
 	expect(layout.buttonWidth).toBeGreaterThanOrEqual(16);
 });
+
+test('a disabled shortcut leaves no empty brackets in toolbar and phone bar titles', async ({
+	page
+}, info) => {
+	await resetAppState(page);
+	await page.evaluate(() =>
+		localStorage.setItem(
+			'mdsh:shortcuts:web',
+			JSON.stringify({
+				sidebar: null,
+				palette: null,
+				'mode-wysiwyg': null,
+				'mode-source': null,
+				'mode-read': null
+			})
+		)
+	);
+	await page.reload();
+	await ready(page);
+	await createFirstFile(page);
+	const toolbar = await page
+		.locator('button[title^="Panneau"], button[title^="Palette de commandes"]')
+		.evaluateAll((buttons) => buttons.map((button) => button.getAttribute('title')));
+	await page.setViewportSize({ width: 390, height: 800 });
+	const bar = page.getByTestId('phone-document-bar');
+	await expect(bar).toBeVisible();
+	const phone = await bar
+		.locator('button[title]')
+		.evaluateAll((buttons) => buttons.map((button) => button.getAttribute('title')));
+	await evidence(info, 'disabled-shortcut-titles.json', { toolbar, phone });
+	expect(toolbar).toEqual(expect.arrayContaining(['Panneau', 'Palette de commandes']));
+	expect(phone).toEqual(expect.arrayContaining(['Édition WYSIWYG', 'Source markdown', 'Lecture']));
+	for (const title of [...toolbar, ...phone]) expect(title).not.toMatch(/\(\s*\)/);
+});
