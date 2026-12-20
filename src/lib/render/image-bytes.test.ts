@@ -171,4 +171,22 @@ describe('AVIF allow list', () => {
 		});
 		expectRefused(source);
 	});
+
+	describe('data references', () => {
+		const dinf = (...entries: Part[]) => box('dinf', fullBox('dref', 0, 0, u32(1), ...entries));
+
+		it('keeps one self-contained url entry', () => {
+			expectKept(avif({ exif: true, meta: [dinf(fullBox('url ', 0, 1))] }));
+		});
+
+		it('refuses entries that do not parse', () => {
+			// A box size larger than the dref box: the entry list does not parse.
+			expectRefused(avif({ meta: [dinf(u32(0x7fffffff), 'url ', PRIVATE)] }));
+		});
+
+		it('refuses an entry count that does not agree with the entries', () => {
+			const dref = fullBox('dref', 0, 0, u32(7), fullBox('url ', 0, 1));
+			expect(strip(avif({ meta: [box('dinf', dref)] }))).toBeNull();
+		});
+	});
 });

@@ -697,17 +697,26 @@ function colorBox(bytes: Uint8Array, box: IsoBox): boolean {
 	return true;
 }
 
-/** A data reference box: only `url ` entries with the self-contained flag and no location. */
+/**
+ * A data reference box: only `url ` entries with the self-contained flag and no
+ * location. Entries that do not parse or do not agree with the entry count give false.
+ */
 function dataReferences(bytes: Uint8Array, dinf: IsoBox): boolean {
 	return allowedChildren(bytes, dinf.body, dinf.end, {
-		dref: (dref) =>
-			dref.body + 8 <= dref.end &&
-			(isoBoxes(bytes, dref.body + 8, dref.end) ?? []).every(
-				(entry) =>
-					entry.type === 'url ' &&
-					entry.end - entry.start === 12 &&
-					(bytes[entry.body + 3]! & 1) === 1
-			)
+		dref: (dref) => {
+			if (dref.body + 8 > dref.end) return false;
+			const entries = isoBoxes(bytes, dref.body + 8, dref.end);
+			return (
+				entries !== null &&
+				entries.length === u32be(bytes, dref.body + 4) &&
+				entries.every(
+					(entry) =>
+						entry.type === 'url ' &&
+						entry.end - entry.start === 12 &&
+						(bytes[entry.body + 3]! & 1) === 1
+				)
+			);
+		}
 	});
 }
 
