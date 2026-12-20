@@ -526,7 +526,8 @@ export function groupRows(
 	for (const row of rows) {
 		const raw = key === 'title' ? row.title : row.values[key];
 		const value = Array.isArray(raw) ? raw.join(', ') : raw === undefined ? '' : String(raw);
-		const label = value.trim() || 'None';
+		// An empty key marks the notes without a value. The panel names it.
+		const label = value.trim();
 		const list = groups.get(label) ?? [];
 		list.push(row);
 		groups.set(label, list);

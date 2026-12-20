@@ -533,7 +533,7 @@
 					<div class="board" data-testid="collection-board">
 						{#each groups as group (group.key)}
 							<section class="board-column">
-								<h3>{group.key || t('collection.all')}</h3>
+								<h3>{group.key || (groupKey ? t('collection.noValue') : t('collection.all'))}</h3>
 								{#each group.rows as row (row.id)}
 									<button type="button" class="board-card" onclick={() => openRow(row)}>
 										<strong>{row.title}</strong>

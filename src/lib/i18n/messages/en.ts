@@ -735,6 +735,7 @@ export const en = {
 	'collection.empty': 'No notes with front matter.',
 	'collection.missingBodies':
 		'Some notes are unavailable because their saved body is missing ({n}). Reopen the panel to retry.',
+	'collection.noValue': 'No value',
 	'collection.all': 'All notes',
 	'collection.note':
 		'Views read Markdown only. Property changes use the typed front matter editor.',
