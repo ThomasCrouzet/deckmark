@@ -99,6 +99,7 @@
 	let indentStyle = $state<'space' | 'tab'>('space');
 	let indentSize = $state(2);
 	const eol = $derived(detectLineEnding(content));
+	const eolLabel = $derived(eol === '\r\n' ? 'CRLF' : eol === '\r' ? 'CR' : 'LF');
 	let optionCompartments: {
 		indent: import('@codemirror/state').Compartment;
 		wrap: import('@codemirror/state').Compartment;
@@ -686,7 +687,8 @@
 	function toggleLineEnding() {
 		if (!view || !publish.buffer) return;
 		publish.flushPublish();
-		const next = eol === '\r\n' ? '\n' : '\r\n';
+		// CR and CRLF convert to LF. LF converts to CRLF.
+		const next = eol === '\n' ? '\r\n' : '\n';
 		const updated = convertLineEndings(publish.buffer.getText(), next);
 		publish.buffer = publish.createText(updated, view.state.doc);
 		publish.lastEmitted = updated;
@@ -732,9 +734,9 @@
 				</span>
 			{/if}
 			<span class="code-spacer" aria-hidden="true"></span>
-			<span class="code-eol" data-testid="code-eol">{eol === '\r\n' ? 'CRLF' : 'LF'}</span>
+			<span class="code-eol" data-testid="code-eol">{eolLabel}</span>
 			<button type="button" onclick={toggleLineEnding} data-testid="code-eol-toggle">
-				{eol === '\r\n' ? t('code.toLf') : t('code.toCrlf')}
+				{eol === '\n' ? t('code.toCrlf') : t('code.toLf')}
 			</button>
 			<button
 				type="button"

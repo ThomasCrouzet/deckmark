@@ -286,6 +286,21 @@ test('reports and converts line endings without changing the extension', async (
 	await info.attach('line-endings.txt', { body: text, contentType: 'text/plain' });
 });
 
+test('labels a CR-only file and converts it to LF', async ({ page }, info: TestInfo) => {
+	await resetAppState(page);
+	await importCode(page, 'classic.py', 'print("a")\rprint("b")\r');
+	await expect(page.getByTestId('code-eol')).toHaveText('CR');
+	await page.getByTestId('code-eol-toggle').click();
+	await expect(page.getByTestId('code-eol')).toHaveText('LF');
+	await page.waitForTimeout(600);
+
+	const downloadPromise = page.waitForEvent('download');
+	await exportFromToolbar(page);
+	const text = await readFile((await (await downloadPromise).path())!, 'utf8');
+	expect(text).toBe('print("a")\nprint("b")\n');
+	await info.attach('line-endings-cr.txt', { body: text, contentType: 'text/plain' });
+});
+
 test('uses an explicit plain-text fallback for an unknown code language', async ({ page }) => {
 	await resetAppState(page);
 	await importCode(page, 'script.rb', 'puts "hello"\n');
