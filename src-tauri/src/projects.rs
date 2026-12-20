@@ -950,6 +950,164 @@ fn replace_existing(temp: &Path, target: &Path) -> Result<(), String> {
     }
 }
 
+/// How `install_without_replace` created the target name.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Installed {
+    /// The source name still exists. The caller removes it.
+    Linked,
+    /// The source name moved to the target name.
+    Renamed,
+}
+
+/// Creates `to` from `from` only when `to` is free. `link` makes a hard link.
+/// `from_path` and `to_path` are the absolute directory paths of the handles.
+pub(crate) fn install_without_replace(
+    from_dir: &Dir,
+    from_path: &Path,
+    from: &OsStr,
+    to_dir: &Dir,
+    to_path: &Path,
+    to: &OsStr,
+    link: impl FnOnce() -> std::io::Result<()>,
+) -> std::io::Result<Installed> {
+    match link() {
+        Ok(()) => Ok(Installed::Linked),
+        Err(error) if error.kind() == ErrorKind::AlreadyExists => Err(error),
+        Err(_) => {
+            // FAT and exFAT volumes and many network shares refuse hard links.
+            // A no-replace rename is the fallback, and it must also never
+            // replace an existing file.
+            rename_without_replace_at(from_dir, from_path, from, to_dir, to_path, to)?;
+            Ok(Installed::Renamed)
+        }
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn rename_without_replace_at(
+    from_dir: &Dir,
+    _from_path: &Path,
+    from: &OsStr,
+    to_dir: &Dir,
+    _to_path: &Path,
+    to: &OsStr,
+) -> std::io::Result<()> {
+    use std::ffi::CString;
+    use std::os::fd::AsRawFd;
+    use std::os::raw::{c_char, c_int, c_uint};
+    use std::os::unix::ffi::OsStrExt;
+    const RENAME_NOREPLACE: c_uint = 1;
+    extern "C" {
+        fn renameat2(
+            olddirfd: c_int,
+            oldpath: *const c_char,
+            newdirfd: c_int,
+            newpath: *const c_char,
+            flags: c_uint,
+        ) -> c_int;
+    }
+    let from = CString::new(from.as_bytes()).map_err(|_| ErrorKind::InvalidInput)?;
+    let to = CString::new(to.as_bytes()).map_err(|_| ErrorKind::InvalidInput)?;
+    let result = unsafe {
+        renameat2(
+            from_dir.as_raw_fd(),
+            from.as_ptr(),
+            to_dir.as_raw_fd(),
+            to.as_ptr(),
+            RENAME_NOREPLACE,
+        )
+    };
+    if result == 0 {
+        Ok(())
+    } else {
+        Err(std::io::Error::last_os_error())
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn rename_without_replace_at(
+    from_dir: &Dir,
+    _from_path: &Path,
+    from: &OsStr,
+    to_dir: &Dir,
+    _to_path: &Path,
+    to: &OsStr,
+) -> std::io::Result<()> {
+    use std::ffi::CString;
+    use std::os::fd::AsRawFd;
+    use std::os::raw::{c_char, c_int, c_uint};
+    use std::os::unix::ffi::OsStrExt;
+    const RENAME_EXCL: c_uint = 0x0000_0004;
+    extern "C" {
+        fn renameatx_np(
+            fromfd: c_int,
+            from: *const c_char,
+            tofd: c_int,
+            to: *const c_char,
+            flags: c_uint,
+        ) -> c_int;
+    }
+    let from = CString::new(from.as_bytes()).map_err(|_| ErrorKind::InvalidInput)?;
+    let to = CString::new(to.as_bytes()).map_err(|_| ErrorKind::InvalidInput)?;
+    let result = unsafe {
+        renameatx_np(
+            from_dir.as_raw_fd(),
+            from.as_ptr(),
+            to_dir.as_raw_fd(),
+            to.as_ptr(),
+            RENAME_EXCL,
+        )
+    };
+    if result == 0 {
+        Ok(())
+    } else {
+        Err(std::io::Error::last_os_error())
+    }
+}
+
+#[cfg(windows)]
+fn rename_without_replace_at(
+    _from_dir: &Dir,
+    from_path: &Path,
+    from: &OsStr,
+    _to_dir: &Dir,
+    to_path: &Path,
+    to: &OsStr,
+) -> std::io::Result<()> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::Storage::FileSystem::MoveFileExW;
+    let source: Vec<u16> = from_path
+        .join(from)
+        .as_os_str()
+        .encode_wide()
+        .chain(Some(0))
+        .collect();
+    let target: Vec<u16> = to_path
+        .join(to)
+        .as_os_str()
+        .encode_wide()
+        .chain(Some(0))
+        .collect();
+    // A zero flags value refuses to replace an existing target file.
+    if unsafe { MoveFileExW(source.as_ptr(), target.as_ptr(), 0) } == 0 {
+        Err(std::io::Error::last_os_error())
+    } else {
+        Ok(())
+    }
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
+fn rename_without_replace_at(
+    _from_dir: &Dir,
+    _from_path: &Path,
+    _from: &OsStr,
+    _to_dir: &Dir,
+    _to_path: &Path,
+    _to: &OsStr,
+) -> std::io::Result<()> {
+    Err(ErrorKind::Unsupported.into())
+}
+
 fn install_new_file(temp: &Path, target: &Path) -> Result<(), String> {
     fs::hard_link(temp, target).map_err(|error| error.to_string())?;
     fs::remove_file(temp).map_err(|error| error.to_string())
@@ -1108,18 +1266,27 @@ fn atomic_project_replace(
                 .rename(&temp_name, &child.parent, &child.name)
                 .map_err(|error| error.to_string())?;
         } else {
-            child
-                .parent
-                .hard_link(&temp_name, &child.parent, &child.name)
-                .map_err(|error| {
-                    format!(
-                        "native project filesystem cannot install a new file without replacement: {error}"
-                    )
-                })?;
-            child
-                .parent
-                .remove_file(&temp_name)
-                .map_err(|error| error.to_string())?;
+            let parent_path = session.path.join(&child.parent_relative);
+            let installed = install_without_replace(
+                &child.parent,
+                &parent_path,
+                &temp_name,
+                &child.parent,
+                &parent_path,
+                &child.name,
+                || child.parent.hard_link(&temp_name, &child.parent, &child.name),
+            )
+            .map_err(|error| {
+                format!(
+                    "native project filesystem cannot install a new file without replacement: {error}"
+                )
+            })?;
+            if installed == Installed::Linked {
+                child
+                    .parent
+                    .remove_file(&temp_name)
+                    .map_err(|error| error.to_string())?;
+            }
         }
         sync_cap_directory(&child.parent)
     })();
@@ -1239,12 +1406,32 @@ fn rename_entry(
     {
         return Err("native project path changed during rename".to_string());
     }
-    source
-        .parent
-        .hard_link(&source.name, &target.parent, &target.name)
-        .map_err(|error| {
-            format!("native project filesystem cannot rename without replacement: {error}")
-        })?;
+    let installed = install_without_replace(
+        &source.parent,
+        &session.path.join(&source.parent_relative),
+        &source.name,
+        &target.parent,
+        &session.path.join(&target.parent_relative),
+        &target.name,
+        || {
+            source
+                .parent
+                .hard_link(&source.name, &target.parent, &target.name)
+        },
+    )
+    .map_err(|error| {
+        format!("native project filesystem cannot rename without replacement: {error}")
+    })?;
+    if installed == Installed::Renamed {
+        // The no-replace rename already moved the entry. Only the directory
+        // entries remain to be made durable.
+        drop(source_file);
+        sync_cap_directory(&source.parent)?;
+        if source_parent_identity != target_parent_identity {
+            sync_cap_directory(&target.parent)?;
+        }
+        return read_entry(session, to_path);
+    }
     let result = (|| {
         reopen_child_parent(session, &source)?;
         reopen_child_parent(session, &target)?;
@@ -1482,6 +1669,83 @@ mod tests {
             path: project.path.clone(),
             identity: directory_identity(&project.path).expect("read root identity"),
         }
+    }
+
+    fn refused_link() -> std::io::Result<()> {
+        // FAT, exFAT and many network shares refuse hard links.
+        Err(std::io::Error::from(ErrorKind::Unsupported))
+    }
+
+    #[test]
+    fn install_falls_back_to_a_rename_when_the_volume_refuses_hard_links() {
+        let project = temporary_project();
+        let root = Dir::open_ambient_dir(&project.path, ambient_authority()).expect("open root");
+        root.write(".new.md.tmp", "# New\n")
+            .expect("write the temporary file");
+        let installed = install_without_replace(
+            &root,
+            &project.path,
+            OsStr::new(".new.md.tmp"),
+            &root,
+            &project.path,
+            OsStr::new("new.md"),
+            refused_link,
+        )
+        .expect("install the new file");
+        assert_eq!(installed, Installed::Renamed);
+        assert!(!project.path.join(".new.md.tmp").exists());
+        assert_eq!(
+            fs::read_to_string(project.path.join("new.md")).expect("read the new file"),
+            "# New\n"
+        );
+
+        let notes = root.open_dir("notes").expect("open the notes folder");
+        root.write(".moved.md.tmp", "# Moved\n")
+            .expect("write the second file");
+        install_without_replace(
+            &root,
+            &project.path,
+            OsStr::new(".moved.md.tmp"),
+            &notes,
+            &project.path.join("notes"),
+            OsStr::new("moved.md"),
+            refused_link,
+        )
+        .expect("move the file into another folder");
+        assert_eq!(
+            fs::read_to_string(project.path.join("notes").join("moved.md"))
+                .expect("read the moved file"),
+            "# Moved\n"
+        );
+    }
+
+    #[test]
+    fn install_fallback_never_replaces_an_existing_file() {
+        let project = temporary_project();
+        let root = Dir::open_ambient_dir(&project.path, ambient_authority()).expect("open root");
+        root.write("kept.md", "# Keep\n")
+            .expect("write the existing file");
+        root.write(".kept.md.tmp", "# Other\n")
+            .expect("write the temporary file");
+        let error = install_without_replace(
+            &root,
+            &project.path,
+            OsStr::new(".kept.md.tmp"),
+            &root,
+            &project.path,
+            OsStr::new("kept.md"),
+            refused_link,
+        )
+        .expect_err("an existing file must stay");
+        assert_eq!(error.kind(), ErrorKind::AlreadyExists);
+        assert_eq!(
+            fs::read_to_string(project.path.join("kept.md")).expect("read the kept file"),
+            "# Keep\n"
+        );
+        assert_eq!(
+            fs::read_to_string(project.path.join(".kept.md.tmp")).expect("read the source"),
+            "# Other\n"
+        );
     }
 
     #[cfg(unix)]
