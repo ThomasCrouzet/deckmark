@@ -494,7 +494,13 @@ test('a 500 to 510 px status bar keeps the save state whole with the reminder du
 	await page.setViewportSize({ width: 1094, height: 800 });
 	await resetAppState(page);
 	await createFirstFile(page);
-	await writeSourceContent(page, `# Long note\n\n${'one two\n'.repeat(1200)}`);
+	// Four digit counts need about 1200 lines. Fill the source editor at once:
+	// typing them takes longer than the test timeout on WebKit.
+	await page.locator('button[data-mode="source"]').click();
+	await page.locator('.cm-content').fill(`# Long note\n\n${'one two\n'.repeat(1200)}`);
+	await expect(page.locator('#app-statusbar')).toContainText(/1\s?20\d lignes/);
+	// Wait for the 400 ms save delay, as writeSourceContent does.
+	await page.waitForTimeout(600);
 	await seedTimestamps(page, Date.now() - 60 * DAY, null);
 	await page.reload();
 	await ready(page);
