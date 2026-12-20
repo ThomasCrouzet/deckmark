@@ -1078,6 +1078,9 @@ function stripAvif(bytes: Uint8Array): Uint8Array<ArrayBuffer> | null {
 	let moov = false;
 	for (const box of boxes) {
 		if (box.type === 'mdat') continue;
+		// A fragmented sequence has its sample tables in `moof` boxes. They are not
+		// read, so all frame data would become zero bytes.
+		if (box.type === 'moof') return null;
 		if (box.type === 'ftyp') {
 			if (box !== boxes[0] || !fileType(out, box)) return null;
 			continue;
@@ -1094,6 +1097,8 @@ function stripAvif(bytes: Uint8Array): Uint8Array<ArrayBuffer> | null {
 				box.end,
 				{
 					mvhd: (mvhd) => versionSize(bytes, mvhd, [108, 120]),
+					// The movie of a fragmented sequence.
+					mvex: () => false,
 					trak: (trak) => allowedTrack(state, trak)
 				},
 				['trak']

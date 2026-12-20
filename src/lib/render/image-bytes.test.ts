@@ -333,4 +333,18 @@ describe('AVIF allow list', () => {
 			expectRefused(source);
 		});
 	});
+
+	describe('fragmented sequences', () => {
+		it('refuses a movie extends box in moov', () => {
+			const mvex = box('mvex', fullBox('trex', 0, 0, u32(1), u32(1), zeros(12)));
+			const source = sequence((sample) => [track({ id: 1, sample }), mvex]);
+			expect(strip(source)).toBeNull();
+		});
+
+		it('refuses a top-level movie fragment box', () => {
+			const moof = box('moof', fullBox('mfhd', 0, 0, u32(1)));
+			const source = avif({ boxes: () => [moof] });
+			expect(strip(source)).toBeNull();
+		});
+	});
 });
