@@ -3,17 +3,17 @@
 // is only read. Formats with animation or vector content stay as they are.
 //
 // Rules (see docs/DEVELOPMENT.md, "Images at import"):
-// - JPEG, PNG, static WebP and static AVIF are candidates. GIF, SVG and
-//   animated AVIF are not changed. An animated PNG or WebP keeps its frames
-//   and loses its metadata.
+// - JPEG, PNG, static WebP and static AVIF are candidates. GIF and SVG are
+//   not changed. An animated PNG, WebP or AVIF keeps its frames and loses its
+//   metadata.
 // - The long edge is scaled down to the setting. The EXIF orientation is
 //   applied in the pixels. A canvas encode drops all metadata.
 // - Photos are JPEG. Graphics and images with alpha are WebP when the engine
 //   can encode it, or PNG. The smallest candidate wins.
 // - The original stays when the result is not clearly smaller. Its location
 //   and other metadata are removed without a re-encode. A source whose
-//   metadata cannot be removed that way (AVIF, an unknown structure) always
-//   gets the re-encoded result, or it is rejected.
+//   metadata cannot be removed that way (a static AVIF, an unknown
+//   structure) always gets the re-encoded result, or it is rejected.
 // - An animation is never flattened.
 
 import { checkAborted, isAbortError } from '../abort';
@@ -306,10 +306,11 @@ export async function prepareImportedImage(file: File, signal?: AbortSignal): Pr
 		return new File([strippedBytes], file.name, { type: mime });
 	};
 
-	// An animation is never flattened. An AVIF sequence follows the GIF rule:
-	// it stays as it is, and the stored limit applies.
-	if (mime === 'image/avif' && isAnimatedAvif(source)) return file;
+	// An animation is never flattened: it keeps its frames and loses its
+	// metadata. A canvas cannot encode an AVIF sequence, so an AVIF sequence
+	// that the metadata parser cannot read is rejected.
 	if (
+		(mime === 'image/avif' && isAnimatedAvif(source)) ||
 		(mime === 'image/png' && isAnimatedPng(source)) ||
 		(mime === 'image/webp' && isAnimatedWebp(source))
 	) {

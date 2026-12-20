@@ -189,8 +189,8 @@ A new image that a user brings into a document goes through `prepareImportedImag
 The paths are: paste, drop and the file picker in Edit mode, a window drop, the slide editor, and
 the Read mode embed of selected files or remote images. The source file is only read.
 
-- JPEG, PNG, static WebP and static AVIF are candidates. GIF, SVG and animated AVIF do not change.
-  An animated PNG or WebP keeps its frames and loses its metadata.
+- JPEG, PNG, static WebP and static AVIF are candidates. GIF and SVG do not change.
+  An animated PNG, WebP or AVIF keeps its frames and loses its metadata.
 - The long edge is scaled down to the setting (1280, 1920 or 2560 px, default 1920) in steps of one half.
 - The EXIF orientation is applied in the pixels. The canvas encode drops all metadata.
 - Photos become JPEG. Graphics and alpha images become WebP when the engine can encode it, or PNG.
@@ -201,10 +201,15 @@ the Read mode embed of selected files or remote images. The source file is only 
   A kept original loses its Exif, XMP, IPTC and PNG text data without a re-encode.
   A kept JPEG, PNG or WebP with an orientation other than 1 gets a minimal Exif segment, `eXIf` chunk
   or `EXIF` chunk with only the Orientation tag. A corrupt Exif block gives no orientation.
-- No path keeps the metadata of a candidate. An AVIF, or a source whose structure the metadata
-  parser cannot read, always gets the re-encoded result: an ISO BMFF item cannot be removed without
-  a rewrite of the item locations. When the decode or the worker fails, the original stays without
-  its metadata, or the import is rejected as unreadable.
+- An AVIF sequence loses its metadata in place, and no byte moves: the data of each Exif, XMP and
+  URI item becomes zero bytes (an Exif item becomes an empty Exif block), and the movie user data,
+  track metadata and `uuid` boxes become `free` boxes of the same size. The item locations, the
+  sample offsets and the frames stay the same, so the sequence still plays.
+- No path keeps the metadata of a candidate. A static AVIF, or a source whose structure the
+  metadata parser cannot read, always gets the re-encoded result. An AVIF sequence cannot be
+  re-encoded, so when the parser cannot read it, it is rejected as unreadable. When the decode or
+  the worker fails, the original stays without its metadata, or the import is rejected as
+  unreadable.
 - A candidate source can have up to 16 MB when the setting is on, also a remote source in Read mode.
   The stored result keeps the 2 MB limit.
 - The work runs in `src/lib/workers/image-optimize.worker.ts`, one job at a time.

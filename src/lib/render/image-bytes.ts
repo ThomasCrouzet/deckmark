@@ -282,11 +282,241 @@ export function isAnimatedAvif(bytes: Uint8Array): boolean {
 	return false;
 }
 
+// ---------------------------------------------------------------------------
+// AVIF (ISO BMFF). A metadata item cannot be removed without a rewrite of the
+// item locations and the sample offsets. So its bytes are overwritten in place
+// and no offset moves: the file keeps its structure, its frames and its size.
+
+interface IsoBox {
+	type: string;
+	start: number;
+	/** First byte after the box header (size, type, large size, `uuid` type). */
+	body: number;
+	end: number;
+}
+
+/** Lists the boxes from `start` to `end`. Returns null when they do not fill the range exactly. */
+function isoBoxes(bytes: Uint8Array, start: number, end: number): IsoBox[] | null {
+	const boxes: IsoBox[] = [];
+	let at = start;
+	while (at < end) {
+		if (at + 8 > end) return null;
+		let size = u32be(bytes, at);
+		const type = ascii(bytes, at + 4, 4);
+		let body = at + 8;
+		if (size === 1) {
+			if (at + 16 > end || u32be(bytes, at + 8) !== 0) return null;
+			size = u32be(bytes, at + 12);
+			body = at + 16;
+		} else if (size === 0) {
+			size = end - at;
+		}
+		if (type === 'uuid') body += 16;
+		if (size < body - at || at + size > end) return null;
+		boxes.push({ type, start: at, body, end: at + size });
+		at += size;
+	}
+	return boxes;
+}
+
+/** Reads an unsigned big-endian value of 0, 4 or 8 bytes. Returns null above 2^53. */
+function uintBe(bytes: Uint8Array, at: number, size: number): number | null {
+	if (size === 0) return 0;
+	if (size === 4) return u32be(bytes, at);
+	if (size === 8) {
+		const high = u32be(bytes, at);
+		return high < 0x200000 ? high * 0x100000000 + u32be(bytes, at + 4) : null;
+	}
+	return null;
+}
+
+/** Overwrites a box with a `free` box of the same size. */
+function freeBox(bytes: Uint8Array, box: IsoBox): void {
+	bytes.set([0x66, 0x72, 0x65, 0x65], box.start + 4);
+	const header = u32be(bytes, box.start) === 1 ? 16 : 8;
+	bytes.fill(0, box.start + header, box.end);
+}
+
+/** An empty Exif item payload: a TIFF header offset of 0, then a TIFF block with no tag. */
+const EMPTY_EXIF_ITEM = [0, 0, 0, 0, 0x4d, 0x4d, 0, 0x2a, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0];
+
+/**
+ * The Exif, MIME (XMP) and URI items of an `iinf` box: item ID to item type.
+ * Null for an unknown entry.
+ */
+function metadataItems(bytes: Uint8Array, iinf: IsoBox): Map<number, string> | null {
+	if (iinf.body + 4 > iinf.end) return null;
+	const version = bytes[iinf.body]!;
+	const first = iinf.body + 4 + (version === 0 ? 2 : 4);
+	const entries = isoBoxes(bytes, first, iinf.end);
+	if (!entries) return null;
+	const items = new Map<number, string>();
+	for (const entry of entries) {
+		if (entry.type !== 'infe') continue;
+		const entryVersion = bytes[entry.body]!;
+		// Versions 0 and 1 have no item type.
+		if (entryVersion < 2) return null;
+		const idSize = entryVersion === 2 ? 2 : 4;
+		const typeAt = entry.body + 4 + idSize + 2;
+		if (typeAt + 4 > entry.end) return null;
+		const id =
+			idSize === 2
+				? (bytes[entry.body + 4]! << 8) | bytes[entry.body + 5]!
+				: u32be(bytes, entry.body + 4);
+		const type = ascii(bytes, typeAt, 4);
+		if (type === 'Exif' || type === 'mime' || type === 'uri ') items.set(id, type);
+	}
+	return items;
+}
+
+interface ItemExtent {
+	/** 0: offsets in the file, 1: offsets in the `idat` box. */
+	method: number;
+	offset: number;
+	length: number;
+}
+
+/** Reads the extents of the given items from an `iloc` box. Null for an unknown entry. */
+function itemExtents(
+	bytes: Uint8Array,
+	iloc: IsoBox,
+	items: Map<number, string>
+): Map<number, ItemExtent[]> | null {
+	const version = bytes[iloc.body]!;
+	if (version > 2) return null;
+	let at = iloc.body + 4;
+	const read = (size: number) => {
+		if (at + size > iloc.end) return null;
+		const value = uintBe(bytes, at, size);
+		at += size;
+		return value;
+	};
+	const u16 = () => {
+		if (at + 2 > iloc.end) return null;
+		const value = (bytes[at]! << 8) | bytes[at + 1]!;
+		at += 2;
+		return value;
+	};
+	if (at + 2 > iloc.end) return null;
+	const offsetSize = bytes[at]! >> 4;
+	const lengthSize = bytes[at]! & 15;
+	const baseSize = bytes[at + 1]! >> 4;
+	const indexSize = version === 0 ? 0 : bytes[at + 1]! & 15;
+	// A length size of 0 means "to the end" for each extent. It also makes an
+	// extent take no byte, so a hostile extent count would loop for a long time.
+	if (lengthSize === 0) return null;
+	at += 2;
+	const count = version < 2 ? u16() : read(4);
+	if (count === null) return null;
+	const found = new Map<number, ItemExtent[]>();
+	for (let index = 0; index < count; index++) {
+		const id = version < 2 ? u16() : read(4);
+		const method = version === 0 ? 0 : u16();
+		const reference = u16();
+		const base = read(baseSize);
+		const extentCount = u16();
+		if (id === null || method === null || reference === null || base === null) return null;
+		if (extentCount === null) return null;
+		const extents: ItemExtent[] = [];
+		for (let extent = 0; extent < extentCount; extent++) {
+			if (indexSize && read(indexSize) === null) return null;
+			const offset = read(offsetSize);
+			const length = read(lengthSize);
+			if (offset === null || length === null) return null;
+			extents.push({ method: method & 15, offset: base + offset, length });
+		}
+		if (!items.has(id)) continue;
+		// Data in another file, from other items, or "to the end": not supported.
+		if (reference !== 0 || (method & 15) > 1) return null;
+		if (extents.some((extent) => extent.length === 0)) return null;
+		found.set(id, extents);
+	}
+	return found;
+}
+
+/** Overwrites the Exif, XMP and URI items of a `meta` box. Returns false for an unknown structure. */
+function neutralizeItems(bytes: Uint8Array, meta: IsoBox): boolean {
+	// `meta` is a full box: version 0 and flags first.
+	if (meta.body + 4 > meta.end || bytes[meta.body] !== 0) return false;
+	const children = isoBoxes(bytes, meta.body + 4, meta.end);
+	if (!children) return false;
+	const iinf = children.find((box) => box.type === 'iinf');
+	if (!iinf) return true;
+	const items = metadataItems(bytes, iinf);
+	if (!items) return false;
+	if (items.size === 0) return true;
+	const iloc = children.find((box) => box.type === 'iloc');
+	if (!iloc) return false;
+	const extents = itemExtents(bytes, iloc, items);
+	if (!extents) return false;
+	const idat = children.find((box) => box.type === 'idat');
+	// Check all ranges before the first write.
+	const ranges: { id: number; start: number; end: number }[] = [];
+	for (const [id, list] of extents) {
+		for (const extent of list) {
+			const regionStart = extent.method === 1 ? idat?.body : 0;
+			const regionEnd = extent.method === 1 ? idat?.end : bytes.length;
+			if (regionStart === undefined || regionEnd === undefined) return false;
+			const start = regionStart + extent.offset;
+			const end = start + extent.length;
+			if (end > regionEnd) return false;
+			ranges.push({ id, start, end });
+		}
+	}
+	const written = new Map<number, number>();
+	for (const range of ranges) {
+		bytes.fill(0, range.start, range.end);
+		if (items.get(range.id) !== 'Exif') continue;
+		// A valid empty Exif block: a reader that parses it finds no tag.
+		let at = written.get(range.id) ?? 0;
+		for (let byte = range.start; byte < range.end && at < EMPTY_EXIF_ITEM.length; byte++)
+			bytes[byte] = EMPTY_EXIF_ITEM[at++]!;
+		written.set(range.id, at);
+	}
+	return true;
+}
+
+/** Overwrites the user data and metadata boxes of a movie or track box. */
+function freeMovieMetadata(bytes: Uint8Array, box: IsoBox): boolean {
+	const children = isoBoxes(bytes, box.body, box.end);
+	if (!children) return false;
+	for (const child of children) {
+		if (child.type === 'udta' || child.type === 'meta' || child.type === 'uuid')
+			freeBox(bytes, child);
+		else if (child.type === 'trak' && !freeMovieMetadata(bytes, child)) return false;
+	}
+	return true;
+}
+
+/**
+ * Removes metadata from an AVIF file (still image or sequence) without a move
+ * of any byte: the payload of each Exif, XMP and URI item is overwritten (an
+ * Exif item becomes an empty Exif block), and the user data, track metadata
+ * and `uuid` boxes become `free` boxes of the same size. The image items, the
+ * frames and all offsets stay the same. Returns null for an unknown structure.
+ */
+function stripAvif(bytes: Uint8Array): Uint8Array<ArrayBuffer> | null {
+	const out = new Uint8Array(bytes);
+	const boxes = isoBoxes(out, 0, out.length);
+	if (!boxes || boxes[0]?.type !== 'ftyp') return null;
+	let meta = false;
+	for (const box of boxes) {
+		if (box.type === 'meta' && !meta) {
+			if (!neutralizeItems(out, box)) return null;
+			meta = true;
+		} else if (box.type === 'meta' || box.type === 'udta' || box.type === 'uuid') {
+			freeBox(out, box);
+		} else if (box.type === 'moov') {
+			if (!freeMovieMetadata(out, box)) return null;
+		}
+	}
+	return out;
+}
+
 /**
  * Removes location and other metadata from a kept original. ICC profiles stay.
- * Returns null for an unknown or incomplete structure, and for AVIF: an
- * ISO BMFF item cannot be removed without a rewrite of the item locations. The
- * caller must then not keep the source bytes.
+ * Returns null for an unknown or incomplete structure, and for a static AVIF.
+ * The caller must then not keep the source bytes.
  */
 export function stripImageMetadata(
 	bytes: Uint8Array,
@@ -295,5 +525,7 @@ export function stripImageMetadata(
 	if (mime === 'image/jpeg') return stripJpeg(bytes);
 	if (mime === 'image/png') return stripPng(bytes);
 	if (mime === 'image/webp') return stripWebp(bytes);
+	// A static AVIF gets the re-encoded result.
+	if (mime === 'image/avif') return isAnimatedAvif(bytes) ? stripAvif(bytes) : null;
 	return null;
 }
