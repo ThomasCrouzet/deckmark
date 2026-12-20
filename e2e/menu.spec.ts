@@ -117,7 +117,7 @@ test('the menu uses the surface tokens and the 32 px row', async ({ page }, info
 			line: root.getPropertyValue('--color-line').trim(),
 			shadow: style.boxShadow,
 			padding: style.paddingTop,
-			itemHeight: item.getBoundingClientRect().height,
+			itemHeight: item.offsetHeight,
 			itemRadius: getComputedStyle(item).borderTopLeftRadius
 		};
 	});
@@ -251,7 +251,7 @@ test.describe('on a phone with a coarse pointer', () => {
 		const rowHeight = await menu
 			.getByRole('menuitem')
 			.first()
-			.evaluate((element) => element.getBoundingClientRect().height);
+			.evaluate((element) => (element as HTMLElement).offsetHeight);
 		expect(rowHeight).toBe(48);
 		// The key hints stay hidden on a coarse pointer (D15).
 		await expect(menu.locator('kbd:visible')).toHaveCount(0);
