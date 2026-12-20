@@ -1,4 +1,5 @@
 import { nativeErrorMessage } from './native-error';
+import { reportWarning } from './report';
 import {
 	listProjectRenameJournals,
 	removeProjectRenameJournal,
@@ -38,6 +39,13 @@ export async function recoverPendingProjectRenames(
 			await refreshProject(journal.projectId, journal);
 			await removeProjectRenameJournal(journal.id);
 		} catch (error) {
+			// The journal stays, so the same warning can come back on each start
+			// until the document settles. The log line shows which one and since when.
+			const age = Math.max(0, Math.round((Date.now() - journal.updatedAt) / 60_000));
+			reportWarning(
+				'project rename recovery',
+				`${journal.oldPath} -> ${journal.newPath}, kept for the next start (${age} min old): ${nativeErrorMessage(error)}`
+			);
 			failures.push({
 				path: journal.newPath,
 				operation: 'open',
