@@ -15,7 +15,10 @@ import { createFirstFile, resetAppState, writeSourceContent } from './helpers';
  * makes the failure class: it adds content that is taller than the window,
  * then runs the script scrolls that the app uses. The second test runs the
  * reported workflow: a long note with a long line in split view, outline
- * jumps, a search jump and typing at the end of the long line.
+ * jumps, a search jump and typing at the end of the long line. The third test
+ * runs the first report: Edit mode on a temporary copy. The second and third
+ * tests also require that no content in the shell or the root is taller than
+ * the window, because the shell now cuts such content at the bottom.
  *
  * Run with E2E_EDITION=desktop against a desktop edition build to check the
  * desktop edition. The native bridge gets empty answers, as in
@@ -158,63 +161,128 @@ function longNote(): string {
 		}
 		lines.push(`### ${section}.1 Detail`, '', '* item a', '* item b', '');
 	}
-	// One physical line above the guard limit shows the long-line state.
-	lines.splice(6, 0, 'LONG ' + 'x'.repeat(200_000), '');
+	// One physical line above the guard limit shows the long-line state. The
+	// note has the size of the reported one: 621 lines, about 280000 characters.
+	lines.splice(6, 0, 'LONG ' + 'x'.repeat(250_000), '');
+	while (lines.length < 621) lines.push(`Line ${lines.length}`);
 	return lines.join('\n');
+}
+
+/**
+ * The owner window: 1464 x 825 CSS px of web content (the 2x screenshot shows
+ * 2928 x 1650 px under the title bar).
+ */
+const OWNER_WINDOW = { width: 1464, height: 825 };
+
+/**
+ * No content in the shell or the root is taller than the window. The shell
+ * clips, so an overflow is cut at the bottom and does not move the top bar.
+ * `scrollHeight` still reports the clipped content.
+ */
+async function expectShellFits(page: Page, step: string) {
+	const sizes = await page.evaluate(() => {
+		const shell = document.querySelector<HTMLElement>('.mdsh-shell');
+		const root = document.scrollingElement;
+		return {
+			shell: shell ? shell.scrollHeight - shell.clientHeight : -1,
+			root: root ? root.scrollHeight - root.clientHeight : -1
+		};
+	});
+	expect(sizes, `${step}: shell and root overflow`).toEqual({ shell: 0, root: 0 });
+}
+
+async function expectShellSteady(page: Page, step: string) {
+	await expectShellAtOrigin(page, step);
+	await expectShellFits(page, step);
 }
 
 test('a long note in split view keeps the top bar in view', async ({ page }) => {
 	test.setTimeout(120_000);
-	await page.setViewportSize(SIZES[0]!);
+	await page.emulateMedia({ colorScheme: 'dark' });
+	await page.setViewportSize(OWNER_WINDOW);
 	await resetAppState(page);
 	await createFirstFile(page);
 	await writeSourceContent(page, longNote());
-	await expectShellAtOrigin(page, 'after the long note');
+	await expectShellSteady(page, 'after the long note');
 	await expect(page.getByTestId('source-highlight-status')).toBeVisible();
 
 	await page.getByRole('button', { name: 'Afficher l’aperçu' }).click();
 	await expect(page.getByTestId('split-view')).toBeVisible();
-	await expectShellAtOrigin(page, 'after split view');
+	await expectShellSteady(page, 'after split view');
 
 	const outline = page.locator('.mdsh-toc-col button, .mdsh-toc-col a');
 	await expect(outline.first()).toBeVisible();
 	const count = await outline.count();
 	for (const index of [Math.min(10, count - 1), count - 1, 0]) {
 		await outline.nth(index).click();
-		await expectShellAtOrigin(page, `after outline entry ${index}`);
+		await expectShellSteady(page, `after outline entry ${index}`);
 	}
 
 	// The long line is wider than the pane, so click near its start.
 	const firstLine = page.locator('.mdsh-split-pane .cm-line').first();
 	await firstLine.click({ position: { x: 20, y: 5 } });
 	await page.keyboard.press('ControlOrMeta+End');
-	await expectShellAtOrigin(page, 'after the document end');
+	await expectShellSteady(page, 'after the document end');
 	await page.keyboard.press('ControlOrMeta+Home');
 	for (let step = 0; step < 6; step++) await page.keyboard.press('ArrowDown');
 	await page.keyboard.press('End');
 	await page.keyboard.type('end');
-	await expectShellAtOrigin(page, 'after typing at the end of the long line');
+	await expectShellSteady(page, 'after typing at the end of the long line');
 
 	await page.keyboard.press('ControlOrMeta+f');
 	await page.keyboard.type('Detail');
 	await page.keyboard.press('Enter');
 	await page.keyboard.press('Enter');
-	await expectShellAtOrigin(page, 'after a search jump');
+	await expectShellSteady(page, 'after a search jump');
 	await page.keyboard.press('Escape');
 
+	// A note of this size asks before it opens in Read or Edit.
+	const confirmLarge = page.getByRole('button', { name: 'Afficher le document' });
 	await page.locator('button[data-mode="read"]').click();
-	await expect(page.locator('.mdsh-read, .mdsh-preview').first()).toBeVisible();
+	await confirmLarge.click();
+	await expect(page.locator('.mdsh-read').first()).toBeVisible();
 	await outline.last().click();
-	await expectShellAtOrigin(page, 'after an outline jump in Read');
+	await expectShellSteady(page, 'after an outline jump in Read');
 
+	// The app asks once per document, so Edit can open without the prompt.
 	await page.locator('button[data-mode="wysiwyg"]').click();
-	await expect(page.locator('.ProseMirror').first()).toBeVisible({ timeout: 15_000 });
+	const richEditor = page.locator('.ProseMirror').first();
+	await expect(richEditor.or(confirmLarge)).toBeVisible({ timeout: 30_000 });
+	if (await confirmLarge.isVisible()) await confirmLarge.click();
+	await expect(richEditor).toBeVisible({ timeout: 30_000 });
 	await page.locator('.ProseMirror p').last().click();
 	await page.keyboard.type(' end');
-	await expectShellAtOrigin(page, 'after typing in Edit');
+	await expectShellSteady(page, 'after typing in Edit');
 
 	await page.getByRole('button', { name: 'Afficher/masquer le panneau' }).click();
-	await expectShellAtOrigin(page, 'after the sidebar closes');
+	await expectShellSteady(page, 'after the sidebar closes');
 	await page.getByRole('button', { name: 'Afficher/masquer le panneau' }).click();
-	await expectShellAtOrigin(page, 'after the sidebar opens');
+	await expectShellSteady(page, 'after the sidebar opens');
+});
+
+test('Edit mode on a temporary copy keeps the top bar in view', async ({ page }) => {
+	// First report: a disk file open as a temporary copy, Edit mode, sidebar
+	// open, a nearly empty note, a 1288 px wide window.
+	await page.emulateMedia({ colorScheme: 'dark' });
+	await page.setViewportSize({ width: 1288, height: 760 });
+	await resetAppState(page, { mode: 'wysiwyg' });
+	await page.locator('input[type="file"][accept*=".md"]').setInputFiles({
+		name: '_sidebar.md',
+		mimeType: 'text/markdown',
+		buffer: Buffer.from('# Home\n\n* [Link](a.md)\n')
+	});
+	await expect(page.locator('#app-toolbar').getByText('Copie temporaire')).toBeVisible();
+	const editor = page.locator('.ProseMirror').first();
+	await expect(editor).toBeVisible({ timeout: 15_000 });
+	await expectShellSteady(page, 'after the import');
+	await editor.locator('li').last().click();
+	await page.keyboard.press('End');
+	await page.keyboard.press('Enter');
+	await page.keyboard.press('Enter');
+	await page.keyboard.type('New line');
+	await expectShellSteady(page, 'after typing');
+	await page.getByRole('button', { name: 'Afficher/masquer le panneau' }).click();
+	await expectShellSteady(page, 'after the sidebar closes');
+	await page.getByRole('button', { name: 'Afficher/masquer le panneau' }).click();
+	await expectShellSteady(page, 'after the sidebar opens');
 });
