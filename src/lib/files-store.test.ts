@@ -1081,6 +1081,30 @@ describe('export open hydration', () => {
 	});
 });
 
+// WR1-F9 and STORAGE-2: no caller writes a deferred body today, because
+// each caller hydrates it first. The refusal must be loud in development, so
+// a new caller that skips the hydration fails in its tests.
+describe('deferred body writes', () => {
+	it('refuses a write to a deferred body loudly in development and keeps the durable text', async () => {
+		await db.drafts.bulkPut([draftRow('late', 'late.md', '# Durable body')]);
+		const deferred = {
+			id: 'late',
+			name: 'late.md',
+			content: '',
+			createdAt: 1000,
+			updatedAt: 1000,
+			dirty: false,
+			linkedToDisk: false,
+			contentDeferred: true
+		};
+		filesStore.files = [deferred];
+		filesStore.activeId = null;
+		expect(() => filesStore.updateContent('late', '# Lost transform')).toThrow(/deferred/);
+		await filesStore.flushPendingAwait();
+		expect((await db.drafts.get('late'))?.content).toBe('# Durable body');
+	});
+});
+
 describe('deferred activation intent', () => {
 	it('does not steal focus when a slower hydration finishes after another tab', async () => {
 		const base = { createdAt: 1, updatedAt: 2, dirty: false, linkedToDisk: false };
