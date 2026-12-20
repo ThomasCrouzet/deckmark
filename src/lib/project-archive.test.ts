@@ -106,13 +106,13 @@ describe('folder ignored trees', () => {
 		]);
 	});
 
-	it('rejects an unsafe path outside an ignored tree', async () => {
-		await expect(
-			readProjectFolder([
-				folderFile('workspace/README.md', '# Doc'),
-				folderFile('workspace/bad:name.md', '# Unsafe')
-			])
-		).rejects.toThrow(/Invalid project path/i);
+	it('reports an unsafe path outside an ignored tree and keeps the other files', async () => {
+		const input = await readProjectFolder([
+			folderFile('workspace/README.md', '# Doc'),
+			folderFile('workspace/bad:name.md', '# Unsafe')
+		]);
+		expect(input.documents.map((document) => document.relativePath)).toEqual(['README.md']);
+		expect(input.skipped).toEqual(['bad:name.md']);
 	});
 });
 

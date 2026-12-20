@@ -406,7 +406,8 @@ function hasTreeSegment(relative: string, segments: ReadonlySet<string>): boolea
 /**
  * Returns the portable path of an admitted folder entry. Ignored trees are
  * recognized from the raw path before validation. A vault metadata path that
- * fails validation is skipped, while every other unsafe path still rejects.
+ * fails validation is skipped. Every other unsafe path throws, and the folder
+ * reader lists it in the report.
  */
 function admittedFolderPath(file: File): string | null {
 	const relative = folderRelativePath(file);
@@ -428,7 +429,15 @@ export async function readProjectFolder(files: readonly File[]): Promise<Project
 	const skipped: string[] = [];
 	const ignoredTrees = new Set<string>();
 	for (const file of files) {
-		const path = admittedFolderPath(file);
+		let path: string | null;
+		try {
+			path = admittedFolderPath(file);
+		} catch {
+			// A name that a project cannot hold, such as "Meeting: Q1.md" or the
+			// macOS "Icon\r" file, is named in the report. The import continues.
+			skipped.push(folderRelativePath(file));
+			continue;
+		}
 		if (path) entries.push({ file, path });
 		else if (hasTreeSegment(folderRelativePath(file), VAULT_INTERNAL_SEGMENTS))
 			skipped.push(folderRelativePath(file));
