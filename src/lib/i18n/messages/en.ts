@@ -824,6 +824,9 @@ export const en = {
 	'ai.errorNetwork': 'The native request failed. Check the network and the base URL.',
 	'ai.errorInvalidEndpoint':
 		'This endpoint is not allowed. Use https, or a local http address on 127.0.0.1, localhost or [::1].',
+	'ai.errorMissingBaseUrl': 'Set a provider base URL.',
+	'ai.errorMissingModel': 'Select a model before sending a request.',
+	'ai.errorBrowserKeyConsent': 'Confirm that a browser-resident API key is exposed to this page.',
 	'ai.errorMissingKey': 'No saved key matches this provider. Add it in Settings.',
 	'ai.errorDisabled': 'AI is disabled. Enable it in Settings.',
 	'ai.errorCancelled': 'Request cancelled',

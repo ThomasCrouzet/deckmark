@@ -850,6 +850,10 @@ export const fr: Record<MessageKey, string> = {
 	'ai.errorNetwork': 'La requête native a échoué. Vérifiez le réseau et l’URL de base.',
 	'ai.errorInvalidEndpoint':
 		'Cette adresse n’est pas autorisée. Utilisez https, ou une adresse http locale sur 127.0.0.1, localhost ou [::1].',
+	'ai.errorMissingBaseUrl': 'Indiquez l’URL de base du fournisseur.',
+	'ai.errorMissingModel': 'Choisissez un modèle avant d’envoyer une requête.',
+	'ai.errorBrowserKeyConsent':
+		'Confirmez que la clé d’API stockée dans le navigateur est exposée à cette page.',
 	'ai.errorMissingKey':
 		'Aucune clé enregistrée ne correspond à ce fournisseur. Ajoutez-la dans les réglages.',
 	'ai.errorDisabled': 'L’IA est désactivée. Activez-la dans les réglages.',
