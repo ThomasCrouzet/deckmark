@@ -1,5 +1,6 @@
 import { basename, dirname, resolve } from 'node:path';
 import { hasOption, numberOption, option, parseArgs, requireOption, type ParsedArgs } from './args';
+import { PASSPHRASE_VARIABLE, runBackupVerify } from './backup';
 import { runCheck } from './check';
 import { CliError, EXIT } from './exit';
 import { runExport, type ExportFormat } from './export';
@@ -34,6 +35,7 @@ Commands:
                           Export a note, project, or single file.
   inspect <file>          Show document kind, front matter, headings, and links.
   validate <path>         Validate the portable formats of a file or a project.
+  backup verify <file>    Check that a backup is complete and can be restored.
 
 Global options:
   -h, --help              Show help.
@@ -124,6 +126,25 @@ Options:
   --concurrency <n>       File reads at the same time. Default: 4, max: 32.
 `;
 
+const BACKUP_HELP = `Usage: deckmark backup verify <file> [options]
+
+Verifies a JSON backup, plain or encrypted. The command only reads the file.
+It checks the encryption, the schema, the SHA-256 hashes, the counts, the
+workspace references, the links, and the presentations.
+
+Options:
+  --passphrase-stdin      Read the passphrase of an encrypted backup from
+                          standard input. The ${PASSPHRASE_VARIABLE}
+                          variable is the alternative. There is no option that
+                          takes the passphrase as an argument.
+  --strict                Fail when warnings are present.
+  --out <file>            Also write the JSON report to a .json file.
+  --json                  Write the deckmark-backup-verify/1 report.
+  --timeout <ms>          Stop after this time. Default: 30000. 0 disables.
+
+The report contains no document title, path, or text.
+`;
+
 function commandHelp(command: string): string {
 	switch (command) {
 		case 'check':
@@ -138,6 +159,8 @@ function commandHelp(command: string): string {
 			return INSPECT_HELP;
 		case 'validate':
 			return VALIDATE_HELP;
+		case 'backup':
+			return BACKUP_HELP;
 		default:
 			return GENERAL_HELP;
 	}
@@ -323,6 +346,25 @@ async function run(argv: readonly string[]): Promise<number> {
 				input: onePositional(args, 'validate'),
 				strict: hasOption(args, 'strict'),
 				...commonOptions(args)
+			});
+		}
+		case 'backup': {
+			const args = parseArgs(tokens, {
+				values: ['out', 'timeout'],
+				flags: ['json', 'strict', 'passphrase-stdin']
+			});
+			const [action, ...rest] = args.positionals;
+			if (action !== 'verify')
+				throw new CliError(EXIT.USAGE, 'usage', 'backup needs the verify subcommand');
+			if (rest.length !== 1)
+				throw new CliError(EXIT.USAGE, 'usage', 'backup verify needs one input path');
+			return runBackupVerify({
+				input: rest[0]!,
+				json: hasOption(args, 'json'),
+				strict: hasOption(args, 'strict'),
+				passphraseStdin: hasOption(args, 'passphrase-stdin'),
+				timeoutMs: numberOption(args, 'timeout', DEFAULT_TIMEOUT_MS, 0, MAX_TIMEOUT_MS),
+				...(option(args, 'out') ? { out: option(args, 'out')! } : {})
 			});
 		}
 		default:
