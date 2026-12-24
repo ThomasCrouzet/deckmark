@@ -65,6 +65,18 @@ async function runPaletteCommand(page: Page, label: string): Promise<void> {
 	await page.keyboard.press('Enter');
 }
 
+/** Selects each slide. The editor shows a status when a text leaves its box. */
+async function expectSlidesFit(page: Page): Promise<void> {
+	const deck = await waitForPresentation(page);
+	const thumbnails = deck.getByTestId('slide-thumbnail');
+	await expect(thumbnails).toHaveCount(3);
+	for (let index = 0; index < 3; index += 1) {
+		await thumbnails.nth(index).click();
+		await page.waitForTimeout(500);
+		await expect(deck.getByTestId('slide-overflow')).toHaveCount(0);
+	}
+}
+
 async function openData(page: Page): Promise<void> {
 	await page.keyboard.press('ControlOrMeta+,');
 	await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
@@ -102,8 +114,7 @@ test('a first run shows the start view and leads from the note to the presented 
 		.first()
 		.click({ position: { x: 20, y: 5 }, modifiers: ['ControlOrMeta'] });
 
-	const deck = await waitForPresentation(page);
-	await expect(deck.getByTestId('slide-thumbnail')).toHaveCount(3);
+	await expectSlidesFit(page);
 	await info.attach('sample-deck.png', { body: await page.screenshot(), contentType: 'image/png' });
 	await page.getByTestId('slide-present').click();
 	await expect(page.getByTestId('slide-present-exit')).toBeAttached();
@@ -119,6 +130,8 @@ test('the samples follow the interface language', async ({ browser }) => {
 		.toEqual(['Bienvenue dans DeckMark.md', 'Exemple de présentation.md']);
 	await page.getByTestId('welcome-open').click();
 	await expect(page.locator('.ProseMirror')).toContainText('Présenter');
+	await page.locator('#files-panel').getByText('Exemple de présentation').first().click();
+	await expectSlidesFit(page);
 	await context.close();
 });
 

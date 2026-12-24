@@ -224,7 +224,8 @@ function sampleSlide(index: number, heading: string, body: string, notes: string
 				y: 120,
 				width: 1088,
 				height: 170,
-				fontSize: 56,
+				// The heading style doubles this size. One line must fit the box.
+				fontSize: 44,
 				content: `# ${heading}`
 			}),
 			createElement('text', {
@@ -269,7 +270,7 @@ Cette note et la présentation [[Exemple de présentation]] sont dans la même b
 						slides: [
 							sampleSlide(
 								1,
-								'Une bibliothèque, notes et présentations',
+								'Notes et diapositives',
 								'Cette présentation est un fichier Markdown, comme la note qui y mène.',
 								'Les notes du présentateur restent ici. Les diapositives ne les affichent pas.'
 							),
@@ -317,7 +318,7 @@ This note and the deck [[Sample deck]] are in the same library. Each one is a pl
 					slides: [
 						sampleSlide(
 							1,
-							'One library for notes and slides',
+							'Notes and slides',
 							'This deck is a Markdown file, the same as the note that links to it.',
 							'Presenter notes stay here. The slides do not show them.'
 						),
