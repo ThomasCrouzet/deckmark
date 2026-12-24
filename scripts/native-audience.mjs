@@ -238,6 +238,35 @@ async function run() {
 	);
 	passed('the audience window is on the second display');
 
+	const consoleStatus = await execute(
+		`return document.querySelector('[data-testid="slide-console"] [role="status"]')?.textContent.trim();`
+	);
+	evidence.consoleStatus = consoleStatus;
+	assert.equal(consoleStatus, 'The audience window is full screen on the second display.');
+	passed('the console reports the full-screen audience window');
+
+	await switchWindow('audience');
+	const viewport = await execute('return { width: innerWidth, height: innerHeight };');
+	evidence.audienceViewport = viewport;
+	// The web view must fill the window. A menu bar would take part of the height.
+	assert.deepEqual(viewport, {
+		width: audience.innerSizeLogical.width,
+		height: audience.innerSizeLogical.height
+	});
+	passed('the slide surface fills the audience display');
+
+	// A script event has no user activation, so count the requests themselves.
+	const requests = await execute(`
+		let count = 0;
+		Element.prototype.requestFullscreen = () => { count += 1; return Promise.resolve(); };
+		document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+		document.body.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+		return count;`);
+	assert.equal(requests, 0, 'The full-screen audience window requested DOM full screen');
+	assert.equal(await execute('return document.fullscreenElement === null;'), true);
+	passed('Enter and a double-click do not add DOM full screen');
+	await switchWindow('main');
+
 	await click('slide-present-exit');
 	await until(async () => !(await handles()).includes('audience'), 'audience window closed');
 	passed('exit closes the audience window');
