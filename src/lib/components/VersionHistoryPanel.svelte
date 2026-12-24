@@ -23,12 +23,11 @@
 		type VersionSummary
 	} from '#lib/version-history.js';
 	import {
-		MAX_VERSION_LABEL,
 		nameCurrentVersion,
-		normalizeVersionLabel,
 		setVersionLabel,
 		type NameVersionResult
 	} from '#lib/named-versions.js';
+	import { MAX_VERSION_LABEL, normalizeVersionLabel } from '#lib/version-label.js';
 	import { History, RefreshCw, RotateCcw, Tag, X } from '@lucide/svelte';
 	import DiffView from './DiffView.svelte';
 

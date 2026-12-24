@@ -13,20 +13,8 @@ import {
 	type SnapshotInput
 } from './version-history';
 
-/** Max length of a version name, in UTF-16 units. */
-export const MAX_VERSION_LABEL = 80;
-
 export type NameVersionResult =
 	{ status: 'saved'; id: string } | { status: 'limit' } | { status: 'missing' };
-
-/** Returns the stored form of a name, or `null` when the name is not valid. */
-export function normalizeVersionLabel(value: string): string | null {
-	const label = value
-		.replace(/[\s\p{Cc}]+/gu, ' ')
-		.trim()
-		.normalize('NFC');
-	return label.length > 0 && label.length <= MAX_VERSION_LABEL ? label : null;
-}
 
 /**
  * Names the current state of a document. When the newest version already holds
