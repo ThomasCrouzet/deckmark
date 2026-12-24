@@ -407,8 +407,7 @@ class FilesStore {
 
 	openDocument(id: string): Promise<void> {
 		if (this.closedFiles.some((file) => file.id === id)) return this.openClosedDocument(id);
-		this.setActive(id);
-		return Promise.resolve();
+		return this.setActive(id);
 	}
 
 	private async openClosedDocument(id: string): Promise<void> {
@@ -421,7 +420,7 @@ class FilesStore {
 		}
 		if (intent !== this.activationIntent) return;
 		if (this.closedFiles.some((entry) => entry.id === id)) this.reopen(id);
-		else if (this.files.some((entry) => entry.id === id)) this.setActive(id);
+		else if (this.files.some((entry) => entry.id === id)) await this.setActive(id);
 	}
 
 	/** Reads one deferred body and applies it to the existing library item. */
@@ -1047,15 +1046,14 @@ class FilesStore {
 		}
 	}
 
-	setActive(id: string): void {
+	setActive(id: string): Promise<void> {
 		const intent = ++this.activationIntent;
 		const pendingFile = this.library.find((file) => file.id === id);
 		if (pendingFile?.contentDeferred) {
-			void this.hydrateContent(id).then((file) => {
+			return this.hydrateContent(id).then((file) => {
 				if (file && intent === this.activationIntent && this.files.some((entry) => entry.id === id))
-					this.setActive(id);
+					return this.setActive(id);
 			});
-			return;
 		}
 		this.dispatchEditorFlush();
 		this.rememberActive();
@@ -1064,6 +1062,7 @@ class FilesStore {
 		// whose status the user now sees.
 		this.lastSavedAt = this.savedAtFor(id);
 		this.persistActiveId();
+		return Promise.resolve();
 	}
 
 	/** Records the document that is about to lose the active state. */

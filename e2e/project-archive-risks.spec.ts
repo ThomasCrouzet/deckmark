@@ -208,6 +208,150 @@ test.describe('slow editor load', () => {
 	// page route cannot hold them.
 	test.use({ serviceWorkers: 'block' });
 
+	test('a delayed body read does not steal the focus from another control', async ({
+		page
+	}, info) => {
+		test.setTimeout(60_000);
+		await page.addInitScript(() => {
+			const originalGet = IDBObjectStore.prototype.get;
+			IDBObjectStore.prototype.get = function (this: IDBObjectStore, ...args: unknown[]) {
+				const request = originalGet.apply(this, args as [IDBValidKey]);
+				if (
+					this.name !== 'drafts' ||
+					!(window as Window & { __delayDraftReads?: boolean }).__delayDraftReads
+				)
+					return request;
+				let handler: ((event: Event) => void) | null = null;
+				Object.defineProperty(request, 'onsuccess', {
+					configurable: true,
+					get: () => handler,
+					set: (fn: (event: Event) => void) => {
+						handler = fn;
+						request.addEventListener(
+							'success',
+							() => {
+								setTimeout(
+									() => handler?.call(request, { target: request } as unknown as Event),
+									600
+								);
+							},
+							{ once: true }
+						);
+					}
+				});
+				return request;
+			};
+		});
+		const body = `# Big\n\n${'Paragraph of a deferred project document.\n'.repeat(8000)}`;
+		const zip = new (await import('jszip')).default();
+		zip.file('big.md', body);
+		const importedPanel = await importArchive(
+			page,
+			await zip.generateAsync({ type: 'nodebuffer' }),
+			'deferred-open-focus.zip',
+			info
+		);
+		await expect(
+			importedPanel.getByRole('button', { name: 'Ouvrir big.md', exact: true })
+		).toBeVisible();
+		await page.reload();
+		await page.locator('.mdsh-shell[aria-busy="false"]:not([inert])').waitFor({
+			state: 'visible',
+			timeout: 15_000
+		});
+		const panel = await openProjects(page);
+		await page.evaluate(() => {
+			(window as Window & { __delayDraftReads?: boolean }).__delayDraftReads = true;
+		});
+		await panel.getByRole('button', { name: 'Ouvrir big.md', exact: true }).click();
+		const search = page.getByRole('button', { name: /Rechercher dans tous les fichiers/ });
+		await search.focus();
+		await expect(page.locator('.cm-content')).toBeVisible({ timeout: 15_000 });
+		await expect(search).toBeFocused();
+		await info.attach('delayed-body-focus-kept.json', {
+			body: JSON.stringify(
+				{
+					editor: await page.locator('.cm-content').count(),
+					focus: await page.evaluate(() => document.activeElement?.getAttribute('aria-label'))
+				},
+				null,
+				2
+			),
+			contentType: 'application/json'
+		});
+	});
+
+	test('a project document takes the caret after a delayed body read', async ({ page }, info) => {
+		test.setTimeout(60_000);
+		await page.addInitScript(() => {
+			const originalGet = IDBObjectStore.prototype.get;
+			IDBObjectStore.prototype.get = function (this: IDBObjectStore, ...args: unknown[]) {
+				const request = originalGet.apply(this, args as [IDBValidKey]);
+				if (
+					this.name !== 'drafts' ||
+					!(window as Window & { __delayDraftReads?: boolean }).__delayDraftReads
+				)
+					return request;
+				let handler: ((event: Event) => void) | null = null;
+				Object.defineProperty(request, 'onsuccess', {
+					configurable: true,
+					get: () => handler,
+					set: (fn: (event: Event) => void) => {
+						handler = fn;
+						request.addEventListener(
+							'success',
+							() => {
+								setTimeout(
+									() => handler?.call(request, { target: request } as unknown as Event),
+									600
+								);
+							},
+							{ once: true }
+						);
+					}
+				});
+				return request;
+			};
+		});
+		const body = `# Big\n\n${'Paragraph of a deferred project document.\n'.repeat(8000)}`;
+		expect(body.length).toBeGreaterThan(256 * 1024);
+		const zip = new (await import('jszip')).default();
+		zip.file('README.md', '# Home');
+		zip.file('big.md', body);
+		const importedPanel = await importArchive(
+			page,
+			await zip.generateAsync({ type: 'nodebuffer' }),
+			'deferred-open.zip',
+			info
+		);
+		await expect(
+			importedPanel.getByRole('button', { name: 'Ouvrir big.md', exact: true })
+		).toBeVisible();
+		await page.reload();
+		await page.locator('.mdsh-shell[aria-busy="false"]:not([inert])').waitFor({
+			state: 'visible',
+			timeout: 15_000
+		});
+		const panel = await openProjects(page);
+		await page.evaluate(() => {
+			(window as Window & { __delayDraftReads?: boolean }).__delayDraftReads = true;
+		});
+		await panel.getByRole('button', { name: 'Ouvrir big.md', exact: true }).click();
+		await expect(page.locator('.cm-content')).toBeVisible({ timeout: 15_000 });
+		await expect(page.locator('.cm-content')).toBeFocused();
+		await info.attach('delayed-body-focus.json', {
+			body: JSON.stringify(
+				{
+					active: await page.locator('.cm-content').isVisible(),
+					focus: await page.evaluate(() => document.activeElement?.className)
+				},
+				null,
+				2
+			),
+			contentType: 'application/json'
+		});
+	});
+
 	test('a project document takes the caret when its editor loads late', async ({ page }, info) => {
 		let release = () => {};
 		const released = new Promise<void>((resolve) => (release = resolve));

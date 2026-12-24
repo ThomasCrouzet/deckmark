@@ -299,8 +299,9 @@
 	}
 
 	async function openDocument(id: string) {
-		filesStore.openDocument(id);
+		const opening = filesStore.openDocument(id);
 		onClose();
+		await opening;
 		await tick();
 		await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 		if (focusEditor(id)) return;
