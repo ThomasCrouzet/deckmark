@@ -22,6 +22,7 @@
 	import { isComposingKey, isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import { isFilesDrag } from '#lib/ui/image-drop.svelte.js';
 	import { templatesStore } from '#lib/templates.svelte.js';
+	import { nativeAudienceAvailable } from '#lib/presentation/audience-native.js';
 	import { createPresentationGestures } from './gestures.svelte';
 	import { createScreenWakeLock } from './wake-lock';
 	import { createPresentationTextEdit } from './text-edit.svelte';
@@ -167,10 +168,18 @@
 		);
 	});
 	function openAudience(automatic = false) {
+		const leave = () => {
+			fullscreenActive = false;
+			leaveFullscreen();
+		};
+		if (nativeAudienceAvailable()) {
+			// Desktop keeps full screen on the second display and on no display.
+			audience.open(automatic, leave);
+			return;
+		}
 		// A browser leaves full screen when a page opens a window. Leave it
 		// first, so the loss does not count as the end of the presentation.
-		fullscreenActive = false;
-		leaveFullscreen();
+		leave();
 		audience.open(automatic);
 	}
 	function toggleConsole() {

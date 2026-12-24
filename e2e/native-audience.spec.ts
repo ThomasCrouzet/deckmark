@@ -119,18 +119,16 @@ async function mockAudience(
 function audienceTest(page: Page) {
 	return {
 		session: () =>
-			page.evaluate(
-				() =>
-					(
-						window as unknown as { __nativeAudienceTest: AudienceTest }
-					).__nativeAudienceTest.session()
+			page.evaluate(() =>
+				(window as unknown as { __nativeAudienceTest: AudienceTest }).__nativeAudienceTest.session()
 			),
 		emit: (event: string, payload: unknown) =>
 			page.evaluate(
 				([name, value]) =>
-					(
-						window as unknown as { __nativeAudienceTest: AudienceTest }
-					).__nativeAudienceTest.emit(name, value),
+					(window as unknown as { __nativeAudienceTest: AudienceTest }).__nativeAudienceTest.emit(
+						name,
+						value
+					),
 				[event, payload] as const
 			),
 		events: () =>
@@ -182,11 +180,7 @@ async function trackFullscreen(
 		});
 }
 
-async function present(
-	page: Page,
-	locale: 'en' | 'fr',
-	prepare?: () => Promise<void>
-) {
+async function present(page: Page, locale: 'en' | 'fr', prepare?: () => Promise<void>) {
 	await resetAppState(page);
 	await page.evaluate(() => localStorage.setItem('mdsh:locale', 'en'));
 	await page.reload();
@@ -200,6 +194,9 @@ async function present(
 		await page.reload();
 		await waitForPresentation(page);
 	}
+	// A headless browser leaves full screen when a page opens a popup. The
+	// native bridge opens a separate window, so keep the state deterministic.
+	await trackFullscreen(page);
 	if (prepare) await prepare();
 	await page.getByTestId('slide-present').click();
 	return editor;
@@ -348,3 +345,49 @@ test('waits for the native hide before the next native show', async ({ page }) =
 	expect(secondShow).toBeGreaterThan(hideEnd);
 });
 
+test('keeps full screen when the native audience opens on the second display', async ({ page }) => {
+	await mockAudience(page, 'second-display');
+	let fullscreen!: () => Promise<{ exits: number; active: boolean }>;
+	const editor = await present(page, 'en', async () => {
+		fullscreen = await trackFullscreen(page);
+	});
+	const popup = page.waitForEvent('popup');
+	await editor.getByTestId('slide-present-console').click();
+	await expect((await popup).locator('.mdsh-slide')).toHaveText('Opening');
+	expect(await fullscreen()).toEqual({ exits: 0, active: true });
+	await expect(editor.getByTestId('slide-present-exit')).toBeVisible();
+});
+
+test('keeps full screen when the automatic native request opens nothing', async ({ page }) => {
+	await mockAudience(page, 'none');
+	let fullscreen!: () => Promise<{ exits: number; active: boolean }>;
+	const editor = await present(page, 'en', async () => {
+		fullscreen = await trackFullscreen(page);
+	});
+	await editor.getByTestId('slide-present-console').click();
+	await expect(editor.getByTestId('slide-console').getByRole('status')).toHaveText(
+		'The audience window is closed. You can also present on one display.'
+	);
+	expect(await fullscreen()).toEqual({ exits: 0, active: true });
+	await expect(editor.getByTestId('slide-present-exit')).toBeVisible();
+});
+
+test('leaves full screen when the native audience opens as a window', async ({ page }) => {
+	await mockAudience(page, 'window');
+	let fullscreen!: () => Promise<{ exits: number; active: boolean }>;
+	const editor = await present(page, 'en', async () => {
+		fullscreen = await trackFullscreen(page);
+	});
+	await editor.getByTestId('slide-present-console').click();
+	await expect(editor.getByTestId('slide-console').getByRole('status')).toHaveText(
+		'The audience window is closed. You can also present on one display.'
+	);
+	expect(await fullscreen()).toEqual({ exits: 0, active: true });
+	const popup = page.waitForEvent('popup');
+	await editor.getByTestId('slide-console-audience').click();
+	await expect((await popup).locator('.mdsh-slide')).toHaveText('Opening');
+	await expect.poll(async () => (await fullscreen()).exits).toBe(1);
+	expect(await fullscreen()).toEqual({ exits: 1, active: false });
+	// The editor requested the exit, so the presentation continues.
+	await expect(editor.getByTestId('slide-present-exit')).toBeVisible();
+});

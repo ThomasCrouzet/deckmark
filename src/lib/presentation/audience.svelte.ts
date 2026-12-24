@@ -128,7 +128,7 @@ export class AudienceWindow {
 	 * Call this in the click handler: the browser permits a window and the
 	 * display request only for a user action.
 	 */
-	open(automatic = false): void {
+	open(automatic = false, onLeaveFullscreen?: () => void): void {
 		this.close();
 		const session = Array.from(crypto.getRandomValues(new Uint32Array(4)), (part) =>
 			part.toString(36)
@@ -155,6 +155,7 @@ export class AudienceWindow {
 						if (placement === undefined || this.channel !== channel) return;
 						this.placed = this.fullscreen = placement === 'second-display';
 						if (placement === 'none') this.release('closed');
+						else if (placement === 'window') onLeaveFullscreen?.();
 					},
 					(error: unknown) => {
 						reportError('open audience window', error);
