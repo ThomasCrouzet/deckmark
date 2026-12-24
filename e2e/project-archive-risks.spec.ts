@@ -203,6 +203,60 @@ test('rename encodes parentheses and preserves protected Markdown examples', asy
 		});
 });
 
+test.describe('slow editor load', () => {
+	// A controlled page reads the chunks from the service worker cache, where a
+	// page route cannot hold them.
+	test.use({ serviceWorkers: 'block' });
+
+	test('a project document takes the caret when its editor loads late', async ({ page }, info) => {
+		let release = () => {};
+		const released = new Promise<void>((resolve) => (release = resolve));
+		let held = 0;
+		// Hold only the modules that contain the CodeMirror view.
+		await page.route('**/_app/immutable/chunks/*.js', async (route) => {
+			const response = await route.fetch();
+			if ((await response.text()).includes('cm-lineWrapping')) {
+				held++;
+				await released;
+			}
+			await route.fulfill({ response });
+		});
+		await page.reload();
+		const zip = new (await import('jszip')).default();
+		zip.file('target.md', '# Target');
+		const panel = await importArchive(
+			page,
+			await zip.generateAsync({ type: 'nodebuffer' }),
+			'late-editor.zip',
+			info
+		);
+		await panel.getByRole('button', { name: 'Ouvrir target.md', exact: true }).click();
+		await expect(panel).toHaveCount(0);
+		// Let 30 frames pass without an editor, then let the modules load.
+		const frames = await page.evaluate(async () => {
+			let count = 0;
+			while (count < 30) {
+				await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+				count++;
+			}
+			return { count, editors: document.querySelectorAll('.cm-content').length };
+		});
+		expect(held).toBeGreaterThan(0);
+		expect(frames).toEqual({ count: 30, editors: 0 });
+		release();
+		const editor = page.locator('.cm-content');
+		await expect(editor).toBeFocused();
+		await page.keyboard.insertText('Typed ');
+		await expect
+			.poll(async () => (await readProjectDocuments(page))[0]?.content)
+			.toBe('Typed # Target');
+		await info.attach('late-editor-focus.json', {
+			body: JSON.stringify({ held, frames, documents: await readProjectDocuments(page) }, null, 2),
+			contentType: 'application/json'
+		});
+	});
+});
+
 test('reports a reference-style remote image without a network request', async ({ page }, info) => {
 	const zip = new (await import('jszip')).default();
 	zip.file(

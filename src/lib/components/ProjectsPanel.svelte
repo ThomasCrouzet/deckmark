@@ -301,25 +301,41 @@
 	async function openDocument(id: string) {
 		filesStore.openDocument(id);
 		onClose();
-		for (let attempt = 0; attempt < 8; attempt++) {
-			await tick();
-			await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-			const editor = document.querySelector<HTMLElement>(
-				'.cm-content, .ProseMirror, .mdsh-preview'
-			);
-			if (!editor) continue;
-			const active = document.activeElement;
-			// Keep focus on a control that the user selected while the editor mounted.
-			const restoredProjectsTrigger = active?.matches('[data-testid="projects-open"]') ?? false;
-			if (
-				active !== document.body &&
-				active !== document.documentElement &&
-				!restoredProjectsTrigger
-			)
-				return;
-			editor.focus();
-			if (document.activeElement === editor || editor.contains(document.activeElement)) return;
-		}
+		await tick();
+		await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+		if (focusEditor(id)) return;
+		// The editor loads lazily, so the time until it is ready has no limit.
+		// The visual editor also mounts read-only and can take the focus only
+		// after its `contenteditable` attribute changes.
+		const observer = new MutationObserver(() => {
+			if (focusEditor(id)) observer.disconnect();
+		});
+		observer.observe(document.body, {
+			childList: true,
+			subtree: true,
+			attributes: true,
+			attributeFilter: ['contenteditable']
+		});
+	}
+
+	/**
+	 * Moves the focus from the Projects trigger to the editor of `id`. Returns
+	 * true when no more attempt is necessary: the editor has the focus, the user
+	 * focused another control, or another document became active.
+	 */
+	function focusEditor(id: string): boolean {
+		if (filesStore.activeId !== id) return true;
+		const active = document.activeElement;
+		if (
+			active &&
+			active !== document.body &&
+			active !== document.documentElement &&
+			!active.matches('[data-testid="projects-open"]')
+		)
+			return true;
+		const editor = document.querySelector<HTMLElement>('.cm-content, .ProseMirror, .mdsh-preview');
+		editor?.focus();
+		return Boolean(editor?.contains(document.activeElement));
 	}
 </script>
 
