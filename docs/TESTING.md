@@ -5366,8 +5366,9 @@ adds nothing when it is refused. They also cover a launch that drops a share bec
 an old window kept the focus, and a stored share that no page imports after a closed tab
 or a crash. `e2e/share-target.spec.ts` sends a real multipart POST to `share-target`
 through the active service worker. The foreign-form case runs on Chromium, Firefox, and
-WebKit. The spec does not prove the share sheet of Android or ChromeOS. Only a device
-proves that share sheet.
+WebKit. The store failure case runs on Chromium only, because Playwright can evaluate in a
+service worker only on Chromium. The spec does not prove the share sheet of Android or
+ChromeOS. Only a device proves that share sheet.
 
 Run `npx playwright test e2e/first-run-welcome.spec.ts e2e/share-target.spec.ts
 --project=chromium --workers=1 --retries=0`. Retain the JSON and HTML reports, the

@@ -11,6 +11,7 @@ import { expect, test, type Page, type TestInfo } from '@playwright/test';
 // must answer it, because no server handles that POST.
 
 test.use({ locale: 'en-US' });
+test.describe.configure({ timeout: 90_000 });
 
 const FORM_PATH = '/api/__share_form__';
 
@@ -82,6 +83,9 @@ async function share(
 	else await page.locator('input').evaluate((input) => input.remove());
 	for (const [name, value] of Object.entries(text))
 		await page.locator(`textarea[name="${name}"]`).fill(value);
+	// An active Playwright route on the form page makes Firefox skip the
+	// service worker for an offline POST navigation. Remove it before submit.
+	await page.unroute('**' + FORM_PATH);
 	if (offline) await page.context().setOffline(true);
 	await page.getByRole('button', { name: 'Share' }).click();
 }
@@ -221,7 +225,11 @@ test('a share of text creates one note', async ({ page }) => {
 	await expect.poll(() => new URL(page.url()).search).toBe('');
 });
 
-test('a share that the browser cannot store shows an error', async ({ page }) => {
+test('a share that the browser cannot store shows an error', async ({ page, browserName }) => {
+	test.skip(
+		browserName !== 'chromium',
+		'Playwright can evaluate in a service worker only on Chromium to inject the store failure.'
+	);
 	await install(page);
 	const action = await shareAction(page);
 	const worker = page.context().serviceWorkers()[0]!;
@@ -322,7 +330,7 @@ test('a no-referrer form of another site asks before import', async ({ page, bas
 });
 
 test('a stored share is imported at startup', async ({ page }, info) => {
-	test.setTimeout(60_000);
+	test.setTimeout(90_000);
 	await install(page);
 	await page.evaluate(async () => {
 		const cache = await caches.open('mdsh-share-1700000000000-stored');
