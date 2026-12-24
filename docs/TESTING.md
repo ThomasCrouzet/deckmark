@@ -5296,8 +5296,8 @@ Issue 951 covers the samples of a first run. The retained failure risks are samp
 an existing user, samples after a deletion or a restore, two pairs of samples from two
 tabs, a start view that waits for the samples, samples that stay out of a backup, and
 sample text that leaves its slide box. `e2e/first-run-welcome.spec.ts` starts without a
-DeckMark preference. `resetAppState` stores an editor mode, which is the mark of an
-earlier session. Thus the other specs keep an empty library.
+DeckMark preference. `playwright.config.ts` stores an editor mode for all other specs.
+That mode is the mark of an earlier session. Thus the other specs keep an empty library.
 
 Issue 950 covers files that the operating system shares with the installed application.
 The retained failure risks are a lost file when the network is off, a file that avoids

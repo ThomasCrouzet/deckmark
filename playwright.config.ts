@@ -278,7 +278,19 @@ export default defineConfig({
 		// The UI defaults to English and detects navigator.language.
 		// These tests check French strings, so use fr-FR.
 		// locale-en.spec.ts checks English. TypeScript checks catalog key parity.
-		locale: 'fr-FR'
+		locale: 'fr-FR',
+		// A stored editor mode is the mark of an earlier session. It keeps the
+		// first-run samples out of every spec that expects an empty library.
+		// first-run-welcome.spec.ts clears it.
+		storageState: {
+			cookies: [],
+			origins: [
+				{
+					origin: new URL(e2eBaseUrl).origin,
+					localStorage: [{ name: 'mdsh:mode', value: 'wysiwyg' }]
+				}
+			]
+		}
 	},
 	projects: [
 		{

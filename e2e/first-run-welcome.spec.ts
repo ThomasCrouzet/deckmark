@@ -7,10 +7,10 @@ import { waitForPresentation } from './presentation-helpers';
 //   or twice when two tabs open at the same time.
 // - The samples delay the start view, or replace it under the pointer.
 // - The samples stay out of a backup, or need more than one action to delete.
-// These cases use a profile without a DeckMark preference. `resetAppState`
-// stores one, so all other specs keep an empty library.
+// These cases use a profile without a DeckMark preference. The Playwright
+// configuration stores one, so all other specs keep an empty library.
 
-test.use({ locale: 'en-US' });
+test.use({ locale: 'en-US', storageState: { cookies: [], origins: [] } });
 
 interface Row {
 	id: string;
