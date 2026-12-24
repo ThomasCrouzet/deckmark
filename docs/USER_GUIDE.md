@@ -166,8 +166,14 @@ files, and page numbers. Vertical reveal.js slides become a sequence. HTML in a 
 the same sanitizer as a note. The import makes no network request.
 
 A deck with more than 1,000 slides stays a note. A deck also stays a note when the project
-has no room for the presentation and its source. A DeckMark project export is not converted
-again. A disk folder that DeckMark Desktop opens is not converted.
+has no room for the presentation and its source. A disk folder that DeckMark Desktop opens is
+not converted.
+
+A ZIP or folder import does not convert a kept source, such as `talk.original.md`, when
+`talk.md` beside it is a DeckMark presentation. DeckMark also does not convert the decks of its
+own project export. In Safari, import the ZIP of an export and not the extracted folder. Safari
+does not give hidden files to a web page, so DeckMark cannot identify an extracted export. It
+then converts a deck that you kept as a note, and the source stays beside the presentation.
 
 ## Portable projects
 

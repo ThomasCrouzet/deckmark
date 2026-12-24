@@ -106,6 +106,7 @@ Issue #947 covers the import of Marp, reveal.js, and Slidev Markdown. The retain
 - A separator inside code, math, or a multiline comment splits a slide.
 - The source text of a deck is lost or changed, including its line ends.
 - A DeckMark project export changes when it is imported again.
+- A kept source, such as `talk.original.md`, is converted again when the export has no manifest.
 - Speaker notes appear on a slide, or code text becomes a note.
 - HTML or a script from a deck runs.
 - A deck above a limit stops the import of the other files.
@@ -113,7 +114,9 @@ Issue #947 covers the import of Marp, reveal.js, and Slidev Markdown. The retain
 
 `e2e/import-decks.spec.ts` imports small decks from `e2e/fixtures/import-decks.ts` through
 the Projects dialog. It reads the stored rows, opens the converted slides, and checks the
-report in English and French. Run it on each browser:
+report in English and French. WebKit does not list hidden files in a folder selection, so an
+extracted export has no manifest there. The folder case asserts the documented conversion on
+WebKit and the unchanged note on the other browsers. Run it on each browser:
 
 ```sh
 npx playwright test e2e/import-decks.spec.ts --project=chromium --workers=1 --retries=0
