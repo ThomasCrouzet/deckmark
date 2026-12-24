@@ -299,6 +299,82 @@ describe('PWA update glue', () => {
 		expect(notify.toasts.some((toast) => toast.level === 'error')).toBe(true);
 	});
 
+	async function acceptUpdate() {
+		const reload = vi.fn();
+		vi.stubGlobal(
+			'window',
+			new Proxy(window, {
+				get(target, key) {
+					if (key === 'location') return { reload };
+					const value: unknown = Reflect.get(target, key);
+					return typeof value === 'function' ? value.bind(target) : value;
+				}
+			})
+		);
+		const postMessage = vi.fn();
+		const registration = makeRegistration();
+		registration.waiting = Object.assign(makeWorker('installed'), {
+			postMessage
+		}) as unknown as ServiceWorker;
+		pwa.register.mockResolvedValue(registration);
+		const { registerPwaUpdates, notify } = await loadModule();
+		registerPwaUpdates();
+		await vi.waitFor(() => expect(notify.toasts.some((toast) => toast.action)).toBe(true));
+
+		vi.useFakeTimers();
+		notify.toasts.find((toast) => toast.action)!.action!.run();
+		const errors = () => notify.toasts.filter((toast) => toast.level === 'error');
+		return { reload, errors, notify, postMessage, worker: registration.waiting };
+	}
+
+	async function acceptLateUpdate() {
+		const { reload, errors, notify, postMessage } = await acceptUpdate();
+		await vi.waitFor(() => expect(postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' }));
+		await vi.advanceTimersByTimeAsync(15_000);
+		expect(errors()).toHaveLength(1);
+		expect(reload).not.toHaveBeenCalled();
+		notify.clear();
+		const takeControl = vi
+			.mocked(navigator.serviceWorker.addEventListener)
+			.mock.calls.find(([event]) => event === 'controllerchange')![1] as () => void;
+		return { reload, errors, takeControl };
+	}
+
+	it('reloads without a new request when another tab finished the activation', async () => {
+		let grant = () => {};
+		const turn = new Promise<void>((resolve) => (grant = resolve));
+		const request = vi.fn(async (_name: string, run: () => Promise<void>) => {
+			await turn;
+			await run();
+		});
+		Object.assign(navigator, { locks: { request } });
+		const { reload, errors, postMessage, worker } = await acceptUpdate();
+		await vi.waitFor(() => expect(request).toHaveBeenCalledOnce());
+
+		Object.assign(worker, { state: 'activated' });
+		grant();
+		await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce());
+		expect(postMessage).not.toHaveBeenCalled();
+		expect(errors()).toHaveLength(0);
+	});
+
+	it('saves again and reloads when the new worker takes control late', async () => {
+		const { reload, takeControl } = await acceptLateUpdate();
+
+		takeControl();
+		await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce());
+		expect(pwa.flush).toHaveBeenCalledTimes(2);
+	});
+
+	it('keeps the page when the save before a late reload fails', async () => {
+		const { reload, errors, takeControl } = await acceptLateUpdate();
+		pwa.flush.mockRejectedValue(new Error('quota'));
+
+		takeControl();
+		await vi.waitFor(() => expect(errors()).toHaveLength(1));
+		expect(reload).not.toHaveBeenCalled();
+	});
+
 	it.each([
 		['', '/sw.js'],
 		['/deckmark', '/deckmark/sw.js']

@@ -1,4 +1,5 @@
 import { asset } from '$app/paths';
+import { startOutsideActivation } from './worker-activation';
 
 const OFFLINE_EXTRAS_CACHE_PREFIX = 'mdsh-offline-extras-';
 
@@ -24,9 +25,9 @@ export function shouldWarmOfflineExtras(connection?: ConnectionInfo): boolean {
 export async function warmOfflineExtras(): Promise<number> {
 	if (typeof caches === 'undefined' || typeof fetch !== 'function') return 0;
 	try {
-		const response = await fetch(asset('/offline-extras.json' as Parameters<typeof asset>[0]), {
-			cache: 'no-store'
-		});
+		const response = await startOutsideActivation(() =>
+			fetch(asset('/offline-extras.json' as Parameters<typeof asset>[0]), { cache: 'no-store' })
+		);
 		if (!response.ok) return 0;
 		const manifest: unknown = await response.json();
 		if (!manifest || typeof manifest !== 'object') return 0;
@@ -46,21 +47,23 @@ export async function warmOfflineExtras(): Promise<number> {
 		let stored = 0;
 		for (let index = 0; index < missing.length; index += 6) {
 			const batch = missing.slice(index, index + 6);
-			await Promise.all(
-				batch.map(async (url) => {
-					try {
-						// The query keeps the request out of the service worker route.
-						// A browser does not activate the next worker while the active
-						// one has an open request, so a slow file here blocked an
-						// accepted update. The new response drops the query address.
-						const result = await fetch(`${url}?warm`);
-						if (!result.ok) return;
-						await cache.put(url, new Response(result.body, result));
-						stored += 1;
-					} catch {
-						// Keep the shell usable when one optional chunk fails.
-					}
-				})
+			await startOutsideActivation(() =>
+				Promise.all(
+					batch.map(async (url) => {
+						try {
+							// The query keeps the request out of the service worker route.
+							// A browser does not activate the next worker while the active
+							// one has an open request, so a slow file here blocked an
+							// accepted update. The new response drops the query address.
+							const result = await fetch(`${url}?warm`);
+							if (!result.ok) return;
+							await cache.put(url, new Response(result.body, result));
+							stored += 1;
+						} catch {
+							// Keep the shell usable when one optional chunk fails.
+						}
+					})
+				)
 			);
 		}
 		return stored;
