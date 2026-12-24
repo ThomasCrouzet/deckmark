@@ -167,3 +167,26 @@ Report: `scripts/search-evaluation/reports/0-baseline.json`, source revision
 - Exact search finds a phrase, but no typo, no other word form and no spelling
   without accents.
 - No engine finds a synonym in a corpus of this size.
+
+## Change 1: fold accents in the token bonus
+
+The token bonus compared a query without accents with source text that kept its
+accents. The bonus now compares two folded texts. The folded text of a chunk
+stays in the chunk cache, so a query does not convert the source again.
+
+Report: `scripts/search-evaluation/reports/1-fold-accents.json`, compared with `60309d1c7542`. The change rule passes.
+
+| Documents | Engine | Language | P@1 | P@3 | Recall@10 | MRR@10 | p95 ms |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 62 | feature-hash-v1 | en | 0.521 > 0.583 | 0.271 > 0.299 | 0.833 > 0.854 | 0.615 > 0.664 | 0.535 > 0.489 |
+| 62 | feature-hash-v1 | fr | 0.708 > 0.708 | 0.292 > 0.306 | 0.792 > 0.823 | 0.742 > 0.752 | 0.535 > 0.489 |
+| 62 | cooccurrence-v1 | en | 0.417 > 0.521 | 0.201 > 0.229 | 0.521 > 0.583 | 0.456 > 0.546 | 0.372 > 0.33 |
+| 62 | cooccurrence-v1 | fr | 0.375 > 0.479 | 0.201 > 0.257 | 0.628 > 0.719 | 0.467 > 0.576 | 0.372 > 0.33 |
+| 500 | feature-hash-v1 | en | 0.458 > 0.521 | 0.222 > 0.25 | 0.656 > 0.688 | 0.52 > 0.57 | 8.73 > 8.555 |
+| 500 | feature-hash-v1 | fr | 0.646 > 0.667 | 0.264 > 0.271 | 0.753 > 0.792 | 0.677 > 0.703 | 8.73 > 8.555 |
+| 500 | cooccurrence-v1 | en | 0.313 > 0.375 | 0.167 > 0.208 | 0.479 > 0.583 | 0.363 > 0.441 | 4.897 > 4.817 |
+| 500 | cooccurrence-v1 | fr | 0.208 > 0.313 | 0.153 > 0.194 | 0.448 > 0.563 | 0.295 > 0.406 | 4.897 > 4.817 |
+| 2,000 | feature-hash-v1 | en | 0.458 > 0.5 | 0.215 > 0.236 | 0.615 > 0.656 | 0.508 > 0.545 | 39.14 > 36.773 |
+| 2,000 | feature-hash-v1 | fr | 0.646 > 0.667 | 0.264 > 0.271 | 0.701 > 0.74 | 0.669 > 0.693 | 39.14 > 36.773 |
+| 2,000 | cooccurrence-v1 | en | 0.271 > 0.375 | 0.146 > 0.188 | 0.417 > 0.51 | 0.329 > 0.426 | 24.136 > 23.778 |
+| 2,000 | cooccurrence-v1 | fr | 0.208 > 0.313 | 0.139 > 0.181 | 0.406 > 0.5 | 0.286 > 0.391 | 24.136 > 23.778 |

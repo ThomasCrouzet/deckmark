@@ -52,11 +52,16 @@ export interface SemanticHit {
 	text: string;
 }
 
-function words(text: string): string[] {
+/** Lower case without accents. Query tokens and source text use the same form. */
+function fold(text: string): string {
 	return text
 		.toLowerCase()
 		.normalize('NFKD')
-		.replace(/[\u0300-\u036f]/g, '')
+		.replace(/[\u0300-\u036f]/g, '');
+}
+
+function words(text: string): string[] {
+	return fold(text)
 		.split(/[^\p{L}\p{N}]+/u)
 		.filter((word) => word.length > 1);
 }
@@ -214,7 +219,14 @@ export function cachedCooccurrenceEmbedder(corpusKey: string, texts: readonly st
 	return trained;
 }
 
-const chunkVectors = new Map<string, { text: string; vector: number[] }>();
+interface PreparedChunk {
+	text: string;
+	vector: number[];
+	/** Folded text for the token bonus. Built once, not once per query. */
+	folded: string;
+}
+
+const preparedChunks = new Map<string, PreparedChunk>();
 
 function chunkHash(text: string): string {
 	let hash = 0x811c9dc5;
@@ -225,15 +237,15 @@ function chunkHash(text: string): string {
 	return (hash >>> 0).toString(36);
 }
 
-function embedChunk(embedder: Embedder, text: string): number[] {
+function prepareChunk(embedder: Embedder, text: string): PreparedChunk {
 	const key = `${embedder.modelId}:${embedder.revision}:${chunkHash(text)}`;
-	const cached = chunkVectors.get(key);
+	const cached = preparedChunks.get(key);
 	// An exact text guard keeps a 32-bit hash collision from aliasing a vector.
-	if (cached?.text === text) return cached.vector;
-	const vector = embedder.embed(text);
-	chunkVectors.set(key, { text, vector });
-	while (chunkVectors.size > 5000) chunkVectors.delete(chunkVectors.keys().next().value!);
-	return vector;
+	if (cached?.text === text) return cached;
+	const prepared = { text, vector: embedder.embed(text), folded: fold(text) };
+	preparedChunks.set(key, prepared);
+	while (preparedChunks.size > 5000) preparedChunks.delete(preparedChunks.keys().next().value!);
+	return prepared;
 }
 
 /** Key of the library scope, or the exact project id. */
@@ -410,10 +422,10 @@ export function search(
 		.map((row) => {
 			let best: { chunk: SemanticIndexRow['chunks'][number]; score: number } | undefined;
 			for (const chunk of row.chunks) {
-				const score = cosine(queryVector, embedChunk(embedder, chunk.text));
-				const content = chunk.text.toLowerCase();
+				const prepared = prepareChunk(embedder, chunk.text);
+				const score = cosine(queryVector, prepared.vector);
 				let tokenBonus = 0;
-				for (const token of queryTokens) if (content.includes(token)) tokenBonus += 1;
+				for (const token of queryTokens) if (prepared.folded.includes(token)) tokenBonus += 1;
 				const total = score + tokenBonus * 0.05;
 				// Keep the first chunk on a tie, matching the stable sort order.
 				if (!best || total > best.score) best = { chunk, score: total };

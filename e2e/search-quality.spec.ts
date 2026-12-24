@@ -211,8 +211,7 @@ test('the local index ignores accents and case in French and English', async ({ 
 	await openLocalIndex(page);
 	await page.getByTestId('semantic-enabled').check();
 	const report: Record<string, string[]> = {};
-	// The co-occurrence model has no vector for a rare word at the baseline.
-	for (const model of ['feature-hash-v1'] as const) {
+	for (const model of MODELS) {
 		await buildIndex(page, model);
 		for (const { expected, forms } of SPELLINGS) {
 			let reference: string[] | undefined;
@@ -230,6 +229,26 @@ test('the local index ignores accents and case in French and English', async ({ 
 		}
 	}
 	await evidence(info, 'search-quality-spelling.json', report);
+});
+
+test('a plain query finds a short accented name in the local index', async ({ page }, info) => {
+	await openCorpus(page);
+	await openLocalIndex(page);
+	await page.getByTestId('semantic-enabled').check();
+	await buildIndex(page, 'feature-hash-v1');
+	const report: Record<string, string[]> = {};
+	for (const { query, expected } of [
+		{ query: 'Zoe', expected: ['budget-minutes.md', 'novel-review.md'] },
+		{ query: 'Come', expected: ['compte-rendu-budget.md', 'notes-de-frais.md'] }
+	]) {
+		await page.getByTestId('semantic-query').fill('');
+		await expect(page.getByTestId('semantic-hit')).toHaveCount(0);
+		await page.getByTestId('semantic-query').fill(query);
+		await expect(page.getByTestId('semantic-hit').first()).toBeVisible();
+		report[query] = (await hitPaths(page)).slice(0, 5);
+		expect.soft(report[query], query).toEqual(expect.arrayContaining(expected));
+	}
+	await evidence(info, 'search-quality-accented-name.json', report);
 });
 
 test('exact search ignores case and keeps accents significant', async ({ page }, info) => {
