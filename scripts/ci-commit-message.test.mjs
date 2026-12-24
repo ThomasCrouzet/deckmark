@@ -9,8 +9,9 @@ import test from 'node:test';
 // risks are in docs/TESTING.md, "Commit message hook tests".
 const ROOT = resolve(import.meta.dirname, '..');
 const CLI = join(ROOT, 'node_modules', '@commitlint', 'cli', 'cli.js');
+// LEFTHOOK=0 in the shell of a contributor disables the hook under test.
 const CHILD_ENV = Object.fromEntries(
-	Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_'))
+	Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_') && name !== 'LEFTHOOK')
 );
 
 /** @param {string} message @returns {Promise<{ status: number | null, output: string }>} */
