@@ -195,8 +195,15 @@ test('restores an encrypted backup into a fresh profile with the same hashes', a
 		await openWorkspace(page, 'Drill workspace');
 		await expect(page.locator('input[aria-label^="File name"]')).toHaveValue('Target note');
 		await expect(page.locator('.cm-content')).toContainText('exact bytes.');
-		const open = (await readLibrary(page)).drafts!.filter((row) => row.open).map((row) => row.id);
-		expect(open.sort()).toEqual(['drill-deck', 'drill-target']);
+		// The app stores the closed state of the other documents after the first paint.
+		await expect
+			.poll(async () =>
+				(await readLibrary(page))
+					.drafts!.filter((row) => row.open)
+					.map((row) => row.id)
+					.sort()
+			)
+			.toEqual(['drill-deck', 'drill-target']);
 		await page.locator('aside button[data-file-id="drill-deck"]').click();
 		const editor = await waitForPresentation(page);
 		await expect(editor.getByTestId('slide-thumbnail')).toHaveCount(2);

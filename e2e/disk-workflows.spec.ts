@@ -235,9 +235,7 @@ test('a failed link revision keeps the repair state and the written bytes', asyn
 	});
 
 	await page.keyboard.press('ControlOrMeta+s');
-	await expect
-		.poll(() => readOpfsFile(page, 'metadata.md'))
-		.toBe('# Local\n\nWritten with metadata failure');
+	await waitForOpfsBytes(page, 'metadata.md', '# Local\n\nWritten with metadata failure');
 	await expect(toolbarStatus(page)).toHaveAttribute('data-origin', 'broken');
 	await expect(toolbarStatus(page)).toHaveAttribute('data-sync', 'broken');
 	await expect(page.getByText(/Stockage plein/)).toBeVisible();
@@ -307,7 +305,7 @@ test('Save As writes a new file and keeps the linked source unchanged', async ({
 
 	await mockSavePicker(page, 'copy.md');
 	await saveAsFromActions(page);
-	await expect.poll(() => readOpfsFile(page, 'copy.md')).toBe('# Source\n\nLocal change');
+	await waitForOpfsBytes(page, 'copy.md', '# Source\n\nLocal change');
 	expect(await readOpfsFile(page, 'source.md')).toBe('# Source\n\nOriginal');
 	await expect(toolbarStatus(page)).toHaveAttribute('data-origin', 'disk');
 	await expect(toolbarStatus(page)).toHaveAttribute('data-sync', 'pending');

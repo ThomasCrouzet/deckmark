@@ -186,11 +186,9 @@ test('imports unique identifiers and keeps one editable profile per row', async 
 		profile('report-b', 'Imported Report')
 	]);
 	await expect(page.getByTestId('export-profiles-error')).toHaveCount(0);
+	// The list has two default profiles before the import, so wait for the names.
+	await expect(profileOptions(page)).toContainText(['Imported A4', 'Imported Report']);
 	await expect(profileOptions(page)).toHaveCount(2);
-	expect(await profileNames(page)).toEqual([
-		expect.stringContaining('Imported A4'),
-		expect.stringContaining('Imported Report')
-	]);
 	const state = await storedState(page);
 	expect(state.active).toBe('builtin:a4-document');
 	await expect(page.getByTestId('export-profile-use')).toContainText('Utilisé');
