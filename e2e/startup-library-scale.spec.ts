@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { resetAppState } from './helpers';
 
@@ -109,4 +110,39 @@ test('startup reads only the closed bodies that it keeps', async ({ page }, info
 	const deferred = page.locator('#files-panel').getByRole('button', { name: 'scale-0200.md' });
 	await deferred.click();
 	await expect(page.locator('.cm-content')).toContainText('Scale 200');
+});
+
+test('the page announces each module that the library load needs', async ({ page }, info) => {
+	await resetAppState(page);
+	await seedLibrary(page, 2, 200);
+	// Serve the emitted page: the preview server renders another one.
+	const html = await readFile('build/index.html', 'utf8');
+	await page.route(page.url(), (route) =>
+		route.fulfill({ contentType: 'text/html; charset=utf-8', body: html })
+	);
+	const held: string[] = [];
+	const styles: string[] = [];
+	page.on('request', (request) => {
+		const { pathname } = new URL(request.url());
+		if (pathname.endsWith('.css')) styles.push(pathname);
+	});
+	// A request without an answer stands for a slow network round trip. The
+	// shell must not wait for a file that the page did not announce.
+	await page.route('**/_app/immutable/**', async (route) => {
+		const { pathname } = new URL(route.request().url());
+		if (html.includes(pathname)) await route.fallback();
+		else held.push(pathname);
+	});
+	await page.reload({ waitUntil: 'commit' });
+	try {
+		await expect(page.locator(SHELL)).toBeVisible({ timeout: 15_000 });
+		await expect(page.locator('#files-panel')).toContainText('Scale 0');
+	} finally {
+		await attachEvidence(info, page, { held, styles });
+	}
+	// The editor is not part of the shell, so the filter must hold some file.
+	expect(held.length).toBeGreaterThan(0);
+	// A hint that the loader cannot use makes the browser get the file again.
+	expect(styles.length).toBeGreaterThan(0);
+	expect(styles.filter((file, index) => styles.indexOf(file) !== index)).toEqual([]);
 });

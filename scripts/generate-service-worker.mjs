@@ -74,6 +74,16 @@ async function findMermaidExtras() {
 	].sort();
 }
 
+// The page imports these modules on each start, after its static graph runs.
+// Without a hint, the browser finds each one a network round trip later.
+const STARTUP_MODULES = [
+	'src/lib/i18n/messages/en.ts',
+	'src/lib/draft-access.ts',
+	'src/lib/snippet-hooks.ts',
+	'src/lib/trash-summary-hooks.ts',
+	'src/lib/trash-summary-read.ts'
+];
+
 async function injectRoutePreloads() {
 	const indexPath = resolve(buildDirectory, 'index.html');
 	const manifestPath = resolve(projectRoot, '.svelte-kit/output/client/.vite/manifest.json');
@@ -82,13 +92,24 @@ async function injectRoutePreloads() {
 	const roots = Object.entries(manifest)
 		.filter(([key, entry]) => /\/nodes\/[12]\.js$/.test(key) && entry.isEntry)
 		.map(([key]) => key);
-	const files = [...chunkClosure(manifest, roots, false)]
-		.map((key) => manifest[key]?.file)
-		.filter(Boolean);
-	const links = files
-		.map((file) => `${basePath}/${file}`)
-		.filter((href) => !html.includes(`href="${href}"`))
-		.map((href) => `<link href="${href}" rel="modulepreload">`);
+	const missing = STARTUP_MODULES.filter((key) => !manifest[key]);
+	if (missing.length > 0) throw new Error(`Startup modules have no chunk: ${missing.join(', ')}`);
+	const entries = [...chunkClosure(manifest, [...roots, ...STARTUP_MODULES], false)].map(
+		(key) => manifest[key]
+	);
+	const scripts = new Set(entries.map((entry) => entry?.file).filter(Boolean));
+	const styles = new Set(entries.flatMap((entry) => entry?.css ?? []));
+	const hint = (files, attributes) =>
+		[...files]
+			.map((file) => `${basePath}/${file}`)
+			.filter((href) => !html.includes(`href="${href}"`))
+			.map((href) => `<link href="${href}" ${attributes}>`);
+	// The bundler loads each style sheet with anonymous CORS. A hint without the
+	// same mode is not used, and the browser gets the file twice.
+	const links = [
+		...hint(styles, 'rel="preload" as="style" crossorigin'),
+		...hint(scripts, 'rel="modulepreload"')
+	];
 	if (links.length > 0) {
 		const headEnd = html.indexOf('</head>');
 		if (headEnd === -1) throw new Error('build/index.html has no closing head tag.');
