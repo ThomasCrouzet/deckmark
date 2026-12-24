@@ -480,7 +480,7 @@
 					]),
 					optionCompartments.indent.of(indentUnit.of(indentUnitValue())),
 					optionCompartments.wrap.of(wrap && !initialDegraded ? EditorView.lineWrapping : []),
-					optionCompartments.invisibles.of([]),
+					optionCompartments.invisibles.of(showInvisibles ? invisiblesRef : []),
 					// Syn token colors, shared with Source mode and Edit mode code blocks.
 					syntaxHighlighting(
 						HighlightStyle.define(themedHighlightSpecs(defaultHighlightStyle.specs)),
