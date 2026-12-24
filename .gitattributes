@@ -6,3 +6,4 @@ patches/milkdown/deferred-katex.patch -text
 patches/milkdown/block-handle-viewport.patch -text
 patches/milkdown/schema-lookup-cache.patch -text
 scripts/benchmark-fixtures/** -text
+scripts/search-evaluation/corpus/** -text

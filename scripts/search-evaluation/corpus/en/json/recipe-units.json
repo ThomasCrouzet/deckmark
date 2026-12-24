@@ -1,0 +1,7 @@
+{
+	"title": "Kitchen conversion table",
+	"cup": { "millilitres": 240, "flour_grams": 125, "sugar_grams": 200 },
+	"tablespoon": { "millilitres": 15 },
+	"ounce": { "grams": 28.35 },
+	"oven": { "gas_mark_4": 180, "gas_mark_6": 200 }
+}

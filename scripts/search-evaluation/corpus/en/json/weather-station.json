@@ -1,0 +1,10 @@
+{
+	"station": "north-roof",
+	"interval_seconds": 600,
+	"sensors": [
+		{ "id": "t1", "kind": "temperature", "unit": "celsius", "last": 18.4 },
+		{ "id": "h1", "kind": "humidity", "unit": "percent", "last": 61 },
+		{ "id": "w1", "kind": "wind", "unit": "km/h", "last": 23 }
+	],
+	"alerts": { "frost": true, "storm": true, "recipient": "roof team" }
+}

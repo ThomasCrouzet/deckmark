@@ -1,0 +1,8 @@
+{
+	"environnement": "préproduction",
+	"options": {
+		"barreSombre": { "active": true, "description": "Barre latérale sombre en thème clair" },
+		"apercuRapide": { "active": false, "description": "Calcule l'aperçu dans un processus séparé" },
+		"filigrane": { "active": false, "description": "Ajoute un filigrane aux pages exportées" }
+	}
+}

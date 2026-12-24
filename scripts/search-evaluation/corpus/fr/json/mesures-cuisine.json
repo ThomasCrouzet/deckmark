@@ -1,0 +1,7 @@
+{
+	"titre": "Table de conversion pour la cuisine",
+	"verre": { "millilitres": 200, "farine_grammes": 110, "sucre_grammes": 170 },
+	"cuillere_a_soupe": { "millilitres": 15 },
+	"noisette_de_beurre": { "grammes": 4 },
+	"four": { "thermostat_6": 180, "thermostat_7": 210 }
+}
