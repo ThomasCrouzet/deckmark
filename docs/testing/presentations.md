@@ -101,6 +101,10 @@ The format remains version 1. No step converts a note or requires a database mig
 - Closed backtick or tilde fences can expose internal markers to the parser.
 - An unclosed fence can consume the next element or presentation metadata.
 - An ordinary fenced marker can incorrectly classify a document as a presentation.
+- A presentation can write its timer choice to the file and change its bytes.
+- A paused or delayed background window can make the presentation timer slow.
+- An invalid duration can load as a default and replace the stored value.
+- The timer can push a control out of a 320 px phone bar.
 - Accessibility names can disappear from icon-only controls.
 - Selection, focus, and status changes can be unavailable to assistive software.
 - New or Present can fail to confine focus or restore it on exit.

@@ -28,6 +28,21 @@ Select another tab or library file to return to your documents.
 Only **Present** opens a full-screen overlay. Press Escape to return to the
 inline editor. Use **Show notes** during playback to read your speech.
 
+## Use the timer
+
+1. Optional: enter **Duration (minutes)** in **Properties**. The value is a whole number
+   from 1 to 600. It is part of the presentation file.
+2. Select **Present**, then **Show timer** in the header. On a phone, the control is in
+   the bottom bar.
+
+The timer starts when the presentation starts. It shows the elapsed time, or the
+remaining time when the deck has a duration. A minus sign shows the time after the
+planned end. The slide number and the slide total stay next to the timer.
+
+Each document keeps its own timer choice on this device. The choice does not change the
+file. DeckMark 4.1.0 and earlier cannot open a file that contains a duration. Clear the
+duration before you share the file with those versions.
+
 ## Edit the source
 
 1. Select **Advanced > Markdown source**.

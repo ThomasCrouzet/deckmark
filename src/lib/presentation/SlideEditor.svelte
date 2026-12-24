@@ -25,6 +25,8 @@
 	import { createPresentationGestures } from './gestures.svelte';
 	import { createScreenWakeLock } from './wake-lock';
 	import { createPresentationTextEdit } from './text-edit.svelte';
+	import { PresentationClock, readTimerVisible, writeTimerVisible } from './session.svelte';
+	import PresentTimer from './PresentTimer.svelte';
 	import { serializePresentation, type PresentationElementType } from './model';
 	import PresentationSourceEditor from './PresentationSourceEditor.svelte';
 	import SlideContent from './SlideContent.svelte';
@@ -55,6 +57,7 @@
 		ClipboardPaste,
 		Pencil,
 		StickyNote,
+		Timer,
 		Download,
 		Settings2,
 		Trash2,
@@ -141,6 +144,12 @@
 	let selfExitAt = -Infinity;
 	const SELF_EXIT_WINDOW_MS = 1500;
 	let showNotes = $state(false);
+	const clock = new PresentationClock();
+	let showTimer = $state(readTimerVisible(fileId));
+	function toggleTimer() {
+		showTimer = !showTimer;
+		writeTimerVisible(fileId, showTimer);
+	}
 	let busy = $state(false);
 	let overflow = $state(false);
 	let slideDragIndex: number | null = null;
@@ -568,6 +577,7 @@
 			window.removeEventListener('mdsh:flush-editor', flush);
 			document.removeEventListener('fullscreenchange', onFullscreenChange);
 			document.removeEventListener('visibilitychange', onVisibilityChange);
+			clock.stop();
 			screenWakeLock.release();
 			leaveFullscreen();
 			resizeObserver.disconnect();
@@ -1084,6 +1094,7 @@
 		// The filmstrip hides during playback, so no filmstrip gesture survives it.
 		clearFilmstripGesture();
 		presenting = true;
+		clock.start();
 		presentTouch = null;
 		void screenWakeLock.acquire();
 		gestures.resetView();
@@ -1110,6 +1121,7 @@
 	}
 	function exitPresent() {
 		presenting = false;
+		clock.stop();
 		screenWakeLock.release();
 		fullscreenActive = false;
 		leaveFullscreen();
@@ -1259,6 +1271,22 @@
 	</button>
 {/snippet}
 
+{#snippet timerToggle(size: number)}
+	{@const label = t(showTimer ? 'slides.hideTimer' : 'slides.showTimer')}
+	<button
+		type="button"
+		class="present-icon"
+		class:on={showTimer}
+		data-testid="slide-present-timer-toggle"
+		aria-label={label}
+		title={label}
+		aria-pressed={showTimer}
+		onclick={toggleTimer}
+	>
+		<Timer {size} />
+	</button>
+{/snippet}
+
 <div
 	bind:this={root}
 	class="presentation-editor"
@@ -1380,6 +1408,7 @@
 		</div>
 	{:else if !presentCompact}
 		<header class="present-header">
+			{@render timerToggle(16)}
 			{@render action(
 				'present-notes',
 				showNotes ? 'slides.hideNotes' : 'slides.showNotes',
@@ -2036,7 +2065,7 @@
 				onclick={() => go(editor.index - 1)}
 			>
 				<ChevronLeft size={presentCompact ? 20 : 16} />
-			</button><span class="present-position">
+			</button><span class="present-position" data-testid="slide-present-position">
 				{editor.index + 1} / {editor.deck.slides.length}
 			</span>
 			<button
@@ -2049,10 +2078,14 @@
 			>
 				<ChevronRight size={presentCompact ? 20 : 16} />
 			</button>
+			{#if showTimer}<div class="present-clock">
+					<PresentTimer elapsed={clock.elapsed} durationMinutes={editor.deck.durationMinutes} />
+				</div>{/if}
 			{#if presentCompact}
 				<!-- Phone frames (op/screens/phone/present.jsx, present-landscape.jsx):
 				     one bar with the position, notes, fullscreen and exit controls. -->
 				<span class="present-divider" aria-hidden="true"></span>
+				{@render timerToggle(20)}
 				<button
 					class="present-icon"
 					class:on={showNotes}
@@ -3169,6 +3202,13 @@
 		font-size: 13px;
 		color: var(--color-ink);
 	}
+	.present-clock {
+		display: inline-flex;
+		align-items: center;
+		min-height: 32px;
+		padding: 0 8px;
+		border-left: 1px solid var(--color-line);
+	}
 	.present-notes {
 		display: flex;
 		align-items: flex-start;
@@ -3204,6 +3244,7 @@
 		background: var(--color-scrim);
 	}
 	.presentation-footer.present-bar {
+		position: relative;
 		flex-wrap: nowrap;
 		justify-content: flex-start;
 		gap: 2px;
@@ -3217,6 +3258,16 @@
 	}
 	.present-bar .present-position {
 		height: 44px;
+	}
+	/* The phone bar has no free width: the clock floats above it. */
+	.present-bar .present-clock {
+		position: absolute;
+		right: 8px;
+		bottom: calc(100% + 8px);
+		border: 1px solid var(--color-line);
+		border-radius: var(--radius-control, 4px);
+		background: var(--color-raised);
+		pointer-events: none;
 	}
 	.present-divider {
 		display: none;
@@ -3255,6 +3306,25 @@
 			overflow: hidden;
 			clip-path: inset(50%);
 			white-space: nowrap;
+		}
+	}
+	/* The narrowest phones: the position floats above the bar, so every
+	   control keeps its 44 px target. */
+	@media (max-width: 459px) {
+		.presentation-footer.present-bar {
+			gap: 0;
+			padding-inline: 4px;
+		}
+		.present-bar .present-position {
+			position: absolute;
+			left: 8px;
+			bottom: calc(100% + 8px);
+			height: 32px;
+			padding: 0 8px;
+			border: 1px solid var(--color-line);
+			border-radius: var(--radius-control, 4px);
+			background: var(--color-raised);
+			pointer-events: none;
 		}
 	}
 	/* Phone landscape (present-landscape.jsx): a floating Raised bar above

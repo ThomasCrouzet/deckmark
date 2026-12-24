@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import type { PresentationEditor, NumericProperty } from './editor.svelte';
+	import { MAX_DURATION_MINUTES } from './model';
 	import {
 		AlignCenterHorizontal,
 		AlignCenterVertical,
@@ -308,6 +309,24 @@
 					{t('slides.themeDark')}
 				</option><option value="amber">{t('slides.themeAmber')}</option>
 			</select>
+		</label>
+		<label class="property-row">
+			<span>{t('slides.duration')}</span>
+			<input
+				type="number"
+				class="ui-field duration-field"
+				data-testid="slide-duration"
+				min="1"
+				max={MAX_DURATION_MINUTES}
+				step="1"
+				value={editor.deck.durationMinutes ?? ''}
+				onchange={(event) => {
+					const field = event.currentTarget;
+					// The browser reports an entry that is not a number as an empty value.
+					if (field.validity.badInput || !editor.setDuration(field.value))
+						field.value = String(editor.deck.durationMinutes ?? '');
+				}}
+			/>
 		</label>
 	</fieldset>
 	{#if editor.slide.elements.length}
@@ -698,5 +717,8 @@
 			overflow-wrap: anywhere;
 			white-space: normal;
 		}
+	}
+	.duration-field {
+		width: 88px;
 	}
 </style>
