@@ -16,7 +16,7 @@ import { registerFileLaunch, type FileLaunchQueue } from '#lib/launch-files.js';
 import { t } from '#lib/i18n/index.js';
 import { promptStore } from '#lib/prompt.svelte.js';
 import { reportError } from '#lib/report.js';
-import type { SharedText } from '#lib/share-inbox.js';
+import type { SharedText, ShareStore } from '#lib/share-inbox.js';
 
 interface FilesStoreRef {
 	active: { id: string } | null;
@@ -109,30 +109,44 @@ export function createFileIntents(opts: FileIntentsOptions) {
 		window.history.replaceState({}, '', cleanUrl);
 	}
 
+	function shareStore(): ShareStore {
+		const store = opts.getFilesStore();
+		return {
+			importFiles: (files) => store.importFiles(files),
+			createText: createSharedNote,
+			flushPendingAwait: () => store.flushPendingAwait(),
+			hasDocument: (documentId) => store.library.some((file) => file.id === documentId),
+			isStandalone: () =>
+				typeof window.matchMedia === 'function' &&
+				window.matchMedia('(display-mode: standalone)').matches,
+			confirm: (fileCount) =>
+				promptStore.confirm({
+					title: t('fileIntents.confirmUntrustedTitle'),
+					message: t('fileIntents.confirmUntrustedMessage', { n: fileCount }),
+					confirmLabel: t('fileIntents.confirmUntrustedConfirm'),
+					cancelLabel: t('fileIntents.confirmUntrustedCancel')
+				})
+		};
+	}
+
+	// Issue 950 - A stored share can stay in Cache Storage after a closed tab or
+	// a crash. Scan after the library loads, without a delay to the first view.
+	function recoverPendingShares() {
+		void import('#lib/share-inbox.js')
+			.then(({ recoverShares }) => recoverShares(shareStore()))
+			.catch((error) =>
+				reportError('recover share', error, { notifyUser: t('fileIntents.openReceivedFailed') })
+			);
+	}
+
 	// Issue 950 - The service worker keeps a POST share and opens `?share=<id>`.
 	// The address keeps the id until the documents are durable, so a reload after
 	// a failure tries again.
 	async function receiveShare(id: string) {
 		try {
 			if (id === 'error') throw new Error('The service worker could not keep the share.');
-			const store = opts.getFilesStore();
 			const { importShare } = await import('#lib/share-inbox.js');
-			await importShare(id, {
-				importFiles: (files) => store.importFiles(files),
-				createText: createSharedNote,
-				flushPendingAwait: () => store.flushPendingAwait(),
-				hasDocument: (documentId) => store.library.some((file) => file.id === documentId),
-				isStandalone: () =>
-					typeof window.matchMedia === 'function' &&
-					window.matchMedia('(display-mode: standalone)').matches,
-				confirm: (fileCount) =>
-					promptStore.confirm({
-						title: t('fileIntents.confirmUntrustedTitle'),
-						message: t('fileIntents.confirmUntrustedMessage', { n: fileCount }),
-						confirmLabel: t('fileIntents.confirmUntrustedConfirm'),
-						cancelLabel: t('fileIntents.confirmUntrustedCancel')
-					})
-			});
+			await importShare(id, shareStore());
 			cleanAddress();
 		} catch (error) {
 			if (id === 'error') cleanAddress();
@@ -145,6 +159,7 @@ export function createFileIntents(opts: FileIntentsOptions) {
 	// Called in onMount (browser only) after filesStore.load().
 	// Returns true when the launch brought content or a command.
 	function handleShareTarget(): boolean {
+		recoverPendingShares();
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- one-shot read of URL params (never a $state)
 		const params = new URLSearchParams(window.location.search);
 		const action = params.get('action');

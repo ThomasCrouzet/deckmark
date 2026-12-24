@@ -321,6 +321,32 @@ test('a no-referrer form of another site asks before import', async ({ page, bas
 	await attach(info, 'untrusted-share.json', { events, drafts: await drafts(page) });
 });
 
+test('a stored share is imported at startup', async ({ page }, info) => {
+	test.setTimeout(60_000);
+	await install(page);
+	await page.evaluate(async () => {
+		const cache = await caches.open('mdsh-share-1700000000000-stored');
+		const base = new URL('share-target/', location.href).href;
+		await cache.put(
+			new URL('file/0', base).href,
+			new Response('# Recovered\n', {
+				headers: {
+					'content-type': 'text/markdown',
+					'x-file-name': encodeURIComponent('recovered.md')
+				}
+			})
+		);
+		await cache.put(new URL('meta/0', base).href, Response.json({ trusted: true }));
+	});
+	await page.reload();
+	await ready(page);
+	await expect
+		.poll(async () => (await drafts(page)).map((row) => row.name))
+		.toEqual(['recovered.md']);
+	await expect.poll(() => inboxes(page)).toEqual([]);
+	await attach(info, 'recovered-share.json', { drafts: await drafts(page) });
+});
+
 test('the earlier GET share of an installed app still works', async ({ page }) => {
 	await install(page);
 	await page.goto('/?title=Old&text=Body');

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { IMPORT_LIMITS } from './config';
-import { importShare, type ShareStore } from './share-inbox';
+import { importShare, recoverShares, type ShareStore } from './share-inbox';
 
 const ORIGIN = 'http://localhost:5173/';
 
@@ -139,6 +139,70 @@ describe('share import retry', () => {
 		await importShare('1000-retry', store);
 		expect(imported).toEqual(['memory.md']);
 		expect(flushes).toBe(2);
+		expect(await fakeCaches.has(name)).toBe(false);
+	});
+
+	it('recovers each stored share and ignores caches of other names', async () => {
+		await seedShare(fakeCaches, 'mdsh-share-1000-first', [
+			{ name: 'first.md', content: '# First\n' }
+		]);
+		await seedShare(fakeCaches, 'mdsh-share-2000-second', [
+			{ name: 'second.md', content: '# Second\n' }
+		]);
+		const other = await fakeCaches.open('mdsh-precache-test');
+		await other.put('http://localhost:5173/', new Response('cached'));
+		const imported: string[] = [];
+		const store: ShareStore = {
+			importFiles: async (files) => {
+				imported.push(...files.map((file) => file.name));
+				return { createdFrom: files.map((file) => ({ file, id: `id-${file.name}` })) };
+			},
+			createText: () => {},
+			flushPendingAwait: async () => {},
+			hasDocument: () => false,
+			isStandalone: () => true,
+			confirm: async () => true
+		};
+
+		await recoverShares(store);
+		expect(imported.sort()).toEqual(['first.md', 'second.md']);
+		expect(await fakeCaches.has('mdsh-share-1000-first')).toBe(false);
+		expect(await fakeCaches.has('mdsh-share-2000-second')).toBe(false);
+		expect(await fakeCaches.has('mdsh-precache-test')).toBe(true);
+	});
+
+	it('serializes two concurrent imports of one share with a Web Lock', async () => {
+		const name = 'mdsh-share-1000-lock';
+		await seedShare(fakeCaches, name, [{ name: 'locked.md', content: '# Locked\n' }]);
+		const tails = new Map<string, Promise<unknown>>();
+		const locks = {
+			request: (lockName: string, run: () => Promise<unknown>) => {
+				const previous = tails.get(lockName) ?? Promise.resolve();
+				const next = previous.catch(() => undefined).then(run);
+				tails.set(lockName, next);
+				return next;
+			}
+		};
+		vi.stubGlobal('navigator', { locks });
+		let imports = 0;
+		const imported: string[] = [];
+		const store: ShareStore = {
+			importFiles: async (files) => {
+				imports += 1;
+				imported.push(...files.map((file) => file.name));
+				await new Promise((resolve) => setTimeout(resolve, 20));
+				return { createdFrom: files.map((file) => ({ file, id: `id-${file.name}` })) };
+			},
+			createText: () => {},
+			flushPendingAwait: async () => {},
+			hasDocument: () => false,
+			isStandalone: () => true,
+			confirm: async () => true
+		};
+
+		await Promise.all([importShare('1000-lock', store), importShare('1000-lock', store)]);
+		expect(imports).toBe(1);
+		expect(imported).toEqual(['locked.md']);
 		expect(await fakeCaches.has(name)).toBe(false);
 	});
 });

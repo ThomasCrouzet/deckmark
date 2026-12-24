@@ -52,12 +52,26 @@ async function writeMeta(cache: Cache, baseUrl: string, meta: ShareMeta): Promis
 }
 
 /**
+ * Runs one share import under a Web Lock shared by all tabs. The entry is
+ * checked again inside the lock, so a second tab does not import it again.
+ */
+async function withShareLock<T>(name: string, run: () => Promise<T>): Promise<T> {
+	const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
+	if (locks && typeof locks.request === 'function') return locks.request(name, () => run());
+	return run();
+}
+
+/**
  * Reads the share, imports it, and removes it after the documents are durable.
  * A failure keeps the share, so a reload can try again. A share that a page
  * already imported does nothing.
  */
 export async function importShare(id: string, store: ShareStore): Promise<void> {
 	const name = SHARE_CACHE_PREFIX + id;
+	await withShareLock(name, () => importShareInLock(name, store));
+}
+
+async function importShareInLock(name: string, store: ShareStore): Promise<void> {
 	if (typeof caches === 'undefined' || !(await caches.has(name))) return;
 	const cache = await caches.open(name);
 	const requests = await cache.keys();
@@ -120,4 +134,24 @@ export async function importShare(id: string, store: ShareStore): Promise<void> 
 	}
 	await store.flushPendingAwait();
 	await caches.delete(name);
+}
+
+/**
+ * Imports every stored share at startup. This recovers a share when the tab
+ * closed before the first import, or when a launch reloaded the page.
+ */
+export async function recoverShares(store: ShareStore): Promise<void> {
+	if (typeof caches === 'undefined') return;
+	const names = (await caches.keys()).filter((name) => name.startsWith(SHARE_CACHE_PREFIX));
+	let firstError: unknown;
+	for (const name of names) {
+		const id = name.slice(SHARE_CACHE_PREFIX.length);
+		if (!id) continue;
+		try {
+			await importShare(id, store);
+		} catch (error) {
+			if (!firstError) firstError = error;
+		}
+	}
+	if (firstError) throw firstError;
 }
