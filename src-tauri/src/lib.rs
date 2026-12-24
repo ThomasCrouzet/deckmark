@@ -27,6 +27,17 @@ fn command_allowed_for_window(label: &str) -> bool {
     label == "main" || label == capture::CAPTURE_LABEL
 }
 
+/// Returns the minimum size to apply after a display scale change.
+fn scale_minimum(label: &str) -> Option<(f64, f64)> {
+    if label == audience::AUDIENCE_LABEL {
+        None
+    } else if label == capture::CAPTURE_LABEL {
+        Some(window_geometry::CAPTURE_MINIMUM)
+    } else {
+        Some(window_geometry::MAIN_MINIMUM)
+    }
+}
+
 #[cfg(feature = "native-smoke")]
 fn smoke_startup_phase(started: std::time::Instant, phase: &str) {
     eprintln!(
@@ -264,13 +275,10 @@ pub fn run() {
                 ..
             } => {
                 if let Some(window) = app_handle.get_webview_window(label) {
-                    let minimum = if label == capture::CAPTURE_LABEL {
-                        window_geometry::CAPTURE_MINIMUM
-                    } else {
-                        window_geometry::MAIN_MINIMUM
-                    };
-                    if let Err(error) = window_geometry::constrain_window(&window, minimum) {
-                        eprintln!("[mdsh-window] could not fit {label}: {error}");
+                    if let Some(minimum) = scale_minimum(label) {
+                        if let Err(error) = window_geometry::constrain_window(&window, minimum) {
+                            eprintln!("[mdsh-window] could not fit {label}: {error}");
+                        }
                     }
                 }
             }
@@ -328,5 +336,15 @@ mod tests {
         assert!(!command_allowed_for_window(audience::AUDIENCE_LABEL));
         assert!(!command_allowed_for_window(""));
         assert!(!command_allowed_for_window("unknown"));
+    }
+
+    #[test]
+    fn scale_change_skips_the_audience_window() {
+        assert_eq!(scale_minimum(audience::AUDIENCE_LABEL), None);
+        assert_eq!(scale_minimum("main"), Some(window_geometry::MAIN_MINIMUM));
+        assert_eq!(
+            scale_minimum(capture::CAPTURE_LABEL),
+            Some(window_geometry::CAPTURE_MINIMUM)
+        );
     }
 }
