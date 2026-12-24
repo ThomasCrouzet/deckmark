@@ -607,6 +607,11 @@ export const en = {
 	'export.zipFailed': 'Creating the ZIP failed.',
 
 	// fileIntents
+	'fileIntents.confirmUntrustedCancel': 'Refuse',
+	'fileIntents.confirmUntrustedConfirm': 'Add',
+	'fileIntents.confirmUntrustedMessage':
+		'DeckMark received {n} file(s) from outside. Add them to your library?',
+	'fileIntents.confirmUntrustedTitle': 'Import the shared files?',
 	'fileIntents.openReceivedFailed': 'Cannot open a file received from the system.',
 	'fileIntents.sharedFilename': 'Shared.md',
 

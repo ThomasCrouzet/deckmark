@@ -60,12 +60,16 @@ async function share(
 	action: string,
 	files: SharedFile[],
 	text: Record<string, string> = {},
-	{ offline = false, formUrl = FORM_PATH } = {}
+	{
+		offline = false,
+		formUrl = FORM_PATH,
+		referrerPolicy
+	}: { offline?: boolean; formUrl?: string; referrerPolicy?: string } = {}
 ): Promise<void> {
 	await page.route('**' + FORM_PATH, (route) =>
 		route.fulfill({
 			contentType: 'text/html',
-			body: `<!doctype html><meta charset="utf-8"><form method="post" enctype="multipart/form-data" action="${action}">
+			body: `<!doctype html><meta charset="utf-8"><meta name="referrer" content="${referrerPolicy ?? 'strict-origin-when-cross-origin'}"><form method="post" enctype="multipart/form-data" action="${action}"${referrerPolicy ? ` referrerpolicy="${referrerPolicy}"` : ''}>
 				<input type="file" name="files" multiple>
 				${Object.keys(text)
 					.map((name) => `<textarea name="${name}"></textarea>`)
@@ -236,6 +240,77 @@ test('a form of another site cannot add documents', async ({ page, baseURL }) =>
 	await page.waitForTimeout(700);
 	expect(await drafts(page)).toEqual([]);
 	expect(await inboxes(page)).toEqual([]);
+});
+
+test('a no-referrer form of another site asks before import', async ({ page, baseURL }, info) => {
+	test.setTimeout(90_000);
+	await install(page);
+	const action = await shareAction(page);
+	// `localhost` and `127.0.0.1` are different sites on the same server.
+	const foreign = new URL(FORM_PATH, baseURL!.replace('127.0.0.1', 'localhost')).href;
+	const dialog = page.getByRole('dialog', { name: 'Import the shared files?' });
+	const events: string[] = [];
+
+	await share(
+		page,
+		action,
+		[markdown('refused.md', '# Refused\n')],
+		{},
+		{
+			formUrl: foreign,
+			referrerPolicy: 'no-referrer'
+		}
+	);
+	await expect(dialog).toBeVisible();
+	await expect(dialog).toContainText('1 file(s) from outside');
+	events.push('question');
+	await dialog.getByRole('button', { name: 'Refuse' }).click();
+	await expect(dialog).toBeHidden();
+	await expect.poll(() => inboxes(page)).toEqual([]);
+	expect(await drafts(page)).toEqual([]);
+	await expect.poll(() => new URL(page.url()).search).toBe('');
+
+	await share(
+		page,
+		action,
+		[markdown('closed.md', '# Closed\n')],
+		{},
+		{
+			formUrl: foreign,
+			referrerPolicy: 'no-referrer'
+		}
+	);
+	await expect(dialog).toBeVisible();
+	await dialog.getByRole('button', { name: 'Close' }).click();
+	await expect(dialog).toBeHidden();
+	await expect.poll(() => inboxes(page)).toEqual([]);
+	expect(await drafts(page)).toEqual([]);
+
+	await share(
+		page,
+		action,
+		[markdown('outside.md', '# Outside\n')],
+		{},
+		{
+			formUrl: foreign,
+			referrerPolicy: 'no-referrer'
+		}
+	);
+	await expect(dialog).toBeVisible();
+	await dialog.getByRole('button', { name: 'Add' }).click();
+	await expect(dialog).toBeHidden();
+	await expect
+		.poll(async () => (await drafts(page)).map((row) => row.name))
+		.toEqual(['outside.md']);
+	await expect.poll(() => inboxes(page)).toEqual([]);
+	await expect.poll(() => new URL(page.url()).search).toBe('');
+	events.push('imported');
+
+	await page.reload();
+	await ready(page);
+	await page.waitForTimeout(700);
+	expect(await drafts(page)).toHaveLength(1);
+	await attach(info, 'untrusted-share.json', { events, drafts: await drafts(page) });
 });
 
 test('the earlier GET share of an installed app still works', async ({ page }) => {

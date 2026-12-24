@@ -8,6 +8,21 @@
 
 const SHARE_CACHE_PREFIX = 'mdsh-share-';
 const SHARE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+// The worker cannot import src/lib/config.ts. The unit test compares these
+// values with IMPORT_LIMITS.
+const SHARE_MAX_FILES = 300;
+const SHARE_MAX_BYTES = 64 * 1024 * 1024;
+
+/** Returns the http(s) origin named by a header value, or null. */
+function httpOrigin(value) {
+	if (!value) return null;
+	try {
+		const url = new URL(value);
+		return url.protocol === 'http:' || url.protocol === 'https:' ? url.origin : null;
+	} catch {
+		return null;
+	}
+}
 
 /** Removes a share that no app page read, for example after a crash. */
 async function removeOldShares() {
@@ -20,36 +35,45 @@ async function removeOldShares() {
 
 async function receiveShare(request, scope) {
 	const open = (path) => Response.redirect(new URL(path, scope).href, 303);
-	// The operating system sends no web referrer. A form on another site does.
-	if (/^https?:/.test(request.referrer) && new URL(request.referrer).origin !== scope.origin)
+	// The operating system sends no web referrer and can send `origin: null`.
+	// Reject only a request that names another http(s) origin, and store
+	// whether the request came from the app origin.
+	const origin = httpOrigin(request.headers.get('origin'));
+	const referrer = httpOrigin(request.referrer);
+	if ((origin && origin !== scope.origin) || (referrer && referrer !== scope.origin))
 		return open('./');
+	const trusted = origin === scope.origin || referrer === scope.origin;
 	const id = `${Date.now()}-${crypto.randomUUID()}`;
 	const name = SHARE_CACHE_PREFIX + id;
 	try {
 		await removeOldShares();
 		const form = await request.formData();
-		const entries = form
+		const files = form
 			.getAll('files')
-			.filter((value) => typeof value !== 'string' && (value.name || value.size))
-			.map((file) => [
-				'file',
-				new Response(file, {
-					headers: {
-						'content-type': file.type || 'application/octet-stream',
-						'x-file-name': encodeURIComponent(file.name)
-					}
-				})
-			]);
+			.filter((value) => typeof value !== 'string' && (value.name || value.size));
+		if (files.length > SHARE_MAX_FILES) return open('./?share=error');
+		let bytes = 0;
+		for (const file of files) bytes += file.size;
+		if (bytes > SHARE_MAX_BYTES) return open('./?share=error');
 		const text = {};
 		for (const key of ['title', 'text', 'url']) {
 			const value = form.get(key);
 			if (typeof value === 'string' && value) text[key] = value;
 		}
-		if (Object.keys(text).length > 0) entries.push(['text', Response.json(text)]);
-		if (entries.length === 0) return open('./');
+		const hasText = Object.keys(text).length > 0;
+		if (files.length === 0 && !hasText) return open('./');
 		const cache = await caches.open(name);
-		for (const [index, [kind, response]] of entries.entries())
-			await cache.put(new URL(`share-target/${kind}/${index}`, scope).href, response);
+		for (const [index, file] of files.entries()) {
+			const response = new Response(file, {
+				headers: {
+					'content-type': file.type || 'application/octet-stream',
+					'x-file-name': encodeURIComponent(file.name)
+				}
+			});
+			await cache.put(new URL(`share-target/file/${index}`, scope).href, response);
+		}
+		if (hasText) await cache.put(new URL('share-target/text/0', scope).href, Response.json(text));
+		await cache.put(new URL('share-target/meta/0', scope).href, Response.json({ trusted }));
 		return open(`./?share=${id}`);
 	} catch {
 		await caches.delete(name).catch(() => false);

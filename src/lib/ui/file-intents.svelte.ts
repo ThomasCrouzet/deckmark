@@ -14,6 +14,7 @@
 import { browser } from '$app/env';
 import { registerFileLaunch, type FileLaunchQueue } from '#lib/launch-files.js';
 import { t } from '#lib/i18n/index.js';
+import { promptStore } from '#lib/prompt.svelte.js';
 import { reportError } from '#lib/report.js';
 import type { SharedText } from '#lib/share-inbox.js';
 
@@ -112,7 +113,17 @@ export function createFileIntents(opts: FileIntentsOptions) {
 			await importShare(id, {
 				importFiles: (files) => store.importFiles(files),
 				createText: createSharedNote,
-				flushPendingAwait: () => store.flushPendingAwait()
+				flushPendingAwait: () => store.flushPendingAwait(),
+				isStandalone: () =>
+					typeof window.matchMedia === 'function' &&
+					window.matchMedia('(display-mode: standalone)').matches,
+				confirm: (fileCount) =>
+					promptStore.confirm({
+						title: t('fileIntents.confirmUntrustedTitle'),
+						message: t('fileIntents.confirmUntrustedMessage', { n: fileCount }),
+						confirmLabel: t('fileIntents.confirmUntrustedConfirm'),
+						cancelLabel: t('fileIntents.confirmUntrustedCancel')
+					})
 			});
 			cleanAddress();
 		} catch (error) {
