@@ -9,12 +9,12 @@
 			"markdown": "slides/why-tides-happen.md",
 			"en": {
 				"title": "Course: how tides work",
-				"description": "A short course in one library: two lessons, an exercise sheet, a glossary, and the slides for the first lesson. The notes and the slides link to each other.",
+				"description": "A short course in one library: two lessons, an exercise sheet, a glossary, and the slides for the first lesson. The notes link to the slides.",
 				"alt": "The slide editor with the course deck: a filmstrip of five slides and a slide that shows the Earth, the Moon, and two tidal bulges."
 			},
 			"fr": {
 				"title": "Cours : le fonctionnement des marées",
-				"description": "Un petit cours dans une seule bibliothèque : deux leçons, une fiche d’exercices, un glossaire et les diapositives de la première leçon. Les notes et les diapositives sont reliées entre elles.",
+				"description": "Un petit cours dans une seule bibliothèque : deux leçons, une fiche d’exercices, un glossaire et les diapositives de la première leçon. Les notes renvoient aux diapositives.",
 				"alt": "L’éditeur de diapositives avec la présentation du cours : une pellicule de cinq diapositives et une diapositive qui montre la Terre, la Lune et deux renflements de marée."
 			}
 		},

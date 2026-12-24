@@ -3,7 +3,8 @@
 **Goal:** predict when the difference between high and low water is large.
 
 The Sun also raises tides. Its effect is a little less than half of the effect of the
-Moon. The two effects add up or work against each other during the month.
+Moon. The two effects add up at a [[../glossary#spring-tide|spring tide]] and work against each
+other at a [[../glossary#neap-tide|neap tide]].
 
 | Moon phase | Position of Sun and Moon | Tide | Range |
 | --- | --- | --- | --- |
