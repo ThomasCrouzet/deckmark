@@ -398,16 +398,25 @@ Version history can contain a newer recovery point, but it is not an external ba
 Each document keeps at most 30 regular history versions for 30 days. The app
 usually adds a version at intervals of at least five minutes. Conflict copies
 are separate closed documents, so normal history pruning does not delete them.
+
+In **Version history**, select **Name the current version** to keep a known
+state, for example before a rewrite. Named versions come first in the list. You
+can compare one named version with another. A document can have 10 named versions.
+They count in the total of 30, and the oldest regular versions make room for them.
+The 30-day limit does not apply to a named version. Remove its name to make it a
+regular version again. When you permanently delete a document, its named versions
+are deleted too.
+
 Trash also retains documents for 30 days. Closing tabs does not free this space.
 
 Select **Check a backup** to validate a JSON file or decrypt and validate an encrypted backup without changing your library. A restore first shows the backup date and document counts, then asks whether to merge or replace. In a browser, wait for the download to finish before you rely on an exported file.
 
-A backup contains open and closed documents, projects, assets, workspaces, custom templates, snippets, and comments.
-It excludes trash, version history, the search index, API keys, browser file handles, and Desktop path permissions.
+A backup contains open and closed documents, their named versions, projects, assets, workspaces, custom templates, snippets, and comments.
+It excludes trash, regular version history, the search index, API keys, browser file handles, and Desktop path permissions.
 Version 2 backups use schema 2. The app also accepts schema 1 backups from version 1.9.
 The format accepts up to 3,000 documents, 300 workspaces, 16 MiB per document, and 64 MiB in total.
 The app checks these limits before it reports a successful download. When a limit stops a backup, the message names the limit and the document that crosses it.
-The app also warns you when the library reaches about 80% of the document count, the total text size, or the size of one document. The warning counts text in UTF-16 units, so it can come before the real limit but not after it.
+The app also warns you when the library reaches about 80% of the document count, the total text size, or the size of one document. The warning counts text in UTF-16 units, so it can come before the real limit but not after it. The warning does not count named versions.
 You cannot recover an encrypted backup without its passphrase.
 
 Replace mode keeps old documents in the trash and preserves variants that share an identifier. Merge mode assigns new identifiers to added drafts and updates workspace references.

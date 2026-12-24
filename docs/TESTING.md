@@ -3672,6 +3672,26 @@ Keep the local reports and the `missing-version.json`, `returned-version.json` a
 must expose no read gate. This case does not prove an operating-system removal,
 a native WebView or a physical device.
 
+## Named versions
+
+The retained risks are a named version that pruning deletes, a list that loads
+version bodies, a comparison with the wrong base, a schema upgrade that changes
+history rows, and a backup or restore that loses or duplicates a named version.
+
+`e2e/named-versions.spec.ts` checks the name, rename and remove actions, the list
+order after a reload, the 10-name limit, and the total of 30 versions. It counts
+the body reads of the panel. It creates the exact schema 19 stores, upgrades them
+and names an old version. It also checks a backup through a replacement, two
+merges and a damaged file. One case uses a phone viewport.
+
+```sh
+npx playwright test e2e/named-versions.spec.ts --project=chromium --workers=1 --retries=0
+```
+
+Keep the local reports and the JSON and PNG attachments. The spec does not run in
+the Firefox or WebKit selection. It does not prove a native WebView or a physical
+device.
+
 ## Semantic search operation errors
 
 A local IndexedDB failure must not stay silent. The retained risks are an

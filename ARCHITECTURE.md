@@ -250,6 +250,11 @@ History, disk conflicts, and replacement previews share a bounded line-diff rend
 It displays text without HTML execution. Work limits prevent large comparisons from blocking the interface.
 Replacement confirms its inputs and writes checkpoints with replacements in one database transaction.
 
+Dexie schema 20 adds an index of named history versions. IndexedDB leaves rows without a name out of this index.
+The history list and the pruning pass read names from it and load no version body.
+Pruning never deletes a named version. A document can have 10 named versions in its total of 30, so 20 regular slots stay available.
+A backup stores named versions in the optional `namedVersions` collection of schema 2.
+
 ## Source fidelity in visual edits
 
 The visual editor keeps the imported source and its initial serialized Markdown.

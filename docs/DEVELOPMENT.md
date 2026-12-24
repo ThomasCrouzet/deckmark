@@ -138,6 +138,7 @@ Generate brand assets with [BRANDING.md](BRANDING.md). Do not use a separate ico
 | `src/lib/meta-index.ts`, `wiki-links.ts` | Cached metadata, link resolution, backlinks, and target rewriting. |
 | `src/lib/workspaces.svelte.ts`, `templates.svelte.ts` | Saved tab sessions and document templates. |
 | `src/lib/version-history.ts` | Checkpoints, retention, and version comparisons. |
+| `src/lib/named-versions.ts` | Names of history versions. Loaded with the history panel or the backup module. |
 
 ### Rendering and export
 
