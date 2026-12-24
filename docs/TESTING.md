@@ -91,6 +91,33 @@ Retain the JSON and HTML reports, source identity, command and browser
 environment. The disk conflict check and the Desktop scheduler share the same
 validation but need a native shell. This spec does not run them.
 
+## Slide deck import
+
+Issue #947 covers the import of Marp, reveal.js, and Slidev Markdown. The retained risks are:
+
+- An ordinary note with `---` rules, a `Note:` line, blog front matter, or a fenced deck
+  example becomes a presentation.
+- A separator inside code, math, or a multiline comment splits a slide.
+- The source text of a deck is lost or changed, including its line ends.
+- A DeckMark project export changes when it is imported again.
+- Speaker notes appear on a slide, or code text becomes a note.
+- HTML or a script from a deck runs.
+- A deck above a limit stops the import of the other files.
+- The converter enters the startup bundle.
+
+`e2e/import-decks.spec.ts` imports small decks from `e2e/fixtures/import-decks.ts` through
+the Projects dialog. It reads the stored rows, opens the converted slides, and checks the
+report in English and French. Run it on each browser:
+
+```sh
+npx playwright test e2e/import-decks.spec.ts --project=chromium --workers=1 --retries=0
+E2E_NIGHTLY=1 npx playwright test e2e/import-decks.spec.ts --project=firefox --workers=1 --retries=0
+E2E_NIGHTLY=1 npx playwright test e2e/import-decks.spec.ts --project=webkit --workers=1 --retries=0
+```
+
+Retain the JSON and HTML reports, source identity, command, and browser environment. The
+spec does not compare the look of a slide with its source tool.
+
 ## Library ZIP edition budget
 
 Finding DATA-04: `src/lib/export-zip.test.ts` is an isolated test. The

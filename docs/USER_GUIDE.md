@@ -131,6 +131,44 @@ DeckMark Web accepts up to 300 documents, 1,300 entries, eight directory levels,
 the limit fails before it changes storage. Split a large vault into several ZIP files, or
 use DeckMark Desktop.
 
+## Import Marp, reveal.js, and Slidev decks
+
+Select **Projects** in the sidebar, then import a ZIP or a folder. DeckMark finds slide
+decks in the Markdown files and converts each deck into a presentation. It uses only
+signs that an ordinary note does not contain:
+
+- **Marp:** `marp: true` in the front matter.
+- **reveal.js:** a `<!-- .slide: -->` or `<!-- .element: -->` comment in a file with `---`
+  separators, or `revealOptions` in the front matter.
+- **Slidev:** a setting that only Slidev uses, such as `theme: seriph` or `mdc: true`, or a
+  slide header with a Slidev layout, such as `layout: two-cols`.
+
+Horizontal rules, a `Note:` line, or a theme name are not sufficient. Such a file stays a
+note. To convert it, use **Import slide decks** and select the file. This command converts
+each selected file, and it splits a file without a sign at each `---` line that follows a
+blank line. Select a ZIP or a folder when the deck uses local images.
+
+The presentation takes the path of the deck. The unchanged source stays beside it, for
+example `talk.original.md` for `talk.md`. Delete that file when you do not need it.
+
+| Source | Result |
+| --- | --- |
+| Slide text | One text box for each slide. A Slidev `two-cols` slide has two. |
+| Speaker notes | Presenter notes. Marp comments, reveal.js `Note:` lines and `<aside class="notes">`, and the last comment of a Slidev slide. |
+| Hexadecimal background and text colors | Slide background and text color |
+| Background images | Image objects behind or beside the text |
+| Marp header and footer | Text boxes |
+| `4:3` size | A slide of 960 by 720 |
+
+The **Slide deck report** lists the slides, the notes, and each type of element that the
+format cannot hold: themes, custom CSS, classes, scripts, animations, components, included
+files, and page numbers. Vertical reveal.js slides become a sequence. HTML in a slide uses
+the same sanitizer as a note. The import makes no network request.
+
+A deck with more than 1,000 slides stays a note. A deck also stays a note when the project
+has no room for the presentation and its source. A DeckMark project export is not converted
+again. A disk folder that DeckMark Desktop opens is not converted.
+
 ## Portable projects
 
 Select **Projects** in the sidebar. Create a project, import a ZIP, or import a folder.
