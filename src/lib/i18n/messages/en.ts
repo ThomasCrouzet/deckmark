@@ -610,8 +610,8 @@ export const en = {
 	'fileIntents.confirmUntrustedCancel': 'Refuse',
 	'fileIntents.confirmUntrustedConfirm': 'Add',
 	'fileIntents.confirmUntrustedMessage':
-		'DeckMark received {n} file(s) from outside. Add them to your library?',
-	'fileIntents.confirmUntrustedTitle': 'Import the shared files?',
+		'Another site or app sent {n} document(s) to DeckMark. Add them to your library?',
+	'fileIntents.confirmUntrustedTitle': 'Add the shared documents?',
 	'fileIntents.openReceivedFailed': 'Cannot open a file received from the system.',
 	'fileIntents.sharedFilename': 'Shared.md',
 

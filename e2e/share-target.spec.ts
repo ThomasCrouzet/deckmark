@@ -264,7 +264,7 @@ test('a no-referrer form of another site asks before import', async ({ page, bas
 	const action = await shareAction(page);
 	// `localhost` and `127.0.0.1` are different sites on the same server.
 	const foreign = new URL(FORM_PATH, baseURL!.replace('127.0.0.1', 'localhost')).href;
-	const dialog = page.getByRole('dialog', { name: 'Import the shared files?' });
+	const dialog = page.getByRole('dialog', { name: 'Add the shared documents?' });
 	const events: string[] = [];
 
 	await share(
@@ -278,7 +278,7 @@ test('a no-referrer form of another site asks before import', async ({ page, bas
 		}
 	);
 	await expect(dialog).toBeVisible();
-	await expect(dialog).toContainText('1 file(s) from outside');
+	await expect(dialog).toContainText('sent 1 document(s)');
 	events.push('question');
 	await dialog.getByRole('button', { name: 'Refuse' }).click();
 	await expect(dialog).toBeHidden();
@@ -327,6 +327,42 @@ test('a no-referrer form of another site asks before import', async ({ page, bas
 	await page.waitForTimeout(700);
 	expect(await drafts(page)).toHaveLength(1);
 	await attach(info, 'untrusted-share.json', { events, drafts: await drafts(page) });
+});
+
+test('the installed app asks about a share that a closed tab left behind', async ({
+	page,
+	baseURL
+}) => {
+	test.setTimeout(90_000);
+	// The second start plays the installed app.
+	await page.addInitScript(() => {
+		if (localStorage.getItem('test:standalone') === null) return;
+		const original = window.matchMedia.bind(window);
+		window.matchMedia = (query) => original(query === '(display-mode: standalone)' ? 'all' : query);
+	});
+	await install(page);
+	const action = await shareAction(page);
+	const foreign = new URL(FORM_PATH, baseURL!.replace('127.0.0.1', 'localhost')).href;
+	const dialog = page.getByRole('dialog', { name: 'Add the shared documents?' });
+	await share(
+		page,
+		action,
+		[],
+		{ title: 'Planted', text: 'Not mine' },
+		{ formUrl: foreign, referrerPolicy: 'no-referrer' }
+	);
+	await expect(dialog).toContainText('sent 1 document(s)');
+	expect(await inboxes(page)).toHaveLength(1);
+
+	await page.evaluate(() => localStorage.setItem('test:standalone', '1'));
+	await page.goto('/');
+	// The open question makes the shell inert, so `ready` cannot wait for it.
+	await expect(dialog).toBeVisible({ timeout: 30_000 });
+	expect(await page.evaluate(() => matchMedia('(display-mode: standalone)').matches)).toBe(true);
+	expect(await drafts(page)).toEqual([]);
+	await dialog.getByRole('button', { name: 'Refuse' }).click();
+	await expect.poll(() => inboxes(page)).toEqual([]);
+	expect(await drafts(page)).toEqual([]);
 });
 
 test('a stored share is imported at startup', async ({ page }, info) => {

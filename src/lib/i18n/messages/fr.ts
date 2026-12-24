@@ -631,8 +631,8 @@ export const fr: Record<MessageKey, string> = {
 	'fileIntents.confirmUntrustedCancel': 'Refuser',
 	'fileIntents.confirmUntrustedConfirm': 'Ajouter',
 	'fileIntents.confirmUntrustedMessage':
-		'DeckMark a reçu {n} fichier(s) de l’extérieur. Les ajouter à votre bibliothèque ?',
-	'fileIntents.confirmUntrustedTitle': 'Importer les fichiers partagés ?',
+		'Un autre site ou une autre application a envoyé {n} document(s) à DeckMark. Les ajouter à votre bibliothèque ?',
+	'fileIntents.confirmUntrustedTitle': 'Ajouter les documents partagés ?',
 	'fileIntents.openReceivedFailed': 'Impossible d’ouvrir un fichier transmis par le système.',
 	'fileIntents.sharedFilename': 'Partagé.md',
 

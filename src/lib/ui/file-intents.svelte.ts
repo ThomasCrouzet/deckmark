@@ -119,10 +119,10 @@ export function createFileIntents(opts: FileIntentsOptions) {
 			isStandalone: () =>
 				typeof window.matchMedia === 'function' &&
 				window.matchMedia('(display-mode: standalone)').matches,
-			confirm: (fileCount) =>
+			confirm: (documentCount) =>
 				promptStore.confirm({
 					title: t('fileIntents.confirmUntrustedTitle'),
-					message: t('fileIntents.confirmUntrustedMessage', { n: fileCount }),
+					message: t('fileIntents.confirmUntrustedMessage', { n: documentCount }),
 					confirmLabel: t('fileIntents.confirmUntrustedConfirm'),
 					cancelLabel: t('fileIntents.confirmUntrustedCancel')
 				})
@@ -131,9 +131,9 @@ export function createFileIntents(opts: FileIntentsOptions) {
 
 	// Issue 950 - A stored share can stay in Cache Storage after a closed tab or
 	// a crash. Scan after the library loads, without a delay to the first view.
-	function recoverPendingShares() {
+	function recoverPendingShares(currentId?: string) {
 		void import('#lib/share-inbox.js')
-			.then(({ recoverShares }) => recoverShares(shareStore()))
+			.then(({ recoverShares }) => recoverShares(shareStore(), currentId))
 			.catch((error) =>
 				reportError('recover share', error, { notifyUser: t('fileIntents.openReceivedFailed') })
 			);
@@ -159,7 +159,6 @@ export function createFileIntents(opts: FileIntentsOptions) {
 	// Called in onMount (browser only) after filesStore.load().
 	// Returns true when the launch brought content or a command.
 	function handleShareTarget(): boolean {
-		recoverPendingShares();
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- one-shot read of URL params (never a $state)
 		const params = new URLSearchParams(window.location.search);
 		const action = params.get('action');
@@ -168,9 +167,11 @@ export function createFileIntents(opts: FileIntentsOptions) {
 		const url = params.get('url');
 		const share = params.get('share');
 		if (share) {
-			void receiveShare(share);
+			// Wait for the received share, so only one question is open at a time.
+			void receiveShare(share).then(() => recoverPendingShares(share));
 			return true;
 		}
+		recoverPendingShares();
 		if (action === 'new') {
 			opts.getFilesStore().createNew(t('files.untitledFilename'), '', { focusEditor: true });
 		} else if (action === 'search' || action === 'palette') {

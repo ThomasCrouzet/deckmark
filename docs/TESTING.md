@@ -5362,7 +5362,8 @@ Issue 950 covers files that the operating system shares with the installed appli
 The retained failure risks are a lost file when the network is off, a file that avoids
 the import limits, an import that occurs two times after a reload or a failed save, a
 request from a foreign page, and a foreign form without a referrer that asks first and
-adds nothing when it is refused. They also cover a launch that drops a share because
+adds nothing when it is refused. The installed app asks the same question about a share
+that a closed browser tab left behind. They also cover a launch that drops a share because
 an old window kept the focus, and a stored share that no page imports after a closed tab
 or a crash. `e2e/share-target.spec.ts` sends a real multipart POST to `share-target`
 through the active service worker. The foreign-form case runs on Chromium, Firefox, and

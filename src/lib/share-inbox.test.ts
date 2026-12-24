@@ -171,6 +171,99 @@ describe('share import retry', () => {
 		expect(await fakeCaches.has('mdsh-precache-test')).toBe(true);
 	});
 
+	describe('consent', () => {
+		const NAME = 'mdsh-share-1000-outside';
+		let standalone: boolean;
+		let answer: boolean;
+		let questions: number[];
+		let imported: string[];
+		let store: ShareStore;
+
+		beforeEach(() => {
+			standalone = false;
+			answer = true;
+			questions = [];
+			imported = [];
+			store = {
+				importFiles: async (files) => {
+					imported.push(...files.map((file) => file.name));
+					return { createdFrom: files.map((file) => ({ file, id: `id-${file.name}` })) };
+				},
+				createText: (shared) => {
+					imported.push(shared.title ?? 'text');
+					return 'id-text';
+				},
+				flushPendingAwait: async () => {},
+				hasDocument: () => false,
+				isStandalone: () => standalone,
+				confirm: async (count) => {
+					questions.push(count);
+					return answer;
+				}
+			};
+		});
+
+		it('imports a share that the installed app received without a question', async () => {
+			await seedShare(fakeCaches, NAME, [{ name: 'system.md', content: 'a' }], false);
+			standalone = true;
+			await importShare('1000-outside', store);
+			expect(questions).toEqual([]);
+			expect(imported).toEqual(['system.md']);
+		});
+
+		it('asks in the installed app for a share that a browser tab left behind', async () => {
+			await seedShare(fakeCaches, NAME, [{ name: 'tab.md', content: 'a' }], false);
+			standalone = true;
+			answer = false;
+			await recoverShares(store);
+			expect(questions).toEqual([1]);
+			expect(imported).toEqual([]);
+			expect(await fakeCaches.has(NAME)).toBe(false);
+		});
+
+		it('asks again when the tab with an open question moves to the installed app', async () => {
+			await seedShare(fakeCaches, NAME, [{ name: 'moved.md', content: 'a' }], false);
+			const closedTab = { ...store, confirm: () => Promise.reject(new Error('Tab closed')) };
+			await expect(importShare('1000-outside', closedTab)).rejects.toThrow('Tab closed');
+			standalone = true;
+			answer = false;
+			await importShare('1000-outside', store);
+			expect(questions).toEqual([1]);
+			expect(imported).toEqual([]);
+		});
+
+		it('does not ask again after a failed save of an accepted share', async () => {
+			await seedShare(fakeCaches, NAME, [{ name: 'accepted.md', content: 'a' }], false);
+			const busy = { ...store, flushPendingAwait: () => Promise.reject(new Error('Storage busy')) };
+			await expect(importShare('1000-outside', busy)).rejects.toThrow('Storage busy');
+			await recoverShares(store);
+			expect(questions).toEqual([1]);
+			expect(await fakeCaches.has(NAME)).toBe(false);
+		});
+
+		it('counts the shared text as a document', async () => {
+			await seedShare(fakeCaches, NAME, [], false);
+			const cache = await fakeCaches.open(NAME);
+			await cache.put(
+				new URL('share-target/text/0', ORIGIN).href,
+				Response.json({ title: 'Idea', text: 'Body' })
+			);
+			await importShare('1000-outside', store);
+			expect(questions).toEqual([1]);
+			expect(imported).toEqual(['Idea']);
+		});
+
+		it('leaves a share that the worker still writes, and the share of the page', async () => {
+			await seedShare(fakeCaches, NAME, [{ name: 'part.md', content: 'a' }], true);
+			(await fakeCaches.open(NAME)).entries.delete(new URL('share-target/meta/0', ORIGIN).href);
+			await seedShare(fakeCaches, 'mdsh-share-2000-current', [{ name: 'own.md', content: 'a' }]);
+			await recoverShares(store, '2000-current');
+			expect(imported).toEqual([]);
+			expect(await fakeCaches.has(NAME)).toBe(true);
+			expect(await fakeCaches.has('mdsh-share-2000-current')).toBe(true);
+		});
+	});
+
 	it('serializes two concurrent imports of one share with a Web Lock', async () => {
 		const name = 'mdsh-share-1000-lock';
 		await seedShare(fakeCaches, name, [{ name: 'locked.md', content: '# Locked\n' }]);
