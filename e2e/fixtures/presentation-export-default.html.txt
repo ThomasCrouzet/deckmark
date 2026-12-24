@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-mdsh-presentation'; object-src 'none'; base-uri 'none'; form-action 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:">
+<title>Opening</title>
+
+<style>
+:root {
+	--mdsh-slide-width: 1280px;
+	--mdsh-slide-height: 720px;
+	--mdsh-slide-scale: 1;
+	--mdsh-presentation-bg: #111827;
+	--mdsh-presentation-control: rgba(15, 23, 42, 0.86);
+	--mdsh-presentation-control-text: #f8fafc;
+	--z-toast: 100;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; width: 100%; min-height: 100%; }
+body {
+	background: var(--mdsh-presentation-bg);
+	color: #0f172a;
+	font-family: Bahnschrift, "DIN Alternate", "Arial Narrow", "Aptos", -apple-system, BlinkMacSystemFont, "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+	overflow: hidden;
+}
+.mdsh-presentation {
+	position: fixed;
+	inset: 0;
+	overflow: hidden;
+}
+.mdsh-slide {
+	display: none;
+	position: absolute;
+	left: 50%;
+	top: 50%;
+	width: var(--mdsh-slide-width);
+	height: var(--mdsh-slide-height);
+	margin: 0;
+	padding: 0;
+	overflow: hidden;
+	background: var(--slide-background, #fff);
+	box-shadow: 0 18px 60px rgba(0, 0, 0, 0.38);
+	transform: translate(-50%, -50%) scale(var(--mdsh-slide-scale));
+	transform-origin: center;
+	isolation: isolate;
+}
+.mdsh-slide.is-active { display: block; }
+.mdsh-slide-element {
+	position: absolute;
+	box-sizing: border-box;
+	transform-origin: center;
+	color: var(--element-color, #0f172a);
+	font-size: var(--element-font-size, 24px);
+	text-align: var(--element-text-align, left);
+}
+.mdsh-slide-element-content { width: 100%; height: 100%; box-sizing: border-box; overflow: hidden; }
+.mdsh-slide-element-rich .mdsh-slide-element-content { padding: 8px; }
+.mdsh-slide-element-rich { line-height: 1.3; }
+.mdsh-slide-element-rich .mdsh-slide-element-content > :first-child { margin-top: 0; }
+.mdsh-slide-element-rich .mdsh-slide-element-content > :last-child { margin-bottom: 0; }
+.mdsh-slide-element-rich h1,
+.mdsh-slide-element-rich h2,
+.mdsh-slide-element-rich h3,
+.mdsh-slide-element-rich h4,
+.mdsh-slide-element-rich h5,
+.mdsh-slide-element-rich h6 { margin: 0 0 0.35em; font: inherit; line-height: 1.15; font-weight: 700; }
+.mdsh-slide-element-rich h1 { font-size: 2em; }
+.mdsh-slide-element-rich h2 { font-size: 1.55em; }
+.mdsh-slide-element-rich h3 { font-size: 1.3em; }
+.mdsh-slide-element-rich h4 { font-size: 1.12em; }
+.mdsh-slide-element-rich h5,
+.mdsh-slide-element-rich h6 { font-size: 1em; }
+.mdsh-slide-element-rich p { margin: 0 0 0.55em; }
+.mdsh-slide-element-rich ul,
+.mdsh-slide-element-rich ol { margin: 0 0 0.55em; padding-left: 1.35em; }
+.mdsh-slide-element-rich ul { list-style: disc; }
+.mdsh-slide-element-rich ol { list-style: decimal; }
+.mdsh-slide-element-rich li.task-list-item { list-style: none; }
+.mdsh-slide-element-rich a { color: inherit; text-decoration: underline; }
+.mdsh-slide-element-rich hr { margin: 0.55em 0; border: 0; border-top: 1px solid currentColor; }
+.mdsh-slide-element-rich blockquote { margin: 0.5em 0; padding-left: 0.7em; border-left: 0.12em solid currentColor; }
+.mdsh-slide-element-rich pre { margin: 0.45em 0; padding: 0.45em; overflow: hidden; white-space: pre-wrap; background: rgba(15, 23, 42, 0.08); }
+.mdsh-slide-element-rich code { font-family: ui-monospace, "SFMono-Regular", Consolas, monospace; font-size: 0.85em; }
+.mdsh-slide-element-rich .hljs { color: #24292f; }
+.mdsh-slide-element-rich .hljs-keyword,
+.mdsh-slide-element-rich .hljs-selector-tag { color: #cf222e; }
+.mdsh-slide-element-rich .hljs-string,
+.mdsh-slide-element-rich .hljs-attr { color: #0a3069; }
+.mdsh-slide-element-rich .hljs-title,
+.mdsh-slide-element-rich .hljs-number { color: #8250df; }
+.mdsh-slide-element-rich .hljs-comment { color: #6e7781; }
+.mdsh-slide-element-rich table { width: 100%; border-collapse: collapse; }
+.mdsh-slide-element-rich th,
+.mdsh-slide-element-rich td { padding: 0.25em 0.4em; border: 1px solid currentColor; }
+.mdsh-slide-element-rich .mermaid-block,
+.mdsh-slide-element-rich .math-block { max-width: 100%; overflow: hidden; }
+.mdsh-slide-element-rich svg { max-width: 100%; max-height: 100%; }
+.mdsh-slide-element-image img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	object-fit: contain;
+}
+.mdsh-slide-element-rectangle,
+.mdsh-slide-element-rounded-rectangle,
+.mdsh-slide-element-ellipse {
+	background: var(--element-fill, transparent);
+	border: var(--element-stroke-width, 0) solid var(--element-stroke, transparent);
+}
+.mdsh-slide-element-rounded-rectangle { border-radius: 24px; }
+.mdsh-slide-element-ellipse { border-radius: 50%; }
+.mdsh-slide-element-line, .mdsh-slide-element-arrow, .mdsh-slide-connector { overflow: visible; }
+.mdsh-slide-connector { display: block; width: 100%; height: 100%; }
+.mdsh-slide-controls {
+	position: fixed;
+	right: 16px;
+	bottom: 16px;
+	z-index: var(--z-toast);
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 6px;
+	border-radius: 10px;
+	background: var(--mdsh-presentation-control);
+	color: var(--mdsh-presentation-control-text);
+	font: 600 14px/1.2 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+.mdsh-slide-controls button {
+	width: 38px;
+	height: 34px;
+	border: 0;
+	border-radius: 7px;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+.mdsh-slide-controls button:hover, .mdsh-slide-controls button:focus-visible {
+	background: rgba(255, 255, 255, 0.14);
+	outline: 2px solid rgba(255, 255, 255, 0.7);
+}
+.mdsh-slide-counter { min-width: 62px; text-align: center; }
+@page { size: 13.333333333333334in 7.5in; margin: 0; }
+@media print {
+	html, body { width: 13.333333333333334in; min-height: 0; background: #fff; overflow: visible; }
+	.mdsh-presentation { position: static; width: 13.333333333333334in; height: auto; overflow: visible; }
+	.mdsh-slide {
+		-webkit-print-color-adjust: exact;
+		print-color-adjust: exact;
+		display: block !important;
+		position: relative;
+		left: auto;
+		top: auto;
+		width: 13.333333333333334in !important;
+		height: 7.5in !important;
+		box-shadow: none;
+		transform: none !important;
+		break-inside: avoid;
+		page-break-inside: avoid;
+		break-after: page;
+		page-break-after: always;
+	}
+	.mdsh-slide:last-child { break-after: auto; page-break-after: auto; }
+	.mdsh-slide-controls { display: none !important; }
+}
+</style>
+</head>
+<body>
+<main class="mdsh-presentation" data-slide-width="1280" data-slide-height="720" data-theme="default"><section class="mdsh-slide" data-slide-index="0" data-slide-id="slide-1" aria-label="Slide 1" style="width:1280px;height:720px;--slide-background:#ffffff"><div class="mdsh-slide-element mdsh-slide-element-text mdsh-slide-element-rich" data-element-id="text-1" style="left:80px;top:80px;width:1120px;height:560px;transform:rotate(0deg);--element-fill:transparent;--element-stroke:transparent;--element-stroke-width:0px;--element-color:#111827;--element-font-size:30px;--element-text-align:left"><div class="mdsh-slide-element-content"><h1 id="opening">Opening</h1>
+</div></div></section><section class="mdsh-slide" data-slide-index="1" data-slide-id="slide-2" aria-label="Slide 2" style="width:1280px;height:720px;--slide-background:#ffffff"><div class="mdsh-slide-element mdsh-slide-element-text mdsh-slide-element-rich" data-element-id="text-2" style="left:80px;top:80px;width:1120px;height:560px;transform:rotate(0deg);--element-fill:transparent;--element-stroke:transparent;--element-stroke-width:0px;--element-color:#111827;--element-font-size:30px;--element-text-align:left"><div class="mdsh-slide-element-content"><h1 id="middle">Middle</h1>
+</div></div></section><section class="mdsh-slide" data-slide-index="2" data-slide-id="slide-3" aria-label="Slide 3" style="width:1280px;height:720px;--slide-background:#ffffff"><div class="mdsh-slide-element mdsh-slide-element-text mdsh-slide-element-rich" data-element-id="text-3" style="left:80px;top:80px;width:1120px;height:560px;transform:rotate(0deg);--element-fill:transparent;--element-stroke:transparent;--element-stroke-width:0px;--element-color:#111827;--element-font-size:30px;--element-text-align:left"><div class="mdsh-slide-element-content"><h1 id="closing">Closing</h1>
+</div></div></section></main>
+<nav class="mdsh-slide-controls" aria-label="Presentation mode"><button type="button" data-action="previous" aria-label="Previous slide">&#8592;</button><span class="mdsh-slide-counter" aria-live="polite">1 / 3</span><button type="button" data-action="next" aria-label="Next slide">&#8594;</button></nav>
+<script nonce="mdsh-presentation">(() => {
+	const slides = Array.from(document.querySelectorAll('.mdsh-slide'));
+	const counter = document.querySelector('.mdsh-slide-counter');
+	let current = 0;
+	const show = (next) => {
+		if (!slides.length) return;
+		current = Math.max(0, Math.min(slides.length - 1, next));
+		slides.forEach((slide, index) => slide.classList.toggle('is-active', index === current));
+		if (counter) counter.textContent = String(current + 1) + ' / ' + String(slides.length);
+		document.title = document.title.replace(/ · \d+ \/ \d+$/, '') + ' · ' + String(current + 1) + ' / ' + String(slides.length);
+	};
+	const fit = () => {
+		const scale = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+		document.documentElement.style.setProperty('--mdsh-slide-scale', String(Math.max(0.05, scale)));
+	};
+	document.querySelector('[data-action="previous"]')?.addEventListener('click', () => show(current - 1));
+	document.querySelector('[data-action="next"]')?.addEventListener('click', () => show(current + 1));
+	document.addEventListener('keydown', (event) => {
+		if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(event.key)) { event.preventDefault(); show(current - 1); }
+		if (['ArrowRight', 'ArrowDown', 'PageDown', ' '].includes(event.key)) { event.preventDefault(); show(current + 1); }
+		if (event.key === 'Home') { event.preventDefault(); show(0); }
+		if (event.key === 'End') { event.preventDefault(); show(slides.length - 1); }
+	});
+	let touchStart = null;
+	document.addEventListener('pointerdown', (event) => { if (event.pointerType !== 'mouse') touchStart = event.clientX; });
+	document.addEventListener('pointerup', (event) => {
+		if (touchStart === null) return;
+		const distance = event.clientX - touchStart;
+		touchStart = null;
+		if (Math.abs(distance) < 48) return;
+		show(current + (distance < 0 ? 1 : -1));
+	});
+	window.addEventListener('resize', fit, { passive: true });
+	fit();
+	show(0);
+})();</script>
+</body>
+</html>
