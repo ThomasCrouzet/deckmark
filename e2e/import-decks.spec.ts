@@ -61,6 +61,8 @@ async function importZip(dialog: Locator, buffer: Buffer, name = 'decks.zip'): P
 		.locator('input[type="file"][accept=".zip"]')
 		.setInputFiles({ name, mimeType: 'application/zip', buffer });
 	await expect(dialog.getByTestId('migration-report')).toBeVisible({ timeout: 20_000 });
+	// The report can appear before the storage write ends.
+	await expect(dialog.getByTestId('projects-busy')).toHaveCount(0, { timeout: 20_000 });
 }
 
 async function projectRows(page: Page): Promise<Record<string, string>> {
@@ -267,33 +269,103 @@ test('does not convert a deck source inside a DeckMark project archive', async (
 	await record(info, page, 'archive-round-trip', { paths: Object.keys(first) });
 });
 
-test('converts a deck in a folder but not in an extracted DeckMark export', async ({
-	page
+async function writeFolder(
+	info: TestInfo,
+	name: string,
+	files: Record<string, string>
+): Promise<string> {
+	for (const [path, body] of Object.entries(files)) {
+		const target = join(info.outputPath(name), path);
+		await mkdir(dirname(target), { recursive: true });
+		await writeFile(target, body);
+	}
+	return info.outputPath(name);
+}
+
+async function importFolder(dialog: Locator, path: string): Promise<void> {
+	await dialog.locator('input[type="file"][webkitdirectory]').setInputFiles(path);
+	await expect(dialog.getByTestId('migration-report')).toBeVisible({ timeout: 20_000 });
+	// The report can appear before the storage write ends.
+	await expect(dialog.getByTestId('projects-busy')).toHaveCount(0, { timeout: 20_000 });
+}
+
+test('keeps the source of a converted deck without a project manifest', async ({ page }, info) => {
+	const dialog = await openProjects(page);
+	// The second source takes a numbered name, because the first name is in use.
+	await importZip(
+		dialog,
+		await zipOf({
+			'a/tides.md': marpDeck,
+			'night.md': revealDeck,
+			'night.original.md': 'My own note\n'
+		})
+	);
+	const first = await projectRows(page);
+	expect(Object.keys(first).sort()).toEqual([
+		'a/tides.md',
+		'a/tides.original.md',
+		'night.md',
+		'night.original-2.md',
+		'night.original.md'
+	]);
+
+	const zipDialog = await openProjects(page);
+	await importZip(zipDialog, await zipOf(first));
+	expect(await projectRows(page)).toEqual(first);
+	await expect(zipDialog.getByTestId('deck-import-report')).toHaveCount(0);
+
+	const folderDialog = await openProjects(page);
+	await importFolder(folderDialog, await writeFolder(info, 'extracted', first));
+	expect(await projectRows(page)).toEqual(first);
+	await expect(folderDialog.getByTestId('deck-import-report')).toHaveCount(0);
+
+	// The name alone proves nothing: these decks have no presentation beside them.
+	const nameDialog = await openProjects(page);
+	await importZip(
+		nameDialog,
+		await zipOf({
+			'alone.original.md': marpDeck,
+			'plan.md': '# Plan\n',
+			'plan.original.md': marpDeck,
+			'b/tides.original.md': marpDeck,
+			'tides.md': first['a/tides.md']!
+		})
+	);
+	const report = nameDialog.getByTestId('deck-import-report');
+	for (const path of ['alone.original.md', 'plan.original.md', 'b/tides.original.md'])
+		await expect(report.locator(`[data-deck-path="${path}"]`)).toBeVisible();
+	await expect(report.locator('[data-deck-path]')).toHaveCount(3);
+	await record(info, page, 'kept-source', { paths: Object.keys(first) });
+});
+
+test('converts a deck in a folder and reads the manifest of an extracted export', async ({
+	page,
+	browserName
 }, info) => {
 	const manifest = JSON.stringify({ format: 'mdsh-project', schemaVersion: 1, name: 'Kept' });
-	const folder = async (name: string, files: Record<string, string>) => {
-		for (const [path, body] of Object.entries(files)) {
-			const target = join(info.outputPath(name), path);
-			await mkdir(dirname(target), { recursive: true });
-			await writeFile(target, body);
-		}
-		return info.outputPath(name);
-	};
 	const dialog = await openProjects(page);
-	const input = dialog.locator('input[type="file"][webkitdirectory]');
-	await input.setInputFiles(await folder('talks', { 'a/tides.md': marpDeck }));
+	await importFolder(dialog, await writeFolder(info, 'talks', { 'a/tides.md': marpDeck }));
 	await expect(dialog.locator('[data-deck-path="a/tides.md"]')).toBeVisible();
 
 	const again = await openProjects(page);
-	await again
-		.locator('input[type="file"][webkitdirectory]')
-		.setInputFiles(
-			await folder('export', { 'tides.md': marpDeck, '.mdsh/project.json': manifest })
-		);
-	await expect(again.getByTestId('migration-report')).toBeVisible();
-	await expect(again.getByTestId('deck-import-report')).toHaveCount(0);
-	expect(await projectRows(page)).toEqual({ 'tides.md': marpDeck });
-	await record(info, page, 'folder-import', { converted: ['a/tides.md'] });
+	await importFolder(
+		again,
+		await writeFolder(info, 'export', { 'tides.md': marpDeck, '.mdsh/project.json': manifest })
+	);
+	const report = again.getByTestId('deck-import-report');
+	const rows = await projectRows(page);
+	if (browserName === 'webkit') {
+		// Safari omits hidden files from a folder, so the manifest is not available.
+		// The user guide states this limit. The source stays beside the presentation.
+		await expect(report.locator('[data-deck-path="tides.md"]')).toBeVisible();
+		expect(Object.keys(rows).sort()).toEqual(['tides.md', 'tides.original.md']);
+		expect(readDeck(rows['tides.md']!).slides).toHaveLength(4);
+		expect(rows['tides.original.md']).toBe(marpDeck);
+	} else {
+		expect(rows).toEqual({ 'tides.md': marpDeck });
+		await expect(report).toHaveCount(0);
+	}
+	await record(info, page, 'folder-import', { browserName, paths: Object.keys(rows) });
 });
 
 test('imports selected deck files, also without a deck marker', async ({ page }, info) => {
