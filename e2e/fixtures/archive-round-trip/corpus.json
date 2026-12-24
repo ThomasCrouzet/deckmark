@@ -1,0 +1,518 @@
+{
+	"version": 1,
+	"description": "Fixed seeds and shrunk counterexamples for src/lib/archive-round-trip.test.ts. Add an entry when a property fails. Do not remove an entry.",
+	"seeds": [946, 20261224, 1469598103],
+	"runsPerSeed": 60,
+	"counterexamples": [
+		{
+			"id": "library-code-kind",
+			"property": "library",
+			"defect": "A code document returned as a project asset and lost its MIME value.",
+			"value": [
+				{
+					"id": "loose-0",
+					"name": "a.html",
+					"createdAt": 1,
+					"updatedAt": 1,
+					"dirty": false,
+					"content": "",
+					"kind": "code",
+					"mime": "text/html; charset=utf-8"
+				},
+				{
+					"id": "loose-1",
+					"name": "a.md",
+					"createdAt": 1,
+					"updatedAt": 1,
+					"dirty": false,
+					"content": ""
+				}
+			]
+		},
+		{
+			"id": "library-only-image",
+			"property": "library",
+			"defect": "A library without a Markdown document could not be imported.",
+			"value": [
+				{
+					"id": "loose-0",
+					"name": "a.png",
+					"createdAt": 1,
+					"updatedAt": 1,
+					"dirty": false,
+					"content": "",
+					"kind": "image",
+					"mime": "image/png",
+					"data": "data:image/png;base64,AA=="
+				}
+			]
+		},
+		{
+			"id": "library-bmp",
+			"property": "library",
+			"defect": "A BMP image document returned as a project asset.",
+			"value": [
+				{
+					"id": "loose-0",
+					"name": "a.bmp",
+					"createdAt": 1,
+					"updatedAt": 1,
+					"dirty": false,
+					"content": "",
+					"kind": "image",
+					"mime": "image/bmp",
+					"data": "data:image/bmp;base64,AA=="
+				},
+				{
+					"id": "loose-1",
+					"name": "a.md",
+					"createdAt": 1,
+					"updatedAt": 1,
+					"dirty": false,
+					"content": ""
+				}
+			]
+		},
+		{
+			"id": "library-unicode-names",
+			"property": "library",
+			"defect": "Two names with a different Unicode form made the reader refuse the archive.",
+			"value": [
+				{
+					"id": "loose-0",
+					"name": "\u00c9t\u00e9.md",
+					"createdAt": 1,
+					"updatedAt": 1,
+					"dirty": false,
+					"content": "1"
+				},
+				{
+					"id": "loose-1",
+					"name": "E\u0301te\u0301.md",
+					"createdAt": 1,
+					"updatedAt": 1,
+					"dirty": false,
+					"content": "2"
+				}
+			]
+		},
+		{
+			"id": "library-delete-character",
+			"property": "library",
+			"defect": "A name with U+007F made the reader refuse the archive.",
+			"value": [
+				{
+					"id": "loose-0",
+					"name": "a\u007f.md",
+					"createdAt": 1,
+					"updatedAt": 1,
+					"dirty": false,
+					"content": ""
+				}
+			]
+		},
+		{
+			"id": "library-surrogate-name",
+			"property": "library",
+			"defect": "A name with an unpaired surrogate made the reader refuse the archive.",
+			"value": [
+				{
+					"id": "loose-0",
+					"name": "a\ud83d.md",
+					"createdAt": 1,
+					"updatedAt": 1,
+					"dirty": false,
+					"content": ""
+				}
+			]
+		},
+		{
+			"id": "library-reserved-name",
+			"property": "library",
+			"defect": "A document named .mdsh collided with the reserved metadata directory.",
+			"value": [
+				{
+					"id": "loose-0",
+					"name": ".mdsh",
+					"createdAt": 1,
+					"updatedAt": 1,
+					"dirty": false,
+					"content": "",
+					"kind": "code"
+				},
+				{
+					"id": "loose-1",
+					"name": "a.md",
+					"createdAt": 1,
+					"updatedAt": 1,
+					"dirty": false,
+					"content": ""
+				}
+			]
+		},
+		{
+			"id": "library-notion-name",
+			"property": "library",
+			"defect": "A name that ends with 32 hexadecimal digits was renamed by the Notion conversion.",
+			"value": [
+				{
+					"id": "loose-0",
+					"name": "Page 0123456789abcdef0123456789abcdef.md",
+					"createdAt": 1,
+					"updatedAt": 1,
+					"dirty": false,
+					"content": ""
+				}
+			]
+		},
+		{
+			"id": "library-hash-name",
+			"property": "library",
+			"defect": "A name of 32 hexadecimal digits was reduced to its extension.",
+			"value": [
+				{
+					"id": "loose-0",
+					"name": "0123456789abcdef0123456789abcdef.md",
+					"createdAt": 1,
+					"updatedAt": 1,
+					"dirty": false,
+					"content": ""
+				}
+			]
+		},
+		{
+			"id": "library-wiki-text",
+			"property": "library",
+			"defect": "An import that moved no file changed the text of a wiki link.",
+			"value": [
+				{
+					"id": "loose-0",
+					"name": "a.md",
+					"createdAt": 1,
+					"updatedAt": 1,
+					"dirty": false,
+					"content": "[[My Note]]"
+				},
+				{
+					"id": "loose-1",
+					"name": "My Note.md",
+					"createdAt": 1,
+					"updatedAt": 1,
+					"dirty": false,
+					"content": ""
+				}
+			]
+		},
+		{
+			"id": "project-surrogate-text",
+			"property": "project",
+			"defect": "Text with an unpaired surrogate made the reader refuse the archive.",
+			"value": {
+				"id": "project-a",
+				"name": "a",
+				"documents": [
+					{
+						"id": "project-a-doc-0",
+						"name": "a.md",
+						"createdAt": 1,
+						"updatedAt": 1,
+						"dirty": false,
+						"content": "half \ud83d pair",
+						"projectId": "project-a",
+						"relativePath": "a.md"
+					}
+				],
+				"assets": []
+			}
+		},
+		{
+			"id": "project-long-name",
+			"property": "project",
+			"defect": "The writer accepted a project name that the reader refuses.",
+			"value": {
+				"id": "project-a",
+				"name": "A long project name A long project name A long project name A long project name A long project name A long project name A long project name A long project name A long project name A long project name A long project name A long project name end",
+				"documents": [
+					{
+						"id": "project-a-doc-0",
+						"name": "a.md",
+						"createdAt": 1,
+						"updatedAt": 1,
+						"dirty": false,
+						"content": "",
+						"projectId": "project-a",
+						"relativePath": "a.md"
+					}
+				],
+				"assets": []
+			}
+		},
+		{
+			"id": "project-folder-case",
+			"property": "project",
+			"defect": "Two folders that differ by letter case stopped the export.",
+			"value": {
+				"id": "project-a",
+				"name": "a",
+				"documents": [
+					{
+						"id": "project-a-doc-0",
+						"name": "a.md",
+						"createdAt": 1,
+						"updatedAt": 1,
+						"dirty": false,
+						"content": "",
+						"projectId": "project-a",
+						"relativePath": "notes/a.md"
+					},
+					{
+						"id": "project-a-doc-1",
+						"name": "b.md",
+						"createdAt": 1,
+						"updatedAt": 1,
+						"dirty": false,
+						"content": "",
+						"projectId": "project-a",
+						"relativePath": "Notes/b.md"
+					}
+				],
+				"assets": []
+			}
+		},
+		{
+			"id": "project-code-image",
+			"property": "project",
+			"defect": "The export changed the text of a code document.",
+			"value": {
+				"id": "project-a",
+				"name": "a",
+				"documents": [
+					{
+						"id": "project-a-doc-0",
+						"name": "a.py",
+						"createdAt": 1,
+						"updatedAt": 1,
+						"dirty": false,
+						"content": "![inline](data:image/png;base64,AA==)",
+						"projectId": "project-a",
+						"relativePath": "a.py",
+						"kind": "code"
+					}
+				],
+				"assets": []
+			}
+		},
+		{
+			"id": "project-notion-name",
+			"property": "project",
+			"defect": "The import renamed a project document that ends with 32 hexadecimal digits.",
+			"value": {
+				"id": "project-a",
+				"name": "a",
+				"documents": [
+					{
+						"id": "project-a-doc-0",
+						"name": "Page 0123456789abcdef0123456789abcdef.md",
+						"createdAt": 1,
+						"updatedAt": 1,
+						"dirty": false,
+						"content": "",
+						"projectId": "project-a",
+						"relativePath": "Page 0123456789abcdef0123456789abcdef.md"
+					}
+				],
+				"assets": []
+			}
+		},
+		{
+			"id": "project-basename-link",
+			"property": "project",
+			"defect": "The import changed a basename link although no file moved.",
+			"value": {
+				"id": "project-a",
+				"name": "a",
+				"documents": [
+					{
+						"id": "project-a-doc-0",
+						"name": "a.md",
+						"createdAt": 1,
+						"updatedAt": 1,
+						"dirty": false,
+						"content": "[[b]]",
+						"projectId": "project-a",
+						"relativePath": "a.md"
+					},
+					{
+						"id": "project-a-doc-1",
+						"name": "b.md",
+						"createdAt": 1,
+						"updatedAt": 1,
+						"dirty": false,
+						"content": "",
+						"projectId": "project-a",
+						"relativePath": "notes/b.md"
+					}
+				],
+				"assets": []
+			}
+		},
+		{
+			"id": "project-bmp",
+			"property": "project",
+			"defect": "A BMP image document stopped the complete export.",
+			"value": {
+				"id": "project-a",
+				"name": "a",
+				"documents": [
+					{
+						"id": "project-a-doc-0",
+						"name": "a.md",
+						"createdAt": 1,
+						"updatedAt": 1,
+						"dirty": false,
+						"content": "",
+						"projectId": "project-a",
+						"relativePath": "a.md"
+					},
+					{
+						"id": "project-a-doc-1",
+						"name": "a.bmp",
+						"createdAt": 1,
+						"updatedAt": 1,
+						"dirty": false,
+						"content": "",
+						"projectId": "project-a",
+						"relativePath": "a.bmp",
+						"kind": "image",
+						"mime": "image/bmp",
+						"data": "data:image/bmp;base64,AA=="
+					}
+				],
+				"assets": []
+			}
+		},
+		{
+			"id": "project-report-case",
+			"property": "project",
+			"defect": "The link report named an existing asset because it compared a folded path.",
+			"value": {
+				"id": "project-a",
+				"name": "a",
+				"documents": [
+					{
+						"id": "project-a-doc-0",
+						"name": "a.md",
+						"createdAt": 1,
+						"updatedAt": 1,
+						"dirty": false,
+						"content": "[x](Logo.PNG)",
+						"projectId": "project-a",
+						"relativePath": "a.md"
+					}
+				],
+				"assets": [
+					{
+						"path": "Logo.PNG",
+						"mime": "image/png",
+						"data": [1]
+					}
+				]
+			}
+		},
+		{
+			"id": "vault-text-extension",
+			"property": "vault",
+			"defect": "A basename link to a .txt note lost its target after the rewrite.",
+			"value": {
+				"root": "",
+				"documents": [
+					{
+						"path": "Home.md",
+						"lines": [
+							{
+								"target": 1,
+								"style": "wiki-stem",
+								"suffix": ""
+							}
+						]
+					},
+					{
+						"path": "notes/Daily.txt",
+						"lines": []
+					}
+				],
+				"assets": []
+			}
+		},
+		{
+			"id": "vault-root-path",
+			"property": "vault",
+			"defect": "The report named a vault path link that has a target.",
+			"value": {
+				"root": "My Vault/",
+				"documents": [
+					{
+						"path": "notes/Home.md",
+						"lines": [
+							{
+								"target": 1,
+								"style": "wiki-path",
+								"suffix": ""
+							}
+						]
+					},
+					{
+						"path": "a b/Daily.md",
+						"lines": []
+					}
+				],
+				"assets": []
+			}
+		},
+		{
+			"id": "project-report-identifier",
+			"property": "project",
+			"defect": "The link report hid a link that only an internal identifier resolves.",
+			"value": {
+				"id": "project-a",
+				"name": "a",
+				"assets": [],
+				"documents": [
+					{
+						"id": "project-a-doc-0",
+						"name": "a.txt",
+						"relativePath": "a.txt",
+						"content": "[[project-a-doc-0#part|by id]]",
+						"createdAt": 1,
+						"updatedAt": 1,
+						"dirty": false,
+						"projectId": "project-a"
+					}
+				]
+			}
+		},
+		{
+			"id": "project-note-mime",
+			"property": "project",
+			"defect": "A note lost its MIME value when the project had no other document type.",
+			"value": {
+				"id": "project-a",
+				"name": "a",
+				"assets": [],
+				"documents": [
+					{
+						"id": "project-a-doc-0",
+						"name": "a.md",
+						"relativePath": "a.md",
+						"content": "",
+						"mime": "text/markdown",
+						"createdAt": 1,
+						"updatedAt": 1,
+						"dirty": false,
+						"projectId": "project-a"
+					}
+				]
+			}
+		}
+	]
+}
