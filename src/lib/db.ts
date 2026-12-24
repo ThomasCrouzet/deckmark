@@ -440,6 +440,11 @@ class MdshDB extends Dexie {
 			return { kind: merged.kind, manifest: encodeTemplateManifest(merged) };
 		});
 
+		// Dexie calls this one time in the life of a database, in its creation
+		// transaction. An upgrade, a deletion or a restore does not repeat it.
+		this.on('populate', () => {
+			this.createdHere = true;
+		});
 		// A newer tab holds an upgraded schema. Keep this connection open until
 		// pending drafts flush, then close it and ask the user to reload. Return
 		// false to stop the Dexie default handler that closes before the flush.
@@ -455,6 +460,8 @@ class MdshDB extends Dexie {
 		});
 	}
 
+	/** True when this page created the database. No earlier visit left a library here. */
+	createdHere = false;
 	private versionChangePending = false;
 
 	private async handleVersionChange(): Promise<void> {

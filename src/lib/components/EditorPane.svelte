@@ -66,6 +66,7 @@
 		onNew: () => void;
 		onImport: () => void;
 		onDemo: () => void;
+		onWelcome?: (() => void) | undefined;
 		onNewPresentation?: () => void;
 	}
 
@@ -96,6 +97,7 @@
 		onNew,
 		onImport,
 		onDemo,
+		onWelcome,
 		onNewPresentation
 	}: Props = $props();
 
@@ -328,6 +330,7 @@
 				{onNew}
 				{onImport}
 				{onDemo}
+				{onWelcome}
 				onLibrary={modals.openLibrary}
 				{onNewPresentation}
 				documentCount={libraryCount}

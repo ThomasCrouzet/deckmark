@@ -87,7 +87,8 @@ export function createFileIntents(opts: FileIntentsOptions) {
 
 	// §A - PWA Share Target API integration (incoming share via GET params).
 	// Called in onMount (browser only) after filesStore.load().
-	function handleShareTarget() {
+	// Returns true when the launch brought content or a command.
+	function handleShareTarget(): boolean {
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- one-shot read of URL params (never a $state)
 		const params = new URLSearchParams(window.location.search);
 		const action = params.get('action');
@@ -107,10 +108,11 @@ export function createFileIntents(opts: FileIntentsOptions) {
 				.join('\n\n');
 			store.createNew(name, body);
 		} else {
-			return;
+			return false;
 		}
 		const cleanUrl = window.location.pathname + window.location.hash;
 		window.history.replaceState({}, '', cleanUrl);
+		return true;
 	}
 
 	// §A - PWA File Handling API integration (opening .md files from the OS).

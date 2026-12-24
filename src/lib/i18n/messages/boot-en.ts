@@ -100,6 +100,7 @@ export const bootEn: Partial<Record<MessageKey, string>> = {
 	'welcome.newFile': 'New file',
 	'welcome.newPresentation': 'New presentation',
 	'welcome.openDemo': 'Open a demo document',
+	'welcome.openSamples': 'Open the welcome note',
 	'welcome.persistence':
 		'Drafts are saved locally in this browser. Export a backup to protect against storage loss.',
 	'welcome.titleText': 'Markdown notes and slides, on your device'

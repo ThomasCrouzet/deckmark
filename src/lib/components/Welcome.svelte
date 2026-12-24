@@ -17,6 +17,8 @@
 		onNew: () => void;
 		onImport: () => void;
 		onDemo: () => void;
+		/** Set while a first run holds only the welcome samples. */
+		onWelcome?: (() => void) | undefined;
 		onLibrary?: () => void;
 		onNewPresentation?: (() => void) | undefined;
 		documentCount?: number;
@@ -28,17 +30,19 @@
 		onNew,
 		onImport,
 		onDemo,
+		onWelcome,
 		onLibrary,
 		onNewPresentation,
 		documentCount = 0,
 		libraryReady = false
 	}: Props = $props();
 
-	// First visit: the library has loaded and holds no document. A returning user
+	// First visit: the library has loaded and holds no document, or only the
+	// welcome samples of this first run. A returning user
 	// never sees the introduction. Until the library state is known, the view
 	// renders no layout, so the first layout that shows is the final one and the
 	// start actions are never replaced under the pointer.
-	const firstVisit = $derived(libraryReady && documentCount === 0);
+	const firstVisit = $derived(libraryReady && (documentCount === 0 || !!onWelcome));
 	const returningLibrary = $derived(!firstVisit && documentCount > 0 && !!onLibrary);
 	const GITHUB_URL = 'https://github.com/ThomasCrouzet/deckmark';
 </script>
@@ -94,6 +98,16 @@
 			{/if}
 
 			<div class="welcome-actions">
+				{#if onWelcome}
+					{@render choice(
+						'welcome-open',
+						BookOpen,
+						t('welcome.openSamples'),
+						null,
+						true,
+						onWelcome
+					)}
+				{/if}
 				{#if returningLibrary}
 					{@render choice(
 						undefined,
@@ -112,7 +126,7 @@
 					FilePlus,
 					t('welcome.newFile'),
 					keyboardStore.label('new'),
-					!returningLibrary,
+					!returningLibrary && !onWelcome,
 					onNew
 				)}
 				{#if onNewPresentation}
@@ -133,7 +147,9 @@
 					false,
 					onImport
 				)}
-				{@render choice('welcome-demo', BookOpen, t('welcome.openDemo'), null, false, onDemo)}
+				{#if !onWelcome}
+					{@render choice('welcome-demo', BookOpen, t('welcome.openDemo'), null, false, onDemo)}
+				{/if}
 			</div>
 
 			{#if firstVisit}

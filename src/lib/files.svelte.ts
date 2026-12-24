@@ -103,6 +103,12 @@ function applyDraftLocation(file: FileItem, row: DraftRow): void {
 /** A visible trash entry with the time left before the automatic purge. */
 export type TrashEntry = TrashedFile & { remainingMs?: number };
 
+/** Stable identities of the welcome samples, also through a backup. */
+export const WELCOME_NOTE_ID = 'welcome-note';
+export const WELCOME_DECK_ID = 'welcome-deck';
+export const isWelcomeSample = (file: { id: string }) =>
+	file.id === WELCOME_NOTE_ID || file.id === WELCOME_DECK_ID;
+
 class FilesStore {
 	files = $state<FileItem[]>([]);
 	/** Durable documents that are not currently shown as tabs. */
@@ -2187,6 +2193,30 @@ class FilesStore {
 				this.importController = null;
 			}
 		}
+	}
+
+	/**
+	 * Adds the welcome samples to the library of a first run. The transaction in
+	 * `seedWelcome` decides, so two tabs cannot both add them.
+	 */
+	async loadWelcome(): Promise<void> {
+		try {
+			const { seedWelcome } = await import('./demo-doc');
+			if (this.library.length > 0) return;
+			for (const { id, updatedAt } of await seedWelcome()) {
+				await this.syncDraftFromOtherTab(id);
+				this.crossTab.post({ type: 'draft-written', id, updatedAt });
+			}
+		} catch (error) {
+			// The start view stays complete without the samples.
+			reportError('add welcome samples', error);
+		}
+	}
+
+	/** Moves the welcome samples to the trash in one action. */
+	async deleteWelcome(): Promise<void> {
+		const ids = this.library.filter(isWelcomeSample).map((file) => file.id);
+		if (ids.length > 0 && (await this.deleteMany(ids))) notify.success(t('welcome.samplesDeleted'));
 	}
 
 	/**

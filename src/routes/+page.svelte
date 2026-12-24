@@ -28,7 +28,8 @@
 	import { notify } from '#lib/notify.svelte.js';
 	import { reportError } from '#lib/report.js';
 	import { createModals } from '#lib/ui/modals.svelte.js';
-	import { filesStore } from '#lib/files.svelte.js';
+	import { filesStore, isWelcomeSample, WELCOME_NOTE_ID } from '#lib/files.svelte.js';
+	import { db } from '#lib/db.js';
 	import { aiStore } from '#lib/ai/store.svelte.js';
 	import { requestPersistentStorage, checkStoragePressure } from '#lib/storage.js';
 	import { scheduleBackupCapacityCheck } from '#lib/backup-capacity.js';
@@ -395,7 +396,10 @@
 			prefs.loadPersistedPrefs();
 			await filesStore.load();
 			fileIntents.handleLaunchQueue();
-			fileIntents.handleShareTarget();
+			const received = fileIntents.handleShareTarget();
+			// Issue 951 - A first run has a new database, no stored editor mode
+			// (each earlier session wrote one) and no received content.
+			if (db.createdHere && savedMode === null && !received) welcomeSeed = addWelcome();
 			hydrated = true;
 
 			// Desktop Complete: restore the saved local backup schedule.
@@ -540,6 +544,27 @@
 		modals.newDocumentOpen = false;
 		if (drawerNow()) sidebarOpen = false;
 		announceCreated(document.kind === 'presentation' ? 'presentation' : 'note');
+	}
+
+	// Issue 951 - The start view shows the action at once. The samples arrive in
+	// the background, so they do not delay or move the first layout.
+	let welcomeSeed = $state.raw<Promise<void> | null>(null);
+	let welcomePending = $state(false);
+	const welcomeOffered = $derived(
+		welcomeSeed !== null &&
+			filesStore.library.every(isWelcomeSample) &&
+			(welcomePending || filesStore.library.some((file) => file.id === WELCOME_NOTE_ID))
+	);
+	async function addWelcome(): Promise<void> {
+		welcomePending = true;
+		await filesStore.loadWelcome();
+		welcomePending = false;
+	}
+	async function handleWelcome(): Promise<void> {
+		if (!canInteract) return;
+		await welcomeSeed;
+		if (filesStore.library.some((file) => file.id === WELCOME_NOTE_ID))
+			await filesStore.openDocument(WELCOME_NOTE_ID);
 	}
 
 	function handleDemo() {
@@ -1180,6 +1205,7 @@
 					onNew={handleNew}
 					onImport={handleImport}
 					onDemo={handleDemo}
+					onWelcome={welcomeOffered ? handleWelcome : undefined}
 					onNewPresentation={handleNewPresentation}
 				/>
 			</main>
