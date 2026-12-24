@@ -1,4 +1,5 @@
 mod ai;
+mod audience;
 mod backup;
 mod capture;
 mod disk;
@@ -86,7 +87,12 @@ pub fn run() {
                 .on_navigation(|_, url| shell::allowed_navigation(url, cfg!(debug_assertions)))
                 .build(),
         )
-        .plugin(tauri_plugin_window_state::Builder::default().build())
+        .plugin(
+            tauri_plugin_window_state::Builder::default()
+                // The display of the audience window depends on the current talk.
+                .with_denylist(&[audience::AUDIENCE_LABEL])
+                .build(),
+        )
         .on_menu_event(|app, event| {
             // A hung webview cannot run the JS quit action. Handle the same
             // item id here. The close state ignores the duplicate request.
@@ -152,6 +158,8 @@ pub fn run() {
             vault::vault_delete,
             ai::ai_chat,
             ai::ai_cancel,
+            audience::desktop_audience_show,
+            audience::desktop_audience_hide,
             capture::desktop_capture_show,
             capture::desktop_capture_hide,
             capture::desktop_capture_register,

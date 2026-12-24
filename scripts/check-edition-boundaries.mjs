@@ -31,6 +31,7 @@ const forbidden = [
 	'update_check',
 	'update_verify_manifest',
 	'update_install',
+	'desktop_audience_',
 	'desktop_capture_',
 	'mdsh://capture-reset'
 ];

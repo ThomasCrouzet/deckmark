@@ -1,0 +1,104 @@
+//! Audience window for a two-display presentation.
+//!
+//! The main window keeps the presenter console. This window loads the same page
+//! with a session query and receives slides only. It has no entry in the
+//! capability file, so it has no permission for the native plugins.
+
+use tauri::{AppHandle, LogicalPosition, Manager, Monitor, Url, WebviewUrl, WebviewWindowBuilder};
+
+use crate::window_geometry::WorkArea;
+
+pub const AUDIENCE_LABEL: &str = "audience";
+const AUDIENCE_TITLE: &str = "DeckMark audience view";
+const AUDIENCE_WIDTH: f64 = 960.0;
+const AUDIENCE_HEIGHT: f64 = 540.0;
+const AUDIENCE_MINIMUM: (f64, f64) = (320.0, 180.0);
+const MAX_SESSION_LENGTH: usize = 64;
+
+/// Permits only the characters that the frontend uses in a session name.
+fn valid_session(session: &str) -> bool {
+    !session.is_empty()
+        && session.len() <= MAX_SESSION_LENGTH
+        && session
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+}
+
+fn audience_url(app: &AppHandle, session: &str) -> Result<Url, String> {
+    let main = app
+        .get_webview_window("main")
+        .ok_or_else(|| "The main window is unavailable.".to_string())?;
+    let mut url = main.url().map_err(|error| error.to_string())?;
+    url.set_query(Some(&format!("audience={session}")));
+    url.set_fragment(None);
+    Ok(url)
+}
+
+/// Returns a display that does not hold the main window.
+fn second_display(app: &AppHandle) -> Result<Option<Monitor>, String> {
+    let main = app
+        .get_webview_window("main")
+        .ok_or_else(|| "The main window is unavailable.".to_string())?;
+    let Some(current) = main.current_monitor().map_err(|error| error.to_string())? else {
+        return Ok(None);
+    };
+    let monitors = main
+        .available_monitors()
+        .map_err(|error| error.to_string())?;
+    Ok(monitors
+        .into_iter()
+        .find(|monitor| monitor.position() != current.position()))
+}
+
+/// Opens the audience window. Returns `second-display`, `window` or `none`.
+#[tauri::command]
+pub async fn desktop_audience_show(
+    app: AppHandle,
+    session: String,
+    second_display_only: bool,
+) -> Result<&'static str, String> {
+    if !valid_session(&session) {
+        return Err("The audience session is invalid.".to_string());
+    }
+    let display = second_display(&app)?;
+    if display.is_none() && second_display_only {
+        return Ok("none");
+    }
+    let url = audience_url(&app, &session)?;
+    let window = match app.get_webview_window(AUDIENCE_LABEL) {
+        Some(window) => {
+            window.navigate(url).map_err(|error| error.to_string())?;
+            window
+        }
+        // The console keeps the focus, so the keyboard controls stay active.
+        None => WebviewWindowBuilder::new(&app, AUDIENCE_LABEL, WebviewUrl::External(url))
+            .title(AUDIENCE_TITLE)
+            .inner_size(AUDIENCE_WIDTH, AUDIENCE_HEIGHT)
+            .min_inner_size(AUDIENCE_MINIMUM.0, AUDIENCE_MINIMUM.1)
+            .focused(false)
+            .build()
+            .map_err(|error| error.to_string())?,
+    };
+    let Some(display) = display else {
+        return Ok("window");
+    };
+    // Full screen uses the display that holds the window, so move it first.
+    let area = WorkArea::from_monitor(&display);
+    let (x, y) = area.centered_position((AUDIENCE_WIDTH, AUDIENCE_HEIGHT));
+    window
+        .set_position(LogicalPosition::new(x, y))
+        .map_err(|error| error.to_string())?;
+    window
+        .set_fullscreen(true)
+        .map_err(|error| error.to_string())?;
+    Ok("second-display")
+}
+
+/// Closes the audience window. A missing window is not an error.
+#[tauri::command]
+pub async fn desktop_audience_hide(app: AppHandle) -> Result<(), String> {
+    if let Some(window) = app.get_webview_window(AUDIENCE_LABEL) {
+        window.destroy().map_err(|error| error.to_string())?;
+    }
+    Ok(())
+}
