@@ -39,6 +39,16 @@ function hasSlidevSettings(data: Settings): boolean {
 	);
 }
 
+/**
+ * Finds a line that each detected deck contains. Most notes stop here, so they
+ * need no YAML parser and no line scan.
+ */
+export function mayBeDeck(source: string): boolean {
+	return /^(?:marp|revealOptions|theme|mdc|twoslash|canvasWidth|routerMode|colorSchema|highlighter|aspectRatio|themeConfig|drawings|layout)[ \t]*:|<!--\s*\.(?:slide|element):/m.test(
+		source
+	);
+}
+
 function isRule(block: SourceBlock, index: number): boolean {
 	return block.kinds[index] === 'text' && /^-{3,}[ \t]*$/.test(block.lines[index]!);
 }

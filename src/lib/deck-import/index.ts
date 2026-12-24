@@ -12,7 +12,7 @@ import {
 import { pathKey, projectPath } from '../project-paths';
 import { isPresentation } from '../presentation/detect';
 import { convertDeck, DeckTooLongError } from './convert';
-import { detectDeck } from './detect';
+import { detectDeck, mayBeDeck } from './detect';
 import { prepareSettings } from './front-matter';
 import type { DeckConversion, DeckFormat, DeckImportReport, DeckRefusalReason } from './types';
 
@@ -77,15 +77,20 @@ export async function convertProjectDecks(
 	input: ProjectInput,
 	options: DeckImportOptions = {}
 ): Promise<{ input: ProjectInput; report: DeckImportReport | null }> {
-	await prepareSettings();
-	const found = new Map<number, { source: string; format: DeckFormat }>();
+	const candidates: Array<{ index: number; source: string }> = [];
 	input.documents.forEach((document, index) => {
 		if (document.data || !/\.(?:md|markdown|mdx)$/i.test(document.relativePath)) return;
 		const source = document.content.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+		if (options.selected || mayBeDeck(source)) candidates.push({ index, source });
+	});
+	if (!candidates.length) return { input, report: null };
+	await prepareSettings();
+	const found = new Map<number, { source: string; format: DeckFormat }>();
+	for (const { index, source } of candidates) {
 		const format =
 			detectDeck(source) ?? (options.selected && !isPresentation(source) ? 'rules' : null);
 		if (format) found.set(index, { source, format });
-	});
+	}
 	if (!found.size || (await options.isDeckMarkExport?.())) return { input, report: null };
 
 	const report: DeckImportReport = { decks: [], refused: [] };
