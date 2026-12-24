@@ -47,12 +47,15 @@ duration before you share the file with those versions.
 
 1. Select **Present**, then **Presenter console**. The console shows the current slide,
    the next slide, your notes, the elapsed time, the remaining time and the progress.
-2. Select **Open audience window**. When the browser or DeckMark Desktop reports a second
-   display, the console opens this window directly. The browser can ask for permission
-   to manage windows on your displays.
-3. DeckMark Desktop opens the window full screen on the second display. In a browser, or
-   on one display, move the window if necessary. Then double-click it or press Enter for
-   full screen.
+   When the browser or DeckMark Desktop reports a second display, the console opens the
+   audience window directly. The browser can ask for permission to manage windows on
+   your displays.
+2. When the audience window is not open, select **Open audience window**. The browser
+   can ask for permission to manage windows on your displays.
+3. DeckMark Desktop opens the window full screen on the second display, and the console
+   keeps full screen. On one display, DeckMark Desktop opens a window on that display
+   and leaves full screen. In a browser, or on one display, move the window if
+   necessary. Then double-click it or press Enter for full screen.
 4. Navigate from the console or from the audience window. A remote control works in
    each window. Use the console buttons to pause, resume or reset the timer.
 5. Press Escape or select **Exit presentation**. The audience window closes and the

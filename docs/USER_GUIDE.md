@@ -497,6 +497,13 @@ to use the full-screen overlay. Use the arrow keys, Page Up, Page Down, Space,
 Home, and End to move. Use **Show notes** to display your speech. Press Escape to
 return to the inline editor. Select another tab or library file to change documents.
 
+The overlay also has a timer and a presenter console. Open **Presenter console** to
+show the current slide, the next slide, your notes, the elapsed and remaining time,
+and the audience controls. When a second display is available, the audience window
+opens there and receives the current slide only. See
+[Use the presenter console](presentation-editor.md#use-the-presenter-console) for
+the audience window steps on one display and in a browser.
+
 **Advanced > Markdown source** opens a draft of the complete file. Keep the slide
 and element markers and the terminal presentation data. Select **Apply** to save
 the source, or **Cancel** to discard the draft. Apply rejects a missing
