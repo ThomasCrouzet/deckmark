@@ -149,6 +149,12 @@ The end marker records that closer with `fence=b3` or `fence=t3`.
 The letter selects backticks or tildes. The number gives the fence length.
 The parser removes the synthetic closer and restores the original unclosed fence.
 
+An element ends at the first end marker with its identifier that is outside a code
+fence and has no literal prefix. Element text can therefore quote the end marker of
+any element. A file that was edited outside DeckMark can contain an unclosed fence
+without a synthetic closer. If no marker satisfies the rule, the last end marker with
+the identifier closes the element.
+
 These rules keep the Markdown body readable in another editor.
 They also prevent element content from changing slide boundaries or presentation metadata.
 

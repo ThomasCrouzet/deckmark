@@ -1,11 +1,13 @@
 import { recordEditorCounter } from '../editor-perf';
 import {
+	elementEndFinder,
 	isPresentation,
 	nextPresentationFence as nextFence,
 	presentationContentStart,
 	PRESENTATION_METADATA_MARKER as METADATA_MARKER,
 	PRESENTATION_SOURCE_ESCAPE_MARKER as SOURCE_ESCAPE_MARKER
 } from './detect';
+import type { ElementEndFinder } from './detect';
 export { isPresentation } from './detect';
 
 export const PRESENTATION_VERSION = 1 as const;
@@ -432,16 +434,6 @@ function sourceLines(source: string): SourceLine[] {
 	return lines;
 }
 
-function framedElementEndPositions(source: string): Map<string, number> {
-	const positions = new Map<string, number>();
-	if (!source.includes('<!-- mdsh-end-element:')) return positions;
-	for (const line of sourceLines(source)) {
-		const match = ELEMENT_END_MARKER.exec(line.text);
-		if (match) positions.set(match[1]!, line.start);
-	}
-	return positions;
-}
-
 interface MetadataRange {
 	start: number;
 	jsonStart: number;
@@ -454,17 +446,12 @@ function findMetadataRange(markdown: string): MetadataRange | undefined {
 	let escapedLine = false;
 	let framedElementId = '';
 	const presentationContent = markdown.slice(presentationContentStart(markdown));
-	const framedEnds = framedElementEndPositions(presentationContent);
-	const hasFramedElements = framedEnds.size > 0;
+	const ends = elementEndFinder(presentationContent);
+	let framedEnd = -1;
 	const starts: SourceLine[] = [];
 	const contentStart = presentationContentStart(markdown);
 	for (const line of sourceLines(presentationContent)) {
-		const framedEnd = ELEMENT_END_MARKER.exec(line.text);
-		if (
-			framedElementId &&
-			framedEnd?.[1] === framedElementId &&
-			framedEnds.get(framedElementId) === line.start
-		) {
+		if (framedElementId && framedEnd === line.start) {
 			framedElementId = '';
 			fence = '';
 			escapedLine = false;
@@ -473,10 +460,9 @@ function findMetadataRange(markdown: string): MetadataRange | undefined {
 		if (!fence && !escapedLine && SOURCE_ESCAPE_MARKER.test(line.text)) {
 			escapedLine = true;
 		} else {
-			if (!fence && !escapedLine && hasFramedElements) {
-				if (!framedElementId) {
-					framedElementId = ELEMENT_MARKER.exec(line.text)?.[1] ?? '';
-				}
+			if (!fence && !escapedLine && ends && !framedElementId) {
+				framedElementId = ELEMENT_MARKER.exec(line.text)?.[1] ?? '';
+				if (framedElementId) framedEnd = ends.find(framedElementId, line.next);
 			}
 			if (!fence && !escapedLine && !framedElementId && METADATA_MARKER.test(line.text)) {
 				starts.push({
@@ -526,20 +512,15 @@ function splitMarkdownSlides(body: string): string[] {
 	let fence = '';
 	let escapedLine = false;
 	let framedElementId = '';
-	const framedEnds = framedElementEndPositions(body);
-	const hasFramedElements = framedEnds.size > 0;
+	const ends = elementEndFinder(body);
+	let framedEnd = -1;
 	let start = 0;
 	let removeLeadingGap = false;
 	let displayMath = false;
 	const lines = sourceLines(body);
 	for (let index = 0; index < lines.length; index++) {
 		const line = lines[index]!;
-		const framedEnd = ELEMENT_END_MARKER.exec(line.text);
-		if (
-			framedElementId &&
-			framedEnd?.[1] === framedElementId &&
-			framedEnds.get(framedElementId) === line.start
-		) {
+		if (framedElementId && framedEnd === line.start) {
 			framedElementId = '';
 			fence = '';
 			escapedLine = false;
@@ -549,10 +530,9 @@ function splitMarkdownSlides(body: string): string[] {
 			escapedLine = true;
 			continue;
 		}
-		if (!fence && !escapedLine && hasFramedElements) {
-			if (!framedElementId) {
-				framedElementId = ELEMENT_MARKER.exec(line.text)?.[1] ?? '';
-			}
+		if (!fence && !escapedLine && ends && !framedElementId) {
+			framedElementId = ELEMENT_MARKER.exec(line.text)?.[1] ?? '';
+			if (framedElementId) framedEnd = ends.find(framedElementId, line.next);
 		}
 		const isolatedDashRule =
 			(index === 0 || lines[index - 1]!.text.trim() === '') && SLIDE_SEPARATOR.test(line.text);
@@ -633,22 +613,17 @@ function decodeFramedContent(value: string, end: FramedElementEnd, path: string)
 	return decodeLiteralEscapes(content, path);
 }
 
-function hasFramedElementEnd(source: string): boolean {
-	return framedElementEndPositions(source).size > 0;
-}
-
-function parseFramedSlideSource(source: string): ParsedSlideSource {
+function parseFramedSlideSource(source: string, ends: ElementEndFinder): ParsedSlideSource {
 	let fence = '';
 	let escapedLine = false;
 	let slideId: string | undefined;
-	let active: { id: string; line: SourceLine } | undefined;
+	let active: { id: string; line: SourceLine; end: number } | undefined;
 	let cursor = 0;
 	const blocks: Array<{ elementId: string; content: string }> = [];
 	const unmarkedParts: string[] = [];
-	const framedEnds = framedElementEndPositions(source);
 	for (const line of sourceLines(source)) {
-		const forcedEnd = active ? ELEMENT_END_MARKER.exec(line.text) : null;
-		if (active && forcedEnd?.[1] === active.id && framedEnds.get(active.id) === line.start) {
+		const forcedEnd = active?.end === line.start ? ELEMENT_END_MARKER.exec(line.text) : null;
+		if (active && forcedEnd) {
 			const fenceLength = forcedEnd[4] ? Number(forcedEnd[4]) : 0;
 			if (
 				forcedEnd[3] &&
@@ -700,7 +675,8 @@ function parseFramedSlideSource(source: string): ParsedSlideSource {
 				const elementMatch = ELEMENT_MARKER.exec(line.text);
 				if (elementMatch) {
 					unmarkedParts.push(source.slice(cursor, line.start));
-					active = { id: elementMatch[1]!, line };
+					const id = elementMatch[1]!;
+					active = { id, line, end: ends.find(id, line.next) };
 				}
 			}
 		}
@@ -716,7 +692,8 @@ function parseFramedSlideSource(source: string): ParsedSlideSource {
 }
 
 function parseSlideSource(source: string): ParsedSlideSource {
-	if (hasFramedElementEnd(source)) return parseFramedSlideSource(source);
+	const ends = elementEndFinder(source);
+	if (ends) return parseFramedSlideSource(source, ends);
 	let fence = '';
 	let escapedLine = false;
 	let slideId: string | undefined;
