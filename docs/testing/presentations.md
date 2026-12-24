@@ -240,6 +240,21 @@ Select the New dialog by its accessible name, **Create a document**.
 
 ## Commands and evidence
 
+Check the native audience window on a session with two displays:
+
+```bash
+npm run tauri -- build --debug --features native-smoke --no-bundle \
+  --config src-tauri/tauri.smoke.conf.json
+NATIVE_TEST_OUTPUT=native-audience node scripts/native-audience.mjs
+```
+
+The script opens a deck with notes and starts the console. It checks that the audience
+window is on the second display, follows navigation, contains no notes or controls, and
+closes at exit. It writes `native-audience.json` and two screenshots. On one display the
+script fails, because the console opens no window. A virtual X server needs two RandR
+outputs, for example two outputs of the Xorg `dummy` driver. GTK ignores a virtual
+monitor that has no output.
+
 Run the focused desktop workflows with:
 
 ```sh
