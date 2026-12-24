@@ -1,0 +1,172 @@
+/* Inlined in each public page. The colors are the values of src/app.css. */
+:root {
+	color-scheme: dark light;
+	--page: #131619;
+	--chrome: #0b0c0d;
+	--line: #363a3d;
+	--ink: #eee8dd;
+	--muted: #cbc2b5;
+	--accent: #c79a55;
+	--on-accent: #15130f;
+	--focus: #f3c982;
+}
+@media (prefers-color-scheme: light) {
+	:root {
+		--page: #fffcf6;
+		--chrome: #f4f0e8;
+		--line: #d2c9ba;
+		--ink: #241f1b;
+		--muted: #514b42;
+		--accent: #735019;
+		--on-accent: #fffcf6;
+		--focus: #654212;
+	}
+}
+* {
+	box-sizing: border-box;
+}
+body {
+	margin: 0;
+	background: var(--chrome);
+	color: var(--ink);
+	font:
+		16px/1.55 system-ui,
+		-apple-system,
+		'Segoe UI',
+		sans-serif;
+}
+header,
+main,
+footer {
+	max-width: 72rem;
+	margin: 0 auto;
+	padding: 1rem 1.25rem;
+}
+header nav,
+footer {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0 1.25rem;
+}
+header .brand {
+	margin-right: auto;
+	font-weight: 700;
+}
+a {
+	color: var(--accent);
+}
+header a,
+footer a,
+.action {
+	display: inline-flex;
+	min-height: 44px;
+	align-items: center;
+}
+header a {
+	color: var(--ink);
+	text-decoration: none;
+}
+header a:hover,
+header a[aria-current] {
+	color: var(--accent);
+	text-decoration: underline;
+}
+:focus-visible {
+	outline: 2px solid var(--focus);
+	outline-offset: 2px;
+}
+.skip {
+	position: absolute;
+	left: -100rem;
+}
+.skip:focus {
+	left: 1.25rem;
+	padding: 0 1rem;
+	background: var(--page);
+}
+h1 {
+	margin: 1rem 0 0.5rem;
+	font-size: clamp(1.75rem, 5vw, 2.5rem);
+	line-height: 1.2;
+}
+h2 {
+	margin: 0 0 0.75rem;
+	font-size: 1.25rem;
+	line-height: 1.3;
+}
+p {
+	max-width: 65ch;
+}
+.lead {
+	font-size: 1.125rem;
+}
+.muted,
+footer,
+dl {
+	color: var(--muted);
+}
+.columns {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+	gap: 1.25rem;
+	align-items: start;
+	margin: 2rem 0;
+}
+.columns section,
+.example {
+	padding: 1.25rem;
+	border: 1px solid var(--line);
+	border-radius: 8px;
+	background: var(--page);
+}
+.columns ul {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.columns li {
+	padding: 0.75rem 0;
+	border-top: 1px solid var(--line);
+}
+.columns li a {
+	display: block;
+}
+.example {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+	gap: 1.25rem 1.75rem;
+	margin: 1.5rem 0;
+}
+.example > * {
+	min-width: 0;
+}
+.example img {
+	display: block;
+	width: 100%;
+	height: auto;
+	border: 1px solid var(--line);
+	border-radius: 6px;
+}
+dl {
+	display: grid;
+	grid-template-columns: auto 1fr;
+	gap: 0.25rem 1rem;
+	font-size: 0.9375rem;
+}
+dd {
+	margin: 0;
+}
+.actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem 1.25rem;
+}
+.primary {
+	padding: 0 1rem;
+	border-radius: 6px;
+	background: var(--accent);
+	color: var(--on-accent);
+	font-weight: 600;
+	text-decoration: none;
+}

@@ -27,6 +27,8 @@ run('npx', ['vite', 'build']);
 // Desktop Complete does not install the web manifest. Keep its copied bytes
 // unchanged and scope this identity to the two Web Light origins.
 if (edition === 'web') applyManifestId('build', process.env.BASE_PATH ?? '');
+// The public roadmap and gallery belong to the Web origins, not to the Desktop app.
+if (edition === 'web') run('node', ['scripts/build-site-pages.mjs']);
 run('node', ['scripts/generate-service-worker.mjs']);
 
 const packageJson = JSON.parse(readFileSync('package.json', 'utf8'));

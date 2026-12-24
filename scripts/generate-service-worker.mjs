@@ -173,7 +173,13 @@ const result = await generateSW({
 				]
 			: [],
 	navigateFallback: `${basePath}/`,
-	navigateFallbackDenylist: [/^\/api/],
+	// The public pages are separate documents. The app must not replace them.
+	navigateFallbackDenylist: [
+		/^\/api/,
+		new RegExp(
+			`^${escapeRegExp(basePath)}/(?:(?:roadmap|gallery)(?:-fr)?(?:\\.html)?(?:\\?|$)|gallery-files/)`
+		)
+	],
 	cleanupOutdatedCaches: true,
 	clientsClaim: false,
 	skipWaiting: false,

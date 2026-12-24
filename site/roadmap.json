@@ -1,0 +1,95 @@
+{
+	"checkedOn": "2026-12-24",
+	"items": [
+		{
+			"issue": 992,
+			"priority": "P1",
+			"en": "Verify a backup and prove that it restores in a fresh profile",
+			"fr": "Vérifier une sauvegarde et prouver sa restauration dans un profil vierge"
+		},
+		{
+			"issue": 993,
+			"priority": "P1",
+			"en": "Set interaction speed budgets and check them on real devices",
+			"fr": "Fixer des budgets de réactivité et les contrôler sur de vrais appareils"
+		},
+		{
+			"issue": 994,
+			"priority": "P1",
+			"en": "Harden the agent features: prompt-injection defenses, scoped consent, and signed skills",
+			"fr": "Renforcer les fonctions d’agent : défense contre l’injection de prompt, consentement limité et compétences signées"
+		},
+		{
+			"issue": 995,
+			"priority": "P2",
+			"en": "Publish a versioned conformance kit for the Markdown and presentation formats",
+			"fr": "Publier un kit de conformité versionné pour les formats Markdown et présentation"
+		},
+		{
+			"issue": 996,
+			"priority": "P2",
+			"en": "Measure search quality in English and French",
+			"fr": "Mesurer la qualité de la recherche en anglais et en français"
+		},
+		{
+			"issue": 997,
+			"priority": "P2",
+			"en": "Add a dual-screen presenter console",
+			"fr": "Ajouter une console de présentation sur deux écrans"
+		},
+		{
+			"issue": 945,
+			"priority": null,
+			"en": "Show a local performance dashboard with reports that you can export",
+			"fr": "Afficher un tableau de bord local des performances avec des rapports exportables"
+		},
+		{
+			"issue": 947,
+			"priority": null,
+			"en": "Import Marp and reveal.js decks as DeckMark presentations",
+			"fr": "Importer des présentations Marp et reveal.js dans DeckMark"
+		},
+		{
+			"issue": 949,
+			"priority": null,
+			"en": "Name snapshots in the version history",
+			"fr": "Nommer des instantanés dans l’historique des versions"
+		},
+		{
+			"issue": 950,
+			"priority": null,
+			"en": "Receive Markdown files from the share menu of the installed web app",
+			"fr": "Recevoir des fichiers Markdown par le menu de partage de l’application web installée"
+		},
+		{
+			"issue": 951,
+			"priority": null,
+			"en": "Open a welcome workspace with a sample note and deck on the first run",
+			"fr": "Ouvrir un espace d’accueil avec une note et une présentation d’exemple au premier lancement"
+		},
+		{
+			"issue": 953,
+			"priority": null,
+			"en": "Include presenter notes in the HTML export as an option",
+			"fr": "Inclure en option les notes de présentation dans l’export HTML"
+		},
+		{
+			"issue": 956,
+			"priority": null,
+			"en": "Show a timer and a slide counter in Present mode",
+			"fr": "Afficher un minuteur et un compteur de diapositives en mode Présenter"
+		},
+		{
+			"issue": 975,
+			"priority": null,
+			"en": "Build the agent foundation: action registry, permission levels, and one-step connection",
+			"fr": "Construire le socle de l’agent : registre d’actions, niveaux d’autorisation et connexion en une étape"
+		},
+		{
+			"issue": 976,
+			"priority": null,
+			"en": "Work live with an agent, with attributed changes that you can undo",
+			"fr": "Travailler en direct avec un agent, avec des modifications attribuées et annulables"
+		}
+	]
+}
