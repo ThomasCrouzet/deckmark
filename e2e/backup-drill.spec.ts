@@ -310,6 +310,18 @@ test('names the damage in Settings and keeps the last successful check', async (
 	await seedCorpus(page, await backupCorpus());
 	await openBackupSettings(page);
 	const backup = await exportFromSettings(page);
+
+	// Record one successful check on the intact file.
+	await chooseBackupFile(page, 'check', backup);
+	const checked = page.getByRole('dialog', {
+		name: 'Backup checked. Your library has not changed.'
+	});
+	await expect(checked).toBeVisible();
+	await checked.getByRole('button', { name: 'Close', exact: true }).last().click();
+	const success = status(page).locator('li').filter({ hasText: 'Last successful restore check:' });
+	await expect(success).toBeVisible();
+	const successText = await success.innerText();
+
 	const damaged = Buffer.from(
 		backup.toString('utf8').replace('exact bytes', 'wrong bytes'),
 		'utf8'
@@ -317,7 +329,10 @@ test('names the damage in Settings and keeps the last successful check', async (
 	await chooseBackupFile(page, 'check', damaged);
 	await expect(status(page).getByRole('alert')).toContainText('The backup check failed');
 	await expect(status(page).getByRole('alert')).toContainText('hash-mismatch');
-	await expect(status(page)).toContainText('No successful restore check recorded on this device.');
+	await expect(status(page)).not.toContainText(
+		'No successful restore check recorded on this device.'
+	);
+	await expect(success).toHaveText(successText);
 	const download = page.waitForEvent('download');
 	await status(page).getByRole('button', { name: 'Save the verification report' }).click();
 	const report = JSON.parse((await downloadBytes(await download)).toString('utf8')) as Report;
@@ -335,6 +350,15 @@ test('names the damage in Settings and keeps the last successful check', async (
 
 	await chooseBackupFile(page, 'check', await fixture('backup-v2-library.encrypted.json'), 'wrong');
 	await expect(status(page).getByRole('alert')).toContainText('wrong-passphrase');
+	await expect(success).toHaveText(successText);
+
+	// The earlier success stays recorded after a reload.
+	await page.reload();
+	await waitForShell(page);
+	await openBackupSettings(page);
+	await expect(
+		status(page).locator('li').filter({ hasText: 'Last successful restore check:' })
+	).toHaveText(successText);
 });
 
 for (const [name, passphrase] of [
