@@ -2,7 +2,7 @@
 // execution proof, a missing or duplicated test must fail, and an intentional
 // skip must carry an explicit reason.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -620,7 +620,14 @@ test('rejects a plan shard list whose bound test digest differs from the plan', 
 
 // Flaky gate. A test that passed only on its retry has status `flaky` in the
 // Playwright JSON report. It fails the shard unless the quarantine lists it.
-const failedAttempt = () => ({ status: 'failed', retry: 0 });
+const SIGNATURE = 'expect(locator).toHaveAttribute(expected) failed';
+const failedAttempt = (message = `Error: \u001b[31m${SIGNATURE}\u001b[39m\n  at a.spec.ts:3`) => ({
+	status: 'failed',
+	retry: 0,
+	duration: 3000,
+	error: { message },
+	errors: [{ message }]
+});
 const flakyEntry = (projectName) =>
 	entry(projectName, { status: 'flaky', results: [failedAttempt(), passed(1)] });
 
@@ -634,10 +641,13 @@ function runFlaky(quarantine, actualSpecs, { today = '2026-11-27', summary = tru
 		typeof quarantine === 'string' ? quarantine : JSON.stringify(quarantine)
 	);
 	const summaryPath = join(root, 'summary.md');
+	const outputPath = join(root, 'github-output');
 	const env = {
 		...process.env,
 		E2E_FLAKY_QUARANTINE: quarantinePath,
-		E2E_QUARANTINE_TODAY: today
+		E2E_QUARANTINE_TODAY: today,
+		GITHUB_OUTPUT: outputPath,
+		GITHUB_REPOSITORY: 'owner/repo'
 	};
 	if (summary) env.GITHUB_STEP_SUMMARY = summaryPath;
 	else delete env.GITHUB_STEP_SUMMARY;
@@ -650,12 +660,13 @@ function runFlaky(quarantine, actualSpecs, { today = '2026-11-27', summary = tru
 				env
 			}
 		);
-		return { status: 0, output, summaryPath };
+		return { status: 0, output, summaryPath, outputPath };
 	} catch (error) {
 		return {
 			status: error.status ?? 1,
 			output: `${error.stdout ?? ''}${error.stderr ?? ''}`,
-			summaryPath
+			summaryPath,
+			outputPath
 		};
 	}
 }
@@ -666,6 +677,10 @@ const quarantined = {
 	line: 3,
 	title: 'first',
 	issue: 801,
+	owner: 'ThomasCrouzet',
+	platform: 'linux',
+	shard: '3/16',
+	signature: SIGNATURE,
 	added: '2026-11-20',
 	expires: '2026-12-04'
 };
@@ -683,7 +698,19 @@ test('the committed flaky quarantine holds valid and bounded entries', () => {
 		const where = `${entry.file}:${entry.line}`;
 		assert.deepEqual(
 			Object.keys(entry).sort(),
-			['added', 'expires', 'file', 'issue', 'line', 'project', 'title'],
+			[
+				'added',
+				'expires',
+				'file',
+				'issue',
+				'line',
+				'owner',
+				'platform',
+				'project',
+				'shard',
+				'signature',
+				'title'
+			],
 			`${where} must hold exactly the quarantine fields`
 		);
 		assert.ok(
@@ -713,7 +740,7 @@ test('a flaky test that is not quarantined fails the shard and is named', () => 
 	assert.match(result.output, /is not in e2e\/flaky-quarantine\.json/);
 	assert.match(
 		readFileSync(result.summaryPath, 'utf8'),
-		/\| chromium \| example\.spec\.ts:3 \| first \| not quarantined \|/
+		/\| chromium \| example\.spec\.ts:3 \| first \| expect\(locator\)\.toHaveAttribute\(expected\) failed \| not quarantined \|/
 	);
 });
 
@@ -722,7 +749,125 @@ test('a quarantined flaky test passes, is printed and is listed in the summary',
 	assert.equal(result.status, 0, result.output);
 	assert.match(result.output, /FLAKY chromium example\.spec\.ts:3 first/);
 	assert.match(result.output, /Quarantined flaky tests: 1/);
-	assert.match(readFileSync(result.summaryPath, 'utf8'), /\| #801 \|/);
+	assert.match(
+		readFileSync(result.summaryPath, 'utf8'),
+		/\[#801\]\(https:\/\/github\.com\/owner\/repo\/issues\/801\), ThomasCrouzet, expires 2026-12-04 \|/
+	);
+});
+
+test('a retry is labelled as diagnostic and its evidence is kept on a green shard', () => {
+	const flaky = runFlaky([quarantined], [spec('first', 3, [flakyEntry('chromium')])]);
+	assert.equal(flaky.status, 0, flaky.output);
+	assert.match(flaky.output, /DIAGNOSTIC RETRY .*not a pass/);
+	assert.match(readFileSync(flaky.summaryPath, 'utf8'), /retry is diagnostic, not a pass/);
+	// The workflow reads this output to upload the first failure.
+	assert.match(readFileSync(flaky.outputPath, 'utf8'), /^flaky=true$/m);
+	const clean = runFlaky([], [spec('first', 3, [entry('chromium')])]);
+	assert.match(readFileSync(clean.outputPath, 'utf8'), /^flaky=false$/m);
+	assert.doesNotMatch(clean.output, /DIAGNOSTIC RETRY/);
+});
+
+test('a quarantine does not cover another failure or another platform', () => {
+	const other = entry('chromium', {
+		status: 'flaky',
+		results: [failedAttempt('Error: page crashed'), passed(1)]
+	});
+	const result = runFlaky([quarantined], [spec('first', 3, [other])]);
+	assert.notEqual(result.status, 0);
+	assert.match(result.output, /failed with another signature: Error: page crashed/);
+	const noError = entry('chromium', {
+		status: 'flaky',
+		results: [{ status: 'timedOut', retry: 0 }, passed(1)]
+	});
+	assert.notEqual(runFlaky([quarantined], [spec('first', 3, [noError])]).status, 0);
+	const platform = runFlaky(
+		[{ ...quarantined, platform: 'darwin' }],
+		[spec('first', 3, [flakyEntry('chromium')])]
+	);
+	assert.notEqual(platform.status, 0);
+	assert.match(platform.output, /is not in e2e\/flaky-quarantine\.json/);
+});
+
+test('the shard summary and the log line count executed, flaky and failed tests per browser', () => {
+	const result = runFlaky(
+		[quarantined],
+		[
+			spec('first', 3, [flakyEntry('chromium')]),
+			spec('second', 9, [entry('chromium'), entry('webkit')]),
+			spec('third', 12, [
+				entry('webkit', { status: 'unexpected', results: [failedAttempt(), failedAttempt()] })
+			])
+		]
+	);
+	const summary = readFileSync(result.summaryPath, 'utf8');
+	assert.match(summary, /\| chromium \| 2 \| 1 \| 0 \| 50\.0% \|/);
+	assert.match(summary, /\| webkit \| 2 \| 0 \| 1 \| 0\.0% \|/);
+	const line = result.output.split('\n').find((value) => value.startsWith('E2E-TALLY '));
+	assert.deepEqual(JSON.parse(line.slice('E2E-TALLY '.length)), {
+		slice: 'local',
+		projects: {
+			chromium: { executed: 2, flaky: 1, failed: 0 },
+			webkit: { executed: 2, flaky: 0, failed: 1 }
+		},
+		tests: ['chromium example.spec.ts:3 first']
+	});
+});
+
+// Run a mode that takes no expected list.
+function runMode(args, { quarantine = [], today = '2026-11-27', specs = {} } = {}) {
+	const root = mkdtempSync(join(tmpdir(), 'deckmark-quarantine-'));
+	roots.push(root);
+	const quarantinePath = join(root, 'flaky-quarantine.json');
+	writeFileSync(quarantinePath, JSON.stringify(quarantine));
+	for (const [name, text] of Object.entries(specs)) writeFileSync(join(root, name), text);
+	const result = spawnSync(process.execPath, [script, ...args(root)], {
+		encoding: 'utf8',
+		env: {
+			...process.env,
+			E2E_FLAKY_QUARANTINE: quarantinePath,
+			E2E_QUARANTINE_TODAY: today,
+			E2E_SLICE: 'webkit-2',
+			GITHUB_STEP_SUMMARY: join(root, 'summary.md'),
+			GITHUB_OUTPUT: join(root, 'output')
+		}
+	});
+	return { status: result.status, output: `${result.stdout}${result.stderr}` };
+}
+
+test('the quarantine check fails on an expired, stale or malformed entry without a test run', () => {
+	const args = () => ['quarantine'];
+	const specs = { 'example.spec.ts': "import x;\n\ntest('first', () => {});\n" };
+	const valid = runMode(args, { quarantine: [quarantined], specs });
+	assert.equal(valid.status, 0, valid.output);
+	assert.equal(runMode(args).status, 0, 'an empty quarantine is valid');
+	for (const [options, pattern] of [
+		[{ quarantine: [quarantined], specs, today: '2026-12-05' }, /expired on 2026-12-04/],
+		[{ quarantine: [{ ...quarantined, line: 2 }], specs }, /does not point at a test/],
+		[{ quarantine: [{ ...quarantined, line: 90 }], specs }, /does not point at a test/],
+		[{ quarantine: [quarantined] }, /does not point at a test/],
+		[{ quarantine: [{ ...quarantined, owner: '' }], specs }, /owner/]
+	]) {
+		const result = runMode(args, options);
+		assert.equal(result.status, 1, String(pattern));
+		assert.match(result.output, pattern);
+	}
+});
+
+test('a nightly slice fails on a flaky test and records its slice', () => {
+	const flaky = report(spec('first', 3, [flakyEntry('webkit')]));
+	const args = (value) => (root) => {
+		const path = join(root, 'results.json');
+		if (value) writeFileSync(path, JSON.stringify(value));
+		return ['flaky', path];
+	};
+	const result = runMode(args(flaky));
+	assert.equal(result.status, 1);
+	assert.match(result.output, /is not in e2e\/flaky-quarantine\.json/);
+	assert.match(result.output, /E2E-TALLY \{"slice":"webkit-2"/);
+	assert.equal(runMode(args(report(spec('first', 3, [entry('webkit')])))).status, 0);
+	// A missing report or a run without a result is not a clean slice.
+	assert.equal(runMode(args(null)).status, 1);
+	assert.equal(runMode(args(listReport(spec('first', 3, [entry('webkit')])))).status, 1);
 });
 
 test('a quarantine entry matches only the same project, file, line and title', () => {
@@ -763,7 +908,13 @@ test('a malformed quarantine fails closed', () => {
 		[[{ ...quarantined, expires: '2026-12-31' }], /at most 14 days/],
 		[[{ ...quarantined, expires: '2026-02-30' }], /YYYY-MM-DD/],
 		[[{ ...quarantined, reason: 'x' }], /unknown fields: reason/],
-		[[{ ...quarantined, line: 0 }], /positive integer line/]
+		[[{ ...quarantined, line: 0 }], /positive integer line/],
+		[[{ ...quarantined, owner: undefined }], /owner/],
+		[[{ ...quarantined, owner: 'two names' }], /owner/],
+		[[{ ...quarantined, platform: 'any' }], /platform/],
+		[[{ ...quarantined, shard: undefined }], /shard/],
+		[[{ ...quarantined, shard: '17/16' }], /shard/],
+		[[{ ...quarantined, signature: 'Error' }], /signature/]
 	]) {
 		const result = runFlaky(value, [spec('first', 3, [entry('chromium')])], { summary: false });
 		assert.notEqual(result.status, 0, String(pattern));

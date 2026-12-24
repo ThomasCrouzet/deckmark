@@ -214,6 +214,9 @@ test('toggles invisibles, wrapping and indentation', async ({ page }, info: Test
 	await expect(content).toBeFocused();
 	await page.keyboard.press('ControlOrMeta+End');
 	await page.keyboard.press('Enter');
+	// On Android, CodeMirror applies Enter in the next animation frame and drops
+	// it when another change comes first. Wait for the new line before Tab.
+	await expect(content.locator('.cm-line')).toHaveCount(3);
 	await page.keyboard.press('Tab');
 	await expect.poll(() => savedContent(page)).toBe('fn main() {}\n\n\t');
 
@@ -233,6 +236,51 @@ test('toggles invisibles, wrapping and indentation', async ({ page }, info: Test
 			size: await page.getByTestId('code-indent-size').inputValue()
 		}),
 		contentType: 'application/json'
+	});
+});
+
+test.describe('slow editor load', () => {
+	// A controlled page reads the chunks from the service worker cache, where a
+	// page route cannot hold them.
+	test.use({ serviceWorkers: 'block' });
+
+	test('options set before the editor is ready apply to it', async ({ page }, info) => {
+		await resetAppState(page);
+		let release = () => {};
+		const released = new Promise<void>((resolve) => (release = resolve));
+		let held = 0;
+		// Hold only the module with the paragraph marks. The component starts
+		// without it, and creates the editor after it arrives.
+		await page.route('**/_app/immutable/chunks/*.js', async (route) => {
+			const response = await route.fetch();
+			const text = await response.text();
+			if (text.includes('cm-invisible-newline') && !text.includes('code-invisibles')) {
+				held++;
+				await released;
+			}
+			await route.fulfill({ response });
+		});
+		await page.reload();
+		await expect(page.locator('.mdsh-shell[aria-busy="false"]:not([inert])')).toBeVisible();
+		await importCode(page, 'main.rs', 'fn main() {}\n');
+		await page.getByTestId('code-invisibles').click();
+		await page.getByTestId('code-wrap').click();
+		await expect(page.getByTestId('code-invisibles')).toHaveAttribute('aria-pressed', 'true');
+		await expect(page.getByTestId('code-wrap')).toHaveAttribute('aria-pressed', 'true');
+		await expect.poll(() => held).toBeGreaterThan(0);
+		await expect(page.locator('.cm-content')).toHaveCount(0);
+		// A line ending conversion needs the editor.
+		const convert = page.getByTestId('code-eol-toggle');
+		await expect(convert).toBeDisabled();
+		release();
+		await expect(page.locator('.cm-content')).toHaveClass(/cm-lineWrapping/);
+		await expect(page.locator('.cm-invisible-newline').first()).toBeVisible();
+		await convert.click();
+		await expect.poll(() => savedContent(page)).toBe('fn main() {}\r\n');
+		await info.attach('late-code-options.json', {
+			body: JSON.stringify({ held, text: await editorText(page) }),
+			contentType: 'application/json'
+		});
 	});
 });
 

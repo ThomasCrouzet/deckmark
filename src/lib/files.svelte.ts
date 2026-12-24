@@ -103,6 +103,12 @@ function applyDraftLocation(file: FileItem, row: DraftRow): void {
 /** A visible trash entry with the time left before the automatic purge. */
 export type TrashEntry = TrashedFile & { remainingMs?: number };
 
+/** Stable identities of the welcome samples, also through a backup. */
+export const WELCOME_NOTE_ID = 'welcome-note';
+export const WELCOME_DECK_ID = 'welcome-deck';
+export const isWelcomeSample = (file: { id: string }) =>
+	file.id === WELCOME_NOTE_ID || file.id === WELCOME_DECK_ID;
+
 class FilesStore {
 	files = $state<FileItem[]>([]);
 	/** Durable documents that are not currently shown as tabs. */
@@ -401,8 +407,7 @@ class FilesStore {
 
 	openDocument(id: string): Promise<void> {
 		if (this.closedFiles.some((file) => file.id === id)) return this.openClosedDocument(id);
-		this.setActive(id);
-		return Promise.resolve();
+		return this.setActive(id);
 	}
 
 	private async openClosedDocument(id: string): Promise<void> {
@@ -415,7 +420,7 @@ class FilesStore {
 		}
 		if (intent !== this.activationIntent) return;
 		if (this.closedFiles.some((entry) => entry.id === id)) this.reopen(id);
-		else if (this.files.some((entry) => entry.id === id)) this.setActive(id);
+		else if (this.files.some((entry) => entry.id === id)) await this.setActive(id);
 	}
 
 	/** Reads one deferred body and applies it to the existing library item. */
@@ -962,9 +967,16 @@ class FilesStore {
 	async importFiles(
 		fileList: FileList | File[],
 		options: ImportOptions = {}
-	): Promise<{ created: FileItem[]; skipped: number; failed: number; report: ImportReport }> {
+	): Promise<{
+		created: FileItem[];
+		skipped: number;
+		failed: number;
+		report: ImportReport;
+		createdFrom: Array<{ file: File; id: string }>;
+	}> {
 		const session = new ImportSession(this.beginImport(options));
 		const created: FileItem[] = [];
+		const createdFrom: Array<{ file: File; id: string }> = [];
 		session.publish();
 		try {
 			for (const file of Array.from(fileList)) {
@@ -986,14 +998,14 @@ class FilesStore {
 							session.options.signal
 						);
 						const mime = pdf ? 'application/pdf' : file.type || imageMimeForName(file.name);
-						created.push(
-							this.createNew(file.name, '', {
-								origin: 'imported',
-								kind: pdf ? 'pdf' : 'image',
-								mime,
-								data
-							})
-						);
+						const item = this.createNew(file.name, '', {
+							origin: 'imported',
+							kind: pdf ? 'pdf' : 'image',
+							mime,
+							data
+						});
+						created.push(item);
+						createdFrom.push({ file, id: item.id });
 						session.accept();
 					} catch {
 						if (!session.cancelled) session.fail(file.name, 'read');
@@ -1010,37 +1022,38 @@ class FilesStore {
 					if (this.closedFiles.includes(existing)) await this.openDocument(existing.id);
 					else this.setActive(existing.id);
 					created.push(existing);
+					createdFrom.push({ file, id: existing.id });
 					session.accept();
 					continue;
 				}
-				created.push(
-					this.createNew(file.name, content, {
-						origin: 'imported',
-						kind: code ? 'code' : documentKind(content)
-					})
-				);
+				const item = this.createNew(file.name, content, {
+					origin: 'imported',
+					kind: code ? 'code' : documentKind(content)
+				});
+				created.push(item);
+				createdFrom.push({ file, id: item.id });
 				session.accept();
 			}
 			return {
 				created,
 				skipped: session.report.skipped,
 				failed: session.report.failed,
-				report: session.publish()
+				report: session.publish(),
+				createdFrom
 			};
 		} finally {
 			this.finishImport(session.publish(), session.options.signal);
 		}
 	}
 
-	setActive(id: string): void {
+	setActive(id: string): Promise<void> {
 		const intent = ++this.activationIntent;
 		const pendingFile = this.library.find((file) => file.id === id);
 		if (pendingFile?.contentDeferred) {
-			void this.hydrateContent(id).then((file) => {
+			return this.hydrateContent(id).then((file) => {
 				if (file && intent === this.activationIntent && this.files.some((entry) => entry.id === id))
-					this.setActive(id);
+					return this.setActive(id);
 			});
-			return;
 		}
 		this.dispatchEditorFlush();
 		this.rememberActive();
@@ -1049,6 +1062,7 @@ class FilesStore {
 		// whose status the user now sees.
 		this.lastSavedAt = this.savedAtFor(id);
 		this.persistActiveId();
+		return Promise.resolve();
 	}
 
 	/** Records the document that is about to lose the active state. */
@@ -2019,11 +2033,11 @@ class FilesStore {
 			await exportAllZipOp({ ...this.exportDeps, getFiles: () => snapshot });
 		});
 	}
-	async exportHTML(id: string): Promise<void> {
+	async exportHTML(id: string, options: { includeNotes?: boolean } = {}): Promise<void> {
 		this.dispatchEditorFlush();
 		return this.pinned('export', [id], async () => {
 			await this.ensureContent([id], 'export');
-			await exportHTMLOp(id, this.exportDeps);
+			await exportHTMLOp(id, this.exportDeps, options);
 		});
 	}
 	async exportActiveHTML(): Promise<void> {
@@ -2187,6 +2201,30 @@ class FilesStore {
 				this.importController = null;
 			}
 		}
+	}
+
+	/**
+	 * Adds the welcome samples to the library of a first run. The transaction in
+	 * `seedWelcome` decides, so two tabs cannot both add them.
+	 */
+	async loadWelcome(): Promise<void> {
+		try {
+			const { seedWelcome } = await import('./demo-doc');
+			if (this.library.length > 0) return;
+			for (const { id, updatedAt } of await seedWelcome()) {
+				await this.syncDraftFromOtherTab(id);
+				this.crossTab.post({ type: 'draft-written', id, updatedAt });
+			}
+		} catch (error) {
+			// The start view stays complete without the samples.
+			reportError('add welcome samples', error);
+		}
+	}
+
+	/** Moves the welcome samples to the trash in one action. */
+	async deleteWelcome(): Promise<void> {
+		const ids = this.library.filter(isWelcomeSample).map((file) => file.id);
+		if (ids.length > 0 && (await this.deleteMany(ids))) notify.success(t('welcome.samplesDeleted'));
 	}
 
 	/**

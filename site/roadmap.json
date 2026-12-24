@@ -1,0 +1,35 @@
+{
+	"checkedOn": "2026-12-24",
+	"items": [
+		{
+			"issue": 993,
+			"priority": "P1",
+			"en": "Set interaction speed budgets and check them on real devices",
+			"fr": "Fixer des budgets de réactivité et les contrôler sur de vrais appareils"
+		},
+		{
+			"issue": 994,
+			"priority": "P1",
+			"en": "Harden the agent features: prompt-injection defenses, scoped consent, and signed skills",
+			"fr": "Renforcer les fonctions d’agent : défense contre l’injection de prompt, consentement limité et compétences signées"
+		},
+		{
+			"issue": 945,
+			"priority": null,
+			"en": "Show a local performance dashboard with reports that you can export",
+			"fr": "Afficher un tableau de bord local des performances avec des rapports exportables"
+		},
+		{
+			"issue": 975,
+			"priority": null,
+			"en": "Build the agent foundation: action registry, permission levels, and one-step connection",
+			"fr": "Construire le socle de l’agent : registre d’actions, niveaux d’autorisation et connexion en une étape"
+		},
+		{
+			"issue": 976,
+			"priority": null,
+			"en": "Work live with an agent, with attributed changes that you can undo",
+			"fr": "Travailler en direct avec un agent, avec des modifications attribuées et annulables"
+		}
+	]
+}

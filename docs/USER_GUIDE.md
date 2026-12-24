@@ -131,6 +131,50 @@ DeckMark Web accepts up to 300 documents, 1,300 entries, eight directory levels,
 the limit fails before it changes storage. Split a large vault into several ZIP files, or
 use DeckMark Desktop.
 
+## Import Marp, reveal.js, and Slidev decks
+
+Select **Projects** in the sidebar, then import a ZIP or a folder. DeckMark finds slide
+decks in the Markdown files and converts each deck into a presentation. It uses only
+signs that an ordinary note does not contain:
+
+- **Marp:** `marp: true` in the front matter.
+- **reveal.js:** a `<!-- .slide: -->` or `<!-- .element: -->` comment in a file with `---`
+  separators, or `revealOptions` in the front matter.
+- **Slidev:** a setting that only Slidev uses, such as `theme: seriph` or `mdc: true`, or a
+  slide header with a Slidev layout, such as `layout: two-cols`.
+
+Horizontal rules, a `Note:` line, or a theme name are not sufficient. Such a file stays a
+note. To convert it, use **Import slide decks** and select the file. This command converts
+each selected file, and it splits a file without a sign at each `---` line that follows a
+blank line. Select a ZIP or a folder when the deck uses local images.
+
+The presentation takes the path of the deck. The unchanged source stays beside it, for
+example `talk.original.md` for `talk.md`. Delete that file when you do not need it.
+
+| Source | Result |
+| --- | --- |
+| Slide text | One text box for each slide. A Slidev `two-cols` slide has two. |
+| Speaker notes | Presenter notes. Marp comments, reveal.js `Note:` lines and `<aside class="notes">`, and the last comment of a Slidev slide. |
+| Hexadecimal background and text colors | Slide background and text color |
+| Background images | Image objects behind or beside the text |
+| Marp header and footer | Text boxes |
+| `4:3` size | A slide of 960 by 720 |
+
+The **Slide deck report** lists the slides, the notes, and each type of element that the
+format cannot hold: themes, custom CSS, classes, scripts, animations, components, included
+files, and page numbers. Vertical reveal.js slides become a sequence. HTML in a slide uses
+the same sanitizer as a note. The import makes no network request.
+
+A deck with more than 1,000 slides stays a note. A deck also stays a note when the project
+has no room for the presentation and its source. A disk folder that DeckMark Desktop opens is
+not converted.
+
+A ZIP or folder import does not convert a kept source, such as `talk.original.md`, when
+`talk.md` beside it is a DeckMark presentation. DeckMark also does not convert the decks of its
+own project export. In Safari, import the ZIP of an export and not the extracted folder. Safari
+does not give hidden files to a web page, so DeckMark cannot identify an extracted export. It
+then converts a deck that you kept as a note, and the source stays beside the presentation.
+
 ## Portable projects
 
 Select **Projects** in the sidebar. Create a project, import a ZIP, or import a folder.
@@ -249,7 +293,8 @@ results show the source path and line. Refresh the index after document changes.
 The feature-hash model matches word and character features. The local
 co-occurrence model uses terms that occur together in the selected documents.
 Both run on this device without a model download or provider request. The index
-contains note and code text in IndexedDB. **Clear index** removes the stored index.
+contains note, slide and code text in IndexedDB. It does not contain speaker
+notes. **Clear index** removes the stored index.
 Disabling search alone does not delete it.
 
 ## Snippets and content blocks
@@ -360,16 +405,31 @@ Version history can contain a newer recovery point, but it is not an external ba
 Each document keeps at most 30 regular history versions for 30 days. The app
 usually adds a version at intervals of at least five minutes. Conflict copies
 are separate closed documents, so normal history pruning does not delete them.
+
+In **Version history**, select **Name the current version** to keep a known
+state, for example before a rewrite. Named versions come first in the list. You
+can compare one named version with another. A document can have 10 named versions.
+They count in the total of 30, and the oldest regular versions make room for them.
+The 30-day limit does not apply to a named version. Remove its name to make it a
+regular version again. When you permanently delete a document, its named versions
+are deleted too.
+
 Trash also retains documents for 30 days. Closing tabs does not free this space.
+
+The **Data** section shows the age of the latest backup and the last successful restore check. These dates stay on this device. **Start the guided export** exports a file, then asks you to copy it and to check the copy. A check counts for the latest backup only when you check the file from that export.
 
 Select **Check a backup** to validate a JSON file or decrypt and validate an encrypted backup without changing your library. A restore first shows the backup date and document counts, then asks whether to merge or replace. In a browser, wait for the download to finish before you rely on an exported file.
 
-A backup contains open and closed documents, projects, assets, workspaces, custom templates, snippets, and comments.
-It excludes trash, version history, the search index, API keys, browser file handles, and Desktop path permissions.
+A check compares the SHA-256 hashes, the counts, the workspace references, the links and the presentations. It does not change the file. A backup from version 4.1.0 or older has no hashes, so the check shows a warning. If a restore finds damage, it warns you before you choose a mode.
+
+**Save the verification report** writes a JSON file with the version, the platform, the backup schema and the check results. The report contains no title, path or text of your documents. DeckMark does not send it. You can attach it to an issue. The [command-line interface](CLI.md#backup-verify) makes the same report.
+
+A backup contains open and closed documents, their named versions, projects, assets, workspaces, custom templates, snippets, and comments.
+It excludes trash, regular version history, the search index, API keys, browser file handles, and Desktop path permissions.
 Version 2 backups use schema 2. The app also accepts schema 1 backups from version 1.9.
 The format accepts up to 3,000 documents, 300 workspaces, 16 MiB per document, and 64 MiB in total.
 The app checks these limits before it reports a successful download. When a limit stops a backup, the message names the limit and the document that crosses it.
-The app also warns you when the library reaches about 80% of the document count, the total text size, or the size of one document. The warning counts text in UTF-16 units, so it can come before the real limit but not after it.
+The app also warns you when the library reaches about 80% of the document count, the total text size, or the size of one document. The warning counts text in UTF-16 units, so it can come before the real limit but not after it. The warning does not count named versions.
 You cannot recover an encrypted backup without its passphrase.
 
 Replace mode keeps old documents in the trash and preserves variants that share an identifier. Merge mode assigns new identifiers to added drafts and updates workspace references.
@@ -437,6 +497,13 @@ to use the full-screen overlay. Use the arrow keys, Page Up, Page Down, Space,
 Home, and End to move. Use **Show notes** to display your speech. Press Escape to
 return to the inline editor. Select another tab or library file to change documents.
 
+The overlay also has a timer and a presenter console. Open **Presenter console** to
+show the current slide, the next slide, your notes, the elapsed and remaining time,
+and the audience controls. When a second display is available, the audience window
+opens there and receives the current slide only. See
+[Use the presenter console](presentation-editor.md#use-the-presenter-console) for
+the audience window steps on one display and in a browser.
+
 **Advanced > Markdown source** opens a draft of the complete file. Keep the slide
 and element markers and the terminal presentation data. Select **Apply** to save
 the source, or **Cancel** to discard the draft. Apply rejects a missing
@@ -447,7 +514,13 @@ resume visual editing.
 
 Use **Export** to select **Markdown**, **HTML**, or **PDF / Print**. HTML works
 offline. PDF and print produce one slide per page at the stored canvas size.
-HTML and PDF omit presenter notes. Markdown keeps them in the presentation data.
+PDF always omits presenter notes. HTML omits them by default. To add them, select
+**Include presenter notes** below **HTML** in the **Export** menu, then select
+**HTML**. The exported file then has a **Presenter notes** panel that shows the
+notes of the current slide. The panel is closed when the file opens, and print
+omits it. A person who receives the file can read all the notes. The option goes
+back to off when you open the document again. Markdown always keeps the notes in
+the presentation data.
 Notes keep their A4 print settings.
 
 A presentation is one Markdown file with optional front matter, slide content, and

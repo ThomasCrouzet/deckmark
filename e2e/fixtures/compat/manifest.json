@@ -27,6 +27,14 @@
 			}
 		},
 		{
+			"file": "presentation-v1-duration.md",
+			"sha256": "cd87f99430e4f5a2442e7d828e4ec699b4ed9d940c06efa0a1daacff75c5751d",
+			"bytes": 489,
+			"origin": "synthetic",
+			"expected": "presentation v1, exact bytes",
+			"note": "Optional durationMinutes key. DeckMark 4.1.0 and earlier refuse this file and keep its bytes."
+		},
+		{
 			"file": "presentation-future-version.md",
 			"sha256": "741afa923c8786a5075b40538d3f80e772d9cd85b39a4453384cf820d92422ba",
 			"bytes": 199,
@@ -89,6 +97,30 @@
 			"origin": "synthetic",
 			"expected": "backup schema 2, accepted",
 			"note": "Empty current backup envelope with project collections."
+		},
+		{
+			"file": "backup-v2-library.json",
+			"sha256": "d803925102606757acba3bc7bdd5633eaaf1f2e12f12962b4e75993f87bf5b6a",
+			"bytes": 4527,
+			"origin": "released",
+			"expected": "backup schema 2, accepted, integrity absent",
+			"note": "Library backup without integrity data. The application source is identical to the release commit.",
+			"producer": {
+				"tag": "v4.1.0",
+				"commit": "26b5ad69fda1f4faf2ef5f1d50d61833c1b5dcd8"
+			}
+		},
+		{
+			"file": "backup-v2-library.encrypted.json",
+			"sha256": "b1cb11854680b414b5f085fa9bb29a8a283403394cf4ff7166670447b221d613",
+			"bytes": 6185,
+			"origin": "released",
+			"expected": "backup schema 2, accepted, integrity absent",
+			"note": "The same library, encrypted with the passphrase fixture-passphrase.",
+			"producer": {
+				"tag": "v4.1.0",
+				"commit": "26b5ad69fda1f4faf2ef5f1d50d61833c1b5dcd8"
+			}
 		},
 		{
 			"file": "project-manifest-v1.json",

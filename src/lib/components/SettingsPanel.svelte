@@ -98,6 +98,14 @@
 		X
 	} from '@lucide/svelte';
 	import SettingsAiSection from './SettingsAiSection.svelte';
+	import BackupStatus from './BackupStatus.svelte';
+	import type { BackupVerifyReport } from '#lib/services/backup-verify.js';
+	import {
+		readBackupChecks,
+		recordBackupCheck,
+		recordBackupExport,
+		verificationEnvironment
+	} from '#lib/backup-status.js';
 
 	interface Props {
 		open: boolean;
@@ -355,6 +363,10 @@
 	}
 	let storageHealth: StorageHealth | null = $state(null);
 	let backupBusy = $state(false);
+	type BackupVerifyCounts = Pick<
+		NonNullable<BackupVerifyReport['backup']>['counts'],
+		'drafts' | 'workspaces' | 'templates' | 'snippets' | 'projects' | 'projectAssets'
+	>;
 	type DesktopBackupPanelComponent = Component<{
 		onRestore: (text: string) => Promise<void>;
 	}>;
@@ -372,6 +384,8 @@
 	});
 
 	let verifyOnly = false;
+	let backupReport = $state<BackupVerifyReport | null>(null);
+	let backupChecks = $state(readBackupChecks());
 	let editingTemplate = $state<string | null>(null);
 	let templateName = $state('');
 	let templateContent = $state('');
@@ -423,6 +437,7 @@
 		// A health read is not a reminder action. Only an explicit dismissal or a
 		// successful backup records the reminder timestamp.
 		storageHealth = await getStorageHealth();
+		backupChecks = readBackupChecks();
 	}
 
 	function formatBackupDate(value: number): string {
@@ -691,7 +706,10 @@
 			// Flush unflushed keystrokes before reading Dexie - backup is
 			// IDB-sourced and would otherwise omit the last debounce window.
 			await filesStore.flushPendingAwait();
-			const ok = await downloadBackup(undefined, undefined, { signal: controller.signal });
+			const ok = await downloadBackup(undefined, undefined, {
+				signal: controller.signal,
+				onExported: recordBackupExport
+			});
 			// Desktop dialog cancel returns false - do not claim success.
 			if (ok) {
 				recordExternalBackupSuccess();
@@ -739,7 +757,10 @@
 		const dismiss = spinnerStore.show(t('settings.exportingBackup'), () => controller.abort());
 		try {
 			await filesStore.flushPendingAwait();
-			const ok = await downloadBackup(passphrase, undefined, { signal: controller.signal });
+			const ok = await downloadBackup(passphrase, undefined, {
+				signal: controller.signal,
+				onExported: recordBackupExport
+			});
 			if (ok) {
 				recordExternalBackupSuccess();
 				await refreshStorageHealth();
@@ -772,6 +793,11 @@
 		// letting a silent rejection slip through.
 		let text: string;
 		try {
+			// A check must name a damaged encoding, so it takes the exact bytes.
+			if (verifyOnly) {
+				await checkBackupBytes(new Uint8Array(await file.arrayBuffer()));
+				return;
+			}
 			text = await readUtf8File(file, IMPORT_LIMITS.maxBatchBytes);
 		} catch (err) {
 			reportError('backup read', err, {
@@ -780,48 +806,122 @@
 			return;
 		}
 
-		await restoreBackupText(text, verifyOnly);
+		await restoreBackupText(text);
 	}
 
-	async function restoreBackupText(text: string, verifyOnly = false): Promise<void> {
-		// §2.8 - Encrypted backup: ask for the passphrase first.
-		let passphrase: string | undefined;
-		if (isEncryptedBackup(text)) {
-			const pass = await promptStore.prompt({
-				title: t('settings.encryptedBackupTitle'),
-				message: t('settings.encryptedBackupPrompt'),
-				placeholder: t('settings.passphrase'),
-				inputType: 'password'
+	/** Returns `null` on a cancellation and `undefined` for a file without encryption. */
+	async function backupPassphrase(text: string): Promise<string | null | undefined> {
+		if (!isEncryptedBackup(text)) return undefined;
+		return promptStore.prompt({
+			title: t('settings.encryptedBackupTitle'),
+			message: t('settings.encryptedBackupPrompt'),
+			placeholder: t('settings.passphrase'),
+			inputType: 'password'
+		});
+	}
+
+	async function verifyBackupBytes(
+		bytes: Uint8Array,
+		passphrase: string | undefined
+	): Promise<BackupVerifyReport> {
+		const dismiss = spinnerStore.show(t('settings.checkingBackup'));
+		try {
+			const [{ verifyBackup }, { yieldToMainThread }] = await Promise.all([
+				import('#lib/services/backup-verify.js'),
+				import('#lib/services/backup.js')
+			]);
+			backupReport = await verifyBackup(bytes, {
+				environment: verificationEnvironment(version),
+				passphrase,
+				pause: yieldToMainThread
 			});
-			if (pass === null) return;
-			passphrase = pass;
+			return backupReport;
+		} finally {
+			dismiss();
 		}
+	}
+
+	function backupSummary(exportedAt: number, counts: BackupVerifyCounts): string {
+		return t('settings.backupProjectSummary', {
+			date: formatBackupDate(exportedAt),
+			drafts: counts.drafts,
+			workspaces: counts.workspaces,
+			templates: counts.templates,
+			snippets: counts.snippets,
+			projects: counts.projects,
+			assets: counts.projectAssets
+		});
+	}
+
+	/** Checks a file only. The library and the file stay the same. */
+	async function checkBackupBytes(bytes: Uint8Array): Promise<void> {
+		const passphrase = await backupPassphrase(new TextDecoder().decode(bytes));
+		if (passphrase === null) return;
+		const report = await verifyBackupBytes(bytes, passphrase);
+		if (report.status === 'failed' || !report.backup) {
+			notify.error(t(`backupIssue.${report.issues[0]!.code}`));
+			return;
+		}
+		const exportedAt = Date.parse(report.backup.exportedAt);
+		recordBackupCheck(exportedAt);
+		backupChecks = readBackupChecks();
+		await promptStore.confirm({
+			title: t('settings.backupValid'),
+			message: backupSummary(exportedAt, report.backup.counts),
+			confirmLabel: t('settings.close')
+		});
+	}
+
+	async function saveBackupReport(): Promise<void> {
+		if (!backupReport) return;
+		try {
+			const { triggerDownload } = await import('#lib/services/export.js');
+			await triggerDownload(
+				new Blob([`${JSON.stringify(backupReport, null, 2)}\n`], { type: 'application/json' }),
+				`deckmark-backup-report-${backupReport.verifiedAt.slice(0, 10)}.json`
+			);
+		} catch (error) {
+			reportError('backup report', error, { notifyUser: t('settings.backupReportFailed') });
+		}
+	}
+
+	async function guidedExport(): Promise<void> {
+		const choice = await promptStore.choose({
+			title: t('settings.backupGuideChoice'),
+			message: t('settings.backupGuideChoiceMessage'),
+			confirmLabel: t('settings.backupGuideEncrypt'),
+			alternateLabel: t('settings.backupGuidePlain')
+		});
+		if (choice === 'primary') await handleExportEncrypted();
+		else if (choice === 'alternate') await handleExportBackup();
+	}
+
+	async function restoreBackupText(text: string): Promise<void> {
+		// §2.8 - Encrypted backup: ask for the passphrase first.
+		let passphrase = await backupPassphrase(text);
+		if (passphrase === null) return;
 
 		let summary: string;
+		let report: BackupVerifyReport;
 		try {
+			const bytes = new TextEncoder().encode(text);
 			const { backup } = await inspectBackupText(text, passphrase);
-			summary = t('settings.backupProjectSummary', {
-				date: formatBackupDate(backup.exportedAt),
+			report = await verifyBackupBytes(bytes, passphrase);
+			summary = backupSummary(backup.exportedAt, {
 				drafts: backup.drafts.length,
 				workspaces: backup.workspaces.length,
 				templates: backup.templates.length,
 				snippets: backup.snippets?.length ?? 0,
 				projects: backup.projects?.length ?? 0,
-				assets: backup.projectAssets?.length ?? 0
+				projectAssets: backup.projectAssets?.length ?? 0
 			});
+			// A damaged backup can be the last copy, so the user decides.
+			if (report.status === 'failed') summary += `\n\n${t('settings.restoreDamageWarning')}`;
 			text = serializeBackup(backup);
 			passphrase = undefined;
 		} catch (error) {
 			reportError('backup inspection', error, {
 				notifyUser: error instanceof Error ? error.message : t('settings.restoreFailed')
-			});
-			return;
-		}
-		if (verifyOnly) {
-			await promptStore.confirm({
-				title: t('settings.backupValid'),
-				message: summary,
-				confirmLabel: t('settings.close')
 			});
 			return;
 		}
@@ -1371,6 +1471,16 @@
 								{/if}
 							</div>
 						</div>
+						<BackupStatus
+							lastBackupAt={storageHealth?.lastExternalBackupAt ?? null}
+							checks={backupChecks}
+							report={backupReport}
+							busy={backupBusy}
+							formatDate={formatBackupDate}
+							onExport={() => void runBackupAction(guidedExport)}
+							onCheck={() => chooseBackup(true)}
+							onSaveReport={() => void saveBackupReport()}
+						/>
 						<div class="set-backup-actions">
 							<button
 								type="button"

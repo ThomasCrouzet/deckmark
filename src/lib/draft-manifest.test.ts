@@ -40,4 +40,39 @@ describe('startup body selection', () => {
 		const large = [manifest('large', 0, true, 5 * 1024 * 1024), manifest('other', 1, true)];
 		expect([...selectInlineContentIds(large, 'large')]).toEqual(['large']);
 	});
+
+	it('counts the base64 body of the active image before closed bodies', () => {
+		const image: DraftManifest = {
+			...manifest('image', 0, true, 0),
+			mime: 'image/png',
+			binaryBytes: 375_000,
+			hasData: true
+		};
+		const docs = [
+			image,
+			manifest('closed-1', 1, false, 250_000),
+			manifest('closed-2', 2, false, 250_000),
+			manifest('closed-3', 3, false, 250_000),
+			manifest('closed-4', 4, false, 250_000)
+		];
+		expect([...selectInlineContentIds(docs, 'image')]).toEqual(['image', 'closed-1', 'closed-2']);
+	});
+
+	it('counts the data URL header of the active image', () => {
+		const image: DraftManifest = {
+			...manifest('image', 0, true, 0),
+			mime: 'image/png',
+			binaryBytes: 375_000,
+			hasData: true
+		};
+		// Active body: 22 header characters and 500,000 base64 characters.
+		const docs = [
+			image,
+			manifest('closed-1', 1, false, 262_144),
+			manifest('closed-2', 2, false, 262_144),
+			manifest('closed-3', 3, false, 24_288),
+			manifest('closed-4', 4, false, 262_144)
+		];
+		expect([...selectInlineContentIds(docs, 'image')]).toEqual(['image', 'closed-1', 'closed-2']);
+	});
 });

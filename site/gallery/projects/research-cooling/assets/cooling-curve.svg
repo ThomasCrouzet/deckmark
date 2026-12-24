@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="420" viewBox="0 0 960 420" role="img" aria-label="Line chart: the temperature falls from 90 to 37 degrees in 40 minutes">
+<rect width="960" height="420" fill="#fffcf6"/>
+<g stroke="#d2c9ba" stroke-width="1">
+<path d="M90 340H890"/>
+<path d="M90 260H890"/>
+<path d="M90 180H890"/>
+<path d="M90 100H890"/>
+</g>
+<g font-family="sans-serif" font-size="20" fill="#241f1b">
+<text x="78" y="347" text-anchor="end">20</text>
+<text x="78" y="267" text-anchor="end">40</text>
+<text x="78" y="187" text-anchor="end">60</text>
+<text x="78" y="107" text-anchor="end">80</text>
+<text x="90" y="370" text-anchor="middle">0</text>
+<text x="290" y="370" text-anchor="middle">10</text>
+<text x="490" y="370" text-anchor="middle">20</text>
+<text x="690" y="370" text-anchor="middle">30</text>
+<text x="890" y="370" text-anchor="middle">40</text>
+<text x="490" y="402" text-anchor="middle">Time (minutes)</text>
+<text x="90" y="34">Temperature (°C)</text>
+</g>
+<polyline points="90,60.0 130,78.9 170,96.6 210,113.0 250,128.4 290,142.7 330,156.0 370,168.5 410,180.1 450,190.9 490,201.0 530,210.4 570,219.1 610,227.3 650,234.9 690,242.0 730,248.6 770,254.8 810,260.6 850,265.9 890,271.0" fill="none" stroke="#8a5f22" stroke-width="4"/>
+<g fill="#8a5f22">
+<circle cx="90" cy="60.0" r="7"/>
+<circle cx="290" cy="142.7" r="7"/>
+<circle cx="490" cy="201.0" r="7"/>
+<circle cx="690" cy="242.0" r="7"/>
+<circle cx="890" cy="271.0" r="7"/>
+</g>
+</svg>

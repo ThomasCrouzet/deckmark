@@ -93,65 +93,87 @@ function* layoutSteps(
 	});
 
 	const index = new Map(pos.map((p, i) => [p.id, i]));
+	const ends: number[] = [];
+	for (const edge of data.edges) {
+		const source = index.get(edge.source);
+		const target = index.get(edge.target);
+		if (source !== undefined && target !== undefined) ends.push(source, target);
+	}
+	// The pair loop runs n² / 2 times per iteration. Flat number arrays and a
+	// plain square root keep it free of property reads and `Math.hypot` calls.
+	const xs = Float64Array.from(pos, (p) => p.x);
+	const ys = Float64Array.from(pos, (p) => p.y);
+	const dispX = new Float64Array(n);
+	const dispY = new Float64Array(n);
+	const k2 = k * k;
 	let temp = Math.min(width, height) / 10;
 	const cool = temp / (iterations + 1);
 
 	for (let it = 0; it < iterations; it++) {
-		const disp = pos.map(() => ({ x: 0, y: 0 }));
+		dispX.fill(0);
+		dispY.fill(0);
 
 		// Repulsion (all pairs).
 		for (let i = 0; i < n; i++) {
+			const x = xs[i]!;
+			const y = ys[i]!;
+			let sumX = dispX[i]!;
+			let sumY = dispY[i]!;
 			for (let j = i + 1; j < n; j++) {
-				let dx = pos[i]!.x - pos[j]!.x;
-				let dy = pos[i]!.y - pos[j]!.y;
-				let dist = Math.hypot(dx, dy);
-				if (dist < 0.01) {
+				let dx = x - xs[j]!;
+				let dy = y - ys[j]!;
+				let dist2 = dx * dx + dy * dy;
+				if (dist2 < 0.0001) {
 					// Overlapping nodes: push along a stable axis (index).
 					dx = (i - j) * 0.1 + 0.05;
 					dy = 0.05;
-					dist = Math.hypot(dx, dy);
+					dist2 = dx * dx + dy * dy;
 				}
-				const force = (k * k) / dist;
-				const fx = (dx / dist) * force;
-				const fy = (dy / dist) * force;
-				disp[i]!.x += fx;
-				disp[i]!.y += fy;
-				disp[j]!.x -= fx;
-				disp[j]!.y -= fy;
+				const scale = k2 / dist2;
+				const fx = dx * scale;
+				const fy = dy * scale;
+				sumX += fx;
+				sumY += fy;
+				dispX[j]! -= fx;
+				dispY[j]! -= fy;
 			}
+			dispX[i] = sumX;
+			dispY[i] = sumY;
 		}
 
 		// Attraction (along the edges).
-		for (const e of data.edges) {
-			const si = index.get(e.source);
-			const ti = index.get(e.target);
-			if (si === undefined || ti === undefined) continue;
-			const dx = pos[si]!.x - pos[ti]!.x;
-			const dy = pos[si]!.y - pos[ti]!.y;
-			const dist = Math.hypot(dx, dy) || 0.01;
-			const force = (dist * dist) / k;
-			const fx = (dx / dist) * force;
-			const fy = (dy / dist) * force;
-			disp[si]!.x -= fx;
-			disp[si]!.y -= fy;
-			disp[ti]!.x += fx;
-			disp[ti]!.y += fy;
+		for (let e = 0; e < ends.length; e += 2) {
+			const si = ends[e]!;
+			const ti = ends[e + 1]!;
+			const dx = xs[si]! - xs[ti]!;
+			const dy = ys[si]! - ys[ti]!;
+			const dist = Math.sqrt(dx * dx + dy * dy) || 0.01;
+			const fx = (dx * dist) / k;
+			const fy = (dy * dist) / k;
+			dispX[si]! -= fx;
+			dispY[si]! -= fy;
+			dispX[ti]! += fx;
+			dispY[ti]! += fy;
 		}
 
 		// Displacement bounded by the temperature + clamp within the frame.
 		for (let i = 0; i < n; i++) {
-			const d = disp[i]!;
-			const len = Math.hypot(d.x, d.y) || 0.01;
-			const p = pos[i]!;
-			p.x += (d.x / len) * Math.min(len, temp);
-			p.y += (d.y / len) * Math.min(len, temp);
-			p.x = Math.max(8, Math.min(width - 8, p.x));
-			p.y = Math.max(8, Math.min(height - 8, p.y));
+			const dx = dispX[i]!;
+			const dy = dispY[i]!;
+			const len = Math.sqrt(dx * dx + dy * dy) || 0.01;
+			const step = Math.min(len, temp) / len;
+			xs[i] = Math.max(8, Math.min(width - 8, xs[i]! + dx * step));
+			ys[i] = Math.max(8, Math.min(height - 8, ys[i]! + dy * step));
 		}
 		temp -= cool;
+		// The caller may stop between iterations. It reads positions at the end.
 		yield pos;
 	}
 
+	for (let i = 0; i < n; i++) {
+		pos[i]!.x = xs[i]!;
+		pos[i]!.y = ys[i]!;
+	}
 	return pos;
 }
 

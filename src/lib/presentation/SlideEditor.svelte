@@ -22,9 +22,15 @@
 	import { isComposingKey, isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import { isFilesDrag } from '#lib/ui/image-drop.svelte.js';
 	import { templatesStore } from '#lib/templates.svelte.js';
+	import { nativeAudienceAvailable } from '#lib/presentation/audience-native.js';
 	import { createPresentationGestures } from './gestures.svelte';
 	import { createScreenWakeLock } from './wake-lock';
 	import { createPresentationTextEdit } from './text-edit.svelte';
+	import { PresentationClock, readTimerVisible, writeTimerVisible } from './session.svelte';
+	import PresentIcon from './PresentIcon.svelte';
+	import PresentTimer from './PresentTimer.svelte';
+	import { AudienceWindow, audienceFrame, slideForKey } from './audience.svelte';
+	import PresenterConsole from './PresenterConsole.svelte';
 	import { serializePresentation, type PresentationElementType } from './model';
 	import PresentationSourceEditor from './PresentationSourceEditor.svelte';
 	import SlideContent from './SlideContent.svelte';
@@ -55,6 +61,7 @@
 		ClipboardPaste,
 		Pencil,
 		StickyNote,
+		Presentation,
 		Download,
 		Settings2,
 		Trash2,
@@ -113,6 +120,8 @@
 	let parseAlert = $state<HTMLParagraphElement | null>(null);
 	let advancedOpen = $state(false);
 	let exportOpen = $state(false);
+	// Off for each opened deck: a shared HTML file must not surprise its author.
+	let exportNotes = $state(false);
 	let advancedSummary = $state<HTMLElement | null>(null);
 	let presentButton = $state<HTMLButtonElement | null>(null);
 	// Phone frames put every present control in one bottom bar
@@ -139,6 +148,48 @@
 	let selfExitAt = -Infinity;
 	const SELF_EXIT_WINDOW_MS = 1500;
 	let showNotes = $state(false);
+	const clock = new PresentationClock();
+	let showTimer = $state(readTimerVisible(fileId));
+	let consoleOpen = $state(false);
+	const audience = new AudienceWindow(
+		(key) => {
+			if (presenting) navigateByKey(key);
+		},
+		() => {
+			if (presenting) exitPresent();
+		}
+	);
+	// The audience window is a projection of the editor state. The frame
+	// leaves the notes out, so they never enter the audience document.
+	$effect(() => {
+		if (audience.status !== 'open' || !audience.connection) return;
+		audience.publish(
+			audienceFrame(fileId, editor.index, editor.deck, editor.slide, audience.fullscreen)
+		);
+	});
+	function openAudience(automatic = false) {
+		const leave = () => {
+			fullscreenActive = false;
+			leaveFullscreen();
+		};
+		if (nativeAudienceAvailable()) {
+			// Desktop keeps full screen on the second display and on no display.
+			audience.open(automatic, leave);
+			return;
+		}
+		// A browser leaves full screen when a page opens a window. Leave it
+		// first, so the loss does not count as the end of the presentation.
+		leave();
+		audience.open(automatic);
+	}
+	function toggleConsole() {
+		consoleOpen = !consoleOpen;
+		if (consoleOpen && !audience.active && audience.secondDisplayKnown) openAudience(true);
+	}
+	function toggleTimer() {
+		showTimer = !showTimer;
+		writeTimerVisible(fileId, showTimer);
+	}
 	let busy = $state(false);
 	let overflow = $state(false);
 	let slideDragIndex: number | null = null;
@@ -314,7 +365,7 @@
 	// The editor and the presenter view (Present with notes) keep a 24 px
 	// margin round the slide (slides/presenter.jsx). Present without notes
 	// fills the stage edge to edge (phone/present.jsx, slides/present.jsx).
-	const stageMargin = $derived(presenting && !showNotes ? 0 : 48);
+	const stageMargin = $derived(presenting && (consoleOpen ? presentCompact : !showNotes) ? 0 : 48);
 	const scale = $derived(
 		Math.max(
 			0.08,
@@ -537,6 +588,8 @@
 			else if (presenting) void screenWakeLock.acquire();
 		};
 		document.addEventListener('visibilitychange', onVisibilityChange);
+		const onPageHide = () => audience.close();
+		window.addEventListener('pagehide', onPageHide);
 		const visualViewport = window.visualViewport;
 		const resizeObserver = new ResizeObserver(() => {
 			// ResizeObserver callbacks run after layout and before paint. Correct
@@ -566,6 +619,9 @@
 			window.removeEventListener('mdsh:flush-editor', flush);
 			document.removeEventListener('fullscreenchange', onFullscreenChange);
 			document.removeEventListener('visibilitychange', onVisibilityChange);
+			window.removeEventListener('pagehide', onPageHide);
+			clock.stop();
+			audience.close();
 			screenWakeLock.release();
 			leaveFullscreen();
 			resizeObserver.disconnect();
@@ -661,6 +717,12 @@
 		// Let the window handler clear the overlay without importing these files again.
 		void insertImages(files);
 	}
+	function navigateByKey(key: string): boolean {
+		const target = slideForKey(key, editor.index, editor.deck.slides.length);
+		if (target === null) return false;
+		go(target);
+		return true;
+	}
 	function handleKey(event: KeyboardEvent) {
 		const appShortcut = keyboardStore.match(event) || (event.ctrlKey && event.key === 'Tab');
 		if (appShortcut && !presenting) return;
@@ -677,14 +739,9 @@
 		)
 			return;
 		if (presenting) {
-			if (['ArrowRight', 'ArrowDown', 'PageDown', ' '].includes(event.key)) {
-				event.preventDefault();
-				go(editor.index + 1);
-			} else if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(event.key)) {
-				event.preventDefault();
-				go(editor.index - 1);
-			} else if (event.key === 'Home') go(0);
-			else if (event.key === 'End') go(editor.deck.slides.length - 1);
+			// The notes region of the console used this key to scroll.
+			if (event.defaultPrevented) return;
+			if (navigateByKey(event.key)) event.preventDefault();
 			else if (isClosingEscape(event)) {
 				event.preventDefault();
 				exitPresent();
@@ -1043,7 +1100,7 @@
 		try {
 			await filesStore.flushPendingAwait();
 			if (kind === 'md') filesStore.export(fileId);
-			else if (kind === 'html') await filesStore.exportHTML(fileId);
+			else if (kind === 'html') await filesStore.exportHTML(fileId, { includeNotes: exportNotes });
 			else await filesStore.exportPDF(fileId);
 		} catch (error) {
 			reportError('export presentation', error);
@@ -1082,6 +1139,7 @@
 		// The filmstrip hides during playback, so no filmstrip gesture survives it.
 		clearFilmstripGesture();
 		presenting = true;
+		clock.start();
 		presentTouch = null;
 		void screenWakeLock.acquire();
 		gestures.resetView();
@@ -1108,6 +1166,9 @@
 	}
 	function exitPresent() {
 		presenting = false;
+		clock.stop();
+		consoleOpen = false;
+		audience.close();
 		screenWakeLock.release();
 		fullscreenActive = false;
 		leaveFullscreen();
@@ -1257,6 +1318,22 @@
 	</button>
 {/snippet}
 
+{#snippet timerToggle(size: number)}
+	{@const label = t(showTimer ? 'slides.hideTimer' : 'slides.showTimer')}
+	<button
+		type="button"
+		class="present-icon"
+		class:on={showTimer}
+		data-testid="slide-present-timer-toggle"
+		aria-label={label}
+		title={label}
+		aria-pressed={showTimer}
+		onclick={toggleTimer}
+	>
+		<PresentIcon name="clock" {size} />
+	</button>
+{/snippet}
+
 <div
 	bind:this={root}
 	class="presentation-editor"
@@ -1334,6 +1411,16 @@
 							undefined,
 							Code2
 						)}
+						<!-- A closed menu keeps no extra input in the top bar. -->
+						{#if exportOpen}<label class="export-option">
+								<input
+									type="checkbox"
+									class="ui-check"
+									data-testid="slide-export-notes"
+									disabled={busy || editor.error}
+									bind:checked={exportNotes}
+								/><span>{t('slides.exportNotes')}</span>
+							</label>{/if}
 						{@render action(
 							'export-pdf',
 							'slides.exportPdf',
@@ -1368,17 +1455,34 @@
 		</div>
 	{:else if !presentCompact}
 		<header class="present-header">
-			{@render action(
-				'present-notes',
-				showNotes ? 'slides.hideNotes' : 'slides.showNotes',
-				() => {
-					showNotes = !showNotes;
-				},
-				false,
-				undefined,
-				StickyNote,
-				showNotes
-			)}
+			<!-- Firefox shows its full-screen notice over the top center. A control
+			     under that notice ends the presentation, so these stay at the edge. -->
+			<button
+				type="button"
+				class:on={consoleOpen}
+				data-testid="slide-present-console"
+				aria-label={t('slides.console')}
+				title={t('slides.console')}
+				aria-pressed={consoleOpen}
+				onclick={toggleConsole}
+			>
+				<Presentation size={16} /><span class="console-label">{t('slides.console')}</span>
+			</button>
+			{#if !consoleOpen}{@render timerToggle(16)}{/if}
+			<span class="header-spacer"></span>
+			{#if !consoleOpen}
+				{@render action(
+					'present-notes',
+					showNotes ? 'slides.hideNotes' : 'slides.showNotes',
+					() => {
+						showNotes = !showNotes;
+					},
+					false,
+					undefined,
+					StickyNote,
+					showNotes
+				)}
+			{/if}
 			{#if typeof root?.requestFullscreen === 'function'}<button
 					class="present-icon"
 					data-testid="slide-present-fullscreen"
@@ -1596,7 +1700,7 @@
 					</div>
 				</aside>
 			{/if}
-			<div class="stage-column">
+			<div class="stage-column" style:--deck-ratio={editor.deck.width / editor.deck.height}>
 				{#if !presenting}
 					<div
 						class="presentation-tools"
@@ -1982,7 +2086,7 @@
 							}}
 							onblur={() => editor.commit(false)}></textarea>
 					</label>
-				{:else if presenting && showNotes}<div
+				{:else if presenting && showNotes && !consoleOpen}<div
 						class="present-notes"
 						data-testid="slide-presenter-notes"
 					>
@@ -1999,6 +2103,13 @@
 							</div>{/if}
 					</div>{/if}
 			</div>
+			{#if presenting && consoleOpen}<PresenterConsole
+					{editor}
+					{clock}
+					{audience}
+					{fileId}
+					onToggleAudience={() => (audience.active ? audience.close() : openAudience())}
+				/>{/if}
 			{#if inspectorOpen && !presenting}<SlideInspector
 					onToggleMultiSelect={() => (multiSelect = !multiSelect)}
 					{editor}
@@ -2013,7 +2124,11 @@
 				/>{/if}
 		</div>
 	{/if}
-	<footer class="presentation-footer" class:present-bar={presenting && presentCompact}>
+	<footer
+		class="presentation-footer"
+		class:present-bar={presenting && presentCompact}
+		class:console-bar={presenting && consoleOpen}
+	>
 		{#if presenting}
 			<button
 				class="present-icon"
@@ -2024,7 +2139,7 @@
 				onclick={() => go(editor.index - 1)}
 			>
 				<ChevronLeft size={presentCompact ? 20 : 16} />
-			</button><span class="present-position">
+			</button><span class="present-position" data-testid="slide-present-position">
 				{editor.index + 1} / {editor.deck.slides.length}
 			</span>
 			<button
@@ -2037,20 +2152,37 @@
 			>
 				<ChevronRight size={presentCompact ? 20 : 16} />
 			</button>
+			{#if showTimer && !consoleOpen}<div class="present-clock">
+					<PresentTimer elapsed={clock.elapsed} durationMinutes={editor.deck.durationMinutes} />
+				</div>{/if}
 			{#if presentCompact}
 				<!-- Phone frames (op/screens/phone/present.jsx, present-landscape.jsx):
 				     one bar with the position, notes, fullscreen and exit controls. -->
 				<span class="present-divider" aria-hidden="true"></span>
 				<button
 					class="present-icon"
-					class:on={showNotes}
-					data-testid="slide-present-notes"
-					aria-label={t(showNotes ? 'slides.hideNotes' : 'slides.showNotes')}
-					title={t(showNotes ? 'slides.hideNotes' : 'slides.showNotes')}
-					onclick={() => (showNotes = !showNotes)}
+					class:on={consoleOpen}
+					data-testid="slide-present-console"
+					aria-label={t('slides.console')}
+					title={t('slides.console')}
+					aria-pressed={consoleOpen}
+					onclick={toggleConsole}
 				>
-					<StickyNote size={20} />
+					<Presentation size={20} />
 				</button>
+				{#if !consoleOpen}
+					{@render timerToggle(20)}
+					<button
+						class="present-icon"
+						class:on={showNotes}
+						data-testid="slide-present-notes"
+						aria-label={t(showNotes ? 'slides.hideNotes' : 'slides.showNotes')}
+						title={t(showNotes ? 'slides.hideNotes' : 'slides.showNotes')}
+						onclick={() => (showNotes = !showNotes)}
+					>
+						<StickyNote size={20} />
+					</button>
+				{/if}
 				{#if typeof root?.requestFullscreen === 'function'}<button
 						class="present-icon"
 						data-testid="slide-present-fullscreen"
@@ -2297,6 +2429,15 @@
 		text-align: start;
 		white-space: normal;
 	}
+	/* The HTML option sits under its command, aligned with the command text. */
+	.export-option {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		min-height: 32px;
+		padding: 0 8px 0 32px;
+		cursor: pointer;
+	}
 	.action-menu button :global(svg) {
 		color: var(--color-muted);
 	}
@@ -2312,6 +2453,7 @@
 	:global(:is(.is-touch, .is-phone)) .header-actions {
 		gap: 2px;
 	}
+	:global(:is(.is-touch, .is-phone)) .export-option,
 	:global(:is(.is-touch, .is-phone)) .action-menu button {
 		min-height: 44px;
 		font-size: 15px;
@@ -2595,6 +2737,17 @@
 	}
 	.presenting .presentation-workspace {
 		min-height: 0;
+	}
+	@media (max-width: 719px) and (orientation: portrait) {
+		.presenting .presentation-workspace {
+			flex-direction: column;
+		}
+		.presenting .stage-column:has(+ :global(.console)) {
+			flex: none;
+			width: 100%;
+			max-height: 45%;
+			aspect-ratio: var(--deck-ratio);
+		}
 	}
 	.slide-filmstrip {
 		width: 200px;
@@ -3114,6 +3267,14 @@
 		background: var(--color-chrome);
 		flex: none;
 	}
+	.header-spacer {
+		flex: 1;
+	}
+	@media (max-width: 760px) {
+		.console-label {
+			display: none;
+		}
+	}
 	.present-header > button:not(.present-icon),
 	.present-exit {
 		padding: 0 12px;
@@ -3146,6 +3307,13 @@
 		font-family: var(--font-mono);
 		font-size: 13px;
 		color: var(--color-ink);
+	}
+	.present-clock {
+		display: inline-flex;
+		align-items: center;
+		min-height: 32px;
+		padding: 0 8px;
+		border-left: 1px solid var(--color-line);
 	}
 	.present-notes {
 		display: flex;
@@ -3182,6 +3350,7 @@
 		background: var(--color-scrim);
 	}
 	.presentation-footer.present-bar {
+		position: relative;
 		flex-wrap: nowrap;
 		justify-content: flex-start;
 		gap: 2px;
@@ -3195,6 +3364,16 @@
 	}
 	.present-bar .present-position {
 		height: 44px;
+	}
+	/* The phone bar has no free width: the clock floats above it. */
+	.present-bar .present-clock {
+		position: absolute;
+		right: 8px;
+		bottom: calc(100% + 8px);
+		border: 1px solid var(--color-line);
+		border-radius: var(--radius-control, 4px);
+		background: var(--color-raised);
+		pointer-events: none;
 	}
 	.present-divider {
 		display: none;
@@ -3235,10 +3414,29 @@
 			white-space: nowrap;
 		}
 	}
+	/* The narrowest phones: the position floats above the bar, so every
+	   control keeps its 44 px target. */
+	@media (max-width: 459px) {
+		.presentation-footer.present-bar {
+			gap: 0;
+			padding-inline: 4px;
+		}
+		.present-bar:not(.console-bar) .present-position {
+			position: absolute;
+			left: 8px;
+			bottom: calc(100% + 8px);
+			height: 32px;
+			padding: 0 8px;
+			border: 1px solid var(--color-line);
+			border-radius: var(--radius-control, 4px);
+			background: var(--color-raised);
+			pointer-events: none;
+		}
+	}
 	/* Phone landscape (present-landscape.jsx): a floating Raised bar above
 	   the slide, centred, radius 8, 1 px Line. */
 	@media (max-height: 520px) and (min-width: 560px) {
-		.presentation-footer.present-bar {
+		.presentation-footer.present-bar:not(.console-bar) {
 			position: absolute;
 			left: 50%;
 			bottom: calc(21px + var(--mdsh-safe-bottom, 0px));

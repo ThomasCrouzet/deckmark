@@ -6,6 +6,25 @@ export async function waitForPresentation(page: Page): Promise<Locator> {
 	return editor;
 }
 
+/**
+ * Collect the uncaught errors of the page.
+ *
+ * WebKit can report a ResizeObserver loop when a presentation opens, also when
+ * each observer callback is empty. The report has no effect on the page, so
+ * ignore this one message on WebKit. The resize test in
+ * presentation-toolbar-density.spec.ts still rejects it on each engine.
+ */
+export function collectPageErrors(page: Page): string[] {
+	const webkit = page.context().browser()?.browserType().name() === 'webkit';
+	const errors: string[] = [];
+	page.on('pageerror', ({ message }) => {
+		if (webkit && message === 'ResizeObserver loop completed with undelivered notifications.')
+			return;
+		errors.push(message);
+	});
+	return errors;
+}
+
 export async function createPresentation(page: Page): Promise<Locator> {
 	await page.getByTestId('welcome-new').click();
 	await page.getByTestId('create-presentation').click();
@@ -94,4 +113,23 @@ export function presentationFixture(contents: string[]): string {
 		theme: 'default',
 		slides
 	})}\n-->\n`;
+}
+
+/** Reads the stored text of the open document. */
+export function savedContent(page: Page): Promise<string> {
+	return page.evaluate(
+		() =>
+			new Promise<string>((resolve, reject) => {
+				const request = indexedDB.open('mdsh');
+				request.onerror = () => reject(request.error);
+				request.onsuccess = () => {
+					const rows = request.result.transaction('drafts').objectStore('drafts').getAll();
+					rows.onerror = () => reject(rows.error);
+					rows.onsuccess = () => {
+						request.result.close();
+						resolve(rows.result.find((row) => row.open !== false)?.content ?? '');
+					};
+				};
+			})
+	);
 }

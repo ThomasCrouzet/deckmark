@@ -100,7 +100,6 @@ import { encryptString } from '../crypto';
 
 // jsdom Blob and File objects can omit `.text()`. Use it when available, or use FileReader.
 function blobText(blob: Blob): Promise<string> {
-	if (typeof blob.text === 'function') return blob.text();
 	return new Promise<string>((resolve, reject) => {
 		const reader = new FileReader();
 		reader.onload = () => resolve(String(reader.result));
@@ -108,6 +107,14 @@ function blobText(blob: Blob): Promise<string> {
 		reader.readAsText(blob);
 	});
 }
+
+// jsdom has no `Blob.text`. A file reader returns the same text.
+Object.defineProperty(Blob.prototype, 'text', {
+	configurable: true,
+	value(this: Blob) {
+		return blobText(this);
+	}
+});
 
 async function clearAll() {
 	await Promise.all([
@@ -1035,6 +1042,19 @@ describe('downloadBackup - orchestration DOM', () => {
 		const clear = await decryptBackupText(text, 'motdepasse');
 		expect(parseBackup(clear).drafts.map((x) => x.id)).toEqual(['d']);
 	});
+
+	it.each([undefined, 'password'])(
+		'keeps multibyte text over several output parts (passphrase %s)',
+		async (passphrase) => {
+			// More than one output part, with a surrogate pair at each position.
+			const content = '\u{1F600}é'.repeat(200_000);
+			await db.drafts.bulkPut([draft({ id: 'a', content }), draft({ id: 'b', content })]);
+			expect(await downloadBackup(passphrase)).toBe(true);
+			const text = await blobText(capturedBlobs[0]!);
+			const clear = passphrase ? await decryptBackupText(text, passphrase) : text;
+			expect(parseBackup(clear).drafts.map((row) => row.content === content)).toEqual([true, true]);
+		}
+	);
 
 	it('rejects download when a document exceeds the restore limit', async () => {
 		await db.drafts.put(draft({ content: 'x'.repeat(16 * 1024 * 1024 + 1) }));

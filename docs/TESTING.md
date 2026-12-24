@@ -40,6 +40,29 @@ another test covers the risk:
 save the status bar replaces the save state with the saving label, so a
 measurement at that time returned 0.
 
+## Public site pages
+
+Issues #954 and #998 cover the static roadmap and the example gallery. Risks:
+
+- The service worker can answer a page address with the app.
+- A page can load a script, a remote resource or an archive without a user action.
+- An archive can lose a file, change bytes, or contain an unresolved link.
+- A deck, a formula, a diagram or a figure can fail after an offline import.
+
+```sh
+npx playwright test e2e/roadmap-page.spec.ts e2e/gallery.spec.ts --project=chromium --retries=0
+```
+
+The specs attach the page screenshots and each tested archive. The archive cases use
+the server of `e2e/pwa-update-server.ts`: the Vite preview server sends
+`Vary: Origin`, and a cached diagram module then does not match an offline import.
+
+## Portable format checks
+
+`docs/testing/archive-round-trip.md` and `docs/testing/format-conformance.md` list the
+failure modes, the seeds and the commands of the property checks for the ZIP archives
+and the portable formats.
+
 ## Backup download lifetime
 
 The backup and encrypted backup downloads use the shared `triggerDownload`.
@@ -73,6 +96,36 @@ npx playwright test e2e/backup-control-characters.spec.ts --project=webkit --wor
 Retain the JSON and HTML reports, source identity, command and browser
 environment. The disk conflict check and the Desktop scheduler share the same
 validation but need a native shell. This spec does not run them.
+
+## Slide deck import
+
+Issue #947 covers the import of Marp, reveal.js, and Slidev Markdown. The retained risks are:
+
+- An ordinary note with `---` rules, a `Note:` line, blog front matter, or a fenced deck
+  example becomes a presentation.
+- A separator inside code, math, or a multiline comment splits a slide.
+- The source text of a deck is lost or changed, including its line ends.
+- A DeckMark project export changes when it is imported again.
+- A kept source, such as `talk.original.md`, is converted again when the export has no manifest.
+- Speaker notes appear on a slide, or code text becomes a note.
+- HTML or a script from a deck runs.
+- A deck above a limit stops the import of the other files.
+- The converter enters the startup bundle.
+
+`e2e/import-decks.spec.ts` imports small decks from `e2e/fixtures/import-decks.ts` through
+the Projects dialog. It reads the stored rows, opens the converted slides, and checks the
+report in English and French. WebKit does not list hidden files in a folder selection, so an
+extracted export has no manifest there. The folder case asserts the documented conversion on
+WebKit and the unchanged note on the other browsers. Run it on each browser:
+
+```sh
+npx playwright test e2e/import-decks.spec.ts --project=chromium --workers=1 --retries=0
+E2E_NIGHTLY=1 npx playwright test e2e/import-decks.spec.ts --project=firefox --workers=1 --retries=0
+E2E_NIGHTLY=1 npx playwright test e2e/import-decks.spec.ts --project=webkit --workers=1 --retries=0
+```
+
+Retain the JSON and HTML reports, source identity, command, and browser environment. The
+spec does not compare the look of a slide with its source tool.
 
 ## Library ZIP edition budget
 
@@ -2128,7 +2181,7 @@ Write browser scenarios before implementation. Test the following failures throu
 - A large comparison can block the interface. Bound comparison work and show any omitted context explicitly.
 - A replacement preview can become stale. Refuse changed inputs and rebuild the preview before applying changes.
 
-Feature scenarios cover [split view](testing/split-view.md), [comparisons](testing/diff-workflows.md), [project backups](testing/project-backup.md), [native projects](testing/native-projects.md), and [presentations](testing/presentations.md).
+Feature scenarios cover [split view](testing/split-view.md), [comparisons](testing/diff-workflows.md), [project backups](testing/project-backup.md), [backup verification](testing/backup-verification.md), [native projects](testing/native-projects.md), and [presentations](testing/presentations.md).
 
 ### Native project refresh cost risks
 
@@ -3628,6 +3681,26 @@ Keep the local reports and the `missing-version.json`, `returned-version.json` a
 must expose no read gate. This case does not prove an operating-system removal,
 a native WebView or a physical device.
 
+## Named versions
+
+The retained risks are a named version that pruning deletes, a list that loads
+version bodies, a comparison with the wrong base, a schema upgrade that changes
+history rows, and a backup or restore that loses or duplicates a named version.
+
+`e2e/named-versions.spec.ts` checks the name, rename and remove actions, the list
+order after a reload, the 10-name limit, and the total of 30 versions. It counts
+the body reads of the panel. It creates the exact schema 19 stores, upgrades them
+and names an old version. It also checks a backup through a replacement, two
+merges and a damaged file. One case uses a phone viewport.
+
+```sh
+npx playwright test e2e/named-versions.spec.ts --project=chromium --workers=1 --retries=0
+```
+
+Keep the local reports and the JSON and PNG attachments. The spec does not run in
+the Firefox or WebKit selection. It does not prove a native WebView or a physical
+device.
+
 ## Semantic search operation errors
 
 A local IndexedDB failure must not stay silent. The retained risks are an
@@ -3669,6 +3742,23 @@ Keep `stale-index-transaction-opt-in-return.json` as well.
 Keep `stale-index-transaction-panel-return.json` and its failing report.
 Injected faults are browser evidence. They do not reproduce a real quota limit,
 a native IndexedDB implementation or a physical device.
+
+## Search quality
+
+Issue #996 adds a bilingual corpus with expected results. The retained risks are
+an evaluation command that ranks differently from the panel, an index build or a
+request without a user action, and a different result for another accent or case
+form. `e2e/search-quality.spec.ts` covers them. It compares each result list in
+the panel with the evaluation command, offline, for the two models. Read
+`docs/SEARCH-EVALUATION.md` for the corpus, the figures and the change rule.
+
+```sh
+npx playwright test e2e/search-quality.spec.ts --project=chromium --workers=1 --retries=0
+```
+
+Keep the `search-quality-ranking.json`, `search-quality-spelling.json` and
+`search-quality-exact.json` attachments. They hold the corpus digest and the
+result lists. This case does not measure latency on a physical device.
 
 ## Documentation check risks
 
@@ -4110,7 +4200,7 @@ Open the HTML report with `npx playwright show-report playwright-report`. Inspec
 failed trace with `npx playwright show-trace <trace.zip>`. Use the report's file,
 test title, and browser project to repeat one case with `--project` and `--grep`.
 
-CI runs eight browser shards with one worker each. The protected `e2e` check
+CI runs sixteen browser shards with one worker each. The protected `e2e` check
 requires every planned shard to succeed. Chromium runs all scenarios. Firefox and
 WebKit run engine-sensitive persistence, editing, layout, and source checks. CI
 partitions the suite with duration-balanced `--test-list` selections, not with
@@ -4125,9 +4215,10 @@ npx playwright test --ignore-snapshots --grep-invert "Snapshots visuels" --test-
 
 A failed CI job uploads its Playwright traces (first failed attempt), screenshots
 and JSON report for 3 days. A successful job uploads no report. Fixtures are
-synthetic. CI retries a failed test once; a test that passes only on its retry
-fails the shard unless `e2e/flaky-quarantine.json` lists it, and a shard stops at
-its first hard failure. Keep repeatable local-run evidence in local storage.
+synthetic. CI retries a failed test once for diagnosis; a test that passes only on
+its retry fails the shard unless `e2e/flaky-quarantine.json` covers that failure, and
+a shard stops at its first hard failure. The rules of that list are in
+[CI.md](CI.md#flaky-test-quarantine-policy). Keep repeatable local-run evidence in local storage.
 Compare its source commit with the release tag before using it.
 
 Source fidelity and library export limits use [source-fidelity.md](testing/source-fidelity.md).
@@ -4825,7 +4916,9 @@ leave the editor state intact; the existing error cases assert this.
 `npm run test:ci` is the single entry point for the Node tests that guard the CI
 protocol. `npm test` runs it after Vitest, and `npm run test:coverage` runs it
 after the local coverage report. `npm run test:benchmark-gate` is an alias for the
-same command. The step uses `--test-concurrency=1` because several files start
+same command. `scripts/ci-test-suites.mjs` holds the file list. A pull request that
+changes no input of these scripts runs only the product suite in CI, and the nightly
+workflow runs everything ([CI.md](CI.md#contract-test-scope)). The step uses `--test-concurrency=1` because several files start
 real child processes, write temporary output files and run workflow shell
 fragments. Parallel files would change those shared inputs.
 
@@ -4854,6 +4947,82 @@ both audits. A malformed path must exit nonzero. The required `dependency-audit`
 and Rust CodeQL aggregates must fail when the classifier fails or when the scan is
 missing. `codeql (rust, none)` must use build mode `none` without a full build, and
 analysis must stay local.
+
+## Contract test scope
+
+The browser suite cannot observe which Node tests CI selects. These failure risks
+need an isolated test:
+
+- A new test file is in no suite, so no event runs it.
+- A change to a release, build, benchmark or CI script skips its tests.
+- An unknown path, an empty change set, a missing output or an event that is not a
+  pull request selects the skip.
+- A contract test starts to read a file that the scope rule treats as unrelated.
+- The scheduled workflow or the Desktop release gate loses its tests.
+
+`scripts/ci-test-suites.test.mjs` starts the real CLI and reads the workflows.
+
+## CI cost and reliability report
+
+These failure risks need an isolated test, because the report reads the GitHub API:
+
+- An API error or an incomplete job stops the run or prints a wrong total.
+- A matrix hides its longest job in the sum.
+- The report becomes a dependency of a gate or of a deployment.
+- A malformed or missing shard log changes the flake rate without a notice.
+
+`scripts/ci-report.test.mjs` starts the real script with a fake `gh` command.
+
+## Flaky-test gate
+
+The browser suite cannot observe the rules that judge it. These failure risks need an
+isolated test:
+
+- A retry turns an unstable test green with no record, in the gate or in a nightly slice.
+- A quarantine entry outlives its date, or its test moves and the entry covers nothing.
+- An entry hides a different failure of the same test, or a failure on another platform.
+- An entry has no owner, issue, shard or signature, so nobody can act on it.
+- A green shard with a quarantined flake drops the evidence of the first failure.
+- `playwright test | tee` returns the status of `tee`, and a failed test passes.
+
+`scripts/check-e2e-manifest.test.mjs` starts the real check with written reports.
+`scripts/ci-web-workflow.test.mjs` checks the shell, the gate and the upload of both
+workflows.
+
+## Disk image retry
+
+Only a release run on a hosted macOS runner executes this step, so these failure risks
+need an isolated test:
+
+- A transient `Resource busy` result stops a release.
+- The retry hides another `hdiutil` error, or changes its exit code.
+- The retry has no limit, or no log of the failed attempts.
+- A partial image of a failed attempt reaches the signature.
+- The diagnostic upload includes the signing material.
+
+`scripts/desktop-disk-image.test.mjs` runs the real step from `desktop.yml` with fake
+`hdiutil`, `ditto` and `sleep` commands. It does not prove the behavior of the real
+`hdiutil`. A release run must confirm the signed and notarized image.
+
+## Commit message hook tests
+
+The browser suite cannot observe a Git hook. These failure risks need an isolated
+test:
+
+- A message in French or another language can enter the history and the release
+  notes. The hook must stop the commit and name the reason.
+- An English message that quotes French interface text, or that uses a loan word,
+  must not be stopped. A hook with false positives gets disabled.
+- Git adds comment lines in the locale of the user, and `git commit --verbose`
+  adds the diff. Neither is part of the message.
+- Merge, revert and fixup messages that Git writes must pass.
+- The configuration can be correct while the hook does not run it.
+
+`scripts/ci-commit-message.test.mjs` starts the real commitlint CLI with the
+committed configuration. One case installs the `commit-msg` hook in a temporary
+repository and makes two real commits. Run
+`node --test scripts/ci-commit-message.test.mjs`. No CI job lints commits, so the
+published history does not change.
 
 ## CI tier policy tests
 
@@ -5179,6 +5348,32 @@ reports, the screenshots attached to each case, source identity, command, and br
 environment. The case does not prove the look of the page. Review the screenshots in
 the report for spacing and alignment. Linux WebKit is not Safari on an iPhone or an
 iPad. It does not prove safe areas, the installed web app, or the system fonts.
+
+## First-run samples and shared files
+
+Issue 951 covers the samples of a first run. The retained failure risks are samples for
+an existing user, samples after a deletion or a restore, two pairs of samples from two
+tabs, a start view that waits for the samples, samples that stay out of a backup, and
+sample text that leaves its slide box. `e2e/first-run-welcome.spec.ts` starts without a
+DeckMark preference. `playwright.config.ts` stores an editor mode for all other specs.
+That mode is the mark of an earlier session. Thus the other specs keep an empty library.
+
+Issue 950 covers files that the operating system shares with the installed application.
+The retained failure risks are a lost file when the network is off, a file that avoids
+the import limits, an import that occurs two times after a reload or a failed save, a
+request from a foreign page, and a foreign form without a referrer that asks first and
+adds nothing when it is refused. The installed app asks the same question about a share
+that a closed browser tab left behind. They also cover a launch that drops a share because
+an old window kept the focus, and a stored share that no page imports after a closed tab
+or a crash. `e2e/share-target.spec.ts` sends a real multipart POST to `share-target`
+through the active service worker. The foreign-form case runs on Chromium, Firefox, and
+WebKit. The store failure case runs on Chromium only, because Playwright can evaluate in a
+service worker only on Chromium. The spec does not prove the share sheet of Android or
+ChromeOS. Only a device proves that share sheet.
+
+Run `npx playwright test e2e/first-run-welcome.spec.ts e2e/share-target.spec.ts
+--project=chromium --workers=1 --retries=0`. Retain the JSON and HTML reports, the
+attached rows and screenshots, source identity, command, and browser environment.
 
 ## Served HTML metadata
 

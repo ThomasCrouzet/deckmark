@@ -1,0 +1,74 @@
+{
+	"examples": [
+		{
+			"slug": "course-tides",
+			"requiredVersion": "4.1.0",
+			"license": "MIT",
+			"presentations": { "slides/why-tides-happen.md": 5 },
+			"screenshot": { "document": "slides/why-tides-happen.md", "mode": "slides", "slide": 3 },
+			"markdown": "slides/why-tides-happen.md",
+			"en": {
+				"title": "Course: how tides work",
+				"description": "A short course in one library: two lessons, an exercise sheet, a glossary, and the slides for the first lesson. The notes link to the slides.",
+				"alt": "The slide editor with the course deck: a filmstrip of five slides and a slide that shows the Earth, the Moon, and two tidal bulges."
+			},
+			"fr": {
+				"title": "Cours : le fonctionnement des marées",
+				"description": "Un petit cours dans une seule bibliothèque : deux leçons, une fiche d’exercices, un glossaire et les diapositives de la première leçon. Les notes renvoient aux diapositives.",
+				"alt": "L’éditeur de diapositives avec la présentation du cours : une pellicule de cinq diapositives et une diapositive qui montre la Terre, la Lune et deux renflements de marée."
+			}
+		},
+		{
+			"slug": "meeting-notes",
+			"requiredVersion": "4.1.0",
+			"license": "MIT",
+			"presentations": {},
+			"screenshot": { "document": "meetings/2026-03-17-review.md", "mode": "read" },
+			"en": {
+				"title": "Meeting notes with decisions",
+				"description": "Two meetings of a fictional library team, two decision records, and one action list. Wiki links connect each decision to its meeting, so backlinks show where a decision came from.",
+				"alt": "A meeting note in Read mode with its attendees, a table of visitors per hour, and links to two decision records."
+			},
+			"fr": {
+				"title": "Notes de réunion et décisions",
+				"description": "Deux réunions d’une équipe de bibliothèque fictive, deux fiches de décision et une liste d’actions. Des liens wiki relient chaque décision à sa réunion : les rétroliens montrent l’origine d’une décision.",
+				"alt": "Une note de réunion en mode Lecture avec ses participants, un tableau des visiteurs par heure et des liens vers deux fiches de décision."
+			}
+		},
+		{
+			"slug": "research-cooling",
+			"requiredVersion": "4.1.0",
+			"license": "MIT",
+			"presentations": {},
+			"screenshot": { "document": "model.md", "mode": "read" },
+			"en": {
+				"title": "Research notes: a cooling cup of tea",
+				"description": "A small study with a question, a method, a model, and results. It shows KaTeX formulas, Mermaid diagrams, a data table, and a local figure. The data is calculated sample data.",
+				"alt": "A research note in Read mode with the cooling equation, its solution, and a Mermaid diagram of the fitting steps."
+			},
+			"fr": {
+				"title": "Notes de recherche : une tasse de thé qui refroidit",
+				"description": "Une petite étude avec une question, une méthode, un modèle et des résultats. Elle montre des formules KaTeX, des diagrammes Mermaid, un tableau de données et une figure locale. Les données sont des exemples calculés.",
+				"alt": "Une note de recherche en mode Lecture avec l’équation de refroidissement, sa solution et un diagramme Mermaid des étapes d’ajustement."
+			}
+		},
+		{
+			"slug": "conference-talk",
+			"requiredVersion": "4.1.0",
+			"license": "MIT",
+			"presentations": { "talk.md": 6 },
+			"screenshot": { "document": "talk.md", "mode": "slides", "slide": 1 },
+			"markdown": "talk.md",
+			"en": {
+				"title": "Conference talk with presenter notes",
+				"description": "A six-slide talk about files that outlive their tools, with presenter notes on every slide. The abstract and the speaker checklist are notes in the same project.",
+				"alt": "The slide editor with the talk: a filmstrip of six slides, the title slide, and the presenter notes below it."
+			},
+			"fr": {
+				"title": "Conférence avec notes de présentation",
+				"description": "Une présentation de six diapositives sur les fichiers qui survivent à leurs outils, avec des notes de présentation pour chacune. Le résumé et la liste de contrôle sont des notes du même projet.",
+				"alt": "L’éditeur de diapositives avec la conférence : une pellicule de six diapositives, la diapositive de titre et les notes de présentation en dessous."
+			}
+		}
+	]
+}

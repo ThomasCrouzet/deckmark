@@ -1,0 +1,10 @@
+{
+	"station": "toit-nord",
+	"intervalle_secondes": 600,
+	"capteurs": [
+		{ "id": "t1", "type": "température", "unite": "celsius", "derniere": 18.4 },
+		{ "id": "h1", "type": "humidité", "unite": "pourcentage", "derniere": 61 },
+		{ "id": "v1", "type": "vent", "unite": "km/h", "derniere": 23 }
+	],
+	"alertes": { "gel": true, "tempete": true, "destinataire": "équipe du toit" }
+}

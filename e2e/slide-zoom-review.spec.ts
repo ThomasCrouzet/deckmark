@@ -150,7 +150,12 @@ for (const { locale, holdSave } of [
 			await page.keyboard.press('Enter');
 		}
 		try {
-			await page.addInitScript((value) => localStorage.setItem('mdsh:locale', value), locale);
+			// This profile ignores the stored state of the configuration. The editor mode
+			// keeps the first-run samples out of the library.
+			await page.addInitScript((value) => {
+				localStorage.setItem('mdsh:locale', value);
+				localStorage.setItem('mdsh:mode', 'wysiwyg');
+			}, locale);
 			await page.goto('/');
 			await page.locator('.mdsh-shell[aria-busy="false"]:not([inert])').waitFor();
 			// Wait for installation before checking that its temporary notice has closed.

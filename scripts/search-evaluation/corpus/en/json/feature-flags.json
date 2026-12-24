@@ -1,0 +1,8 @@
+{
+	"environment": "staging",
+	"flags": {
+		"darkSidebar": { "enabled": true, "description": "Dark sidebar in light theme" },
+		"fastPreview": { "enabled": false, "description": "Render the preview in a worker" },
+		"exportWatermark": { "enabled": false, "description": "Add a watermark to exported pages" }
+	}
+}

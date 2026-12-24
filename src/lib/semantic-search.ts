@@ -52,11 +52,16 @@ export interface SemanticHit {
 	text: string;
 }
 
-function words(text: string): string[] {
+/** Lower case without accents. Query tokens and source text use the same form. */
+function fold(text: string): string {
 	return text
 		.toLowerCase()
 		.normalize('NFKD')
-		.replace(/[\u0300-\u036f]/g, '')
+		.replace(/[\u0300-\u036f]/g, '');
+}
+
+function words(text: string): string[] {
+	return fold(text)
 		.split(/[^\p{L}\p{N}]+/u)
 		.filter((word) => word.length > 1);
 }
@@ -214,7 +219,14 @@ export function cachedCooccurrenceEmbedder(corpusKey: string, texts: readonly st
 	return trained;
 }
 
-const chunkVectors = new Map<string, { text: string; vector: number[] }>();
+interface PreparedChunk {
+	text: string;
+	vector: number[];
+	/** Folded text for the token bonus. Built once, not once per query. */
+	folded: string;
+}
+
+const preparedChunks = new Map<string, PreparedChunk>();
 
 function chunkHash(text: string): string {
 	let hash = 0x811c9dc5;
@@ -225,15 +237,15 @@ function chunkHash(text: string): string {
 	return (hash >>> 0).toString(36);
 }
 
-function embedChunk(embedder: Embedder, text: string): number[] {
+function prepareChunk(embedder: Embedder, text: string): PreparedChunk {
 	const key = `${embedder.modelId}:${embedder.revision}:${chunkHash(text)}`;
-	const cached = chunkVectors.get(key);
+	const cached = preparedChunks.get(key);
 	// An exact text guard keeps a 32-bit hash collision from aliasing a vector.
-	if (cached?.text === text) return cached.vector;
-	const vector = embedder.embed(text);
-	chunkVectors.set(key, { text, vector });
-	while (chunkVectors.size > 5000) chunkVectors.delete(chunkVectors.keys().next().value!);
-	return vector;
+	if (cached?.text === text) return cached;
+	const prepared = { text, vector: embedder.embed(text), folded: fold(text) };
+	preparedChunks.set(key, prepared);
+	while (preparedChunks.size > 5000) preparedChunks.delete(preparedChunks.keys().next().value!);
+	return prepared;
 }
 
 /** Key of the library scope, or the exact project id. */
@@ -338,13 +350,27 @@ export function chunks(content: string): Array<{ line: number; text: string }> {
 	return result;
 }
 
+/**
+ * Text that the index can search. The layout metadata of a deck is the last
+ * block of the file and escapes angle brackets, so the last marker starts it.
+ * The slides before it keep their line numbers.
+ */
+function searchableText(file: FileItem): string | null {
+	const kind = documentKindForFile(file);
+	if (kind === 'note' || kind === 'code') return file.content;
+	if (kind !== 'presentation') return null;
+	const metadata = file.content.lastIndexOf('<!-- mdsh-presentation');
+	return metadata === -1 ? file.content : file.content.slice(0, metadata);
+}
+
 export function indexFile(
 	file: FileItem,
 	projectId: string | null,
 	embedder: Embedder = featureModel,
 	sourceRevision = revisionHash(file.content)
 ): SemanticIndexRow | null {
-	if (!['note', 'code'].includes(documentKindForFile(file))) return null;
+	const text = searchableText(file);
+	if (text === null) return null;
 	const path = file.relativePath ?? file.name;
 	if (SECRET.test(path)) return null;
 	return {
@@ -356,8 +382,8 @@ export function indexFile(
 		sourceRevision,
 		modelId: embedder.modelId,
 		modelRevision: embedder.revision,
-		vector: embedder.embed(file.content),
-		chunks: chunks(file.content),
+		vector: embedder.embed(text),
+		chunks: chunks(text),
 		updatedAt: Date.now()
 	};
 }
@@ -393,6 +419,24 @@ export function indexFiles(
 	return rows;
 }
 
+/** Largest bonus, when a chunk contains every query token. */
+const TOKEN_BONUS = 0.5;
+
+/**
+ * Splits the token bonus between the query tokens. A token that few chunks
+ * contain gets the larger part, so a common word such as "the" or "les" does
+ * not decide the order.
+ */
+function tokenWeights(tokens: number, matches: readonly (readonly boolean[])[]): number[] {
+	const rarity = Array.from({ length: tokens }, (_, token) => {
+		let found = 0;
+		for (const chunk of matches) if (chunk[token]) found += 1;
+		return Math.log(1 + matches.length / (found + 1));
+	});
+	const sum = rarity.reduce((total, value) => total + value, 0) || 1;
+	return rarity.map((value) => (TOKEN_BONUS * value) / sum);
+}
+
 export function search(
 	rows: readonly SemanticIndexRow[],
 	query: string,
@@ -401,20 +445,34 @@ export function search(
 ): SemanticHit[] {
 	if (!query.trim()) return [];
 	const queryVector = embedder.embed(query);
-	const queryTokens = new Set(words(query));
+	const queryTokens = [...new Set(words(query))];
 	// A row from another model revision has a different coordinate space. A
 	// cosine score across the two spaces looks plausible but ranks unrelated
 	// text, so those rows are never scored.
-	return rows
+	const scored = rows
 		.filter((row) => row.modelId === embedder.modelId && row.modelRevision === embedder.revision)
-		.map((row) => {
+		.map((row) => ({
+			row,
+			chunks: row.chunks.map((chunk) => {
+				const prepared = prepareChunk(embedder, chunk.text);
+				return {
+					chunk,
+					similarity: cosine(queryVector, prepared.vector),
+					matches: queryTokens.map((token) => prepared.folded.includes(token))
+				};
+			})
+		}));
+	const weights = tokenWeights(
+		queryTokens.length,
+		scored.flatMap((entry) => entry.chunks.map((chunk) => chunk.matches))
+	);
+	return scored
+		.map(({ row, chunks: candidates }) => {
 			let best: { chunk: SemanticIndexRow['chunks'][number]; score: number } | undefined;
-			for (const chunk of row.chunks) {
-				const score = cosine(queryVector, embedChunk(embedder, chunk.text));
-				const content = chunk.text.toLowerCase();
-				let tokenBonus = 0;
-				for (const token of queryTokens) if (content.includes(token)) tokenBonus += 1;
-				const total = score + tokenBonus * 0.05;
+			for (const { chunk, similarity, matches } of candidates) {
+				let total = similarity;
+				for (let index = 0; index < weights.length; index++)
+					if (matches[index]) total += weights[index]!;
 				// Keep the first chunk on a tie, matching the stable sort order.
 				if (!best || total > best.score) best = { chunk, score: total };
 			}

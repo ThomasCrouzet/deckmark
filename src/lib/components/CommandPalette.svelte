@@ -7,7 +7,7 @@
 	import { interpolate, type Locale } from '#lib/i18n/locale.js';
 	import { docsSiteEn, type DocsSiteMessageKey } from '#lib/i18n/messages/docs-site-en.js';
 	import { docsSiteFr } from '#lib/i18n/messages/docs-site-fr.js';
-	import { filesStore } from '#lib/files.svelte.js';
+	import { filesStore, isWelcomeSample } from '#lib/files.svelte.js';
 	import { workspaceStore } from '#lib/workspaces.svelte.js';
 	import { templatesStore } from '#lib/templates.svelte.js';
 	import { themeStore } from '#lib/ui/theme.svelte.js';
@@ -336,6 +336,16 @@
 				if (filesStore.activeId) filesStore.close(filesStore.activeId);
 			}
 		},
+		...(filesStore.library.some(isWelcomeSample)
+			? [
+					{
+						id: 'delete-welcome',
+						label: t('palette.deleteWelcome'),
+						icon: Trash2,
+						run: () => void filesStore.deleteWelcome()
+					}
+				]
+			: []),
 		{
 			id: 'delete-file',
 			label: t('palette.deleteFile'),

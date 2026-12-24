@@ -2,6 +2,7 @@
 
 import { db, type DraftRow } from './db';
 import { DRAFT_CONTENT } from './config';
+import { DOCUMENT_MEMORY, utf16Bytes } from './document-memory';
 import type { FileItem } from './types';
 import { DRAFT_MANIFEST_VERSION, type DraftManifest } from './draft-manifest-key';
 import { decodeDraftMetadata, type DraftMetadata } from './draft-metadata';
@@ -212,24 +213,37 @@ export function selectActiveManifestId(
 /**
  * Keeps the startup body budget bounded while preserving tab order. Only the
  * active open tab is read eagerly. Other open tabs stay deferred until the
- * user activates them. Closed bodies keep their small metadata-first budget.
+ * user activates them. Closed bodies share the memory budget that the store
+ * applies after the load, so startup never reads a body that it drops at once.
  */
 export function selectInlineContentIds(
 	manifests: readonly DraftManifest[],
 	activeId: string | null = null
 ): Set<string> {
 	const ids = new Set<string>();
-	if (activeId && manifests.some((manifest) => manifest.id === activeId)) ids.add(activeId);
+	const active = activeId && manifests.find((manifest) => manifest.id === activeId);
 	let used = 0;
+	if (active) {
+		ids.add(active.id);
+		used = manifestBodyChars(active);
+	}
 	for (const manifest of [...manifests].sort(
 		(a, b) => a.order - b.order || a.id.localeCompare(b.id)
 	)) {
 		if (manifest.open || manifest.id === activeId) continue;
 		if (manifest.hasData) continue;
 		if (manifest.contentLength > DRAFT_CONTENT.maxInlineChars) continue;
-		if (used + manifest.contentLength > DRAFT_CONTENT.closedBudgetChars) continue;
+		if (utf16Bytes(used + manifest.contentLength) > DOCUMENT_MEMORY.closedBodyBytes) continue;
 		ids.add(manifest.id);
 		used += manifest.contentLength;
 	}
 	return ids;
+}
+
+/** Logical characters of the body that `bodyChars` counts for a loaded row. */
+function manifestBodyChars(manifest: DraftManifest): number {
+	if (!manifest.hasData) return manifest.contentLength;
+	const mime = manifest.mime ?? 'application/octet-stream';
+	const payload = Math.ceil(manifest.binaryBytes / 3) * 4;
+	return manifest.contentLength + `data:${mime};base64,`.length + payload;
 }

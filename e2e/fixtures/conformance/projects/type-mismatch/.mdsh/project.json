@@ -1,0 +1,12 @@
+{
+  "format": "mdsh-project",
+  "schemaVersion": 2,
+  "name": "Sample",
+  "documents": [
+    {
+      "path": "a.md",
+      "kind": "pdf",
+      "mime": "application/pdf"
+    }
+  ]
+}

@@ -60,6 +60,7 @@ export const projectFr: Record<ProjectMessageKey, string> = {
 	'vault.unsupported': '{n} fichier(s) conservé(s) comme ressource',
 	'projects.importZip': 'Importer un projet ZIP',
 	'projects.importFolder': 'Importer un dossier',
+	'projects.importDecks': 'Importer des diaporamas',
 	'projects.export': 'Exporter le projet',
 	'projects.exporting': 'Création de l’archive du projet…',
 	'projects.exportUnsaved':

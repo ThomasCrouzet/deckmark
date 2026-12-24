@@ -22,3 +22,6 @@ patches/milkdown/pristine/
 
 # Compatibility corpus bytes are pinned by SHA-256 in manifest.json.
 e2e/fixtures/compat/
+
+# Conformance corpus bytes are pinned by SHA-256 in manifest.json.
+e2e/fixtures/conformance/

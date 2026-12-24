@@ -430,3 +430,31 @@ export function platformKeyForNative(name = process.platform) {
 export function round(milliseconds) {
 	return Number(milliseconds.toFixed(3));
 }
+
+/** Self and total milliseconds per function. A recursive frame counts once. */
+export function attributeProfile(profile) {
+	const nodes = new Map(profile.nodes.map((node) => [node.id, node]));
+	const parents = new Map();
+	for (const node of profile.nodes)
+		for (const child of node.children ?? []) parents.set(child, node.id);
+	const label = ({ callFrame }) =>
+		`${callFrame.functionName || '(anonymous)'} ${callFrame.url.split('/').pop()}:${callFrame.lineNumber + 1}`;
+	const rows = new Map();
+	profile.samples.forEach((id, index) => {
+		const ms = (profile.timeDeltas[index + 1] ?? 0) / 1000;
+		const seen = new Set();
+		for (let current = id; current !== undefined; current = parents.get(current)) {
+			const name = label(nodes.get(current));
+			const row = rows.get(name) ?? { selfMs: 0, totalMs: 0 };
+			if (current === id) row.selfMs += ms;
+			if (!seen.has(name)) row.totalMs += ms;
+			seen.add(name);
+			rows.set(name, row);
+		}
+	});
+	return [...rows].map(([name, row]) => ({
+		name,
+		selfMs: Number(row.selfMs.toFixed(1)),
+		totalMs: Number(row.totalMs.toFixed(1))
+	}));
+}

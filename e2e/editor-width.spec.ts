@@ -1,5 +1,11 @@
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
-import { createFirstFile, resetAppState, runAction, writeSourceContent } from './helpers';
+import {
+	createFirstFile,
+	importNotes,
+	resetAppState,
+	runAction,
+	writeSourceContent
+} from './helpers';
 
 const nativeScrollbarTest = test.extend({
 	// Headless Firefox hides all scrollbars with an agent stylesheet.
@@ -429,7 +435,7 @@ test.describe('Editor width', () => {
 			(_, index) => `## Section ${index}\n\n${paragraph.repeat(10)}`
 		).join('\n\n');
 		expect(content.length).toBeGreaterThan(256 * 1024);
-		await writeSourceContent(page, content);
+		await importNotes(page, [{ name: 'Long note', content }]);
 		const wysiwyg = page.locator('button[data-mode="wysiwyg"]');
 		await wysiwyg.click();
 		const confirm = page.getByRole('button', { name: 'Afficher le document' });

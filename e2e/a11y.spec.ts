@@ -32,8 +32,9 @@ test.describe('Accessibility - skip link and focus trap', () => {
 		const dialog = page.getByRole('dialog', { name: 'Palette de commandes' });
 
 		const focusables = dialog.locator(FOCUSABLE);
+		// The palette loads its commands after the dialog opens.
+		await expect.poll(() => focusables.count()).toBeGreaterThan(1);
 		const count = await focusables.count();
-		expect(count).toBeGreaterThan(1);
 
 		// Focus the last element. Tab must move focus to the first input.
 		await focusables.nth(count - 1).focus();

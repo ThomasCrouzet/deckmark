@@ -116,6 +116,8 @@ directly.
 | `render <file>` | Render one Markdown note to standalone HTML. |
 | `export <path> --format <md\|html\|zip> --out <file>` | Export a note, file, or project. |
 | `inspect <file>` | Report the document kind, front matter, headings, and link counts. |
+| `validate <path>` | Validate the portable formats of a file, a project, or an archive. |
+| `backup verify <file>` | Check that a JSON backup is complete and can be restored. |
 
 Each command accepts `--help`. Use `deckmark --version` for the package version.
 
@@ -127,7 +129,7 @@ Each command accepts `--help`. Use `deckmark --version` for the package version.
 | `--timeout <ms>` | `30000` | Stop after this time. `0` disables the limit. Maximum: `3600000`. |
 | `--concurrency <n>` | `4` | Read this many files at the same time. Range: `1` to `32`. |
 
-`check`, `search`, `render`, and `export` accept the timeout and concurrency
+`check`, `search`, `render`, `export`, and `validate` accept the timeout and concurrency
 options. `inspect` does not read files in parallel.
 
 ## Exit codes
@@ -141,7 +143,7 @@ The exit codes are stable for scripts.
 | `2` | Usage | An option, command, format, input kind, or output extension is not supported. |
 | `3` | Input | An input path is missing, unreadable, too large, or not UTF-8 text. |
 | `4` | Unsafe path | An output path contains `..` or leaves the working directory. |
-| `5` | Check failed | `check` found errors. With `--strict`, it also fails on warnings. |
+| `5` | Check failed | `check`, `validate` or `backup verify` found errors. With `--strict`, it also fails on warnings. |
 | `6` | Output | The CLI cannot create or write the output file. |
 | `7` | Aborted | The timeout expired or the operator cancelled with `SIGINT`. |
 
@@ -340,6 +342,120 @@ syntax, so the two values can be different.
 
 Image and PDF inspection are not supported. The command exits `3` for a binary
 document and writes no report.
+
+## validate
+
+```sh
+deckmark validate notes/slides.md
+deckmark validate . --json
+deckmark validate project.zip --strict
+```
+
+`validate` examines the portable formats. It uses the readers of the application and does
+not change a file. `check` examines links and document structure, and `validate` does not.
+
+| Input | Scope |
+| --- | --- |
+| A Markdown file | Encoding, front matter, and presentation format. |
+| A `.txt` file | Encoding, as a `code` document. |
+| A `.json` file | The project manifest format. |
+| A `.zip` file | The archive, its manifest, and each document. |
+| A directory | The paths, `.mdsh/project.json`, and each document. |
+
+- `--strict` also fails on warnings.
+- Each other input type gives `unsupported-format` and exit `2`.
+- A directory scan ignores the folders in [Limits and cancellation](#limits-and-cancellation).
+  The command still examines a document that the manifest lists.
+
+The JSON output uses the `deckmark-validate/1` schema. Its JSON Schema is
+[validate-report-v1.schema.json](schemas/validate-report-v1.schema.json):
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `schema` | string | `deckmark-validate/1`. |
+| `input` | string | Input path. |
+| `type` | string | `document`, `manifest`, `project`, or `archive`. |
+| `valid` | boolean | True when the report has no error. A warning does not change it. |
+| `summary.errors` | number | Count of errors. |
+| `summary.warnings` | number | Count of warnings. |
+| `manifest` | object or null | `path` and `version` of the project manifest. The version is null when the manifest is not valid. |
+| `documents[]` | array | `path`, `kind`, and `version` in path order. The version is null for a document that is not a valid presentation. |
+| `issues[].code` | string | Stable code from [the code table](FORMAT-COMPATIBILITY.md#validator). |
+| `issues[].severity` | string | `error` or `warning`. |
+| `issues[].path` | string | File that has the problem. |
+| `issues[].message` | string | English message. The text can change. |
+
+## backup verify
+
+```sh
+deckmark backup verify deckmark-backup-2026-12-24.json
+deckmark backup verify backup.encrypted.json --passphrase-stdin --json < passphrase.txt
+deckmark backup verify backup.json --out report.json
+```
+
+`backup verify` opens one JSON backup for reading only. It never writes to the
+backup. It uses the same reader as a restore in the application.
+
+| Option | Meaning |
+| --- | --- |
+| `--passphrase-stdin` | Read the passphrase from standard input. One final line break is removed. |
+| `--strict` | Also fail on warnings. |
+| `--out <file>` | Also write the JSON report to a `.json` file. The backup file is refused. |
+| `--json` | Write the `deckmark-backup-verify/1` report on standard output. |
+| `--timeout <ms>` | Stop after this time. Default: `30000`. |
+
+The `DECKMARK_BACKUP_PASSPHRASE` variable is the alternative to
+`--passphrase-stdin`. No option takes the passphrase as an argument, because
+other processes can read the arguments. The passphrase is not in the output.
+
+The exit code is `0` without errors, and `5` when the backup has an error. An
+encrypted backup without a passphrase exits `2` with the `passphrase-required`
+error.
+
+| Field | Meaning |
+| --- | --- |
+| `schema` | `deckmark-backup-verify/1`. |
+| `status` | `passed`, `passed-with-warnings`, or `failed`. |
+| `application` | Name, version, and surface: `cli`, `web`, or `desktop`. |
+| `platform` | Operating system and runtime. |
+| `source` | Byte count, SHA-256 hash of the file, and encryption state. |
+| `backup` | Format, schema version, export date, integrity state, and row counts. It is `null` when the backup cannot be read. |
+| `scope.checks[]` | Each check with `passed`, `warning`, `failed`, or `skipped`. |
+| `scope.excluded[]` | Library data that a backup never contains, for example `regular-version-history`. |
+| `summary` | Count of errors, warnings, and issues left out after the first 200. |
+| `issues[]` | `code`, `severity`, `message`, and, when known, `collection`, `position`, and `count`. |
+
+The report contains no title, path, link target, or text. An issue names a row
+by its collection and its position in the file. You can attach the report to a
+public issue. DeckMark does not send it.
+
+These codes are errors:
+
+| Code | Cause |
+| --- | --- |
+| `truncated` | The file ends before its JSON text is complete. |
+| `invalid-encoding`, `invalid-json` | The file is not UTF-8 text or not JSON. |
+| `not-a-backup`, `invalid-structure`, `invalid-rows` | The content is not a valid backup. |
+| `invalid-schema`, `unsupported-schema` | The schema version is not valid, or it is newer than this version. |
+| `limit-exceeded` | The backup exceeds a restore limit. |
+| `invalid-envelope` | The encryption data is damaged or not supported. |
+| `wrong-passphrase` | The passphrase is wrong, or the encrypted data is damaged. AES-GCM cannot separate these two causes. |
+| `integrity-invalid` | The integrity data is damaged. |
+| `count-mismatch`, `hash-mismatch` | The rows are different from the exported rows. |
+| `document-missing`, `asset-missing` | A row from the export is not in the file. |
+
+A file larger than 64 MiB is an input error: the command exits `3` with
+`file-too-large`.
+
+These codes are warnings. The backup can be restored:
+
+| Code | Cause |
+| --- | --- |
+| `integrity-absent` | A version before the integrity data made the backup. Its hashes cannot be checked. |
+| `integrity-unsupported`, `hashing-unavailable` | The hashes cannot be checked here. |
+| `workspace-reference-missing`, `comment-reference-missing` | The library already had a reference without a document. |
+| `link-unresolved`, `asset-unresolved` | A link or a project image has no target in the backup. |
+| `presentation-invalid` | A presentation does not open as slides. |
 
 ## JSON errors
 

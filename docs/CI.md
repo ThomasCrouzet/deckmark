@@ -59,6 +59,9 @@ requests only. A new push to a pull request cancels the runs of the previous hea
 A newer main push never cancels a main run that started; GitHub replaces a pending
 main run with the newest one, and a proven main run is short.
 
+`CI contract nightly` (`ci-meta-nightly.yml`) runs every contract test at 01:47 UTC
+and by hand. See [Contract test scope](#contract-test-scope).
+
 `CLI package` uses path filters for CLI sources, shared library modules, bundle
 and package scripts, dependency files, and runtime configuration. It also runs
 by hand. It validates the installed companion on Linux x64, Windows x64 and
@@ -77,6 +80,7 @@ permissions for contents, Actions and pull requests. It publishes these outputs:
 | --- | --- |
 | `full`, `tier` | `scripts/ci-tier.mjs` |
 | `class`, `class_reason` | `scripts/ci-changes.mjs` |
+| `meta_tests` | `scripts/ci-test-suites.mjs scope`: `run` or `skip` |
 | `image`, `playwright` | `scripts/ci-playwright-image.mjs` and `package.json` |
 | `shard_count`, `shard_matrix` | One `shards` step: `[1,...,16]` and `16` |
 | `reuse`, `proof_run` | `scripts/ci-tree-proof.mjs` on a main push; `false` and empty otherwise |
@@ -94,7 +98,7 @@ select a cheap route.
 | `fail-fast` | `ci-tier` (full tier) | Watches every run of the commit and cancels them at the first failed job |
 | `typecheck` | `ci-tier` | Svelte and TypeScript checks |
 | `lint` | `ci-tier` | ESLint, Prettier, third-party notices |
-| `unit` | `ci-tier` | Isolated failure tests and the CI contract tests; no coverage report |
+| `unit` | `ci-tier` | Isolated failure tests, and the CI contract tests when their inputs change; no coverage report |
 | `check` | `ci-tier`, `typecheck`, `lint`, `unit` | Required stable aggregate name |
 | `e2e-build` | `ci-tier` (full class) | One instrumented Web build with provenance |
 | `e2e-shard` (16 shards) | `ci-tier`, `e2e-build` | Browser suite on Chromium, Firefox and WebKit |
@@ -103,6 +107,7 @@ select a cheap route.
 | `build` (two matrix jobs) | `pages-config` | Production artifacts and bundle budgets |
 | `lighthouse` | `ci-tier`, `build` | Performance and accessibility gate |
 | `e2e` | `ci-tier`, `e2e-build`, `e2e-shard`, `e2e-manifest` | Required browser aggregate |
+| `ci-cost` | `check`, `build`, `e2e`, `lighthouse` | Job durations in the run summary; gates nothing |
 | `deploy` and `deploy-cloudflare` | `check`, `build`, `e2e`, `lighthouse` | Publication to both origins |
 | `verify-public` | `deploy`, `deploy-cloudflare` | Public checks on both origins |
 
@@ -175,24 +180,70 @@ A draft documentation-only pull request still fails `e2e` with the deferred
 message, because the tier check runs before the class check. Mark the pull
 request ready to obtain the accepted not-applicable result.
 
+## Contract test scope
+
+`scripts/ci-test-suites.mjs` lists each Node test file in one of two suites.
+`npm run test:ci` runs both. `npm test` still runs everything, so the local
+command before a batch push did not change.
+
+- The product suite checks the web manifest identity and the build provenance. It
+  runs in `unit` on every pull request, with Vitest and the backup scheduler check
+  (`npm run test:gate`). The native edition boundary check stays in each Web build.
+- The contract suite checks the CI, benchmark and release scripts. `unit` runs it
+  (`npm run test:ci:meta`) unless the policy job proved that no input changed.
+
+The policy job selects `skip` only for a pull request whose changed paths are all
+under `src/`, `static/`, `e2e/`, `e2e-production/` or `docs/`, or are root
+documentation files other than `README.md`. Three files under those paths are
+contract inputs and select `run`: `docs/EDITIONS.md`, `docs/USER_GUIDE.md` and
+`e2e/flaky-quarantine.json`. Every other path, an empty change set, a missing output
+and every other event select `run`. A rejected event name fails the policy job.
+
+This table maps each contract test to the events that run it. "Inputs change" is a
+pull request with a path outside the list above. "Main" is a main push that has no
+same-tree proof.
+
+| Contract tests | Inputs change | Main | Nightly | Desktop `changes` |
+| --- | --- | --- | --- | --- |
+| `desktop-release-orchestration`, `ci-release-coordinator`, `native-smoke-process` | Yes | Yes | Yes | Every Desktop run |
+| `desktop-release-policy`, `desktop-disk-image`, `collect-desktop-assets`, `desktop-changes` | Yes | Yes | Yes | No |
+| `ci-tier`, `ci-changes`, `ci-tree-proof`, `ci-fail-fast`, `ci-web-workflow`, `ci-test-suites`, `ci-report` | Yes | Yes | Yes | No |
+| `ci-security-scope`, `ci-security-gitleaks`, `ci-security-cargo-audit`, `ci-security-workflow` | Yes | Yes | Yes | No |
+| `check-e2e-manifest`, `e2e-shards`, `e2e-shard-weights`, `ci-playwright-image`, `configure-ubuntu-apt` | Yes | Yes | Yes | No |
+| `ci-cli-contract`, `ci-pr-override`, `ci-commit-message` | Yes | Yes | Yes | No |
+| `benchmark-shared`, `benchmark-modes`, `benchmark-stress`, `representative-audit` | Yes | Yes | Yes | No |
+
+The release gate is not weaker. A release pull request changes `package.json`, so it
+selects `run`. A main push without a proof selects `run`. A proven main push has the
+tree of a green pull request, which ran the contract tests if one of their inputs
+changed. The Desktop release chain still starts with its three release tests on
+every event. `scripts/pack-cli.test.mjs` runs in the CLI package workflow.
+
+When a nightly run finds a regression that a pull request missed, add the missed
+path to `CONTRACT_INPUTS` in the same fix.
+
+`ci-cost` writes the elapsed time, the job-minutes, the duration of each job group and
+the duration of the two test steps to the run summary. It reads the jobs API with
+`actions: read`. No job needs it. An API error prints a warning and exits 0.
+
 ## Pinned browser container
 
 `.github/ci/playwright-image.json` is the single image pin. It records:
 
 | Field | Value |
 | --- | --- |
-| `playwrightVersion` | `1.65.1` |
+| `playwrightVersion` | `1.66.0` |
 | `image` | `mcr.microsoft.com/playwright` |
-| `tag` | `v1.65.1-noble` |
-| `digest` | `sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579` |
+| `tag` | `v1.66.0-noble` |
+| `digest` | `sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe` |
 | `platform` | `linux/amd64` |
 
-The digest matches the `v1.65.1-noble` manifest in the Microsoft registry. The
-manifest was verified on 2026-11-26. The JSON file is authoritative; this table
+The digest matches the `v1.66.0-noble` manifest in the Microsoft registry. The
+manifest was verified on 2026-12-24. The JSON file is authoritative; this table
 describes that pin. Workflows resolve it through the script.
 
 `node scripts/ci-playwright-image.mjs` prints the full reference
-`mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507...`. It fails with no
+`mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd...`. It fails with no
 standard output when the manifest, `package.json` or `package-lock.json`
 disagree. It checks the exact version format, the tag derived from the version,
 the 64 character digest, the image repository, the platform, the declared
@@ -432,21 +483,13 @@ and on manual dispatch. It does not block a merge or a release. It sets
 defect: open an issue under the flaky-test rule, then fix it. Do not rerun it to
 get a green result.
 
-CI retries a failed test once (`retries: 1`). A test that passes only on its retry
-has status `flaky`. The shard check prints each one as
-`FLAKY <project> <file>:<line> <title>`, adds a table to the job summary, and fails
-the shard when the test is not in `e2e/flaky-quarantine.json`. A quarantine entry
-names the project, file, line, title, the open issue, the date it was added and an
-expiry date at most 14 days later. The list holds at most 10 entries. An expired
-entry, a malformed file and an entry that points past the end of its spec also
-fail.
-
-A listed flake keeps the shard green under issue #809, because a known test with an
-owner and a fix date must not stop the deployment. The gate still reports it, so
-the shard log and the summary name every retry pass. The list is a debt ledger and
-must shrink: every entry names an open issue and expires within 14 days. A retry
-pass is evidence of a flake, never proof of a pass. Fix the flake, then remove its
-entry. A flake that blocks a shard twice without a listing is a defect to fix now.
+CI retries a failed test once (`retries: 1`). The retry is diagnostic: it separates a
+flake from a hard failure, and it never turns the first failure into a pass. A test
+that passes only on its retry has status `flaky`. The shard check prints it as
+`FLAKY <project> <file>:<line> <title>`, prints a `DIAGNOSTIC RETRY` line with the
+first error, adds a table to the job summary, and fails the shard when no quarantine
+entry covers it. The nightly slices run the same gate
+(`check-e2e-manifest.mjs flaky`), so a nightly retry cannot hide a flake either.
 
 CI also stops a shard at its first hard failure (`maxFailures: 1`). Playwright
 counts a test as failed only after its last retry, so a flaky pass does not stop
@@ -455,6 +498,76 @@ not run. Set `E2E_MAX_FAILURES=0` for a diagnostic run that executes every test.
 A missing, duplicated or unexpected test fails the shard check or
 `e2e-manifest`; a failed shard still fails `e2e` even when the manifest contains
 every test.
+
+### Flaky-test quarantine policy
+
+`e2e/flaky-quarantine.json` is a debt ledger. A listed flake keeps the shard green
+under issue #809, because a known test with an owner and a fix date must not stop the
+deployment. The list must shrink. It holds at most 10 entries, and each entry has
+exactly these fields:
+
+| Field | Rule |
+| --- | --- |
+| `project`, `file`, `line`, `title` | The browser project and the test declaration. The path is relative to `e2e/` |
+| `issue` | The number of the open issue of this flake. The job summary prints the link |
+| `owner` | The GitHub login of the person who must fix the test |
+| `platform` | `linux`, `darwin` or `win32`. The entry covers this platform only |
+| `shard` | The shard of the recorded failure, such as `3/16` or `webkit-2`. It is a record. The planner can move a test, so the gate does not compare it |
+| `signature` | At least 10 characters of the first error message, without colors. Another error of the same test is not covered |
+| `added`, `expires` | Dates as `YYYY-MM-DD`, at most 14 days apart |
+
+Example:
+
+```json
+{
+  "project": "chromium",
+  "file": "example.spec.ts",
+  "line": 236,
+  "title": "keeps the caret after a save",
+  "issue": 801,
+  "owner": "ThomasCrouzet",
+  "platform": "linux",
+  "shard": "11/16",
+  "signature": "expect(locator).toHaveAttribute(expected) failed",
+  "added": "2026-12-01",
+  "expires": "2026-12-15"
+}
+```
+
+- Entry: open an issue with the failing job link, the first error and the uploaded
+  trace. A flake that blocks a shard twice without a listing is a defect to fix now.
+- Expiration: an entry is valid through its `expires` date. After that date, every
+  shard, `e2e-manifest`, each nightly slice and `CI contract nightly` fail. No
+  automation extends an entry.
+- Renewal: only a maintainer renews an entry, in a reviewed change that sets new dates
+  and records the reason in the issue. A second renewal needs a root-cause note.
+- Exit: fix the cause, run the test at least 20 times with `--retries=0` on the listed
+  project, then remove the entry in the same change. The issue closes with its own
+  fix. A quarantine or its removal never closes an issue.
+- Scope: the quarantine covers Playwright tests. A native, benchmark or release job
+  has no quarantine and no test retry. Its failure is red. The bounded `hdiutil`
+  retry in `sign-macos` is a build step, not a test.
+
+`node scripts/check-e2e-manifest.mjs quarantine` checks the file, the dates and the
+test declarations. Run it after you edit the list or a listed spec.
+
+### Flake rate and duration
+
+Each shard writes a table to the run summary with the executed, flaky and failed
+tests and the flake rate per browser. The flake rate is the number of flaky tests
+divided by the number of executed tests. The shard also prints the same counts as one
+`E2E-TALLY` line in its log.
+
+The `reliability` job of `CI contract nightly` reads those lines from the newest 8
+completed runs of `deploy.yml` and `e2e-nightly.yml`. It publishes the flake rate per
+browser and per shard, the most frequent flaky tests, and the median elapsed time and
+job-minutes of the Web, nightly and Desktop workflows. It has `actions: read` and
+uploads nothing. A cancelled shard is not counted, and the summary states how many
+logs had no usable line. Run it by hand with a GitHub CLI login:
+
+```sh
+node scripts/ci-report.mjs trend --repo ThomasCrouzet/deckmark --runs 8
+```
 
 Each shard writes its Playwright JSON report to the runner and compares it with
 `npx playwright test --list --test-list=<selection> --reporter=json`. The execution
@@ -465,17 +578,24 @@ empty result fails. `e2e-manifest` compares the shard lists with the full
 The comparison covers every project, including Firefox and WebKit, so a shard
 cannot silently drop a browser project.
 
-A failed job uploads its Playwright traces, screenshots and JSON report for 3 days.
-A successful job uploads no report. Fixtures are synthetic. In CI the trace mode is
-`retain-on-first-failure`, so the trace of a flaky test is its failed first
-attempt. The uploads are:
+A failed job uploads its Playwright traces, screenshots, runner log and JSON report
+for 3 days (7 days for a nightly slice). A shard with a quarantined flake is green but
+uploads the same evidence. A clean job uploads no report. Fixtures are synthetic. In
+CI the trace mode is `retain-on-first-failure`, so the trace of a flaky test is its
+failed first attempt, recorded before the retry. The trace holds the browser console
+and the network log. The uploads are:
 
 | Job | Artifact | Content |
 | --- | --- | --- |
-| `e2e-shard` | `e2e-failure-<shard>-attempt-<n>` | `trace.zip`, screenshots, `error-context.md`, `test-results/results.json`, the expected shard list |
+| `e2e-shard` | `e2e-failure-<shard>-attempt-<n>` | `trace.zip`, screenshots, `error-context.md`, `playwright.log`, `test-results/results.json`, the expected shard list |
+| `e2e` of `e2e-nightly.yml` | `e2e-nightly-<slice>-attempt-<n>` | The same content for the full Firefox and WebKit selections and the benchmark specs |
 | `web-benchmark` | `web-benchmark-failure-<browser>-attempt-<n>` | The benchmark JSON report with the page state of the failure, the failed and pending requests, and the state of the failed export sample |
 | `native-smoke` | `native-smoke-failure-<platform>-attempt-<n>` | `native-test-results/` (page dumps and smoke results, never the application) |
 | `native-benchmark` | `native-benchmark-failure-<platform>-attempt-<n>` | The benchmark JSON report and `native-test-results/` |
+| `sign-macos` | `sign-macos-failure-attempt-<n>` | `hdiutil.log`, the output of each disk image attempt. Never the signing material |
+
+These native and benchmark jobs run each test once, so their first failure is the
+uploaded one. The other release jobs keep their evidence in the job log.
 
 Open a trace with `npx playwright show-trace <trace.zip>`. Public-deployment
 reports stay on the runner. No workflow uploads SARIF, a coverage report or a
@@ -543,6 +663,30 @@ other supported path with `upload: false`. GitHub derives the job name from the
 matrix values. The live run reports `build (false)` and `build (/deckmark, true)`,
 and the required checks use those reported names. Do not rename the matrix keys
 without a separately reviewed rule change.
+
+## Public site pages
+
+`scripts/build-edition.mjs web` runs `scripts/build-site-pages.mjs` after the app
+build, so each Web build job makes the public pages. The Desktop build does not
+contain them. The script reads repository files only and makes no network request.
+
+| Input | Output in `build/` |
+| --- | --- |
+| `site/roadmap.json` | `roadmap.html`, `roadmap-fr.html` |
+| `site/gallery/gallery.json` | `gallery.html`, `gallery-fr.html` |
+| `site/gallery/projects/<slug>/` | `gallery-files/<slug>.zip`, and `<slug>.md` for a deck |
+| `site/gallery/screenshots/` | `gallery-files/<slug>.webp` |
+| `site/messages/`, `site/site.css` | Text and inline style of each page |
+
+The build stops for an unknown priority, an empty column, a missing translation, a
+documentation check issue, an unresolved link in an archive, or an archive that the
+project code refuses. The pages contain no script. They are not in the service
+worker precache, and the navigation fallback excludes them, so they need a
+connection. `docs/ROADMAP.md` gives the procedure that compares the roadmap file
+with GitHub.
+
+`e2e/roadmap-page.spec.ts` and `e2e/gallery.spec.ts` run in the Chromium shards.
+The gallery spec imports each published archive offline.
 
 ## Security workflow
 
@@ -613,7 +757,8 @@ event, and their latest jobs. At the first job with conclusion `failure` or
 cancels every open run, its own run last. These rules apply:
 
 - `e2e`, `check`, `desktop-validation`, `codeql (rust, none)` and `fail-fast` are not
-  a cause. They fail only because a dependency failed or the tier is deferred.
+  a cause. They fail only because a dependency failed or the tier is deferred. The
+  `ci-cost` report is not a cause either.
 - `pr-body` is not a cause and is never cancelled: it checks the body text.
 - A run is never cancelled once a publication job is queued, in progress or
   succeeded: `deploy`, `deploy-cloudflare`, `verify-public`, `release-please`,
@@ -790,7 +935,11 @@ key material:
   entitlements file: a Tauri v2 application hosts its content in the system
   WKWebView process.
 - Build the disk image with `hdiutil` (`DeckMark.app` plus an `Applications`
-  symlink, UDZO) and sign it.
+  symlink, UDZO) and sign it. `hdiutil create` runs again only when its output has the
+  exact line `hdiutil: create failed - Resource busy`, a transient state of the hosted
+  runner. It stops after 5 attempts with waits of 5, 10, 15 and 20 seconds, prints a
+  warning for each retry, and removes the partial image first. Any other error fails
+  the step at once with its own exit code.
 - Submit it with `xcrun notarytool submit --wait`. The job fails when the status
   is not `Accepted` and prints the notarization log, which holds no secret.
 - Staple the ticket to the application and to the disk image.
@@ -880,8 +1029,9 @@ The batch flow keeps one head in flight, so jobs do not queue:
 ## Verification and rollback
 
 `npm test` runs Vitest, then `npm run test:ci`, then the desktop backup scheduler
-check. `npm run test:ci` runs the Node test files with
-`--test-concurrency=1`. It covers the benchmark contracts, build provenance,
+check. `npm run test:ci` runs the Node test files of `scripts/ci-test-suites.mjs` with
+`--test-concurrency=1`. CI splits this command
+([Contract test scope](#contract-test-scope)). It covers the benchmark contracts, build provenance,
 E2E manifest, flaky gate, shard plan and weight refresh, the CI tier and Web
 workflow guards, the fail-fast sentinel, the same-tree proof, the override block
 check, the APT helper,
@@ -1026,8 +1176,10 @@ same-event trials are still necessary before a shard or worker change.
   results and unjustified skips.
 - Both public hosts keep independent deployment verification, even when they
   publish in parallel.
-- Upload diagnostics only from a failed job, for 3 days, with synthetic fixtures.
-  Do not add a success-path report upload, or a SARIF or build-record upload.
+- Upload diagnostics only after a failed attempt, with synthetic fixtures: a failed
+  job, or a green shard with a quarantined flake. Do not add an upload for a clean job,
+  or a SARIF or build-record upload.
+- Label each test retry as diagnostic. Do not add a retry that hides its first failure.
 - Keep one job with `actions: write`: the fail-fast sentinel, which runs no
   project dependency.
 - A main run may skip validation only through the same-tree proof. Any other

@@ -21,9 +21,14 @@ function markHistory(name: string): void {
 }
 
 export const VERSION_LIMITS = {
-	/** Max number of versions kept per file. */
+	/** Max number of versions kept per file, named versions included. */
 	maxPerDraft: 30,
-	/** Max age of a version (ms) - 30 days. */
+	/**
+	 * Max number of versions that the user can name per file. Pruning never
+	 * deletes a named version, so this limit always leaves 20 regular slots.
+	 */
+	maxNamedPerDraft: 10,
+	/** Max age of a regular version (ms) - 30 days. */
 	maxAgeMs: 30 * 24 * 60 * 60 * 1000,
 	/** Min interval between two snapshots of the same file (ms) - 5 min. */
 	minIntervalMs: 5 * 60 * 1000
@@ -40,13 +45,21 @@ interface VersionIndexEntry {
 	createdAt: unknown;
 }
 
-function versionRange(draftId: string) {
+export function versionRange(draftId: string) {
 	return db.versions
 		.where('[draftId+createdAt]')
 		.between([draftId, -Infinity], [draftId, Infinity]);
 }
 
-function versionRow(draft: SnapshotInput, now: number): VersionRow {
+/** Ids of the named versions of a file. The index read loads no body. */
+export function namedVersionIds(draftId: string): Promise<string[]> {
+	return db.versions
+		.where('[draftId+createdAt+label]')
+		.between([draftId, -Infinity], [draftId, []])
+		.primaryKeys();
+}
+
+export function versionRow(draft: SnapshotInput, now: number): VersionRow {
 	return {
 		id: newId(),
 		draftId: draft.id,
@@ -126,9 +139,12 @@ export async function createCheckpoints(
 }
 
 /**
- * Purges a file's history: deletes versions that are too old (`maxAgeMs`) then,
- * among those remaining, keeps only the `maxPerDraft` most recent ones. Returns
- * the number of versions deleted.
+ * Purges a file's history: deletes regular versions that are too old
+ * (`maxAgeMs`) then deletes the oldest regular versions above `maxPerDraft`.
+ * Named versions count in that total, but only the user can remove them. A merge
+ * restore can add more than `maxNamedPerDraft` named versions. The regular slots
+ * then stay available, so a new checkpoint is never deleted by its own purge.
+ * Returns the number of versions deleted.
  *
  * A key-cursor pass avoids reading surviving bodies. When a row is absent from
  * the compound index (malformed legacy data), the current full-row sort is kept.
@@ -140,13 +156,20 @@ export async function pruneVersions(draftId: string, now = Date.now()): Promise<
 		entries.push({ id: cursor.primaryKey as string, createdAt: (key as unknown[])[1] });
 	});
 	if (entries.length !== total) entries = (await listVersions(draftId)).reverse();
+	const expired = (entry: VersionIndexEntry) =>
+		now - (entry.createdAt as number) > VERSION_LIMITS.maxAgeMs;
+	if (entries.length <= VERSION_LIMITS.maxPerDraft && !entries.some(expired)) return 0;
+	const named = new Set(await namedVersionIds(draftId));
 	const toDelete: string[] = [];
 	const survivors: VersionIndexEntry[] = [];
 	for (const entry of entries) {
-		if (now - (entry.createdAt as number) > VERSION_LIMITS.maxAgeMs) toDelete.push(entry.id);
+		if (named.has(entry.id)) continue;
+		if (expired(entry)) toDelete.push(entry.id);
 		else survivors.push(entry);
 	}
-	const excess = survivors.length - VERSION_LIMITS.maxPerDraft;
+	const regularSlots =
+		VERSION_LIMITS.maxPerDraft - Math.min(named.size, VERSION_LIMITS.maxNamedPerDraft);
+	const excess = survivors.length - regularSlots;
 	for (let index = 0; index < excess; index++) toDelete.push(survivors[index]!.id);
 	if (toDelete.length) await db.versions.bulkDelete(toDelete);
 	return toDelete.length;
@@ -155,11 +178,13 @@ export async function pruneVersions(draftId: string, now = Date.now()): Promise<
 export interface VersionSummary {
 	id: string;
 	createdAt: number;
+	/** Name that the user gave to this version. */
+	label?: string;
 }
 
 /**
- * Lists version identities and timestamps without materializing every stored
- * body. The panel then loads only the selected version.
+ * Lists version identities, timestamps and names without materializing every
+ * stored body. The panel then loads only the selected version.
  */
 export async function listVersionSummaries(draftId: string): Promise<VersionSummary[]> {
 	const idb = db.backendDB();
@@ -176,10 +201,21 @@ export async function listVersionSummaries(draftId: string): Promise<VersionSumm
 			[draftId, Number.NEGATIVE_INFINITY],
 			[draftId, Number.POSITIVE_INFINITY]
 		);
-		const request = transaction
-			.objectStore('versions')
-			.index('[draftId+createdAt]')
-			.openKeyCursor(range);
+		const store = transaction.objectStore('versions');
+		const labels = new Map<string, string>();
+		const namedRequest = store
+			.index('[draftId+createdAt+label]')
+			.openKeyCursor(IDBKeyRange.bound([draftId, Number.NEGATIVE_INFINITY], [draftId, []]));
+		namedRequest.onerror = () => reject(namedRequest.error);
+		namedRequest.onsuccess = () => {
+			const cursor = namedRequest.result;
+			if (!cursor) return;
+			const key = cursor.key;
+			if (Array.isArray(key) && typeof key[2] === 'string')
+				labels.set(cursor.primaryKey as string, key[2]);
+			cursor.continue();
+		};
+		const request = store.index('[draftId+createdAt]').openKeyCursor(range);
 		request.onerror = () => reject(request.error);
 		request.onsuccess = () => {
 			const cursor = request.result;
@@ -189,7 +225,13 @@ export async function listVersionSummaries(draftId: string): Promise<VersionSumm
 				summaries.push({ id: cursor.primaryKey as string, createdAt: key[1] });
 			cursor.continue();
 		};
-		transaction.oncomplete = () => resolve(summaries.reverse());
+		transaction.oncomplete = () => {
+			for (const summary of summaries) {
+				const label = labels.get(summary.id);
+				if (label !== undefined) summary.label = label;
+			}
+			resolve(summaries.reverse());
+		};
 		transaction.onerror = () => reject(transaction.error);
 		transaction.onabort = () => reject(transaction.error);
 	});

@@ -8,6 +8,7 @@ import {
 	serializePresentationCached,
 	primePresentationSerializeCache,
 	createPresentationSerializeCache,
+	MAX_DURATION_MINUTES,
 	type PresentationDeck,
 	type PresentationElement,
 	type PresentationElementType
@@ -641,6 +642,20 @@ export class PresentationEditor {
 			this.slide.elements.push(arrow);
 			this.selected = [arrow.id];
 		});
+	}
+
+	/** Stores the planned length. Returns false and keeps the value for an invalid entry. */
+	setDuration(value: string): boolean {
+		const text = value.trim();
+		const minutes = Number(text);
+		if (text && (!Number.isInteger(minutes) || minutes < 1 || minutes > MAX_DURATION_MINUTES))
+			return false;
+		if ((text ? minutes : undefined) === this.deck.durationMinutes) return true;
+		this.change(() => {
+			if (text) this.deck.durationMinutes = minutes;
+			else delete this.deck.durationMinutes;
+		}, 'deck');
+		return true;
 	}
 
 	setAspect(aspect: string) {

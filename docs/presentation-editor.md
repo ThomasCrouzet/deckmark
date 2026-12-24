@@ -28,6 +28,47 @@ Select another tab or library file to return to your documents.
 Only **Present** opens a full-screen overlay. Press Escape to return to the
 inline editor. Use **Show notes** during playback to read your speech.
 
+## Use the timer
+
+1. Optional: enter **Duration (minutes)** in **Properties**. The value is a whole number
+   from 1 to 600. It is part of the presentation file.
+2. Select **Present**, then **Show timer** in the header. On a phone, the control is in
+   the bottom bar.
+
+The timer starts when the presentation starts. It shows the elapsed time, or the
+remaining time when the deck has a duration. A minus sign shows the time after the
+planned end. The slide number and the slide total stay next to the timer.
+
+Each document keeps its own timer choice on this device. The choice does not change the
+file. DeckMark 4.1.0 and earlier cannot open a file that contains a duration. Clear the
+duration before you share the file with those versions.
+
+## Use the presenter console
+
+1. Select **Present**, then **Presenter console**. The console shows the current slide,
+   the next slide, your notes, the elapsed time, the remaining time and the progress.
+   When the browser or DeckMark Desktop reports a second display, the console opens the
+   audience window directly. The browser can ask for permission to manage windows on
+   your displays.
+2. When the audience window is not open, select **Open audience window**. The browser
+   can ask for permission to manage windows on your displays.
+3. DeckMark Desktop opens the window full screen on the second display, and the console
+   keeps full screen. On one display, DeckMark Desktop opens a window on that display
+   and leaves full screen. In a browser, or on one display, move the window if
+   necessary. Then double-click it or press Enter for full screen.
+4. Navigate from the console or from the audience window. A remote control works in
+   each window. Use the console buttons to pause, resume or reset the timer.
+5. Press Escape or select **Exit presentation**. The audience window closes and the
+   editor opens.
+
+The audience window receives the current slide only. It does not receive the notes, the
+timer or the slide total. The console continues on one display when the browser blocks
+the window or has no support for it. Select **Presenter console** again to show only the
+slide.
+
+In long notes, the Up, Down, Home, End and Space keys scroll the text. The Left, Right,
+Page Up and Page Down keys always change the slide.
+
 ## Edit the source
 
 1. Select **Advanced > Markdown source**.
@@ -65,7 +106,8 @@ Enter or Space selects a focused object. F2 starts text editing.
 
 PDF pages use the slide dimensions. Printing uses one slide per logical page.
 Printer settings still control paper, margins, and pages per sheet.
-Presenter notes stay outside PDF pages and HTML exports.
+Presenter notes stay outside PDF pages. HTML exports omit them by default.
+Select **Include presenter notes** in the **Export** menu to add a notes panel to the HTML file.
 Use the labeled **Export** menu for **Markdown**, **HTML**, or **PDF / Print**.
 Markdown keeps presenter notes in the presentation data.
 
@@ -119,6 +161,11 @@ Export can use different fonts, image dimensions, or page breaks from the editor
 Use the same slide geometry and rendered content for preview and export.
 Wait for media and fonts before print.
 Verify actual PDF page counts and dimensions on browser and native paths.
+
+The audience window can show private data or an old slide. Keep the state in the
+presenter window. Send one frame without notes for each change and for each connection.
+A browser can block the window, refuse the display permission or leave full screen when
+the window opens. Continue the presentation in the console in each case.
 
 ## Validation
 

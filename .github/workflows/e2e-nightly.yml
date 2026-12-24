@@ -13,6 +13,12 @@ on:
 permissions:
   contents: read
 
+# The container default shell is sh. Only bash sets pipefail, and the test step
+# pipes its output to a log file.
+defaults:
+  run:
+    shell: bash
+
 concurrency:
   group: e2e-nightly
   cancel-in-progress: true
@@ -97,15 +103,24 @@ jobs:
           BASE_PATH: ''
 
       - name: E2E tests
-        run: xvfb-run -a npx playwright test --ignore-snapshots --grep-invert "Snapshots visuels" $ARGS
+        run: xvfb-run -a npx playwright test --ignore-snapshots --grep-invert "Snapshots visuels" $ARGS 2>&1 | tee "$RUNNER_TEMP/playwright.log"
         env:
           ARGS: ${{ matrix.args }}
           E2E_NIGHTLY: '1'
           E2E_PREBUILT: '1'
           E2E_MAX_FAILURES: '0'
 
+      # A test that passes only on its retry fails the slice, unless the
+      # quarantine lists it. The check also writes the flake rate.
+      - name: Check the flaky tests
+        id: manifest
+        if: always()
+        run: node scripts/check-e2e-manifest.mjs flaky test-results/results.json
+        env:
+          E2E_SLICE: ${{ matrix.name }}
+
       - name: Upload failure diagnostics
-        if: failure()
+        if: failure() || (success() && steps.manifest.outputs.flaky == 'true')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-nightly-${{ matrix.name }}-attempt-${{ github.run_attempt }}
@@ -114,5 +129,6 @@ jobs:
             test-results/**/*.png
             test-results/**/error-context.md
             test-results/results.json
+            ${{ runner.temp }}/playwright.log
           if-no-files-found: ignore
           retention-days: 7

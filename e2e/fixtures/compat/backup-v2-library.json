@@ -1,0 +1,143 @@
+{
+  "format": "mdsh-backup",
+  "schemaVersion": 2,
+  "exportedAt": 1798095984690,
+  "drafts": [
+    {
+      "id": "drill-index",
+      "name": "Index.md",
+      "content": "# Index\n\n[[Target note]] and [[drill-target]].\n",
+      "origin": "created",
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000000000,
+      "order": 0,
+      "open": true
+    },
+    {
+      "id": "drill-target",
+      "name": "Target note.md",
+      "content": "# Target note\r\n\r\nÉté 😀 exact bytes.\r\n",
+      "origin": "created",
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000000001,
+      "order": 1,
+      "open": false
+    },
+    {
+      "id": "drill-deck",
+      "name": "Deck.md",
+      "content": "---\ntitle: Released v2.4.0 deck\n---\n<!-- mdsh-slide:slide-framed -->\n\n<!-- mdsh-element:el-title -->\nReleased v2.4.0 title\n<!-- mdsh-end-element:el-title gap=1 -->\n\n---\n\n<!-- mdsh-slide:slide-second -->\n\n<!-- mdsh-presentation\n{\"version\":1,\"width\":1280,\"height\":720,\"theme\":\"light\",\"slides\":[{\"id\":\"slide-framed\",\"background\":\"#ffffff\",\"notes\":\"Speaker note from v2.4.0\",\"elements\":[{\"id\":\"el-title\",\"type\":\"text\",\"x\":80,\"y\":60,\"width\":720,\"height\":120,\"rotation\":0,\"fill\":\"transparent\",\"stroke\":\"none\",\"strokeWidth\":0,\"color\":\"#111827\",\"fontSize\":40,\"textAlign\":\"left\",\"content\":\"\"},{\"id\":\"el-box\",\"type\":\"rounded-rectangle\",\"x\":80,\"y\":220,\"width\":360,\"height\":180,\"rotation\":0,\"fill\":\"#e0f2fe\",\"stroke\":\"#0369a1\",\"strokeWidth\":3,\"color\":\"#111827\",\"fontSize\":40,\"textAlign\":\"left\",\"content\":\"\"}]},{\"id\":\"slide-second\",\"background\":\"#f8fafc\",\"notes\":\"\",\"elements\":[]}]}\n-->",
+      "origin": "created",
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000000002,
+      "order": 2,
+      "open": false
+    },
+    {
+      "id": "drill-readme",
+      "name": "README.md",
+      "content": "# Project\n\n![Pixel](assets/pixel.png)\n\n[Guide](notes/guide.md)\n",
+      "projectId": "drill-project",
+      "relativePath": "README.md",
+      "origin": "imported",
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000000003,
+      "order": 3,
+      "open": false
+    },
+    {
+      "id": "drill-guide",
+      "name": "guide.md",
+      "content": "# Guide\n\n[Home](../README.md)\n",
+      "projectId": "drill-project",
+      "relativePath": "notes/guide.md",
+      "origin": "imported",
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000000004,
+      "order": 4,
+      "open": false
+    },
+    {
+      "id": "drill-image",
+      "name": "photo.png",
+      "content": "",
+      "origin": "imported",
+      "kind": "image",
+      "mime": "image/png",
+      "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000000005,
+      "order": 5,
+      "open": false
+    }
+  ],
+  "workspaces": [
+    {
+      "id": "drill-workspace",
+      "name": "Drill workspace",
+      "fileIds": [
+        "drill-deck",
+        "drill-target"
+      ],
+      "activeId": "drill-target",
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000000000
+    }
+  ],
+  "templates": [
+    {
+      "id": "drill-template",
+      "name": "Drill template",
+      "content": "# Drill template\n",
+      "builtin": false,
+      "kind": "note",
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000000000
+    }
+  ],
+  "snippets": [
+    {
+      "id": "drill-snippet",
+      "title": "Drill snippet",
+      "code": "const exact = \"bytes\";\n",
+      "language": "typescript",
+      "tags": [
+        "drill"
+      ],
+      "favorite": true,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000000000
+    }
+  ],
+  "projects": [
+    {
+      "id": "drill-project",
+      "name": "Drill project",
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000000000
+    }
+  ],
+  "projectAssets": [
+    {
+      "id": "drill-asset",
+      "projectId": "drill-project",
+      "path": "assets/pixel.png",
+      "mime": "image/png",
+      "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+    }
+  ],
+  "comments": [
+    {
+      "id": "drill-comment",
+      "draftId": "drill-target",
+      "quote": "exact",
+      "from": 20,
+      "to": 25,
+      "body": "Drill comment",
+      "author": "Reviewer",
+      "status": "open",
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000000000
+    }
+  ]
+}

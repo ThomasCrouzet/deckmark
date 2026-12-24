@@ -5,6 +5,7 @@ import { t } from '#lib/i18n/index.js';
 import { notify } from '#lib/notify.svelte.js';
 import { reportWarning } from '#lib/report.js';
 import { offlineState } from './offline.svelte.js';
+import { duringActivation } from './worker-activation';
 
 const UPDATE_INTERVAL_MS = 60 * 60 * 1000;
 const ACTIVATION_TIMEOUT_MS = 15_000;
@@ -58,19 +59,31 @@ export async function applyPwaUpdate(
 	}
 }
 
-async function activateWorker(worker: ServiceWorker): Promise<void> {
-	if (worker.state === 'activated') {
-		window.location.reload();
+/** The user can type during the activation, so save again. */
+async function reloadAfterSave(): Promise<void> {
+	try {
+		await ensureDraftsDurable();
+	} catch {
+		notify.error(t('storage.saveFailed'));
 		return;
 	}
+	window.location.reload();
+}
 
+async function takeControl(worker: ServiceWorker): Promise<void> {
+	// Another tab can finish the activation while this tab waits for its turn.
+	if (worker.state === 'activating' || worker.state === 'activated') return;
 	await new Promise<void>((resolve, reject) => {
+		let late = false;
 		const onControllerChange = () => {
 			clearTimeout(timeout);
-			resolve();
+			if (late) void reloadAfterSave();
+			else resolve();
 		};
+		// Keep the listener after the limit. The browser can still finish the
+		// activation, and the user already accepted the reload.
 		const timeout = setTimeout(() => {
-			navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange);
+			late = true;
 			reject(new Error('Service worker activation timed out.'));
 		}, ACTIVATION_TIMEOUT_MS);
 
@@ -85,8 +98,11 @@ async function activateWorker(worker: ServiceWorker): Promise<void> {
 			reject(error);
 		}
 	});
+}
 
-	window.location.reload();
+async function activateWorker(worker: ServiceWorker): Promise<void> {
+	await duringActivation(() => takeControl(worker));
+	await reloadAfterSave();
 }
 
 function presentUpdate(current: UpdateLifecycle, worker: ServiceWorker): void {

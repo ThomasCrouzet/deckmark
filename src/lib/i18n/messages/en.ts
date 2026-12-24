@@ -10,6 +10,7 @@ import { splitEn } from './split-en';
 import { projectEn } from './project-en';
 import { diffEn } from './diff-en';
 import { backupProjectEn } from './backup-project-en';
+import { backupVerifyEn } from './backup-verify-en';
 import { desktopBackupEn } from './desktop-backup-en';
 import { slidesEn } from './slides-en';
 import { snippetsEn } from './snippets-en';
@@ -25,6 +26,7 @@ export const en = {
 	...projectEn,
 	...diffEn,
 	...backupProjectEn,
+	...backupVerifyEn,
 	...desktopBackupEn,
 	'docsCheck.command': 'Check documentation',
 	'docsCheck.commandHint': 'Run an offline audit of the selected project.',
@@ -290,6 +292,7 @@ export const en = {
 	'backup.itemSnippet': 'snippet',
 	'backup.itemProject': 'project',
 	'backup.itemProjectAsset': 'project asset',
+	'backup.itemNamedVersion': 'named version',
 	'backup.itemComment': 'comment',
 	'backup.invalidSchema': 'Invalid backup: schema version missing or inconsistent.',
 	'backup.notEncrypted': 'This file is not encrypted.',
@@ -480,6 +483,7 @@ export const en = {
 	'palette.renameFilePrompt': 'Document name',
 	'palette.closeFile': 'Close document tab',
 	'palette.deleteFile': 'Move document to trash',
+	'palette.deleteWelcome': 'Delete the welcome samples',
 	'palette.reopenFile': 'Reopen: {name}',
 	'sidebar.closedFiles': 'Saved documents',
 	'sidebar.fileActions': 'Document actions',
@@ -603,6 +607,11 @@ export const en = {
 	'export.zipFailed': 'Creating the ZIP failed.',
 
 	// fileIntents
+	'fileIntents.confirmUntrustedCancel': 'Refuse',
+	'fileIntents.confirmUntrustedConfirm': 'Add',
+	'fileIntents.confirmUntrustedMessage':
+		'Another site or app sent {n} document(s) to DeckMark. Add them to your library?',
+	'fileIntents.confirmUntrustedTitle': 'Add the shared documents?',
 	'fileIntents.openReceivedFailed': 'Cannot open a file received from the system.',
 	'fileIntents.sharedFilename': 'Shared.md',
 
@@ -1316,6 +1325,26 @@ export const en = {
 	'versionHistory.restored': 'Version restored.',
 	'versionHistory.title': 'Version history',
 	'versionHistory.versionLabel': 'version {n}',
+	'versionHistory.named': 'Named versions',
+	'versionHistory.nameCurrent': 'Name the current version',
+	'versionHistory.nameSelected': 'Name this version',
+	'versionHistory.rename': 'Rename',
+	'versionHistory.renameTitle': 'Rename this version',
+	'versionHistory.nameLabel': 'Version name',
+	'versionHistory.namePlaceholder': 'Before the rewrite',
+	'versionHistory.nameSave': 'Save name',
+	'versionHistory.nameInvalid': 'Enter a name of 1 to {max} characters.',
+	'versionHistory.nameSaved': 'Version "{name}" saved.',
+	'versionHistory.nameError': 'Could not save the version name.',
+	'versionHistory.nameLimit':
+		'This file already has {max} named versions. Remove a name before you add one.',
+	'versionHistory.removeName': 'Remove name',
+	'versionHistory.removeNameTitle': 'Remove the name of this version?',
+	'versionHistory.removeNameMessage':
+		'The version stays in the history as a regular version. Regular versions are deleted after 30 days, or sooner when the history is full.',
+	'versionHistory.nameRemoved': 'Name removed.',
+	'versionHistory.compareWith': 'Compare with',
+	'versionHistory.compareCurrent': 'Current document',
 	'versionHistory.vsCurrent': 'vs current version',
 
 	// welcome
@@ -1327,6 +1356,8 @@ export const en = {
 	'welcome.legendPanel': 'Panel',
 	'welcome.newFile': 'New file',
 	'welcome.openDemo': 'Open a demo document',
+	'welcome.openSamples': 'Open the welcome note',
+	'welcome.samplesDeleted': 'Welcome samples moved to the trash.',
 	'welcome.privacy': 'No server. No telemetry. Your files stay with you.',
 	'welcome.tagline': 'Write notes and create presentations.',
 	'welcome.systemLabel': 'Local Markdown workspace',

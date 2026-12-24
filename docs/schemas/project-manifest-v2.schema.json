@@ -1,0 +1,39 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "urn:deckmark:schema:project-manifest:2",
+	"title": "DeckMark project manifest, version 2",
+	"description": "The file .mdsh/project.json of a project that has typed documents. Unknown fields are permitted and ignored. docs/FORMAT-COMPATIBILITY.md states the path rules that a schema cannot express.",
+	"type": "object",
+	"required": ["format", "schemaVersion", "name", "documents"],
+	"properties": {
+		"format": { "const": "mdsh-project" },
+		"schemaVersion": { "const": 2 },
+		"name": { "type": "string", "maxLength": 200, "pattern": "\\S" },
+		"documents": { "type": "array", "items": { "$ref": "#/$defs/document" } }
+	},
+	"$defs": {
+		"document": {
+			"type": "object",
+			"required": ["path", "kind"],
+			"properties": {
+				"path": { "type": "string", "maxLength": 1024, "pattern": "^[^/\\\\][^\\\\]*$" },
+				"kind": { "enum": ["note", "presentation", "code", "image", "pdf"] },
+				"mime": {
+					"type": "string",
+					"maxLength": 200,
+					"pattern": "^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]*/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]*(?:\\s*;\\s*[A-Za-z0-9!#$&^_.+-]+=[A-Za-z0-9!#$&^_.+-]+)*$"
+				}
+			},
+			"allOf": [
+				{
+					"if": { "properties": { "kind": { "const": "image" } } },
+					"then": { "required": ["mime"], "properties": { "mime": { "pattern": "^image/" } } }
+				},
+				{
+					"if": { "properties": { "kind": { "const": "pdf" } } },
+					"then": { "required": ["mime"], "properties": { "mime": { "const": "application/pdf" } } }
+				}
+			]
+		}
+	}
+}

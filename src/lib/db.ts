@@ -73,6 +73,8 @@ export interface VersionRow {
 	name: string;
 	content: string;
 	createdAt: number;
+	/** Name that the user gave to this version. Absent for a regular version. */
+	label?: string;
 }
 
 /**
@@ -413,6 +415,14 @@ class MdshDB extends Dexie {
 					})
 			);
 
+		// v20: named versions. IndexedDB leaves a row without `label` out of the
+		// compound index, so the index holds named rows only. The history list and
+		// the pruning pass read names without a version body. Existing rows have no
+		// name and need no rewrite.
+		this.version(20).stores({
+			versions: 'id, draftId, createdAt, [draftId+createdAt], [draftId+createdAt+label]'
+		});
+
 		this.projectAssets.hook('creating', (_primaryKey, row) => {
 			row.bytes = row.data.byteLength;
 		});
@@ -430,6 +440,11 @@ class MdshDB extends Dexie {
 			return { kind: merged.kind, manifest: encodeTemplateManifest(merged) };
 		});
 
+		// Dexie calls this one time in the life of a database, in its creation
+		// transaction. An upgrade, a deletion or a restore does not repeat it.
+		this.on('populate', () => {
+			this.createdHere = true;
+		});
 		// A newer tab holds an upgraded schema. Keep this connection open until
 		// pending drafts flush, then close it and ask the user to reload. Return
 		// false to stop the Dexie default handler that closes before the flush.
@@ -445,6 +460,8 @@ class MdshDB extends Dexie {
 		});
 	}
 
+	/** True when this page created the database. No earlier visit left a library here. */
+	createdHere = false;
 	private versionChangePending = false;
 
 	private async handleVersionChange(): Promise<void> {

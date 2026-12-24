@@ -62,9 +62,7 @@ export const IMAGE_IMPORT = {
  */
 export const DRAFT_CONTENT = {
 	/** A single closed document that stays inline at startup. */
-	maxInlineChars: IMPORT_LIMITS.largeDocumentChars,
-	/** Total closed body characters kept inline for a library. */
-	closedBudgetChars: 8 * 1024 * 1024
+	maxInlineChars: IMPORT_LIMITS.largeDocumentChars
 } as const;
 
 export const BACKUP_LIMITS = {

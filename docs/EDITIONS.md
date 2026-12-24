@@ -142,8 +142,9 @@ a future signed release. See [Desktop updates](UPDATES.md) and the
   data can remove all local drafts.
 - Draft saves use a 400 ms delay. A browser or system crash can lose text that did
   not reach IndexedDB.
-- Each document keeps at most 30 history versions for 30 days. Trash keeps
-  documents for 30 days.
+- Each document keeps at most 30 history versions for 30 days. A document can
+  have 10 named versions, which have no age limit. Trash keeps documents for 30
+  days.
 - A JSON backup is the recovery method for a lost browser profile. Browser
   storage is not a backup.
 
@@ -178,8 +179,8 @@ a future signed release. See [Desktop updates](UPDATES.md) and the
 ### Export and backup
 
 Use **Settings > Export a backup** to keep a JSON copy outside browser storage.
-A backup includes open and closed documents, projects, assets, workspaces, and
-custom templates. It excludes trash, version history, browser file handles, and
+A backup includes open and closed documents, their named versions, projects,
+assets, workspaces, and custom templates. It excludes trash, regular version history, browser file handles, and
 Desktop path permissions. Provider keys and native disk permission grants are
 not backup fields. Web provider keys stay in the origin's session storage, and
 Desktop provider keys stay in the Desktop credential store. Native disk grants

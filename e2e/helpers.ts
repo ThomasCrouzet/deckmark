@@ -222,6 +222,21 @@ export interface SeedFile {
 }
 
 /**
+ * Import notes through the file input, then close the import report.
+ * Use this for long notes: WebKit needs about 25 s to insert 280 KB as keyboard text.
+ */
+export async function importNotes(page: Page, files: SeedFile[]) {
+	await page.locator('input[type=file][accept*="text/markdown"]').setInputFiles(
+		files.map(({ name, content }) => ({
+			name: `${name}.md`,
+			mimeType: 'text/markdown',
+			buffer: Buffer.from(content)
+		}))
+	);
+	await page.getByRole('button', { name: 'Fermer le bilan d’import', exact: true }).click();
+}
+
+/**
  * Seed `n` files through the UI: create, rename, and write each file.
  * This is slower than direct IndexedDB insertion, but it uses the user APIs and
  * supports Dexie schema migrations. The last file stays active.

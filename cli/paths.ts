@@ -322,10 +322,11 @@ export async function readBytes(
 	return readConfined(root, relativePath, options);
 }
 
-export type OutputFormat = 'html' | 'md' | 'zip';
+export type OutputFormat = 'html' | 'json' | 'md' | 'zip';
 
 const OUTPUT_EXTENSIONS: Record<OutputFormat, readonly string[]> = {
 	html: ['.html', '.htm'],
+	json: ['.json'],
 	md: ['.md', '.markdown', '.txt'],
 	zip: ['.zip']
 };

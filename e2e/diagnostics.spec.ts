@@ -78,7 +78,11 @@ test('builds, previews and downloads an identical secret-safe report', async ({ 
 	await page.getByTestId('diagnostics-include-stats').check();
 
 	const requests: string[] = [];
-	page.on('request', (request) => requests.push(request.url()));
+	page.on('request', (request) => {
+		// The optional offline files can download in the background at this moment.
+		if (/\/offline-extras\.json$|\?warm$/.test(request.url())) return;
+		requests.push(request.url());
+	});
 	await page.getByTestId('diagnostics-build').click();
 	const preview = page.getByTestId('diagnostics-preview');
 	await expect(preview).toBeVisible({ timeout: 10_000 });

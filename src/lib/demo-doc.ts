@@ -1,6 +1,8 @@
-// §P1.9 - Opt-in guided tour, offered as an explicit button on the Welcome
-// screen (never created automatically: the corpus stays empty until the user
-// asks for either a new file or this tour).
+// The sample documents: the guided tour and the welcome samples.
+//
+// §P1.9 - The guided tour is opt-in. An explicit button on the Welcome screen
+// creates it. Only the two welcome samples below are automatic, and only on a
+// first run.
 //
 // Three files linked by wiki-links `[[Target]]`, matched by filename (see
 // `MetaIndex.resolveWikiLink`) - opening them together shows off backlinks
@@ -9,8 +11,17 @@
 // The text follows the interface language. Shortcut labels come from the same
 // helpers as the rest of the interface, so each platform reads its own keys.
 
-import type { Locale } from '#lib/i18n/index.js';
+import { detectLocale, LOCALE_STORAGE_KEY, type Locale } from '#lib/i18n/index.js';
 import { formatKbd, modKey } from '#lib/platform.js';
+import { readPreference } from '#lib/preferences.js';
+import { db, type DraftRow } from './db';
+import { WELCOME_DECK_ID, WELCOME_NOTE_ID } from './files.svelte';
+import {
+	createDeck,
+	createElement,
+	createSlide,
+	serializePresentation
+} from './presentation/model';
 
 export interface DemoDoc {
 	name: string;
@@ -195,4 +206,157 @@ commandes (${key('⌘⇧P')}) ou les Réglages (${key('⌘,')}) :
 /** Builds the three linked demo files in the interface language. */
 export function demoDocs(locale: Locale): DemoDoc[] {
 	return locale === 'fr' ? frenchDemo() : englishDemo();
+}
+
+// Issue 951 - The welcome samples of a first run: one note that links to one
+// deck. They are ordinary documents, so a backup, a search and the trash
+// include them.
+
+/** Builds one slide with a large heading and a short body. */
+function sampleSlide(index: number, heading: string, body: string, notes: string) {
+	return createSlide({
+		id: `welcome-slide-${index}`,
+		notes,
+		elements: [
+			createElement('text', {
+				id: `welcome-heading-${index}`,
+				x: 96,
+				y: 120,
+				width: 1088,
+				height: 170,
+				// The heading style doubles this size. One line must fit the box, also
+				// with a wide system font such as DejaVu Sans.
+				fontSize: 32,
+				content: `# ${heading}`
+			}),
+			createElement('text', {
+				id: `welcome-body-${index}`,
+				x: 96,
+				y: 310,
+				width: 1088,
+				height: 290,
+				fontSize: 36,
+				content: body
+			})
+		]
+	});
+}
+
+function welcomeDocs(locale: Locale): [note: DemoDoc, deck: DemoDoc] {
+	const palette = key('⌘⇧P');
+	if (locale === 'fr') {
+		return [
+			{
+				name: 'Bienvenue dans DeckMark.md',
+				content: `# Bienvenue dans DeckMark
+
+Cette note et la présentation [[Exemple de présentation]] sont dans la même bibliothèque. Chacune est un simple fichier Markdown.
+
+## Ouvrez la présentation et appuyez sur Présenter
+
+1. Ouvrez [[Exemple de présentation]] : sélectionnez-la dans la liste des fichiers, ou utilisez \`${modKey()}+clic\` sur le lien.
+2. Appuyez sur **Présenter**. Appuyez sur \`Échap\` pour revenir.
+
+## Ensuite
+
+- Modifiez cette note. DeckMark enregistre chaque changement dans ce navigateur.
+- Écrivez \`[[\` et le nom d'un document pour créer un lien.
+- Supprimez les deux exemples en une action : ouvrez la palette de commandes (${palette}) et lancez **Supprimer les exemples de bienvenue**.
+`
+			},
+			{
+				name: 'Exemple de présentation.md',
+				content: serializePresentation(
+					createDeck({
+						slides: [
+							sampleSlide(
+								1,
+								'Notes et diapositives',
+								'Cette présentation est un fichier Markdown, comme la note qui y mène.',
+								'Les notes du présentateur restent ici. Les diapositives ne les affichent pas.'
+							),
+							sampleSlide(
+								2,
+								'Modifiez sur le canevas',
+								'- Faites un double clic sur un texte pour le modifier\n- Faites glisser un élément pour le déplacer\n- Ajoutez une image, une forme ou une flèche',
+								''
+							),
+							sampleSlide(
+								3,
+								'À vous',
+								'Appuyez sur **Échap** pour quitter, puis créez votre présentation.',
+								''
+							)
+						]
+					})
+				)
+			}
+		];
+	}
+	return [
+		{
+			name: 'Welcome to DeckMark.md',
+			content: `# Welcome to DeckMark
+
+This note and the deck [[Sample deck]] are in the same library. Each one is a plain Markdown file.
+
+## Open the deck and press Present
+
+1. Open [[Sample deck]]: select it in the file list, or use \`${modKey()}+click\` on the link.
+2. Press **Present**. Press \`Esc\` to come back.
+
+## Next
+
+- Edit this note. DeckMark saves each change in this browser.
+- Type \`[[\` and the name of a document to make a link.
+- Delete the two samples in one action: open the command palette (${palette}) and run **Delete the welcome samples**.
+`
+		},
+		{
+			name: 'Sample deck.md',
+			content: serializePresentation(
+				createDeck({
+					slides: [
+						sampleSlide(
+							1,
+							'Notes and slides',
+							'This deck is a Markdown file, the same as the note that links to it.',
+							'Presenter notes stay here. The slides do not show them.'
+						),
+						sampleSlide(
+							2,
+							'Edit on the canvas',
+							'- Double-click a text to edit it\n- Drag an element to move it\n- Add an image, a shape or an arrow',
+							''
+						),
+						sampleSlide(3, 'Your turn', 'Press **Esc** to leave, then create your own deck.', '')
+					]
+				})
+			)
+		}
+	];
+}
+
+/**
+ * Writes the samples when the complete library is empty. One transaction holds
+ * the check and the write. Returns the new rows, or no row when content exists.
+ */
+export async function seedWelcome(): Promise<DraftRow[]> {
+	// The locale chunk can still load. Use the same detection as the interface.
+	const locale = detectLocale(navigator.language, readPreference(LOCALE_STORAGE_KEY));
+	const [note, deck] = welcomeDocs(locale);
+	const now = Date.now();
+	const row = { createdAt: now, updatedAt: now, origin: 'created', open: true } as const;
+	const rows: DraftRow[] = [
+		{ ...row, ...note, id: WELCOME_NOTE_ID, order: 0, kind: 'note' },
+		{ ...row, ...deck, id: WELCOME_DECK_ID, order: 1, kind: 'presentation' }
+	];
+	return db.transaction('rw', db.tables, async () => {
+		for (const table of db.tables) {
+			// The disk-link epoch is metadata, not content.
+			if (table.name !== 'metadata' && (await table.count()) > 0) return [];
+		}
+		await db.drafts.bulkAdd(rows);
+		return rows;
+	});
 }

@@ -33,7 +33,7 @@ Desktop development also needs Rust 1.97.1. Linux packaging needs `libwebkit2gtk
 
 ## Conventions
 
-- **Language**: Write documentation, comments, identifiers, file names, and class names in English. Use short, direct sentences and consistent technical terms. Write Conventional Commit messages in English.
+- **Language**: Write documentation, comments, identifiers, file names, and class names in English. Use short, direct sentences and consistent technical terms. Write Conventional Commit messages in English ([Commit messages](#commit-messages)).
 - **UI strings**: Put all user-facing text in `src/lib/i18n`. Add each message key to the `en` and `fr` dictionaries. English is the default. The first launch can detect French, and Settings can change the locale. Do not hard-code UI text.
 - **Svelte 5 runes required** (`$state`, `$derived`, `$effect`, `$props`) - no `$:` and no reactive `let`.
 - **TypeScript strict**, `checkJs` enabled.
@@ -59,7 +59,30 @@ and an unknown path requests both audits. Dependabot version proposals target th
 request. A Dependabot security update targets `main` and merges only through the
 normal checks.
 
-`npm ci` runs the prepare script, which installs the lefthook hooks. `pre-commit` runs Prettier and ESLint on staged files. `pre-push` runs `npm run check` and `vitest --changed origin/main`, and runs `npm run test:ci` only when a file under `scripts/`, `.github/` or `src-tauri/`, or a package file, changed. Run the full `npm test` once before a batch push.
+`npm ci` runs the prepare script, which installs the lefthook hooks. `pre-commit` runs Prettier and ESLint on staged files. `commit-msg` runs commitlint on the message. `pre-push` runs `npm run check` and `vitest --changed origin/main`, and runs `npm run test:ci` only when a file under `scripts/`, `.github/` or `src-tauri/`, a package file, a hook file or the flaky-test quarantine changed. Run the full `npm test` once before a batch push.
+
+## Commit messages
+
+Write each commit message in English, with a conventional header:
+
+```text
+fix(editor): keep the caret after a save (#948)
+```
+
+The `commit-msg` hook runs commitlint with `commitlint.config.mjs`. It checks the
+conventional format and the `english-only` rule, and it needs no network. A
+rejected message prints the words that the rule found. If a message must name
+interface text in another language, put that text between backticks or double
+quotes. The rule ignores quoted text, code spans and trailers.
+
+The rule is a word list, not a full language detector. A short message with no
+frequent word of another language can pass, so a reviewer still reads each header.
+The hook checks new commits only. CI does not lint the published history. To check
+one message without a commit, run:
+
+```sh
+echo "fix(editor): keep the caret" | npx --no-install commitlint
+```
 
 ## Pull request body and release notes
 
@@ -142,13 +165,18 @@ percentages are diagnostic, not a release gate.
 check. `npm run test:ci` runs the Node tests for the benchmark gates, build
 provenance, E2E partition, CI tier and routing class, image pin, security scope
 and Desktop release policy. Run it alone when you change a workflow, a CI script
-or a release script. `npm run test:coverage` keeps the local coverage report for
+or a release script. Add a new Node test file to `scripts/ci-test-suites.mjs`. CI
+skips the contract tests on a pull request that changes none of their inputs, and
+runs them each night ([docs/CI.md](docs/CI.md#contract-test-scope)). `npm run test:coverage` keeps the local coverage report for
 diagnosis; CI writes no coverage file.
 
 Each standard browser run writes an HTML report, a JSON result file, and run
 metadata. Keep the command, source revision, environment, fixtures, and results
 with the artifact. A failed CI job uploads its Playwright traces, screenshots and
-JSON report for 3 days. A successful job uploads no report. Fixtures are synthetic.
+JSON report for 3 days. A clean job uploads no report. Fixtures are synthetic. A
+retry in CI is diagnostic, not a pass. A known flaky test needs an entry with an owner,
+an issue and an expiry date
+([quarantine policy](docs/CI.md#flaky-test-quarantine-policy)).
 See [docs/TESTING.md](docs/TESTING.md) for commands and artifact paths.
 
 ## Visual tests (snapshots)
@@ -169,7 +197,7 @@ docker run --rm -v "$(pwd)":/work -w /work --ipc=host "$image" \
   bash -c "npm ci --legacy-peer-deps && npm run build && npx playwright test visual.spec.ts --project=chromium --update-snapshots"
 ```
 
-`node scripts/ci-playwright-image.mjs` reads `.github/ci/playwright-image.json` and prints the full image reference. It fails when that manifest, `package.json` or `package-lock.json` disagree. The current pin is Playwright 1.65.1, tag `v1.65.1-noble`, platform `linux/amd64`. CI uses the same reference for the browser shards, the partition check and the public-origin check. A Playwright update must change the manifest, the dependency and the lockfile together.
+`node scripts/ci-playwright-image.mjs` reads `.github/ci/playwright-image.json` and prints the full image reference. It fails when that manifest, `package.json` or `package-lock.json` disagree. The current pin is Playwright 1.66.0, tag `v1.66.0-noble`, platform `linux/amd64`. CI uses the same reference for the browser shards, the partition check and the public-origin check. A Playwright update must change the manifest, the dependency and the lockfile together.
 
 To regenerate the **macOS** baselines:
 

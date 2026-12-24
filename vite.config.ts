@@ -69,6 +69,12 @@ export default defineConfig(({ mode }) => {
 								)
 							},
 							{
+								find: '#lib/presentation/audience-native.js',
+								replacement: fileURLToPath(
+									new URL('./src/lib/presentation/audience-native.web.ts', import.meta.url)
+								)
+							},
+							{
 								find: '#lib/capture-native.js',
 								replacement: fileURLToPath(
 									new URL('./src/lib/capture-native.web.ts', import.meta.url)

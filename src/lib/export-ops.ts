@@ -134,17 +134,25 @@ export async function exportAllZip(deps: ExportDeps): Promise<void> {
  * Exports a file as HTML (Mermaid + DOMPurify + KaTeX).
  * §6.6 - Spinner toast (can take 1-2 s on a large document).
  */
-export async function exportHTML(id: string, deps: ExportDeps): Promise<void> {
+export async function exportHTML(
+	id: string,
+	deps: ExportDeps,
+	{ includeNotes = false }: { includeNotes?: boolean } = {}
+): Promise<void> {
 	const file = deps.getFiles().find((f) => f.id === id);
 	if (!file || !browser) return;
 	const controller = new AbortController();
 	const dismiss = spinnerStore.show(t('export.preparingHtml'), () => controller.abort());
 	try {
 		const snapshot = { ...file };
-		const ok = await withMediaConsent((options) => exportHTMLService(snapshot, options), {
-			signal: controller.signal,
-			onDialog: () => dismiss.disableCancel?.()
-		});
+		const ok = await withMediaConsent(
+			(options) =>
+				exportHTMLService(snapshot, includeNotes ? { ...options, includeNotes } : options),
+			{
+				signal: controller.signal,
+				onDialog: () => dismiss.disableCancel?.()
+			}
+		);
 		if (!ok) return; // desktop dialog cancelled
 		notify.success(t('export.htmlExported'));
 	} catch (err) {

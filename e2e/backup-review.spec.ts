@@ -158,6 +158,33 @@ async function importProject(page: Page, info: TestInfo, binary = false) {
 		.locator('input[type=file][accept=".zip"]')
 		.setInputFiles({ name: 'review-project.zip', mimeType: 'application/zip', buffer: input });
 	await panel.getByRole('button', { name: 'Ouvrir notes/guide.md', exact: true }).click();
+	// The app stores the open state after it shows the document. Read only the
+	// documents here: the assets can hold some megabytes.
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() =>
+					new Promise<boolean>((resolve, reject) => {
+						const request = indexedDB.open('mdsh');
+						request.onerror = () => reject(request.error);
+						request.onsuccess = () => {
+							const database = request.result;
+							const rows = database.transaction('drafts').objectStore('drafts').getAll();
+							rows.onerror = () => {
+								database.close();
+								reject(rows.error);
+							};
+							rows.onsuccess = () => {
+								database.close();
+								resolve(
+									rows.result.some((row) => row.relativePath === 'notes/guide.md' && row.open)
+								);
+							};
+						};
+					})
+			)
+		)
+		.toBe(true);
 	return zip;
 }
 
@@ -329,8 +356,15 @@ async function historyRows(page: Page) {
 }
 
 async function activeDraftRow(page: Page): Promise<Draft> {
-	const drafts = (await inventory(page)).drafts;
-	return drafts.find((row) => row.open !== false) ?? drafts[0]!;
+	let active: Draft | undefined;
+	// The open state reaches IndexedDB after the click that opens a document.
+	await expect
+		.poll(async () => {
+			active = (await inventory(page)).drafts.find((row) => row.open !== false);
+			return active !== undefined;
+		})
+		.toBe(true);
+	return active!;
 }
 
 async function seedVersion(

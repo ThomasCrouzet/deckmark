@@ -86,9 +86,13 @@ async function ensureExpanded(container: ReturnType<Page['locator']>): Promise<v
 	} catch {
 		// The folder starts closed, or the change handler is still opening it.
 	}
-	if ((await details.getAttribute('open')) === null)
-		await container.locator('summary').first().click();
-	await expect(details).toHaveAttribute('open', '');
+	// The app can open the folder at the moment of the click, and the click then
+	// closes it. Look at the state again before each click.
+	await expect(async () => {
+		if ((await details.getAttribute('open')) === null)
+			await container.locator('summary').first().click();
+		await expect(details).toHaveAttribute('open', '', { timeout: 500 });
+	}).toPass({ timeout: 5_000 });
 }
 
 async function dropFiles(

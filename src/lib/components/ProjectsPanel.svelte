@@ -56,6 +56,8 @@
 	} from '#lib/projects-native.js';
 	import { gitActionLabel, loadGitPanel } from '#lib/git-panel.js';
 	import { projectFolderImport } from '#lib/project-folder-import.svelte.js';
+	import type { ProjectInput } from '#lib/project-archive.js';
+	import type { DeckImportOptions, DeckImportReport } from '#lib/deck-import/index.js';
 
 	let {
 		onClose,
@@ -76,8 +78,10 @@
 	let nativeFailures = $state<NativeProjectFailure[]>([]);
 	let missing = $state<NativeProjectMissingEntry[]>([]);
 	let migration = $state<MigrationReport | null>(null);
+	let deckReport = $state.raw<DeckImportReport | null>(null);
 	let gitOpen = $state(false);
 	let zipInput: HTMLInputElement;
+	let deckInput: HTMLInputElement;
 	let folderInput: HTMLInputElement;
 	let closeButton: HTMLButtonElement;
 	const documents = $derived(
@@ -211,23 +215,36 @@
 		});
 	}
 
+	/** Converts slide decks, then stores the project and shows both reports. */
+	async function storeImport(input: ProjectInput, options: DeckImportOptions) {
+		const migrated = normalizeImportedProject(input);
+		const { convertProjectDecks } = await import('#lib/deck-import/index.js');
+		const converted = await convertProjectDecks(migrated.input, options);
+		migration = migrated.report;
+		deckReport = null;
+		selected = (await importProject(converted.input)).id;
+		deckReport = converted.report;
+	}
+
 	async function importZip(event: Event) {
 		const input = event.currentTarget as HTMLInputElement;
 		const file = input.files?.[0];
 		if (file)
 			await run(async () => {
-				const migrated = normalizeImportedProject(await readProjectZip(file));
-				migration = migrated.report;
-				selected = (await importProject(migrated.input)).id;
+				await storeImport(await readProjectZip(file), {
+					isDeckMarkExport: async () =>
+						(await import('#lib/deck-import/index.js')).isDeckMarkZip(file)
+				});
 			});
 		input.value = '';
 	}
 
 	async function importFolderFiles(files: File[]) {
 		await run(async () => {
-			const migrated = normalizeImportedProject(await readProjectFolder(files));
-			migration = migrated.report;
-			selected = (await importProject(migrated.input)).id;
+			await storeImport(await readProjectFolder(files), {
+				isDeckMarkExport: async () =>
+					(await import('#lib/deck-import/index.js')).isDeckMarkFolder(files)
+			});
 		});
 	}
 
@@ -235,6 +252,17 @@
 		const input = event.currentTarget as HTMLInputElement;
 		const files = Array.from(input.files ?? []);
 		if (files.length) await importFolderFiles(files);
+		input.value = '';
+	}
+
+	async function importDecks(event: Event) {
+		const input = event.currentTarget as HTMLInputElement;
+		const files = Array.from(input.files ?? []);
+		if (files.length)
+			await run(async () => {
+				const { readDeckFiles } = await import('#lib/deck-import/index.js');
+				await storeImport(await readDeckFiles(files), { selected: true });
+			});
 		input.value = '';
 	}
 
@@ -271,27 +299,44 @@
 	}
 
 	async function openDocument(id: string) {
-		filesStore.openDocument(id);
+		const opening = filesStore.openDocument(id);
 		onClose();
-		for (let attempt = 0; attempt < 8; attempt++) {
-			await tick();
-			await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-			const editor = document.querySelector<HTMLElement>(
-				'.cm-content, .ProseMirror, .mdsh-preview'
-			);
-			if (!editor) continue;
-			const active = document.activeElement;
-			// Keep focus on a control that the user selected while the editor mounted.
-			const restoredProjectsTrigger = active?.matches('[data-testid="projects-open"]') ?? false;
-			if (
-				active !== document.body &&
-				active !== document.documentElement &&
-				!restoredProjectsTrigger
-			)
-				return;
-			editor.focus();
-			if (document.activeElement === editor || editor.contains(document.activeElement)) return;
-		}
+		await opening;
+		await tick();
+		await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+		if (focusEditor(id)) return;
+		// The editor loads lazily, so the time until it is ready has no limit.
+		// The visual editor also mounts read-only and can take the focus only
+		// after its `contenteditable` attribute changes.
+		const observer = new MutationObserver(() => {
+			if (focusEditor(id)) observer.disconnect();
+		});
+		observer.observe(document.body, {
+			childList: true,
+			subtree: true,
+			attributes: true,
+			attributeFilter: ['contenteditable']
+		});
+	}
+
+	/**
+	 * Moves the focus from the Projects trigger to the editor of `id`. Returns
+	 * true when no more attempt is necessary: the editor has the focus, the user
+	 * focused another control, or another document became active.
+	 */
+	function focusEditor(id: string): boolean {
+		if (filesStore.activeId !== id) return true;
+		const active = document.activeElement;
+		if (
+			active &&
+			active !== document.body &&
+			active !== document.documentElement &&
+			!active.matches('[data-testid="projects-open"]')
+		)
+			return true;
+		const editor = document.querySelector<HTMLElement>('.cm-content, .ProseMirror, .mdsh-preview');
+		editor?.focus();
+		return Boolean(editor?.contains(document.activeElement));
 	}
 </script>
 
@@ -325,6 +370,9 @@
 				</button>
 				<button class="ui-btn" disabled={busy} onclick={() => folderInput.click()}>
 					{t('projects.importFolder')}
+				</button>
+				<button class="ui-btn" disabled={busy} onclick={() => deckInput.click()}>
+					{t('projects.importDecks')}
 				</button>
 				{#if nativeAvailable}<button class="ui-btn" disabled={busy} onclick={openNativeFolder}>
 						<FolderOpen size={16} aria-hidden="true" />
@@ -360,6 +408,15 @@
 				onchange={importFolder}
 				class="hidden"
 				aria-label={t('projects.importFolder')}
+			/>
+			<input
+				bind:this={deckInput}
+				type="file"
+				multiple
+				accept=".md,.markdown"
+				onchange={importDecks}
+				class="hidden"
+				aria-label={t('projects.importDecks')}
 			/>
 		</header>
 		{#if migration}
@@ -455,6 +512,11 @@
 				{t('projects.busy')}
 			</p>{/if}
 		<div class="projects-body">
+			{#if deckReport}
+				{#await import('./DeckImportReport.svelte') then { default: DeckImportReportView }}
+					<DeckImportReportView report={deckReport} />
+				{/await}
+			{/if}
 			{#if projects.length}
 				<label class="projects-name">
 					<span class="ui-field-label">{t('projects.name')}</span>

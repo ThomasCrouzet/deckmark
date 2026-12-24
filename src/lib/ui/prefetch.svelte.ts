@@ -1,4 +1,5 @@
 import { shouldWarmOfflineExtras, warmOfflineExtras } from './offline-extras';
+import { startOutsideActivation } from './worker-activation';
 
 // The service worker prepares offline features without evaluating their modules.
 // Limit speculative prefetch to the selected mode and an active document.
@@ -23,6 +24,18 @@ export function prefetchTarget(
 	return mode === 'read' || mode === 'source' ? mode : null;
 }
 
+function loadTarget(target: 'read' | 'source'): Promise<unknown> {
+	if (target === 'read') return import('#lib/render/markdown.js');
+	return Promise.all([
+		import('@codemirror/state'),
+		import('@codemirror/view'),
+		import('@codemirror/lang-markdown'),
+		import('@codemirror/commands'),
+		import('@codemirror/language'),
+		import('@codemirror/search')
+	]);
+}
+
 export function schedulePrefetch(opts: PrefetchOptions): () => void {
 	const nav = navigator as Navigator & {
 		connection?: { saveData?: boolean; effectiveType?: string };
@@ -32,17 +45,7 @@ export function schedulePrefetch(opts: PrefetchOptions): () => void {
 		const load = () => {
 			if (shouldWarmOfflineExtras(nav.connection as never)) void warmOfflineExtras();
 			const target = prefetchTarget(opts.getMode(), opts.getFiles().length > 0, nav.connection);
-			if (target === 'read') void import('#lib/render/markdown.js').catch(() => {});
-			if (target === 'source') {
-				void Promise.all([
-					import('@codemirror/state'),
-					import('@codemirror/view'),
-					import('@codemirror/lang-markdown'),
-					import('@codemirror/commands'),
-					import('@codemirror/language'),
-					import('@codemirror/search')
-				]).catch(() => {});
-			}
+			if (target) void startOutsideActivation(() => loadTarget(target)).catch(() => {});
 		};
 		if (window.requestIdleCallback) idle = window.requestIdleCallback(load);
 		else load();

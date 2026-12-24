@@ -609,6 +609,9 @@
 	@media (max-height: 520px), (max-width: 640px) {
 		.library-panel {
 			overflow-y: auto;
+			/* WebKit rounds the scroll position. Without this space it cuts one
+			   pixel of a control that a late notice moves to the edge. */
+			scroll-padding-block: 4px;
 		}
 		.library-scroll {
 			flex: none;

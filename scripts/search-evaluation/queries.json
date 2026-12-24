@@ -1,0 +1,793 @@
+{
+	"version": 1,
+	"queries": [
+		{
+			"id": "en-keyword-1",
+			"language": "en",
+			"category": "keyword",
+			"split": "tune",
+			"query": "router configuration",
+			"relevant": ["en/notes/network-outage.md"]
+		},
+		{
+			"id": "en-keyword-2",
+			"language": "en",
+			"category": "keyword",
+			"split": "tune",
+			"query": "landlord deposit",
+			"relevant": ["en/notes/flat-lease.md"]
+		},
+		{
+			"id": "en-keyword-3",
+			"language": "en",
+			"category": "keyword",
+			"split": "holdout",
+			"query": "metronome scales",
+			"relevant": ["en/notes/piano-practice.md"]
+		},
+		{
+			"id": "en-keyword-4",
+			"language": "en",
+			"category": "keyword",
+			"split": "holdout",
+			"query": "interview candidate",
+			"relevant": ["en/notes/interview-guide.md"]
+		},
+		{
+			"id": "en-accent-1",
+			"language": "en",
+			"category": "accent",
+			"split": "tune",
+			"query": "creme brulee",
+			"relevant": ["en/notes/custard-dessert.md"]
+		},
+		{
+			"id": "en-accent-2",
+			"language": "en",
+			"category": "accent",
+			"split": "tune",
+			"query": "resume",
+			"relevant": ["en/notes/interview-guide.md"]
+		},
+		{
+			"id": "en-accent-3",
+			"language": "en",
+			"category": "accent",
+			"split": "tune",
+			"query": "Zoe",
+			"relevant": ["en/notes/budget-minutes.md", "en/notes/novel-review.md"]
+		},
+		{
+			"id": "en-accent-4",
+			"language": "en",
+			"category": "accent",
+			"split": "holdout",
+			"query": "naive",
+			"relevant": ["en/notes/novel-review.md"]
+		},
+		{
+			"id": "en-accent-5",
+			"language": "en",
+			"category": "accent",
+			"split": "holdout",
+			"query": "facade",
+			"relevant": ["en/notes/flat-lease.md", "fr/notes/bail-appartement.md"]
+		},
+		{
+			"id": "en-accent-6",
+			"language": "en",
+			"category": "accent",
+			"split": "holdout",
+			"query": "cafe",
+			"relevant": ["en/notes/lisbon-itinerary.md", "fr/notes/sejour-quebec.md"]
+		},
+		{
+			"id": "en-case-1",
+			"language": "en",
+			"category": "case",
+			"split": "tune",
+			"query": "INDEXEDDB",
+			"relevant": ["en/notes/storage-decision.md", "fr/notes/decision-stockage.md"]
+		},
+		{
+			"id": "en-case-2",
+			"language": "en",
+			"category": "case",
+			"split": "tune",
+			"query": "LISBON",
+			"relevant": ["en/notes/lisbon-itinerary.md"]
+		},
+		{
+			"id": "en-case-3",
+			"language": "en",
+			"category": "case",
+			"split": "holdout",
+			"query": "CRÈME BRÛLÉE",
+			"relevant": ["en/notes/custard-dessert.md"]
+		},
+		{
+			"id": "en-case-4",
+			"language": "en",
+			"category": "case",
+			"split": "holdout",
+			"query": "SOURDOUGH",
+			"relevant": ["en/notes/sourdough-bread.md"]
+		},
+		{
+			"id": "en-stemming-1",
+			"language": "en",
+			"category": "stemming",
+			"split": "tune",
+			"query": "restarting routers",
+			"relevant": ["en/notes/network-outage.md"]
+		},
+		{
+			"id": "en-stemming-2",
+			"language": "en",
+			"category": "stemming",
+			"split": "tune",
+			"query": "refunding receipts",
+			"relevant": ["en/notes/travel-expenses.md"]
+		},
+		{
+			"id": "en-stemming-3",
+			"language": "en",
+			"category": "stemming",
+			"split": "holdout",
+			"query": "postponing widgets",
+			"relevant": ["en/notes/product-roadmap.md"]
+		},
+		{
+			"id": "en-stemming-4",
+			"language": "en",
+			"category": "stemming",
+			"split": "holdout",
+			"query": "evaluating candidates",
+			"relevant": ["en/notes/interview-guide.md"]
+		},
+		{
+			"id": "en-typo-1",
+			"language": "en",
+			"category": "typo",
+			"split": "tune",
+			"query": "passwrod manager",
+			"relevant": ["en/notes/password-rules.md"]
+		},
+		{
+			"id": "en-typo-2",
+			"language": "en",
+			"category": "typo",
+			"split": "tune",
+			"query": "invocie",
+			"relevant": ["en/notes/invoice-march.md"]
+		},
+		{
+			"id": "en-typo-3",
+			"language": "en",
+			"category": "typo",
+			"split": "holdout",
+			"query": "marathn",
+			"relevant": ["en/notes/marathon-training.md"]
+		},
+		{
+			"id": "en-typo-4",
+			"language": "en",
+			"category": "typo",
+			"split": "holdout",
+			"query": "insomia",
+			"relevant": ["en/notes/sleep-log.md"]
+		},
+		{
+			"id": "en-synonym-1",
+			"language": "en",
+			"category": "synonym",
+			"split": "tune",
+			"query": "automobile repair",
+			"relevant": ["en/notes/car-brakes.md"]
+		},
+		{
+			"id": "en-synonym-2",
+			"language": "en",
+			"category": "synonym",
+			"split": "tune",
+			"query": "recover lost files",
+			"relevant": ["en/notes/restore-drill.md"]
+		},
+		{
+			"id": "en-synonym-3",
+			"language": "en",
+			"category": "synonym",
+			"split": "holdout",
+			"query": "job applicant",
+			"relevant": ["en/notes/interview-guide.md"]
+		},
+		{
+			"id": "en-synonym-4",
+			"language": "en",
+			"category": "synonym",
+			"split": "holdout",
+			"query": "internet down",
+			"relevant": ["en/notes/network-outage.md"]
+		},
+		{
+			"id": "en-phrase-1",
+			"language": "en",
+			"category": "phrase",
+			"split": "tune",
+			"query": "water the soil",
+			"relevant": ["en/notes/tomato-bed.md"]
+		},
+		{
+			"id": "en-phrase-2",
+			"language": "en",
+			"category": "phrase",
+			"split": "tune",
+			"query": "second half of the year",
+			"relevant": ["en/notes/budget-minutes.md"]
+		},
+		{
+			"id": "en-phrase-3",
+			"language": "en",
+			"category": "phrase",
+			"split": "holdout",
+			"query": "first day of the month",
+			"relevant": ["en/notes/flat-lease.md"]
+		},
+		{
+			"id": "en-phrase-4",
+			"language": "en",
+			"category": "phrase",
+			"split": "holdout",
+			"query": "one long run",
+			"relevant": ["en/notes/marathon-training.md"]
+		},
+		{
+			"id": "en-metadata-1",
+			"language": "en",
+			"category": "metadata",
+			"split": "tune",
+			"query": "status: accepted",
+			"relevant": ["en/notes/storage-decision.md", "en/notes/password-rules.md"],
+			"filter": "accepted"
+		},
+		{
+			"id": "en-metadata-2",
+			"language": "en",
+			"category": "metadata",
+			"split": "tune",
+			"query": "owner: Priya",
+			"relevant": ["en/notes/interview-guide.md", "en/notes/first-week.md"],
+			"filter": "priya"
+		},
+		{
+			"id": "en-metadata-3",
+			"language": "en",
+			"category": "metadata",
+			"split": "tune",
+			"query": "cooking",
+			"relevant": ["en/notes/sourdough-bread.md", "en/notes/custard-dessert.md"],
+			"filter": "cooking"
+		},
+		{
+			"id": "en-metadata-4",
+			"language": "en",
+			"category": "metadata",
+			"split": "holdout",
+			"query": "season: spring",
+			"relevant": ["en/notes/tomato-bed.md"],
+			"filter": "spring"
+		},
+		{
+			"id": "en-metadata-5",
+			"language": "en",
+			"category": "metadata",
+			"split": "holdout",
+			"query": "status: draft",
+			"relevant": ["en/notes/travel-expenses.md", "en/notes/product-roadmap.md"],
+			"filter": "draft"
+		},
+		{
+			"id": "en-metadata-6",
+			"language": "en",
+			"category": "metadata",
+			"split": "holdout",
+			"query": "owner: Mara",
+			"relevant": [
+				"en/notes/backup-schedule.md",
+				"en/notes/restore-drill.md",
+				"en/notes/password-rules.md"
+			],
+			"filter": "mara"
+		},
+		{
+			"id": "en-code-1",
+			"language": "en",
+			"category": "code",
+			"split": "tune",
+			"query": "parse_amount",
+			"relevant": ["en/code/csv_import.py"]
+		},
+		{
+			"id": "en-code-2",
+			"language": "en",
+			"category": "code",
+			"split": "tune",
+			"query": "LEFT JOIN payments",
+			"relevant": ["en/code/unpaid_orders.sql"]
+		},
+		{
+			"id": "en-code-3",
+			"language": "en",
+			"category": "code",
+			"split": "holdout",
+			"query": "curl upload-file",
+			"relevant": ["en/code/retry_upload.sh", "fr/code/envoi_fichier.sh"]
+		},
+		{
+			"id": "en-code-4",
+			"language": "en",
+			"category": "code",
+			"split": "holdout",
+			"query": "csv.DictReader",
+			"relevant": ["en/code/csv_import.py", "fr/code/import_releve.py"]
+		},
+		{
+			"id": "en-json-1",
+			"language": "en",
+			"category": "json",
+			"split": "tune",
+			"query": "exportWatermark",
+			"relevant": ["en/json/feature-flags.json"]
+		},
+		{
+			"id": "en-json-2",
+			"language": "en",
+			"category": "json",
+			"split": "tune",
+			"query": "humidity sensor",
+			"relevant": ["en/json/weather-station.json"]
+		},
+		{
+			"id": "en-json-3",
+			"language": "en",
+			"category": "json",
+			"split": "holdout",
+			"query": "tablespoon millilitres",
+			"relevant": ["en/json/recipe-units.json"]
+		},
+		{
+			"id": "en-json-4",
+			"language": "en",
+			"category": "json",
+			"split": "holdout",
+			"query": "darkSidebar",
+			"relevant": ["en/json/feature-flags.json"]
+		},
+		{
+			"id": "en-slide-1",
+			"language": "en",
+			"category": "slide",
+			"split": "tune",
+			"query": "solar panels",
+			"relevant": ["en/slides/solar-panels.md"]
+		},
+		{
+			"id": "en-slide-2",
+			"language": "en",
+			"category": "slide",
+			"split": "tune",
+			"query": "churn",
+			"relevant": ["en/slides/quarterly-results.md"]
+		},
+		{
+			"id": "en-slide-3",
+			"language": "en",
+			"category": "slide",
+			"split": "holdout",
+			"query": "phishing",
+			"relevant": ["en/slides/phishing-awareness.md"]
+		},
+		{
+			"id": "en-slide-4",
+			"language": "en",
+			"category": "slide",
+			"split": "holdout",
+			"query": "annual plans",
+			"relevant": ["en/slides/quarterly-results.md"]
+		},
+		{
+			"id": "fr-keyword-1",
+			"language": "fr",
+			"category": "keyword",
+			"split": "tune",
+			"query": "routeur configuration",
+			"relevant": ["fr/notes/panne-reseau.md"]
+		},
+		{
+			"id": "fr-keyword-2",
+			"language": "fr",
+			"category": "keyword",
+			"split": "tune",
+			"query": "propriétaire caution",
+			"relevant": ["fr/notes/bail-appartement.md"]
+		},
+		{
+			"id": "fr-keyword-3",
+			"language": "fr",
+			"category": "keyword",
+			"split": "holdout",
+			"query": "métronome gammes",
+			"relevant": ["fr/notes/pratique-piano.md"]
+		},
+		{
+			"id": "fr-keyword-4",
+			"language": "fr",
+			"category": "keyword",
+			"split": "holdout",
+			"query": "candidat exercice",
+			"relevant": ["fr/notes/guide-entretien.md"]
+		},
+		{
+			"id": "fr-accent-1",
+			"language": "fr",
+			"category": "accent",
+			"split": "tune",
+			"query": "chataignes",
+			"relevant": ["fr/notes/gateau-chataignes.md"]
+		},
+		{
+			"id": "fr-accent-2",
+			"language": "fr",
+			"category": "accent",
+			"split": "tune",
+			"query": "reunion",
+			"relevant": ["fr/notes/compte-rendu-budget.md"]
+		},
+		{
+			"id": "fr-accent-3",
+			"language": "fr",
+			"category": "accent",
+			"split": "tune",
+			"query": "Come",
+			"relevant": ["fr/notes/notes-de-frais.md", "fr/notes/compte-rendu-budget.md"]
+		},
+		{
+			"id": "fr-accent-4",
+			"language": "fr",
+			"category": "accent",
+			"split": "holdout",
+			"query": "naif",
+			"relevant": ["fr/notes/critique-roman.md"]
+		},
+		{
+			"id": "fr-accent-5",
+			"language": "fr",
+			"category": "accent",
+			"split": "holdout",
+			"query": "kinesitherapeute",
+			"relevant": ["fr/notes/preparation-marathon.md"]
+		},
+		{
+			"id": "fr-accent-6",
+			"language": "fr",
+			"category": "accent",
+			"split": "holdout",
+			"query": "prevoir aeroport",
+			"relevant": ["fr/notes/sejour-quebec.md"]
+		},
+		{
+			"id": "fr-case-1",
+			"language": "fr",
+			"category": "case",
+			"split": "tune",
+			"query": "LOCALSTORAGE",
+			"relevant": ["fr/notes/decision-stockage.md", "en/notes/storage-decision.md"]
+		},
+		{
+			"id": "fr-case-2",
+			"language": "fr",
+			"category": "case",
+			"split": "tune",
+			"query": "QUÉBEC",
+			"relevant": ["fr/notes/sejour-quebec.md"]
+		},
+		{
+			"id": "fr-case-3",
+			"language": "fr",
+			"category": "case",
+			"split": "holdout",
+			"query": "CHÂTAIGNES",
+			"relevant": ["fr/notes/gateau-chataignes.md"]
+		},
+		{
+			"id": "fr-case-4",
+			"language": "fr",
+			"category": "case",
+			"split": "holdout",
+			"query": "LEVAIN",
+			"relevant": ["fr/notes/pain-au-levain.md"]
+		},
+		{
+			"id": "fr-stemming-1",
+			"language": "fr",
+			"category": "stemming",
+			"split": "tune",
+			"query": "redémarrer les routeurs",
+			"relevant": ["fr/notes/panne-reseau.md"]
+		},
+		{
+			"id": "fr-stemming-2",
+			"language": "fr",
+			"category": "stemming",
+			"split": "tune",
+			"query": "rembourser les reçus",
+			"relevant": ["fr/notes/notes-de-frais.md"]
+		},
+		{
+			"id": "fr-stemming-3",
+			"language": "fr",
+			"category": "stemming",
+			"split": "holdout",
+			"query": "repousser les agendas",
+			"relevant": ["fr/notes/feuille-de-route.md"]
+		},
+		{
+			"id": "fr-stemming-4",
+			"language": "fr",
+			"category": "stemming",
+			"split": "holdout",
+			"query": "évaluer les candidats",
+			"relevant": ["fr/notes/guide-entretien.md"]
+		},
+		{
+			"id": "fr-typo-1",
+			"language": "fr",
+			"category": "typo",
+			"split": "tune",
+			"query": "mot de pase",
+			"relevant": ["fr/notes/regles-mot-de-passe.md"]
+		},
+		{
+			"id": "fr-typo-2",
+			"language": "fr",
+			"category": "typo",
+			"split": "tune",
+			"query": "factrue",
+			"relevant": ["fr/notes/facture-mars.md"]
+		},
+		{
+			"id": "fr-typo-3",
+			"language": "fr",
+			"category": "typo",
+			"split": "holdout",
+			"query": "maraton",
+			"relevant": ["fr/notes/preparation-marathon.md"]
+		},
+		{
+			"id": "fr-typo-4",
+			"language": "fr",
+			"category": "typo",
+			"split": "holdout",
+			"query": "insomie",
+			"relevant": ["fr/notes/journal-sommeil.md"]
+		},
+		{
+			"id": "fr-synonym-1",
+			"language": "fr",
+			"category": "synonym",
+			"split": "tune",
+			"query": "automobile réparation",
+			"relevant": ["fr/notes/freins-voiture.md"]
+		},
+		{
+			"id": "fr-synonym-2",
+			"language": "fr",
+			"category": "synonym",
+			"split": "tune",
+			"query": "récupérer des fichiers perdus",
+			"relevant": ["fr/notes/exercice-restauration.md"]
+		},
+		{
+			"id": "fr-synonym-3",
+			"language": "fr",
+			"category": "synonym",
+			"split": "holdout",
+			"query": "postulant embauche",
+			"relevant": ["fr/notes/guide-entretien.md"]
+		},
+		{
+			"id": "fr-synonym-4",
+			"language": "fr",
+			"category": "synonym",
+			"split": "holdout",
+			"query": "coupure internet",
+			"relevant": ["fr/notes/panne-reseau.md"]
+		},
+		{
+			"id": "fr-phrase-1",
+			"language": "fr",
+			"category": "phrase",
+			"split": "tune",
+			"query": "arroser la terre",
+			"relevant": ["fr/notes/potager-tomates.md"]
+		},
+		{
+			"id": "fr-phrase-2",
+			"language": "fr",
+			"category": "phrase",
+			"split": "tune",
+			"query": "au second semestre",
+			"relevant": ["fr/notes/compte-rendu-budget.md"]
+		},
+		{
+			"id": "fr-phrase-3",
+			"language": "fr",
+			"category": "phrase",
+			"split": "holdout",
+			"query": "le premier jour du mois",
+			"relevant": ["fr/notes/bail-appartement.md"]
+		},
+		{
+			"id": "fr-phrase-4",
+			"language": "fr",
+			"category": "phrase",
+			"split": "holdout",
+			"query": "une sortie longue",
+			"relevant": ["fr/notes/preparation-marathon.md"]
+		},
+		{
+			"id": "fr-metadata-1",
+			"language": "fr",
+			"category": "metadata",
+			"split": "tune",
+			"query": "status: acceptée",
+			"relevant": ["fr/notes/decision-stockage.md", "fr/notes/regles-mot-de-passe.md"],
+			"filter": "acceptée"
+		},
+		{
+			"id": "fr-metadata-2",
+			"language": "fr",
+			"category": "metadata",
+			"split": "tune",
+			"query": "owner: Anaïs",
+			"relevant": ["fr/notes/guide-entretien.md", "fr/notes/premiere-semaine.md"],
+			"filter": "anaïs"
+		},
+		{
+			"id": "fr-metadata-3",
+			"language": "fr",
+			"category": "metadata",
+			"split": "tune",
+			"query": "cuisine",
+			"relevant": ["fr/notes/pain-au-levain.md", "fr/notes/gateau-chataignes.md"],
+			"filter": "cuisine"
+		},
+		{
+			"id": "fr-metadata-4",
+			"language": "fr",
+			"category": "metadata",
+			"split": "holdout",
+			"query": "saison: printemps",
+			"relevant": ["fr/notes/potager-tomates.md"],
+			"filter": "printemps"
+		},
+		{
+			"id": "fr-metadata-5",
+			"language": "fr",
+			"category": "metadata",
+			"split": "holdout",
+			"query": "status: brouillon",
+			"relevant": ["fr/notes/notes-de-frais.md", "fr/notes/feuille-de-route.md"],
+			"filter": "brouillon"
+		},
+		{
+			"id": "fr-metadata-6",
+			"language": "fr",
+			"category": "metadata",
+			"split": "holdout",
+			"query": "owner: Ines",
+			"relevant": [
+				"fr/notes/plan-sauvegarde.md",
+				"fr/notes/exercice-restauration.md",
+				"fr/notes/regles-mot-de-passe.md"
+			],
+			"filter": "ines"
+		},
+		{
+			"id": "fr-code-1",
+			"language": "fr",
+			"category": "code",
+			"split": "tune",
+			"query": "lire_montant",
+			"relevant": ["fr/code/import_releve.py"]
+		},
+		{
+			"id": "fr-code-2",
+			"language": "fr",
+			"category": "code",
+			"split": "tune",
+			"query": "LEFT JOIN paiements",
+			"relevant": ["fr/code/commandes_impayees.sql"]
+		},
+		{
+			"id": "fr-code-3",
+			"language": "fr",
+			"category": "code",
+			"split": "holdout",
+			"query": "échec de l'envoi",
+			"relevant": ["fr/code/envoi_fichier.sh"]
+		},
+		{
+			"id": "fr-code-4",
+			"language": "fr",
+			"category": "code",
+			"split": "holdout",
+			"query": "séparateur csv",
+			"relevant": ["fr/code/import_releve.py"]
+		},
+		{
+			"id": "fr-json-1",
+			"language": "fr",
+			"category": "json",
+			"split": "tune",
+			"query": "filigrane",
+			"relevant": ["fr/json/options-affichage.json"]
+		},
+		{
+			"id": "fr-json-2",
+			"language": "fr",
+			"category": "json",
+			"split": "tune",
+			"query": "capteur humidité",
+			"relevant": ["fr/json/station-meteo.json"]
+		},
+		{
+			"id": "fr-json-3",
+			"language": "fr",
+			"category": "json",
+			"split": "holdout",
+			"query": "cuillère à soupe",
+			"relevant": ["fr/json/mesures-cuisine.json"]
+		},
+		{
+			"id": "fr-json-4",
+			"language": "fr",
+			"category": "json",
+			"split": "holdout",
+			"query": "barreSombre",
+			"relevant": ["fr/json/options-affichage.json"]
+		},
+		{
+			"id": "fr-slide-1",
+			"language": "fr",
+			"category": "slide",
+			"split": "tune",
+			"query": "panneaux solaires",
+			"relevant": ["fr/slides/panneaux-solaires.md"]
+		},
+		{
+			"id": "fr-slide-2",
+			"language": "fr",
+			"category": "slide",
+			"split": "tune",
+			"query": "croissance trimestre",
+			"relevant": ["fr/slides/resultats-trimestriels.md"]
+		},
+		{
+			"id": "fr-slide-3",
+			"language": "fr",
+			"category": "slide",
+			"split": "holdout",
+			"query": "hameconnage",
+			"relevant": ["fr/slides/hameconnage.md"]
+		},
+		{
+			"id": "fr-slide-4",
+			"language": "fr",
+			"category": "slide",
+			"split": "holdout",
+			"query": "formules annuelles",
+			"relevant": ["fr/slides/resultats-trimestriels.md"]
+		}
+	]
+}

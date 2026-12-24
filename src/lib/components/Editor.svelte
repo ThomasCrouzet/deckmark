@@ -649,7 +649,8 @@
 		let roundTrip = new ImageMarkdownRoundTrip(frontmatter.content);
 		let sourceMarkdown = initial;
 		let editorBaseline: string | null = null;
-		let fidelity: SourceFidelity | null = null;
+		/** Returns the restore state. The first call parses the note. */
+		let fidelity: (() => SourceFidelity) | null = null;
 		/**
 		 * Restore the accepted source for `markdown`.
 		 *
@@ -680,8 +681,8 @@
 				// only when the image restore kept the text, for example when it did
 				// not put back an alternative text the editor does not hold yet.
 				const restoredHint = roundTrip.lastScopedHint ?? (restored === markdown ? hint : undefined);
-				const content = fidelity?.restore(restored, commit, restoredHint) ?? restored;
-				const scoped = fidelity?.lastScopedSpan;
+				const content = fidelity?.().restore(restored, commit, restoredHint) ?? restored;
+				const scoped = fidelity?.().lastScopedSpan;
 				if (commit && scoped) {
 					// Offsets in the restored body, shifted by the unchanged
 					// front-matter prefix. The inserted bytes are already known.
@@ -1557,15 +1558,29 @@
 				const remark = ctx.get(remarkCtx);
 				const parser = ctx.get(parserCtx);
 				const serializer = ctx.get(serializerCtx);
-				fidelity = new SourceFidelity(
-					frontmatter.content,
-					roundTrip.restore(serializeIncrementalMarkdown()),
-					(markdown) => remark.parse(markdown),
-					(markdown) => {
-						const images = new ImageMarkdownRoundTrip(markdown);
-						return images.restore(serializer(parser(images.editorMarkdown)));
-					}
-				);
+				// The two parses of a long note can take hundreds of milliseconds. The
+				// first paint does not need them. Capture the accepted text now, and
+				// parse it on the first idle period or on the first edit.
+				const source = frontmatter.content;
+				const baseline = roundTrip.restore(serializeIncrementalMarkdown());
+				let state: SourceFidelity | null = null;
+				const current = () =>
+					(state ??= new SourceFidelity(
+						source,
+						baseline,
+						(markdown) => remark.parse(markdown),
+						(markdown) => {
+							const images = new ImageMarkdownRoundTrip(markdown);
+							return images.restore(serializer(parser(images.editorMarkdown)));
+						}
+					));
+				fidelity = current;
+				const prepare = () => {
+					if (token === mountToken && fidelity === current) current();
+				};
+				if (typeof window.requestIdleCallback === 'function')
+					window.requestIdleCallback(prepare, { timeout: 2_000 });
+				else setTimeout(prepare, 200);
 			});
 		};
 		resetFidelity();

@@ -135,9 +135,12 @@ Generate brand assets with [BRANDING.md](BRANDING.md). Do not use a separate ico
 | `src/lib/cross-tab*.ts` | Broadcast delivery and conflict policy. |
 | `src/lib/disk-sync.ts`, `fsa.ts`, `disk-tauri.ts` | Browser and native disk links, revision checks, rename, and permission renewal. |
 | `src/lib/services/backup.ts`, `crypto.ts` | Validated backup, merge, replacement, and optional encryption. |
+| `src/lib/services/backup-format.ts` | Backup types, limits, and validation without storage. The CLI uses the same reader. |
+| `src/lib/services/backup-integrity.ts`, `backup-verify.ts` | SHA-256 integrity data and the read-only verification report. |
 | `src/lib/meta-index.ts`, `wiki-links.ts` | Cached metadata, link resolution, backlinks, and target rewriting. |
 | `src/lib/workspaces.svelte.ts`, `templates.svelte.ts` | Saved tab sessions and document templates. |
 | `src/lib/version-history.ts` | Checkpoints, retention, and version comparisons. |
+| `src/lib/named-versions.ts` | Names of history versions. Loaded with the history panel or the backup module. |
 
 ### Rendering and export
 
@@ -254,10 +257,10 @@ The settings are in Settings, Editor, Images (`src/lib/image-import-settings.sve
 
 ### Milkdown image proxy patch
 
-Milkdown 7.23.1 initializes each image view with the raw Markdown source.
+Milkdown 7.25.0 initializes each image view with the raw Markdown source.
 The view mounts before an asynchronous image proxy resolves.
 A relative project path can therefore cause a request to the application origin.
-Milkdown 7.23.1 also rebinds the source only while the bound source is empty,
+Milkdown 7.25.0 also rebinds the source only while the bound source is empty,
 and it answers a later source change with a new view.
 
 `patches/milkdown/image-proxy-race.patch` initializes block and inline image views with an empty source.
@@ -277,7 +280,7 @@ Remove the patch after Milkdown ships the same fix and the browser media workflo
 
 ### Milkdown block handle patch
 
-Milkdown 7.23.1 creates the floating-ui subscription of the block handle when
+Milkdown 7.25.0 creates the floating-ui subscription of the block handle when
 the editor mounts. It releases the subscription only when the editor unmounts.
 floating-ui listens to the ancestors of the handle, and those ancestors include
 the visual viewport. An open note therefore holds one `scroll` listener and one
@@ -292,6 +295,16 @@ holds no visual-viewport listener, which is the state that
 closes.
 
 Remove the patch after Milkdown subscribes only while the handle is visible.
+
+### Milkdown icon sanitize cache patch
+
+Milkdown 7.25.0 calls DOMPurify for each icon of each table and each list item
+that it mounts. A note with many tables cleans the same constant strings many
+times. `patches/milkdown/icon-sanitize-cache.patch` keeps the clean result for
+each exact string, for a maximum of 64 strings. Each different icon is still
+sanitized before its first use.
+
+Remove the patch after Milkdown keeps the sanitized icons.
 
 ### Bundle budgets
 

@@ -9,6 +9,7 @@ import { splitFr } from './split-fr';
 import { projectFr } from './project-fr';
 import { diffFr } from './diff-fr';
 import { backupProjectFr } from './backup-project-fr';
+import { backupVerifyFr } from './backup-verify-fr';
 import { desktopBackupFr } from './desktop-backup-fr';
 import { slidesFr } from './slides-fr';
 import { snippetsFr } from './snippets-fr';
@@ -24,6 +25,7 @@ export const fr: Record<MessageKey, string> = {
 	...projectFr,
 	...diffFr,
 	...backupProjectFr,
+	...backupVerifyFr,
 	...desktopBackupFr,
 	'docsCheck.command': 'Vérifier la documentation',
 	'docsCheck.commandHint': 'Lancez un audit hors ligne du projet sélectionné.',
@@ -293,6 +295,7 @@ export const fr: Record<MessageKey, string> = {
 	'backup.itemSnippet': 'extrait',
 	'backup.itemProject': 'projet',
 	'backup.itemProjectAsset': 'ressource de projet',
+	'backup.itemNamedVersion': 'version nommée',
 	'backup.itemComment': 'commentaire',
 	'backup.invalidSchema': 'Sauvegarde invalide : version de schéma absente ou incohérente.',
 	'backup.notEncrypted': 'Ce fichier n’est pas chiffré.',
@@ -494,6 +497,7 @@ export const fr: Record<MessageKey, string> = {
 	'palette.renameFilePrompt': 'Nom du document',
 	'palette.closeFile': "Fermer l'onglet du document",
 	'palette.deleteFile': 'Déplacer le document dans la corbeille',
+	'palette.deleteWelcome': 'Supprimer les exemples de bienvenue',
 	'palette.reopenFile': 'Rouvrir : {name}',
 	'sidebar.closedFiles': 'Documents conservés',
 	'sidebar.fileActions': 'Actions du document',
@@ -624,6 +628,11 @@ export const fr: Record<MessageKey, string> = {
 	'export.zipFailed': 'La création du ZIP a échoué.',
 
 	// fileIntents
+	'fileIntents.confirmUntrustedCancel': 'Refuser',
+	'fileIntents.confirmUntrustedConfirm': 'Ajouter',
+	'fileIntents.confirmUntrustedMessage':
+		'Un autre site ou une autre application a envoyé {n} document(s) à DeckMark. Les ajouter à votre bibliothèque ?',
+	'fileIntents.confirmUntrustedTitle': 'Ajouter les documents partagés ?',
 	'fileIntents.openReceivedFailed': 'Impossible d’ouvrir un fichier transmis par le système.',
 	'fileIntents.sharedFilename': 'Partagé.md',
 
@@ -1351,6 +1360,26 @@ export const fr: Record<MessageKey, string> = {
 	'versionHistory.restored': 'Version restaurée.',
 	'versionHistory.title': 'Historique des versions',
 	'versionHistory.versionLabel': 'version {n}',
+	'versionHistory.named': 'Versions nommées',
+	'versionHistory.nameCurrent': 'Nommer la version actuelle',
+	'versionHistory.nameSelected': 'Nommer cette version',
+	'versionHistory.rename': 'Renommer',
+	'versionHistory.renameTitle': 'Renommer cette version',
+	'versionHistory.nameLabel': 'Nom de la version',
+	'versionHistory.namePlaceholder': 'Avant la réécriture',
+	'versionHistory.nameSave': 'Enregistrer le nom',
+	'versionHistory.nameInvalid': 'Saisissez un nom de 1 à {max} caractères.',
+	'versionHistory.nameSaved': 'Version « {name} » enregistrée.',
+	'versionHistory.nameError': 'Impossible d’enregistrer le nom de la version.',
+	'versionHistory.nameLimit':
+		'Ce fichier a déjà {max} versions nommées. Retirez un nom avant d’en ajouter un.',
+	'versionHistory.removeName': 'Retirer le nom',
+	'versionHistory.removeNameTitle': 'Retirer le nom de cette version ?',
+	'versionHistory.removeNameMessage':
+		'La version reste dans l’historique comme version ordinaire. Les versions ordinaires sont supprimées après 30 jours, ou plus tôt si l’historique est plein.',
+	'versionHistory.nameRemoved': 'Nom retiré.',
+	'versionHistory.compareWith': 'Comparer à',
+	'versionHistory.compareCurrent': 'Document actuel',
 	'versionHistory.vsCurrent': 'vs version actuelle',
 
 	// welcome
@@ -1362,6 +1391,8 @@ export const fr: Record<MessageKey, string> = {
 	'welcome.legendPanel': 'Panneau',
 	'welcome.newFile': 'Nouveau fichier',
 	'welcome.openDemo': 'Ouvrir un document de démo',
+	'welcome.openSamples': 'Ouvrir la note de bienvenue',
+	'welcome.samplesDeleted': 'Exemples de bienvenue déplacés dans la corbeille.',
 	'welcome.privacy': 'Aucun serveur. Aucune télémétrie. Vos fichiers restent chez vous.',
 	'welcome.tagline': 'Écrivez des notes et créez des présentations.',
 	'welcome.systemLabel': 'Espace Markdown local',

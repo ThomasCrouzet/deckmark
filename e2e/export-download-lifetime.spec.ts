@@ -261,7 +261,7 @@ test('keeps the library ZIP object URL and exact entry bytes', async ({ page }, 
 	]);
 	const bytes = await saveDownload(page, info, 'library.zip', async () => {
 		await openPalette(page);
-		await page.keyboard.insertText('Exporter tous les fichiers');
+		await page.getByRole('combobox').fill('Exporter tous les fichiers');
 		const dialog = page.getByRole('dialog', { name: 'Palette de commandes' });
 		const option = dialog.getByRole('option', { name: 'Exporter tous les fichiers' });
 		await expect(option).toHaveAttribute('aria-selected', 'true');

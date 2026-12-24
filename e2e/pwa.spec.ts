@@ -378,3 +378,124 @@ test('recovers two dirty clients after a real update and persistence failure', a
 		await server.close();
 	}
 });
+
+// A browser activates the next service worker only when the active worker has no
+// open event. The optional diagram files load through the active worker, so one
+// slow file must not stop an update that the user accepts (#968).
+test('activates an update while an optional offline file still loads', async ({
+	browser
+}, testInfo) => {
+	const basePath = activeBasePath(testInfo);
+	const { resolve } = await import('node:path');
+	const { createPwaUpdateServer } = await import('./pwa-update-server');
+	const extras = JSON.parse(await readFile('build/offline-extras.json', 'utf8')) as {
+		urls: string[];
+	};
+	const slowFile = extras.urls[0]!.slice(basePath.length);
+	const server = await createPwaUpdateServer(resolve('build'), basePath);
+	const context = await browser.newContext({ locale: 'fr-FR' });
+	await context.addInitScript(() => {
+		localStorage.setItem('mdsh:locale', 'fr');
+		localStorage.setItem('mdsh:mode', 'source');
+	});
+	try {
+		const page = await context.newPage();
+		server.holdAsset(slowFile);
+		await page.goto(`${server.origin}${basePath}/`);
+		await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+		await page.reload();
+		await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+		await createFirstFile(page);
+		await writeSourceContent(page, '# Mise à jour');
+		// Another tab has its own optional download through the same worker.
+		// The browser joins two equal downloads, so the server sees only the first.
+		const other = await context.newPage();
+		const otherDownload = other.waitForRequest(
+			(request) => new URL(request.url()).pathname === extras.urls[0]
+		);
+		await other.goto(`${server.origin}${basePath}/`);
+		const release = page.locator('meta[name="pwa-test-release"]');
+		await expect(release).toHaveAttribute('content', '1');
+		await expect.poll(() => server.heldRequests().length, { timeout: 15000 }).toBeGreaterThan(0);
+		await otherDownload;
+
+		server.publishNextVersion();
+		await page.evaluate(async () => (await navigator.serviceWorker.ready).update());
+		await page.getByRole('button', { name: 'Recharger', exact: true }).click();
+		await expect(release).toHaveAttribute('content', '2', { timeout: 15000 });
+		await expect(page.locator('.cm-content')).toHaveText('# Mise à jour');
+		await testInfo.attach('update-with-open-request.json', {
+			body: JSON.stringify({ slowFile, held: server.heldRequests() }, null, 2),
+			contentType: 'application/json'
+		});
+	} finally {
+		await context.close();
+		server.releaseAssets();
+		await server.close();
+	}
+});
+
+// Chromium can keep an accepted update in the waiting state for 30 s when a request
+// starts in the few milliseconds before the new worker takes control (#968).
+test('finishes an update when a background download starts during the activation', async ({
+	browser
+}, testInfo) => {
+	const basePath = activeBasePath(testInfo);
+	const { resolve } = await import('node:path');
+	const { createPwaUpdateServer } = await import('./pwa-update-server');
+	const server = await createPwaUpdateServer(resolve('build'), basePath);
+	const context = await browser.newContext({ locale: 'fr-FR' });
+	await context.addInitScript(() => {
+		localStorage.setItem('mdsh:locale', 'fr');
+		localStorage.setItem('mdsh:mode', 'source');
+		// Keep the background download of the optional files until the activation. One
+		// start can miss the short interval, so cover it with a series.
+		const downloads: Array<() => void> = [];
+		const timer = window.setTimeout.bind(window);
+		window.setTimeout = ((run: () => void, delay?: number, ...args: unknown[]) => {
+			if (delay !== 2500) return timer(run, delay, ...args);
+			downloads.push(run);
+			document.documentElement.dataset.heldDownloads = String(downloads.length);
+			return 0;
+		}) as typeof window.setTimeout;
+		const send = ServiceWorker.prototype.postMessage;
+		ServiceWorker.prototype.postMessage = function (this: ServiceWorker, ...args: unknown[]) {
+			Reflect.apply(send, this, args);
+			if ((args[0] as { type?: string } | undefined)?.type !== 'SKIP_WAITING') return;
+			window.requestIdleCallback = (run) => {
+				run({ didTimeout: false, timeRemaining: () => 50 });
+				return 0;
+			};
+			for (let delay = 0; delay < 15; delay += 1)
+				timer(() => downloads.forEach((run) => run()), delay);
+		};
+	});
+	try {
+		const page = await context.newPage();
+		await page.goto(`${server.origin}${basePath}/`);
+		await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+		await page.reload();
+		await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+		await createFirstFile(page);
+		await writeSourceContent(page, '# Mise à jour');
+		const other = await context.newPage();
+		await other.goto(`${server.origin}${basePath}/`);
+		const release = page.locator('meta[name="pwa-test-release"]');
+		await expect(release).toHaveAttribute('content', '1');
+
+		server.publishNextVersion();
+		await page.evaluate(async () => (await navigator.serviceWorker.ready).update());
+		const reload = page.getByRole('button', { name: 'Recharger', exact: true });
+		await expect(reload).toBeVisible({ timeout: 15000 });
+		await page.locator('.cm-content').fill('# Dernière frappe avant la mise à jour');
+		await expect(page.locator('html')).toHaveAttribute('data-held-downloads', /[1-9]/);
+		await reload.click();
+		await expect(release).toHaveAttribute('content', '2', { timeout: 10000 });
+		await expect(page.locator('.cm-content')).toHaveText('# Dernière frappe avant la mise à jour');
+		// The other tab keeps its page until its user accepts a reload.
+		await expect(other.locator('meta[name="pwa-test-release"]')).toHaveAttribute('content', '1');
+	} finally {
+		await context.close();
+		await server.close();
+	}
+});

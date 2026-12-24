@@ -16,6 +16,13 @@ pre-commit:
       run: npx eslint --fix {staged_files}
       stage_fixed: true
 
+# Lint the commit message: conventional format, and English only. The hook runs
+# on new commits. No CI job lints the published history.
+commit-msg:
+  commands:
+    commitlint:
+      run: npx --no-install commitlint --edit {1}
+
 # Before push, check types and the tests that the pushed change can affect.
 # CI runs the full suite on every pull request, and the batch checklist runs
 # one full `npm test` before the batch push.
@@ -41,4 +48,7 @@ pre-push:
         - 'src-tauri/**'
         - 'package.json'
         - 'package-lock.json'
+        - 'commitlint.config.mjs'
+        - 'lefthook.yml'
+        - 'e2e/flaky-quarantine.json'
       run: npm run test:ci && node scripts/verify-desktop-backup-scheduler.mjs

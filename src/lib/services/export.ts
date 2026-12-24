@@ -28,6 +28,11 @@ export interface MediaExportOptions {
 	onDialog?: () => void;
 }
 
+export interface HtmlExportOptions extends MediaExportOptions {
+	/** Adds the presenter notes of a presentation. The default is off. */
+	includeNotes?: boolean;
+}
+
 function presentationBasename(title: string, fallback: string): string {
 	const basename = title
 		.normalize('NFKD')
@@ -41,7 +46,7 @@ function presentationBasename(title: string, fallback: string): string {
 
 async function exportPresentationHTML(
 	file: FileItem,
-	options: MediaExportOptions
+	options: HtmlExportOptions
 ): Promise<boolean> {
 	const [presentation, media, frontmatter, { i18n }] = await abortable(
 		Promise.all([
@@ -65,6 +70,7 @@ async function exportPresentationHTML(
 			? { projectContext: { projectId: file.projectId, relativePath: file.relativePath } }
 			: {}),
 		allowRemoteImages: options.allowNetworkImages === true,
+		includeNotes: options.includeNotes === true,
 		...(options.signal ? { signal: options.signal } : {})
 	});
 	const htmlWithEmbeddedMedia = await media.prepareHtmlMediaOrThrow(rendered.html, {
@@ -271,7 +277,7 @@ export async function exportMarkdown(file: FileItem): Promise<boolean> {
 /** @returns `false` if the desktop save dialog was cancelled. */
 export async function exportHTML(
 	file: FileItem,
-	options: MediaExportOptions = {}
+	options: HtmlExportOptions = {}
 ): Promise<boolean> {
 	if (typeof document === 'undefined') return false;
 	const kind = documentKindForFile(file);

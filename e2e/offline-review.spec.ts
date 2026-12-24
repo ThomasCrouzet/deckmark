@@ -16,6 +16,11 @@ const buildDirectory = resolve(process.env.OFFLINE_REVIEW_BUILD_DIR ?? 'build');
 const diagram =
 	'flowchart LR\nA[Write locally] --> B[Save locally]\nA --> C[Read offline]\nB --> D[Export locally]\nC --> D\n';
 const dagreFixture = '# Offline diagram parity\n\n```mermaid\n' + diagram + '```\n';
+/** A chunk hash can contain the letters "elk", so match the separate word only. */
+function isElkRequest(url: unknown): boolean {
+	return /\belk(js)?\b/.test(String(url));
+}
+
 const elkFixtures = [
 	{
 		name: 'layout elk',
@@ -311,9 +316,7 @@ for (const fixture of elkFixtures)
 			});
 			expect(requested).toEqual(baseline);
 			expect(
-				evidence.events.some(
-					(event) => event.event === 'request' && String(event.url).includes('elk')
-				)
+				evidence.events.some((event) => event.event === 'request' && isElkRequest(event.url))
 			).toBe(false);
 		} finally {
 			await online.close();
@@ -328,8 +331,6 @@ for (const fixture of elkFixtures)
 		});
 		expect(offline).toEqual(baseline);
 		expect(
-			evidence.events.some(
-				(event) => event.event === 'request' && String(event.url).includes('elk')
-			)
+			evidence.events.some((event) => event.event === 'request' && isElkRequest(event.url))
 		).toBe(false);
 	});

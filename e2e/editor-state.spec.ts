@@ -51,6 +51,24 @@ async function openDraft(page: Page, name: string): Promise<void> {
 		.click();
 }
 
+/**
+ * Waits for the end of an import into an empty library. Each imported file
+ * becomes the active document, so an earlier selection or keystroke can go to
+ * another document. Each file has its own limit: the wait fails when the import
+ * stops, not when it has many files.
+ */
+async function waitForImport(page: Page, names: string[]): Promise<void> {
+	const row = page.locator('aside li[aria-setsize]').first();
+	for (let count = 1; count <= names.length; count++) {
+		await expect
+			.poll(async () => Number(await row.getAttribute('aria-setsize')))
+			.toBeGreaterThanOrEqual(count);
+	}
+	await expect(page.locator('input[aria-label^="Nom du fichier"]')).toHaveValue(
+		names.at(-1)!.replace(/\.[a-z0-9]{1,10}$/i, '')
+	);
+}
+
 async function openSettings(page: Page): Promise<void> {
 	await page.keyboard.press('ControlOrMeta+,');
 	await expect(page.getByRole('dialog', { name: 'Réglages' })).toBeVisible();
@@ -250,12 +268,9 @@ test.describe('Editor state isolation and restoration', () => {
 			}));
 			await page.locator('input[type="file"][accept*="text/markdown"]').setInputFiles(files);
 			await expect(page.locator('.cm-content').first()).toBeVisible();
-			// The input handler starts an asynchronous import, and every imported
-			// file becomes active. Wait for the last file so a later activation
-			// cannot replace the file that receives the first selection.
-			await expect(page.locator('aside li[aria-setsize]').first()).toHaveAttribute(
-				'aria-setsize',
-				String(files.length)
+			await waitForImport(
+				page,
+				files.map((file) => file.name)
 			);
 			await openDraft(page, files[0].name);
 			await page.locator('.cm-content').first().focus();
@@ -316,6 +331,7 @@ test.describe('Editor state isolation and restoration', () => {
 				{ name: a, mimeType: 'text/plain', buffer: Buffer.from(original) },
 				{ name: b, mimeType: 'text/plain', buffer: Buffer.from('OTHER_FILE\n') }
 			]);
+			await waitForImport(page, [a, b]);
 			await openDraft(page, a);
 			await page.locator('.cm-content').first().focus();
 			await page.keyboard.press('ControlOrMeta+End');
@@ -344,6 +360,7 @@ test.describe('Editor state isolation and restoration', () => {
 			{ name: 'failure-a.txt', mimeType: 'text/plain', buffer: Buffer.from(original) },
 			{ name: 'failure-b.txt', mimeType: 'text/plain', buffer: Buffer.from('B') }
 		]);
+		await waitForImport(page, ['failure-a.txt', 'failure-b.txt']);
 		await openDraft(page, 'failure-a.txt');
 		await page.evaluate(() => {
 			const originalPut = IDBObjectStore.prototype.put;
@@ -394,6 +411,10 @@ test.describe('Editor state isolation and restoration', () => {
 			)
 		}));
 		await page.locator('input[type="file"][accept*="text/markdown"]').setInputFiles(files);
+		await waitForImport(
+			page,
+			files.map((file) => file.name)
+		);
 		await expect(page.locator('.cm-content').first()).toBeVisible();
 		const samples: unknown[] = [];
 		for (const file of files) {
@@ -486,6 +507,10 @@ test.describe('Editor state isolation and restoration', () => {
 			buffer: Buffer.from(fixture)
 		}));
 		await page.locator('input[type="file"][accept*="text/markdown"]').setInputFiles(files);
+		await waitForImport(
+			page,
+			files.map((file) => file.name)
+		);
 		await expect(page.locator('.cm-content').first()).toBeVisible();
 		const cdp = browserName === 'chromium' ? await page.context().newCDPSession(page) : null;
 		await cdp?.send('Performance.enable');

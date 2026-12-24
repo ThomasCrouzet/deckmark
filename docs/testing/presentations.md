@@ -101,6 +101,17 @@ The format remains version 1. No step converts a note or requires a database mig
 - Closed backtick or tilde fences can expose internal markers to the parser.
 - An unclosed fence can consume the next element or presentation metadata.
 - An ordinary fenced marker can incorrectly classify a document as a presentation.
+- A presentation can write its timer choice to the file and change its bytes.
+- A paused or delayed background window can make the presentation timer slow.
+- An invalid duration can load as a default and replace the stored value.
+- The timer can push a control out of a 320 px phone bar.
+- Presenter notes can enter the audience document or a message to that window.
+- The audience window can keep an old slide after navigation or a reload.
+- A window that opens can end full screen and stop the presentation by mistake.
+- A blocked window, a refused display permission or a missing browser API can stop the talk.
+- An audience window can stay open after the presentation or its editor ends.
+- A remote control can send keys to the audience window and have no effect.
+- Long notes can use a remote control key to scroll instead of a slide change.
 - Accessibility names can disappear from icon-only controls.
 - Selection, focus, and status changes can be unavailable to assistive software.
 - New or Present can fail to confine focus or restore it on exit.
@@ -144,6 +155,20 @@ ordinary document.
 The mobile workflow uses Chromium and WebKit device profiles. It verifies one
 touch drag, one touch resize, touch multi-selection, grouping, alignment,
 toolbar access, slide navigation, text editing, and application overflow.
+
+`e2e/presentation-timer.spec.ts` checks the timer, the stored duration and the phone bar.
+`e2e/presentation-console.spec.ts` uses two real browser windows. It records each message
+that the audience window receives and searches the messages and the document for notes.
+It simulates the display list, because a test browser has one display. Run both specs on
+three browsers:
+
+```sh
+E2E_NIGHTLY=1 npx playwright test presentation-timer presentation-console \
+  --project=chromium --project=firefox --project=webkit --retries=0
+```
+
+The specs do not prove window placement on physical displays. They also do not run the
+native audience window of DeckMark Desktop (`src-tauri/src/audience.rs`).
 
 The accessibility workflow checks keyboard operation, focus restoration, live
 selection state, and axe results. Serious and critical violations fail the test.
@@ -214,6 +239,31 @@ handles expose their operation through a data attribute.
 Select the New dialog by its accessible name, **Create a document**.
 
 ## Commands and evidence
+
+Check the native audience window on a session with two displays:
+
+```bash
+npm run tauri -- build --debug --features native-smoke --no-bundle \
+  --config src-tauri/tauri.smoke.conf.json
+NATIVE_TEST_OUTPUT=native-audience node scripts/native-audience.mjs
+```
+
+The script opens a deck with notes and starts the console. It checks that the audience
+window fills the second display without a menu bar, follows navigation, contains no notes
+or controls, and closes at exit. It also checks the console text, and that Enter and a
+double-click do not add a second full-screen state. It writes `native-audience.json` and two screenshots. On one display the
+script fails, because the console opens no window. A virtual X server needs two RandR
+outputs, for example two outputs of the Xorg `dummy` driver. GTK ignores a virtual
+monitor that has no output.
+
+`e2e/native-audience.spec.ts` checks the console text and the full-screen input for each
+native placement. It mocks the native commands. The Web suite skips it. Serve a Desktop
+build with the configuration of `docs/TESTING.md` for native project moves, then run:
+
+```bash
+NATIVE_AUDIENCE_DESKTOP=1 npx playwright test --config=review-reports/native-moves.config.ts \
+  e2e/native-audience.spec.ts --project=chromium --retries=0
+```
 
 Run the focused desktop workflows with:
 

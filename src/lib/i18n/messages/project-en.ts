@@ -55,6 +55,7 @@ export const projectEn = {
 	'vault.unsupported': '{n} file(s) kept as assets',
 	'projects.importZip': 'Import project ZIP',
 	'projects.importFolder': 'Import folder',
+	'projects.importDecks': 'Import slide decks',
 	'projects.export': 'Export project',
 	'projects.exporting': 'Building the project archive...',
 	'projects.exportUnsaved':

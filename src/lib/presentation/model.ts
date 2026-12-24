@@ -1,11 +1,13 @@
 import { recordEditorCounter } from '../editor-perf';
 import {
+	elementEndFinder,
 	isPresentation,
 	nextPresentationFence as nextFence,
 	presentationContentStart,
 	PRESENTATION_METADATA_MARKER as METADATA_MARKER,
 	PRESENTATION_SOURCE_ESCAPE_MARKER as SOURCE_ESCAPE_MARKER
 } from './detect';
+import type { ElementEndFinder } from './detect';
 export { isPresentation } from './detect';
 
 export const PRESENTATION_VERSION = 1 as const;
@@ -47,6 +49,8 @@ export interface PresentationDeck {
 	width: number;
 	height: number;
 	theme: string;
+	/** Planned length of the talk in complete minutes. Absent without a plan. */
+	durationMinutes?: number;
 	slides: PresentationSlide[];
 	frontmatter?: string;
 	/** Original source for a document that has no presentation metadata. */
@@ -56,7 +60,7 @@ export interface PresentationDeck {
 }
 
 export type PresentationFormatErrorCode =
-	'INVALID_JSON' | 'INVALID_METADATA' | 'INVALID_SOURCE' | 'UNSUPPORTED_VERSION';
+	'INVALID_JSON' | 'INVALID_METADATA' | 'INVALID_SOURCE' | 'UNKNOWN_FIELD' | 'UNSUPPORTED_VERSION';
 
 export class PresentationFormatError extends Error {
 	readonly code: PresentationFormatErrorCode;
@@ -97,6 +101,7 @@ const MAX_SLIDES = 1000;
 const MAX_ELEMENTS_PER_SLIDE = 2000;
 const MIN_DECK_SIZE = 320;
 const MAX_DECK_SIZE = 7680;
+export const MAX_DURATION_MINUTES = 600;
 
 let fallbackIdSequence = 0;
 
@@ -129,7 +134,7 @@ function assertKnownKeys(
 ): void {
 	const known = new Set(keys);
 	for (const key of Object.keys(value)) {
-		if (!known.has(key)) fail(`${path}.${key} is not supported.`);
+		if (!known.has(key)) fail(`${path}.${key} is not supported.`, 'UNKNOWN_FIELD');
 	}
 }
 
@@ -284,12 +289,14 @@ function validateDeck(
 	dirty?: ReadonlySet<string>
 ): PresentationDeck {
 	if (!isRecord(value)) fail('Presentation metadata must be an object.');
-	const keys = ['version', 'width', 'height', 'theme', 'slides'];
-	if (allowFrontmatter) keys.push('frontmatter');
-	assertKnownKeys(value, keys, 'presentation');
+	// A later version can have new fields. Refuse the version before the fields, so
+	// that the message names the cause.
 	if (value.version !== PRESENTATION_VERSION) {
 		fail(`Presentation version ${String(value.version)} is not supported.`, 'UNSUPPORTED_VERSION');
 	}
+	const keys = ['version', 'width', 'height', 'theme', 'durationMinutes', 'slides'];
+	if (allowFrontmatter) keys.push('frontmatter');
+	assertKnownKeys(value, keys, 'presentation');
 	const width = readNumber(value.width, 'presentation.width', MIN_DECK_SIZE, MAX_DECK_SIZE);
 	const height = readNumber(value.height, 'presentation.height', MIN_DECK_SIZE, MAX_DECK_SIZE);
 	const theme = readString(value.theme, 'presentation.theme', 64, THEME_PATTERN);
@@ -342,6 +349,12 @@ function validateDeck(
 		}
 	}
 	const result: PresentationDeck = { version: PRESENTATION_VERSION, width, height, theme, slides };
+	if ('durationMinutes' in value && value.durationMinutes !== undefined) {
+		const path = 'presentation.durationMinutes';
+		const minutes = readNumber(value.durationMinutes, path, 1, MAX_DURATION_MINUTES);
+		if (!Number.isInteger(minutes)) fail(`${path} must be a whole number.`);
+		result.durationMinutes = minutes;
+	}
 	if ('frontmatter' in value) {
 		const frontmatter = readString(value.frontmatter, 'presentation.frontmatter', 1024 * 1024);
 		if (frontmatter) {
@@ -402,6 +415,7 @@ export function createDeck(overrides: Partial<PresentationDeck> = {}): Presentat
 		theme: overrides.theme ?? 'light',
 		slides: overrides.slides?.map((slide) => createSlide(slide)) ?? [createSlide()]
 	};
+	if (overrides.durationMinutes !== undefined) result.durationMinutes = overrides.durationMinutes;
 	if (overrides.frontmatter !== undefined) result.frontmatter = overrides.frontmatter;
 	return validateDeck(result, true);
 }
@@ -432,16 +446,6 @@ function sourceLines(source: string): SourceLine[] {
 	return lines;
 }
 
-function framedElementEndPositions(source: string): Map<string, number> {
-	const positions = new Map<string, number>();
-	if (!source.includes('<!-- mdsh-end-element:')) return positions;
-	for (const line of sourceLines(source)) {
-		const match = ELEMENT_END_MARKER.exec(line.text);
-		if (match) positions.set(match[1]!, line.start);
-	}
-	return positions;
-}
-
 interface MetadataRange {
 	start: number;
 	jsonStart: number;
@@ -454,17 +458,12 @@ function findMetadataRange(markdown: string): MetadataRange | undefined {
 	let escapedLine = false;
 	let framedElementId = '';
 	const presentationContent = markdown.slice(presentationContentStart(markdown));
-	const framedEnds = framedElementEndPositions(presentationContent);
-	const hasFramedElements = framedEnds.size > 0;
+	const ends = elementEndFinder(presentationContent);
+	let framedEnd = -1;
 	const starts: SourceLine[] = [];
 	const contentStart = presentationContentStart(markdown);
 	for (const line of sourceLines(presentationContent)) {
-		const framedEnd = ELEMENT_END_MARKER.exec(line.text);
-		if (
-			framedElementId &&
-			framedEnd?.[1] === framedElementId &&
-			framedEnds.get(framedElementId) === line.start
-		) {
+		if (framedElementId && framedEnd === line.start) {
 			framedElementId = '';
 			fence = '';
 			escapedLine = false;
@@ -473,10 +472,10 @@ function findMetadataRange(markdown: string): MetadataRange | undefined {
 		if (!fence && !escapedLine && SOURCE_ESCAPE_MARKER.test(line.text)) {
 			escapedLine = true;
 		} else {
-			if (!fence && !escapedLine && hasFramedElements) {
-				if (!framedElementId) {
-					framedElementId = ELEMENT_MARKER.exec(line.text)?.[1] ?? '';
-				}
+			if (!fence && !escapedLine && ends && !framedElementId) {
+				const id = ELEMENT_MARKER.exec(line.text)?.[1];
+				framedEnd = id ? ends.find(id, line.next) : -1;
+				if (id && framedEnd !== -1) framedElementId = id;
 			}
 			if (!fence && !escapedLine && !framedElementId && METADATA_MARKER.test(line.text)) {
 				starts.push({
@@ -526,20 +525,15 @@ function splitMarkdownSlides(body: string): string[] {
 	let fence = '';
 	let escapedLine = false;
 	let framedElementId = '';
-	const framedEnds = framedElementEndPositions(body);
-	const hasFramedElements = framedEnds.size > 0;
+	const ends = elementEndFinder(body);
+	let framedEnd = -1;
 	let start = 0;
 	let removeLeadingGap = false;
 	let displayMath = false;
 	const lines = sourceLines(body);
 	for (let index = 0; index < lines.length; index++) {
 		const line = lines[index]!;
-		const framedEnd = ELEMENT_END_MARKER.exec(line.text);
-		if (
-			framedElementId &&
-			framedEnd?.[1] === framedElementId &&
-			framedEnds.get(framedElementId) === line.start
-		) {
+		if (framedElementId && framedEnd === line.start) {
 			framedElementId = '';
 			fence = '';
 			escapedLine = false;
@@ -549,9 +543,13 @@ function splitMarkdownSlides(body: string): string[] {
 			escapedLine = true;
 			continue;
 		}
-		if (!fence && !escapedLine && hasFramedElements) {
-			if (!framedElementId) {
-				framedElementId = ELEMENT_MARKER.exec(line.text)?.[1] ?? '';
+		if (!fence && !escapedLine && ends && !framedElementId) {
+			const id = ELEMENT_MARKER.exec(line.text)?.[1];
+			framedEnd = id ? ends.find(id, line.next) : -1;
+			if (id && framedEnd !== -1) {
+				framedElementId = id;
+				// Element text cannot close or continue the math of unmarked text.
+				displayMath = false;
 			}
 		}
 		const isolatedDashRule =
@@ -566,16 +564,15 @@ function splitMarkdownSlides(body: string): string[] {
 		}
 		const wasEscaped = escapedLine;
 		escapedLine = false;
-		if (fence) {
-			fence = nextFence(line.text, fence);
-		} else if (displayMath) {
+		if (!fence && displayMath) {
 			if (line.text.includes('$$')) displayMath = false;
-		} else if (!wasEscaped && !framedElementId && /^ {0,3}\$\$/.test(line.text)) {
+		} else if (!fence && !wasEscaped && !framedElementId && /^ {0,3}\$\$/.test(line.text)) {
 			const opener = line.text.replace(/^ {0,3}/, '');
 			displayMath = !opener.slice(2).includes('$$');
-		} else {
-			fence = nextFence(line.text, fence);
 		}
+		// Each scan of the body uses the same fence rule, also inside math. The
+		// marker scans have no math state, so a different rule moves a boundary.
+		fence = nextFence(line.text, fence);
 	}
 	let finalSlide = body.slice(start);
 	if (removeLeadingGap) finalSlide = removeStartingLineBreak(finalSlide);
@@ -633,22 +630,17 @@ function decodeFramedContent(value: string, end: FramedElementEnd, path: string)
 	return decodeLiteralEscapes(content, path);
 }
 
-function hasFramedElementEnd(source: string): boolean {
-	return framedElementEndPositions(source).size > 0;
-}
-
-function parseFramedSlideSource(source: string): ParsedSlideSource {
+function parseFramedSlideSource(source: string, ends: ElementEndFinder): ParsedSlideSource {
 	let fence = '';
 	let escapedLine = false;
 	let slideId: string | undefined;
-	let active: { id: string; line: SourceLine } | undefined;
+	let active: { id: string; line: SourceLine; end: number } | undefined;
 	let cursor = 0;
 	const blocks: Array<{ elementId: string; content: string }> = [];
 	const unmarkedParts: string[] = [];
-	const framedEnds = framedElementEndPositions(source);
 	for (const line of sourceLines(source)) {
-		const forcedEnd = active ? ELEMENT_END_MARKER.exec(line.text) : null;
-		if (active && forcedEnd?.[1] === active.id && framedEnds.get(active.id) === line.start) {
+		const forcedEnd = active?.end === line.start ? ELEMENT_END_MARKER.exec(line.text) : null;
+		if (active && forcedEnd) {
 			const fenceLength = forcedEnd[4] ? Number(forcedEnd[4]) : 0;
 			if (
 				forcedEnd[3] &&
@@ -700,7 +692,8 @@ function parseFramedSlideSource(source: string): ParsedSlideSource {
 				const elementMatch = ELEMENT_MARKER.exec(line.text);
 				if (elementMatch) {
 					unmarkedParts.push(source.slice(cursor, line.start));
-					active = { id: elementMatch[1]!, line };
+					const id = elementMatch[1]!;
+					active = { id, line, end: ends.find(id, line.next) };
 				}
 			}
 		}
@@ -716,7 +709,8 @@ function parseFramedSlideSource(source: string): ParsedSlideSource {
 }
 
 function parseSlideSource(source: string): ParsedSlideSource {
-	if (hasFramedElementEnd(source)) return parseFramedSlideSource(source);
+	const ends = elementEndFinder(source);
+	if (ends) return parseFramedSlideSource(source, ends);
 	let fence = '';
 	let escapedLine = false;
 	let slideId: string | undefined;
@@ -908,6 +902,7 @@ function deckFingerprint(deck: PresentationDeck): string {
 		width: deck.width,
 		height: deck.height,
 		theme: deck.theme,
+		durationMinutes: deck.durationMinutes ?? null,
 		slides: deck.slides,
 		frontmatter: deck.frontmatter ?? null
 	});
@@ -995,10 +990,12 @@ function encodeSourceContent(value: string): EncodedSourceContent {
 		fence = nextFence(line.text, fence);
 	}
 	const gap = !content.endsWith('\n');
+	// A content CR at the end must not combine with the framing line break.
+	const gapBreak = content.endsWith('\r') ? '\r\n' : '\n';
 	if (fence) {
-		return { content: content + (gap ? '\n' : '') + fence + '\n', gap, fence };
+		return { content: content + (gap ? gapBreak : '') + fence + '\n', gap, fence };
 	}
-	return { content: content + (gap ? '\n' : ''), gap };
+	return { content: content + (gap ? gapBreak : ''), gap };
 }
 
 function serializeSourceElement(element: PresentationElement): string {
@@ -1128,7 +1125,9 @@ export function serializePresentationCached(
 		recordEditorCounter('presentation.metadata.serialize');
 		return fragment;
 	});
-	const metadata = `{"version":${JSON.stringify(deck.version)},"width":${JSON.stringify(deck.width)},"height":${JSON.stringify(deck.height)},"theme":${JSON.stringify(deck.theme)},"slides":[${metadataSlides.join(',')}]}`;
+	const duration =
+		deck.durationMinutes === undefined ? '' : `,"durationMinutes":${deck.durationMinutes}`;
+	const metadata = `{"version":${JSON.stringify(deck.version)},"width":${JSON.stringify(deck.width)},"height":${JSON.stringify(deck.height)},"theme":${JSON.stringify(deck.theme)}${duration},"slides":[${metadataSlides.join(',')}]}`;
 	let result = deck.frontmatter ?? '';
 	if (result && result !== '\uFEFF' && !result.endsWith('\n')) result += '\n';
 	result += body;

@@ -75,6 +75,7 @@ const firefoxCore = [
 ];
 
 const firefoxFull = [
+	'**/backup-drill.spec.ts',
 	'**/backup-reminder.spec.ts',
 	'**/navigation-stats-scroll.spec.ts',
 	'**/json-tools.spec.ts',
@@ -104,6 +105,8 @@ const firefoxFull = [
 	'**/offline-review.spec.ts',
 	'**/presentation-files.spec.ts',
 	'**/presentation-review.spec.ts',
+	'**/presentation-timer.spec.ts',
+	'**/presentation-console.spec.ts',
 	'**/note-type-guard.spec.ts',
 	'**/read-preview-isolation.spec.ts',
 	'**/read-annotations.spec.ts',
@@ -126,7 +129,8 @@ const firefoxFull = [
 	'**/ime-dialogs.spec.ts',
 	'**/snippets-keyboard.spec.ts',
 	'**/frontmatter-properties.spec.ts',
-	'**/export-profiles.spec.ts'
+	'**/export-profiles.spec.ts',
+	'**/import-decks.spec.ts'
 ];
 
 const webkitCore = [
@@ -160,6 +164,7 @@ const webkitCore = [
 
 const webkitFull = [
 	'**/landing.spec.ts',
+	'**/backup-drill.spec.ts',
 	'**/backup-reminder.spec.ts',
 	'**/json-tools.spec.ts',
 	'**/code-editor.spec.ts',
@@ -195,6 +200,8 @@ const webkitFull = [
 	'**/presentation-files.spec.ts',
 	'**/offline-review.spec.ts',
 	'**/presentation-review.spec.ts',
+	'**/presentation-timer.spec.ts',
+	'**/presentation-console.spec.ts',
 	'**/note-type-guard.spec.ts',
 	'**/read-preview-isolation.spec.ts',
 	'**/read-annotations.spec.ts',
@@ -222,7 +229,8 @@ const webkitFull = [
 	'**/frontmatter-properties.spec.ts',
 	'**/export-profiles.spec.ts',
 	'**/backup-control-characters.spec.ts',
-	'**/docs-site-export-active-content.spec.ts'
+	'**/docs-site-export-active-content.spec.ts',
+	'**/import-decks.spec.ts'
 ];
 
 const firefoxSpecs = nightly ? [...new Set([...firefoxCore, ...firefoxFull])] : firefoxCore;
@@ -270,7 +278,19 @@ export default defineConfig({
 		// The UI defaults to English and detects navigator.language.
 		// These tests check French strings, so use fr-FR.
 		// locale-en.spec.ts checks English. TypeScript checks catalog key parity.
-		locale: 'fr-FR'
+		locale: 'fr-FR',
+		// A stored editor mode is the mark of an earlier session. It keeps the
+		// first-run samples out of every spec that expects an empty library.
+		// first-run-welcome.spec.ts clears it.
+		storageState: {
+			cookies: [],
+			origins: [
+				{
+					origin: new URL(e2eBaseUrl).origin,
+					localStorage: [{ name: 'mdsh:mode', value: 'wysiwyg' }]
+				}
+			]
+		}
 	},
 	projects: [
 		{

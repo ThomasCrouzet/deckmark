@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { resetAppState, writeSourceContent } from './helpers';
 import {
+	collectPageErrors,
 	createPresentation,
 	exportPresentation,
 	importMarkdown,
@@ -908,8 +909,7 @@ test('directly manipulates every object type and preserves Markdown text', async
 test('aligns and distributes a negative line without losing its geometry', async ({
 	page
 }, testInfo) => {
-	const pageErrors: string[] = [];
-	page.on('pageerror', (error) => pageErrors.push(error.message));
+	const pageErrors = collectPageErrors(page);
 	const fixture = await readFile(completeFixturePath, 'utf8');
 	await importMarkdown(page, fixture);
 	let editor = await waitForPresentation(page);
@@ -1040,8 +1040,7 @@ test('commits text once before applying the redo button', async ({ page }, testI
 test('formats selected slide text, then ends the edit with Escape and one undo step', async ({
 	page
 }, testInfo) => {
-	const pageErrors: string[] = [];
-	page.on('pageerror', (error) => pageErrors.push(error.message));
+	const pageErrors = collectPageErrors(page);
 	const editor = await createPresentation(page);
 	const text = await addObject(editor, 'text');
 	const rendered = await renderedObject(editor, text);

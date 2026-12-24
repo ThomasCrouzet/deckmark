@@ -156,7 +156,7 @@ export async function decryptString(env: EncryptedEnvelope, passphrase: string):
 	} catch {
 		// Named error so the UI (SettingsPanel) can show this actionable message
 		// instead of the generic "The restore failed.".
-		const e = new Error(t('crypto.wrongPassphrase'));
+		const e = Object.assign(new Error(t('crypto.wrongPassphrase')), { code: 'wrong-passphrase' });
 		e.name = 'DecryptError';
 		throw e;
 	}

@@ -31,8 +31,10 @@
 	const WIDTH = 900;
 	const HEIGHT = 620;
 
-	let positions = $state<PositionedNode[]>([]);
-	let edges = $state<GraphEdge[]>([]);
+	// One layout replaces both arrays. A deep proxy would track each coordinate
+	// and each link end of a large library for no later change.
+	let positions = $state.raw<PositionedNode[]>([]);
+	let edges = $state.raw<GraphEdge[]>([]);
 	let closeButton: HTMLButtonElement | null = $state(null);
 	let coarsePointer = $state(false);
 	let svgEl = $state<SVGSVGElement | null>(null);
@@ -187,6 +189,11 @@
 	});
 
 	const posById = $derived(new Map(positions.map((p) => [p.id, p])));
+	const edgesBySource = $derived.by(() => {
+		const groups: Record<string, GraphEdge[]> = Object.create(null);
+		for (const edge of edges) (groups[edge.source] ??= []).push(edge);
+		return groups;
+	});
 	// op/screens/panels/graph.jsx: 6 px dots, 9 px for the current document.
 	function radius(id: string): number {
 		return id === filesStore.activeId ? 9 : 6;
@@ -327,7 +334,7 @@
 									<button type="button" class="graph-link-source" onclick={() => openNode(node.id)}>
 										{node.label}
 									</button>
-									{#each edges.filter((edge) => edge.source === node.id) as edge (edge.target)}
+									{#each edgesBySource[node.id] ?? [] as edge (edge.target)}
 										<span class="graph-link-target">
 											<span class="graph-links-to">{t('graph.linksTo')}</span>
 											<button type="button" onclick={() => openNode(edge.target)}>

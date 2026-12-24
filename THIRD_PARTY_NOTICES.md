@@ -32,7 +32,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## Lucide for Svelte 1.88.0
+## Lucide for Svelte 1.91.0
 
 Source: https://github.com/lucide-icons/lucide
 

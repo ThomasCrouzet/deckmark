@@ -105,11 +105,11 @@ async function openProjects(page: Page) {
 
 async function importArchive(page: Page, data: Buffer, name = 'Handbook.zip') {
 	const panel = await openProjects(page);
-	await panel.locator('input[type=file][accept=".zip"]').setInputFiles({
-		name,
-		mimeType: 'application/zip',
-		buffer: data
-	});
+	const input = panel.locator('input[type=file][accept=".zip"]');
+	await input.setInputFiles({ name, mimeType: 'application/zip', buffer: data });
+	// The app clears the input when the import ends. The document list can already
+	// show the same paths from an earlier project, so it does not prove the end.
+	await expect(input).toHaveValue('');
 	return panel;
 }
 

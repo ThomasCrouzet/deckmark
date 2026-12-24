@@ -537,6 +537,12 @@ the same 900 document library and 600 document project described in
 
 ## Confirmed bottleneck: document switching with a large library
 
+> **Superseded.** The 2239.6 ms value below is historical. The backlink index
+> of issue #268 removed that cost later. See
+> [Document switch: project backlink scan](#document-switch-project-backlink-scan)
+> for that change and [User interaction budgets](#user-interaction-budgets) for
+> the current values. Do not use the table below as a baseline.
+
 Scenario: switch between library documents while 900 documents are loaded. The
 editor itself is idle before the switch, so the measured time covers the store
 update, derived values, sidebar rendering, and the editor remount.
@@ -1397,3 +1403,188 @@ Environment classes:
 A desktop browser second frame is a frame opportunity, not compositor paint.
 The values do not prove a physical iPhone or iPad, an installed PWA, a Windows
 WebView2, a Linux WebKitGTK or a macOS WKWebView result.
+
+## User interaction budgets
+
+Issue [#993](https://github.com/ThomasCrouzet/deckmark/issues/993) defines a
+budget for each interaction that a user waits for. `scripts/interaction-budgets.json`
+holds the limits. `scripts/benchmark-interactions.mjs` measures them. All data
+stays on the local machine. The command sends no telemetry and submits no result.
+
+### Budgets
+
+Each limit is a p95 over at least 20 samples. It is a product target without a
+tolerance. It applies to corpus `library-900` version 1 and to machine class
+`desktop-browser-4core`.
+
+| Interaction | Start | Target content | Budget p95 |
+| --- | --- | --- | ---: |
+| `documentSwitch` | Click on a 16 KB note that was open before | Note text in the Source editor | 100 ms |
+| `documentFirstOpen` | Click on a 16 KB note whose body is not in memory | Note text in the Source editor | 100 ms |
+| `largeDocumentOpen` | Click on the 240 KB note | Note text in the Source editor | 100 ms |
+| `search` | Input of a full query in the open search dialog | First result with the marked query | 300 ms |
+| `modeSwitchRead` | Click on Read, 16 KB note | Rendered text, not busy | 300 ms |
+| `modeSwitchEdit` | Click on Edit, 16 KB note | Text in the visual editor | 300 ms |
+| `modeSwitchReadLarge` | Click on Read, 240 KB note | Rendered text, not busy | 1000 ms |
+| `modeSwitchEditLarge` | Click on Edit, 240 KB note | Text in the visual editor | 1000 ms |
+
+100 ms feels immediate. 300 ms keeps a short action continuous; the search limit
+includes the 120 ms input delay of the product. 1000 ms is the longest wait that
+does not interrupt the task of the user.
+
+### Method
+
+```sh
+BASE_PATH='' npm run build
+node scripts/benchmark-interactions.mjs --machine-class desktop-browser-4core \
+  --enforce-budgets --output "$OUT/interactions.json"
+```
+
+- The clock is in the page. It starts immediately before the event.
+- `contentMs` ends at the first animation frame that has the target content.
+- `frameMs` ends one frame later. The budget uses this value. It is a paint
+  opportunity, not an observed compositor paint.
+- `mainThreadMs` is the Chromium task time from the event to the next idle
+  period. It includes the work after the visible frame.
+- The events are synthetic. They are not physical input.
+- Each warm interaction has unmeasured passes first.
+- `--corpus open-900` measures 900 open library notes without a project.
+- `documentSwitch` in `scripts/benchmark-local.mjs` ends at the header title.
+  It does not check the editor text. Do not compare the two values.
+- `documentSwitch` values have two groups, one display frame apart. Compare p95
+  and interleaved runs, not one p50.
+- `--interactions` selects a part of the suite. A partial run has the status
+  `incomplete` and cannot pass `--enforce-budgets`.
+
+### Corpus
+
+`scripts/benchmark-fixtures/interactions.mjs` generates the corpus. Increase
+`INTERACTION_CORPUS_VERSION` when a body or a count changes.
+
+| Corpus | Version | Documents | Open | SHA-256 |
+| --- | ---: | ---: | ---: | --- |
+| `library-900` | 1 | 903 | 304 | `f3ddc93ee83c83134eb3869b616319821e224a1b6fc870cc42b5a4d5e3e14580` |
+| `open-900` | 1 | 903 | 903 | `af7c6d611a56ba2934cf2ad1748baba28d9be690a3bbf95825285e77d6f999d0` |
+
+Both contain a 240 KB note with tables and formulas, a note with 30 Mermaid
+diagrams and KaTeX, and a 200 KB note with images, one table and one list. The
+limits above do not measure the diagram note. The mode suite measures it.
+
+### Machine classes
+
+| Class | Environment | Budget |
+| --- | --- | --- |
+| `desktop-browser-4core` | Headless Chromium, production static build, x64, at least 4 logical processors and 8 GB, no other load | Table above |
+| `installed-pwa` | PWA that the browser installed on a named device | None. Needs a live baseline. |
+| `native-webview` | Optimized desktop build on a named device | None. Needs a live baseline. |
+| `physical-device` | Browser on a named phone or tablet | None. Needs a live baseline. |
+
+A result of one class is not evidence for another class.
+
+### Current result
+
+Linux x64 virtual machine, 4 logical processors (Intel Xeon), 16 GB, Node
+22.24.0, headless Chromium 159.0.8154.112, 20 samples per interaction. Before is
+source `87c4051`. After is source `c5aa3a0`. Values are `frameMs`.
+
+| Interaction | Before p50 / p95 (ms) | After p50 / p95 (ms) | Status |
+| --- | ---: | ---: | --- |
+| `documentSwitch` | 27.2 / 41.6 | 39.4 / 40.4 | ok |
+| `documentFirstOpen` | 25.9 / 41.9 | 39.5 / 40.8 | ok |
+| `largeDocumentOpen` | 30.4 / 41.5 | 39.0 / 46.3 | ok |
+| `search` | 157.9 / 173.7 | 156.9 / 172.8 | ok |
+| `modeSwitchRead` | 70.4 / 100.7 | 68.6 / 99.7 | ok |
+| `modeSwitchEdit` | 176.6 / 212.9 | 128.1 / 153.6 | ok |
+| `modeSwitchReadLarge` | 647.0 / 687.6 | 672.4 / 754.8 | ok |
+| `modeSwitchEditLarge` | 2251.3 / 2607.8 | 1309.2 / 1404.5 | **over budget** |
+
+Document switching was already fast before this work and did not change. An
+interleaved check with 40 samples per build gives 39.6 / 42.2 ms before and
+38.9 / 41.6 ms after. With `open-900`, source `87c4051` gives 25.7 / 41.4 ms. The
+older `scripts/benchmark-local.mjs` value on that source is 16.4 / 21.9 ms.
+
+`modeSwitchEditLarge` is the one remaining violation. Proposed owner: Thomas
+Crouzet (maintainer). The main remaining costs are the first Markdown parse, one
+Vue application per table, and the first layout.
+
+### Changes and rejected hypotheses
+
+The profile of six 240 KB Edit mounts named these costs. Each comparison below
+uses 2 x 10 interleaved samples per build on the machine above.
+
+| Hypothesis | Before p50 / p95 (ms) | After p50 / p95 (ms) | Decision |
+| --- | ---: | ---: | --- |
+| Sanitize each constant table icon one time (`DOMPurify.sanitize`, about 286 ms per mount) | 2050.1 / 2226.4 | 1462.5 / 1530.0 | Kept |
+| Parse the source restore state after the first paint (`SourceFidelity`, about 266 ms per mount) | 1510.6 / 1671.9 | 1228.0 / 1428.1 | Kept |
+| Skip the empty transaction of the first locale refresh (`getCursorRect`, about 130 ms per mount) | 1276.3 / 1612.0 | 1306.2 / 1386.8 | Rejected: the layout moves to the next read |
+
+The second change moves work. It does not remove it: main-thread p50 is 1883 ms
+before and 1942 ms after. An edit in the first idle period can wait for that
+parse. Before the change, the editor was not ready during the same time.
+
+To name the functions again:
+
+```sh
+BASE_PATH='' npm run build && cp build/edition.json "$OUT/edition.json"
+BASE_PATH='' VITE_EDITION=web npx vite build --minify false
+cp "$OUT/edition.json" build/edition.json
+node scripts/benchmark-interactions.mjs --runs 5 \
+  --interactions modeSwitchEditLarge --profile "$OUT/edit.cpuprofile"
+node scripts/profile-switch.mjs --switches 12 --top 30 --output "$OUT/switch.cpuprofile"
+```
+
+### Report format
+
+A consumer such as the local dashboard of issue #945 can read the same
+`deckmark-interactions/1` JSON report. Reject a report with an unknown `schema`.
+Compare two reports only when `corpus.version`, `corpus.sha256`, `machineClass`
+and `browser` are equal.
+
+| Field | Content |
+| --- | --- |
+| `schema` | `deckmark-interactions/1` |
+| `environmentClass` | `desktop-browser`, `installed-pwa`, `native-webview` or `physical-device` |
+| `machineClass` | Key of `machineClasses` in the budget file, or `unclassified` |
+| `device` | `null` for a desktop browser run. Otherwise `{ model, os, webview, build }`, all required |
+| `command` | Exact arguments |
+| `corpus` | `id`, `version`, `documents`, `openDocuments`, `bytes`, `sha256`, `features` |
+| `build` | `mode`, `edition`, `version`, `source`, `files`, `sha256` |
+| `browser` | `name`, `version`, `headless` |
+| `environment` | Capture time, Node, operating system, processor and memory |
+| `summary` | Interaction, then metric, then `runs`, `unit`, `measured`, `complete`, `p50`, `p95`, `min`, `max` |
+| `samples` | Interaction, then one row of raw values per sample. An unsupported value is `null`, not zero |
+| `budget` | `status`, `problems` and one status per interaction |
+
+The budget status is `ok`, `over-budget`, `incomplete` or `invalid`. A machine
+class without a budget, a different corpus version, a missing interaction or
+fewer than 20 samples never gives `ok`.
+
+### Manual device matrix
+
+No row below has a run. An empty cell means **not tested**. Do not copy a desktop
+browser value into it. For each row, import the same corpus, use an optimized
+build, record 20 samples per interaction and write the exact identities.
+
+| Target | Device model | OS version | Browser or WebView version | Build (version, commit) | Installed PWA | `documentSwitch` p95 | `largeDocumentOpen` p95 | `search` p95 | `modeSwitchReadLarge` p95 | `modeSwitchEditLarge` p95 | Date, tester |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| iPadOS, Safari | | | | | no | | | | | | |
+| iPadOS, Home Screen app | | | | | yes | | | | | | |
+| Android, Chrome | | | | | no | | | | | | |
+| Android, installed app | | | | | yes | | | | | | |
+| Windows, WebView2 | | | | | not applicable | | | | | | |
+| Windows, installed PWA | | | | | yes | | | | | | |
+| Linux, WebKitGTK | | | | | not applicable | | | | | | |
+| macOS, WKWebView | | | | | not applicable | | | | | | |
+| macOS, installed PWA | | | | | yes | | | | | | |
+
+Limits of the present evidence:
+
+- The runner uses a browser tab and blocks the service worker. It does not
+  install a PWA and does not measure its start, storage or lifecycle.
+- The native CI benchmark uses a debug binary and a different clock. It is not
+  a result for this matrix.
+- Firefox and WebKit have no budget in this section. The runner accepts them,
+  but no result is recorded.
+- There is no in-app tool for these samples. A manual run needs the developer
+  tools of the platform or a screen recording at a known frame rate. Record
+  which one you used.

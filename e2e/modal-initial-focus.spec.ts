@@ -137,6 +137,8 @@ test('Collections wraps Tab and Shift+Tab from the shared trap', async ({ page }
 	await openPanel(page, /vues tableau/i, 'collection-panel');
 	const close = closeButton(page, 'collection-panel');
 	await expect(close).toBeFocused();
+	// The table adds row buttons after the load. Find the last control only then.
+	await expect(page.getByTestId('collection-table')).toBeVisible();
 
 	const last = await page.evaluate((selector) => {
 		const panel = document.querySelector('[data-testid="collection-panel"]');

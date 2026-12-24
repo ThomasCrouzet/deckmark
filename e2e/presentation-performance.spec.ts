@@ -511,7 +511,8 @@ test('bounds the presentation content cache under unique large slides', async ({
 	await expect(strip.locator('.thumbnail .mdsh-slide').first()).toBeVisible();
 	const maximum = await strip.evaluate((element) => element.scrollHeight - element.clientHeight);
 	expect(maximum).toBeGreaterThan(0);
-	for (let top = 0; top <= maximum; top += 300) {
+	// The last step must reach the end, or the last slide never renders.
+	for (let top = 0; top < maximum + 300; top += 300) {
 		await strip.evaluate(
 			(element, value) => element.scrollTo({ top: value, behavior: 'instant' }),
 			Math.min(top, maximum)
