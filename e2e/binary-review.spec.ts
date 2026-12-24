@@ -132,7 +132,7 @@ async function loadLibraryZip(info: TestInfo, download: { name: string; bytes: B
 
 async function exportLibrary(page: Page) {
 	await openPalette(page);
-	await page.keyboard.insertText('Exporter tous les fichiers');
+	await page.getByRole('combobox').fill('Exporter tous les fichiers');
 	// Enter runs the option that is selected when the key arrives, not the
 	// option that matches the text. Wait for the filtered command to become
 	// the selected option, or the palette can run its first command instead.
