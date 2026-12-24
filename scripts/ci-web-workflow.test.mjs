@@ -636,7 +636,7 @@ test('the browser suite keeps its visual snapshot exclusions', () => {
 	}
 });
 
-test('only a failed job uploads test diagnostics, for 3 days, and never SARIF', () => {
+test('only a failed or flaky shard uploads test diagnostics, for 3 days, and never SARIF', () => {
 	const uploads = steps().filter(({ step }) =>
 		/actions\/upload-(?:artifact|pages-artifact)@/.test(step.uses ?? '')
 	);
@@ -649,7 +649,12 @@ test('only a failed job uploads test diagnostics, for 3 days, and never SARIF', 
 		'only the shard uploads test diagnostics'
 	);
 	for (const { job, step } of diagnostics) {
-		assert.equal(step.if, 'failure()', `${job} uploads diagnostics only on failure`);
+		// A quarantined flake keeps the shard green, but its first attempt failed.
+		assert.equal(
+			step.if,
+			"failure() || (success() && steps.manifest.outputs.flaky == 'true')",
+			`${job} uploads diagnostics only after a failed attempt`
+		);
 		assert.equal(step.with['retention-days'], 3, job);
 		assert.equal(step.with['if-no-files-found'], 'ignore', job);
 		assert.doesNotMatch(String(step.with.path), /playwright-report|coverage|sarif/i, job);
@@ -698,4 +703,34 @@ test('a main push that reuses the pull request proof still deploys and verifies'
 		}
 	}
 	assert.match(workflow.jobs['verify-public'].if, /!cancelled\(\)/);
+});
+
+test('the gate and the nightly run keep the first failure and gate a flaky result', () => {
+	const nightly = load(
+		readFileSync(new URL('../.github/workflows/e2e-nightly.yml', import.meta.url), 'utf8')
+	);
+	for (const [name, job, defaultShell] of [
+		['e2e-shard', workflow.jobs['e2e-shard'], workflow.defaults.run.shell],
+		['e2e-nightly', nightly.jobs.e2e, nightly.defaults?.run?.shell]
+	]) {
+		// Only `shell: bash` sets pipefail. The container default is sh, and
+		// `playwright | tee` would then hide a failed test.
+		assert.equal(defaultShell, 'bash', name);
+		const run = job.steps.find((step) => /xvfb-run -a npx playwright test/.test(step.run ?? ''));
+		assert.match(run.run, /2>&1 \| tee "\$RUNNER_TEMP\/playwright\.log"$/, name);
+		const gate = job.steps.find((step) => step.id === 'manifest');
+		assert.equal(gate.if, 'always()', name);
+		assert.match(gate.run, /scripts\/check-e2e-manifest\.mjs (?:execution|flaky) /, name);
+		const upload = job.steps.at(-1);
+		assert.equal(
+			upload.if,
+			"failure() || (success() && steps.manifest.outputs.flaky == 'true')",
+			name
+		);
+		for (const path of ['trace.zip', '*.png', 'error-context.md', 'playwright.log']) {
+			assert.ok(upload.with.path.includes(path), `${name} keeps ${path}`);
+		}
+	}
+	const manifest = workflow.jobs['e2e-manifest'].steps.map((step) => step.run ?? '');
+	assert.ok(manifest.includes('node scripts/check-e2e-manifest.mjs quarantine'));
 });

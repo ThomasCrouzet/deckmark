@@ -173,7 +173,10 @@ diagnosis; CI writes no coverage file.
 Each standard browser run writes an HTML report, a JSON result file, and run
 metadata. Keep the command, source revision, environment, fixtures, and results
 with the artifact. A failed CI job uploads its Playwright traces, screenshots and
-JSON report for 3 days. A successful job uploads no report. Fixtures are synthetic.
+JSON report for 3 days. A clean job uploads no report. Fixtures are synthetic. A
+retry in CI is diagnostic, not a pass. A known flaky test needs an entry with an owner,
+an issue and an expiry date
+([quarantine policy](docs/CI.md#flaky-test-quarantine-policy)).
 See [docs/TESTING.md](docs/TESTING.md) for commands and artifact paths.
 
 ## Visual tests (snapshots)

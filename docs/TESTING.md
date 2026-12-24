@@ -4200,7 +4200,7 @@ Open the HTML report with `npx playwright show-report playwright-report`. Inspec
 failed trace with `npx playwright show-trace <trace.zip>`. Use the report's file,
 test title, and browser project to repeat one case with `--project` and `--grep`.
 
-CI runs eight browser shards with one worker each. The protected `e2e` check
+CI runs sixteen browser shards with one worker each. The protected `e2e` check
 requires every planned shard to succeed. Chromium runs all scenarios. Firefox and
 WebKit run engine-sensitive persistence, editing, layout, and source checks. CI
 partitions the suite with duration-balanced `--test-list` selections, not with
@@ -4215,9 +4215,10 @@ npx playwright test --ignore-snapshots --grep-invert "Snapshots visuels" --test-
 
 A failed CI job uploads its Playwright traces (first failed attempt), screenshots
 and JSON report for 3 days. A successful job uploads no report. Fixtures are
-synthetic. CI retries a failed test once; a test that passes only on its retry
-fails the shard unless `e2e/flaky-quarantine.json` lists it, and a shard stops at
-its first hard failure. Keep repeatable local-run evidence in local storage.
+synthetic. CI retries a failed test once for diagnosis; a test that passes only on
+its retry fails the shard unless `e2e/flaky-quarantine.json` covers that failure, and
+a shard stops at its first hard failure. The rules of that list are in
+[CI.md](CI.md#flaky-test-quarantine-policy). Keep repeatable local-run evidence in local storage.
 Compare its source commit with the release tag before using it.
 
 Source fidelity and library export limits use [source-fidelity.md](testing/source-fidelity.md).
@@ -4968,8 +4969,25 @@ These failure risks need an isolated test, because the report reads the GitHub A
 - An API error or an incomplete job stops the run or prints a wrong total.
 - A matrix hides its longest job in the sum.
 - The report becomes a dependency of a gate or of a deployment.
+- A malformed or missing shard log changes the flake rate without a notice.
 
 `scripts/ci-report.test.mjs` starts the real script with a fake `gh` command.
+
+## Flaky-test gate
+
+The browser suite cannot observe the rules that judge it. These failure risks need an
+isolated test:
+
+- A retry turns an unstable test green with no record, in the gate or in a nightly slice.
+- A quarantine entry outlives its date, or its test moves and the entry covers nothing.
+- An entry hides a different failure of the same test, or a failure on another platform.
+- An entry has no owner, issue, shard or signature, so nobody can act on it.
+- A green shard with a quarantined flake drops the evidence of the first failure.
+- `playwright test | tee` returns the status of `tee`, and a failed test passes.
+
+`scripts/check-e2e-manifest.test.mjs` starts the real check with written reports.
+`scripts/ci-web-workflow.test.mjs` checks the shell, the gate and the upload of both
+workflows.
 
 ## Commit message hook tests
 

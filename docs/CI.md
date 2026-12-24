@@ -483,21 +483,13 @@ and on manual dispatch. It does not block a merge or a release. It sets
 defect: open an issue under the flaky-test rule, then fix it. Do not rerun it to
 get a green result.
 
-CI retries a failed test once (`retries: 1`). A test that passes only on its retry
-has status `flaky`. The shard check prints each one as
-`FLAKY <project> <file>:<line> <title>`, adds a table to the job summary, and fails
-the shard when the test is not in `e2e/flaky-quarantine.json`. A quarantine entry
-names the project, file, line, title, the open issue, the date it was added and an
-expiry date at most 14 days later. The list holds at most 10 entries. An expired
-entry, a malformed file and an entry that points past the end of its spec also
-fail.
-
-A listed flake keeps the shard green under issue #809, because a known test with an
-owner and a fix date must not stop the deployment. The gate still reports it, so
-the shard log and the summary name every retry pass. The list is a debt ledger and
-must shrink: every entry names an open issue and expires within 14 days. A retry
-pass is evidence of a flake, never proof of a pass. Fix the flake, then remove its
-entry. A flake that blocks a shard twice without a listing is a defect to fix now.
+CI retries a failed test once (`retries: 1`). The retry is diagnostic: it separates a
+flake from a hard failure, and it never turns the first failure into a pass. A test
+that passes only on its retry has status `flaky`. The shard check prints it as
+`FLAKY <project> <file>:<line> <title>`, prints a `DIAGNOSTIC RETRY` line with the
+first error, adds a table to the job summary, and fails the shard when no quarantine
+entry covers it. The nightly slices run the same gate
+(`check-e2e-manifest.mjs flaky`), so a nightly retry cannot hide a flake either.
 
 CI also stops a shard at its first hard failure (`maxFailures: 1`). Playwright
 counts a test as failed only after its last retry, so a flaky pass does not stop
@@ -506,6 +498,75 @@ not run. Set `E2E_MAX_FAILURES=0` for a diagnostic run that executes every test.
 A missing, duplicated or unexpected test fails the shard check or
 `e2e-manifest`; a failed shard still fails `e2e` even when the manifest contains
 every test.
+
+### Flaky-test quarantine policy
+
+`e2e/flaky-quarantine.json` is a debt ledger. A listed flake keeps the shard green
+under issue #809, because a known test with an owner and a fix date must not stop the
+deployment. The list must shrink. It holds at most 10 entries, and each entry has
+exactly these fields:
+
+| Field | Rule |
+| --- | --- |
+| `project`, `file`, `line`, `title` | The browser project and the test declaration. The path is relative to `e2e/` |
+| `issue` | The number of the open issue of this flake. The job summary prints the link |
+| `owner` | The GitHub login of the person who must fix the test |
+| `platform` | `linux`, `darwin` or `win32`. The entry covers this platform only |
+| `shard` | The shard of the recorded failure, such as `3/16` or `webkit-2`. It is a record. The planner can move a test, so the gate does not compare it |
+| `signature` | At least 10 characters of the first error message, without colors. Another error of the same test is not covered |
+| `added`, `expires` | Dates as `YYYY-MM-DD`, at most 14 days apart |
+
+Example:
+
+```json
+{
+  "project": "chromium",
+  "file": "example.spec.ts",
+  "line": 236,
+  "title": "keeps the caret after a save",
+  "issue": 801,
+  "owner": "ThomasCrouzet",
+  "platform": "linux",
+  "shard": "11/16",
+  "signature": "expect(locator).toHaveAttribute(expected) failed",
+  "added": "2026-12-01",
+  "expires": "2026-12-15"
+}
+```
+
+- Entry: open an issue with the failing job link, the first error and the uploaded
+  trace. A flake that blocks a shard twice without a listing is a defect to fix now.
+- Expiration: an entry is valid through its `expires` date. After that date, every
+  shard, `e2e-manifest`, each nightly slice and `CI contract nightly` fail. No
+  automation extends an entry.
+- Renewal: only a maintainer renews an entry, in a reviewed change that sets new dates
+  and records the reason in the issue. A second renewal needs a root-cause note.
+- Exit: fix the cause, run the test at least 20 times with `--retries=0` on the listed
+  project, then remove the entry in the same change. The issue closes with its own
+  fix. A quarantine or its removal never closes an issue.
+- Scope: the quarantine covers Playwright tests. A native, benchmark or release job
+  has no quarantine and no test retry. Its failure is red.
+
+`node scripts/check-e2e-manifest.mjs quarantine` checks the file, the dates and the
+test declarations. Run it after you edit the list or a listed spec.
+
+### Flake rate and duration
+
+Each shard writes a table to the run summary with the executed, flaky and failed
+tests and the flake rate per browser. The flake rate is the number of flaky tests
+divided by the number of executed tests. The shard also prints the same counts as one
+`E2E-TALLY` line in its log.
+
+The `reliability` job of `CI contract nightly` reads those lines from the newest 8
+completed runs of `deploy.yml` and `e2e-nightly.yml`. It publishes the flake rate per
+browser and per shard, the most frequent flaky tests, and the median elapsed time and
+job-minutes of the Web, nightly and Desktop workflows. It has `actions: read` and
+uploads nothing. A cancelled shard is not counted, and the summary states how many
+logs had no usable line. Run it by hand with a GitHub CLI login:
+
+```sh
+node scripts/ci-report.mjs trend --repo ThomasCrouzet/deckmark --runs 8
+```
 
 Each shard writes its Playwright JSON report to the runner and compares it with
 `npx playwright test --list --test-list=<selection> --reporter=json`. The execution
@@ -516,17 +577,23 @@ empty result fails. `e2e-manifest` compares the shard lists with the full
 The comparison covers every project, including Firefox and WebKit, so a shard
 cannot silently drop a browser project.
 
-A failed job uploads its Playwright traces, screenshots and JSON report for 3 days.
-A successful job uploads no report. Fixtures are synthetic. In CI the trace mode is
-`retain-on-first-failure`, so the trace of a flaky test is its failed first
-attempt. The uploads are:
+A failed job uploads its Playwright traces, screenshots, runner log and JSON report
+for 3 days (7 days for a nightly slice). A shard with a quarantined flake is green but
+uploads the same evidence. A clean job uploads no report. Fixtures are synthetic. In
+CI the trace mode is `retain-on-first-failure`, so the trace of a flaky test is its
+failed first attempt, recorded before the retry. The trace holds the browser console
+and the network log. The uploads are:
 
 | Job | Artifact | Content |
 | --- | --- | --- |
-| `e2e-shard` | `e2e-failure-<shard>-attempt-<n>` | `trace.zip`, screenshots, `error-context.md`, `test-results/results.json`, the expected shard list |
+| `e2e-shard` | `e2e-failure-<shard>-attempt-<n>` | `trace.zip`, screenshots, `error-context.md`, `playwright.log`, `test-results/results.json`, the expected shard list |
+| `e2e` of `e2e-nightly.yml` | `e2e-nightly-<slice>-attempt-<n>` | The same content for the full Firefox and WebKit selections and the benchmark specs |
 | `web-benchmark` | `web-benchmark-failure-<browser>-attempt-<n>` | The benchmark JSON report with the page state of the failure, the failed and pending requests, and the state of the failed export sample |
 | `native-smoke` | `native-smoke-failure-<platform>-attempt-<n>` | `native-test-results/` (page dumps and smoke results, never the application) |
 | `native-benchmark` | `native-benchmark-failure-<platform>-attempt-<n>` | The benchmark JSON report and `native-test-results/` |
+
+These native and benchmark jobs run each test once, so their first failure is the
+uploaded one. The release build jobs keep their evidence in the job log.
 
 Open a trace with `npx playwright show-trace <trace.zip>`. Public-deployment
 reports stay on the runner. No workflow uploads SARIF, a coverage report or a
@@ -1103,8 +1170,10 @@ same-event trials are still necessary before a shard or worker change.
   results and unjustified skips.
 - Both public hosts keep independent deployment verification, even when they
   publish in parallel.
-- Upload diagnostics only from a failed job, for 3 days, with synthetic fixtures.
-  Do not add a success-path report upload, or a SARIF or build-record upload.
+- Upload diagnostics only after a failed attempt, with synthetic fixtures: a failed
+  job, or a green shard with a quarantined flake. Do not add an upload for a clean job,
+  or a SARIF or build-record upload.
+- Label each test retry as diagnostic. Do not add a retry that hides its first failure.
 - Keep one job with `actions: write`: the fail-fast sentinel, which runs no
   project dependency.
 - A main run may skip validation only through the same-tree proof. Any other

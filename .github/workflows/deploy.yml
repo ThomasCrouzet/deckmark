@@ -505,22 +505,27 @@ jobs:
           SHARD_COUNT: ${{ needs.ci-tier.outputs.shard_count }}
 
       - name: E2E tests (without visual snapshots)
-        run: xvfb-run -a npx playwright test --ignore-snapshots --grep-invert "Snapshots visuels" --test-list="$RUNNER_TEMP/e2e-plan/shard-$SHARD.list"
+        run: xvfb-run -a npx playwright test --ignore-snapshots --grep-invert "Snapshots visuels" --test-list="$RUNNER_TEMP/e2e-plan/shard-$SHARD.list" 2>&1 | tee "$RUNNER_TEMP/playwright.log"
         env:
           E2E_PREBUILT: '1'
           E2E_SHARD_META: ${{ runner.temp }}/e2e-plan/shard-${{ matrix.shard }}.meta.json
           SHARD: ${{ matrix.shard }}
           SHARD_COUNT: ${{ needs.ci-tier.outputs.shard_count }}
 
+      # The check also gates a flaky pass and writes the flake rate of each
+      # browser to the job summary.
       - name: Check the shard manifest
+        id: manifest
         if: always()
         run: node scripts/check-e2e-manifest.mjs execution "$RUNNER_TEMP/expected-shard.json" test-results/results.json
 
-      # A failed shard uploads its traces, screenshots, error context and JSON
-      # report for 3 days. A green shard uploads nothing. The fixtures are
-      # synthetic and the job holds no secret.
+      # A failed shard uploads its traces, screenshots, error context, runner
+      # log and JSON report for 3 days. The trace and the first screenshots come
+      # from the first attempt, before the retry. A shard with a quarantined
+      # flake is green, but it uploads the same evidence. A clean shard uploads
+      # nothing. The fixtures are synthetic and the job holds no secret.
       - name: Upload failure diagnostics
-        if: failure()
+        if: failure() || (success() && steps.manifest.outputs.flaky == 'true')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-failure-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
@@ -529,6 +534,7 @@ jobs:
             test-results/**/*.png
             test-results/**/error-context.md
             test-results/results.json
+            ${{ runner.temp }}/playwright.log
             ${{ runner.temp }}/expected-shard.json
           if-no-files-found: ignore
           retention-days: 3
@@ -570,6 +576,10 @@ jobs:
       - name: Install dependencies
         if: steps.cache-nm.outputs.cache-hit != 'true'
         run: npm ci --legacy-peer-deps
+      # An expired or stale entry fails here on every full run, also when no
+      # test was flaky. A maintainer must fix the test or renew the entry.
+      - name: Check the flaky-test quarantine
+        run: node scripts/check-e2e-manifest.mjs quarantine
       # actions/checkout writes safe.directory under a temporary HOME. The steps
       # below use the job HOME, so trust the workspace there. Git also needs this
       # entry when the checkout owner differs from the container user.

@@ -7,21 +7,31 @@
 // Execution mode also runs the flaky gate. Every test that passed only on a
 // retry is printed and listed in the job summary. A flaky test that is not in
 // e2e/flaky-quarantine.json, an expired entry and a malformed quarantine file
-// fail the shard. When Playwright stopped at maxFailures, the check names that
+// fail the shard. A quarantine entry covers one failure signature on one
+// platform, so another failure of the same test is not hidden. The gate prints
+// one E2E-TALLY line that scripts/ci-report.mjs reads, and writes flaky=true to
+// the step outputs so the workflow keeps the first failure of a green shard.
+// The flaky mode runs only this gate, for the nightly slices. The quarantine
+// mode checks the quarantine file and needs no test run. When Playwright stopped at maxFailures, the check names that
 // cause before it lists the tests that did not run.
 // Usage:
 //   node scripts/check-e2e-manifest.mjs partition <shard-count> <full-list.json> <shard-list.json>...
 //   node scripts/check-e2e-manifest.mjs plan <shard-count> <full-list.json> <plan.json> <shard-list.json>...
 //   node scripts/check-e2e-manifest.mjs execution <expected-list.json> <actual-report.json>
+//   node scripts/check-e2e-manifest.mjs flaky <actual-report.json>
+//   node scripts/check-e2e-manifest.mjs quarantine
 import { createHash } from 'node:crypto';
 import { appendFileSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { e2eTestKey } from './e2e-test-key.mjs';
 
 const USAGE = `Usage:
   node scripts/check-e2e-manifest.mjs partition <shard-count> <full-list.json> <shard-list.json>...
   node scripts/check-e2e-manifest.mjs plan <shard-count> <full-list.json> <plan.json> <shard-list.json>...
-  node scripts/check-e2e-manifest.mjs execution <expected-list.json> <actual-report.json>`;
+  node scripts/check-e2e-manifest.mjs execution <expected-list.json> <actual-report.json>
+  node scripts/check-e2e-manifest.mjs flaky <actual-report.json>
+  node scripts/check-e2e-manifest.mjs quarantine`;
 
 function readReport(path) {
 	try {
@@ -71,7 +81,24 @@ function collect(report) {
 
 const QUARANTINE_LIMIT = 10;
 const QUARANTINE_DAYS = 14;
-const QUARANTINE_KEYS = ['project', 'file', 'line', 'title', 'issue', 'added', 'expires'];
+const QUARANTINE_KEYS = [
+	'project',
+	'file',
+	'line',
+	'title',
+	'issue',
+	'owner',
+	'platform',
+	'shard',
+	'signature',
+	'added',
+	'expires'
+];
+const OWNER = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
+// The process.platform values of the runners.
+const PLATFORMS = ['linux', 'darwin', 'win32'];
+// A short signature such as "Error" matches every failure.
+const SIGNATURE_LENGTH = 10;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -79,6 +106,14 @@ function parseDate(value) {
 	if (typeof value !== 'string' || !DATE.test(value)) return null;
 	const time = Date.parse(`${value}T00:00:00Z`);
 	return Number.isNaN(time) || new Date(time).toISOString().slice(0, 10) !== value ? null : time;
+}
+
+// Accept a gate shard ("3/16") or a nightly slice ("webkit-2").
+function isShard(value) {
+	if (typeof value !== 'string') return false;
+	const match = /^(\d+)\/(\d+)$/.exec(value);
+	if (match) return Number(match[1]) >= 1 && Number(match[1]) <= Number(match[2]);
+	return /^[a-z]+(?:-\d+)?$/.test(value);
 }
 
 // Read and validate the quarantine list. Any problem fails closed: a broken
@@ -121,6 +156,20 @@ function readQuarantine(path) {
 		if (!Number.isInteger(entry.issue) || entry.issue < 1) {
 			problems.push(`${label} needs the number of its open issue.`);
 		}
+		if (typeof entry.owner !== 'string' || !OWNER.test(entry.owner)) {
+			problems.push(`${label} needs the GitHub login of its owner.`);
+		}
+		if (!PLATFORMS.includes(entry.platform)) {
+			problems.push(`${label} needs a platform: ${PLATFORMS.join(', ')}.`);
+		}
+		if (!isShard(entry.shard)) {
+			problems.push(`${label} needs the shard of the failure, such as 3/16 or webkit-2.`);
+		}
+		if (typeof entry.signature !== 'string' || entry.signature.trim().length < SIGNATURE_LENGTH) {
+			problems.push(
+				`${label} needs a failure signature of at least ${SIGNATURE_LENGTH} characters.`
+			);
+		}
 		const added = parseDate(entry.added);
 		const expires = parseDate(entry.expires);
 		if (added === null || expires === null) {
@@ -145,68 +194,177 @@ function today() {
 	return parseDate(new Date().toISOString().slice(0, 10));
 }
 
-function sameTest(entry, location) {
+function quarantinePath() {
+	return (
+		process.env.E2E_FLAKY_QUARANTINE ??
+		fileURLToPath(new URL('../e2e/flaky-quarantine.json', import.meta.url))
+	);
+}
+
+/** Return the problem of each expired entry. */
+function expiredProblems(entries) {
+	const now = today();
+	return entries
+		.filter((entry) => parseDate(entry.expires) < now)
+		.map(
+			(entry) =>
+				`Quarantine entry ${entry.project} ${entry.file}:${entry.line} expired on ${entry.expires} (issue #${entry.issue}). Fix the test or remove the entry.`
+		);
+}
+
+function sameTest(entry, location, platform) {
 	return (
 		entry.project === location.project &&
 		entry.file === location.file &&
 		entry.line === location.line &&
-		entry.title === location.title
+		entry.title === location.title &&
+		entry.platform === platform
 	);
+}
+
+// eslint-disable-next-line no-control-regex
+const ANSI = /\u001b\[[0-9;]*m/g;
+
+// Return the complete error text of the first failed attempt.
+function firstFailure(test) {
+	const failed = (test.results ?? []).find(
+		(result) => !['passed', 'skipped'].includes(result.status)
+	);
+	const messages = (failed?.errors ?? []).map((error) => error?.message);
+	return [failed?.error?.message, ...messages]
+		.filter((message) => typeof message === 'string')
+		.join('\n')
+		.replace(ANSI, '');
 }
 
 function markdownCell(value) {
 	return String(value).replaceAll('|', '\\|').replaceAll('\n', ' ');
 }
 
+function sliceName(report) {
+	const partition = report.config?.metadata?.partition;
+	return partition ? `${partition.shard}/${partition.count}` : process.env.E2E_SLICE || 'local';
+}
+
+// Count the tests that ran per browser project. A flaky test counts once.
+function tallyOf(entries) {
+	const projects = {};
+	for (const { test, location } of entries) {
+		const results = test.results ?? [];
+		if (results.length === 0 || results.every((result) => result.status === 'skipped')) continue;
+		const value = (projects[location.project] ??= { executed: 0, flaky: 0, failed: 0 });
+		value.executed += 1;
+		if (test.status === 'flaky') value.flaky += 1;
+		if (test.status === 'unexpected') value.failed += 1;
+	}
+	return projects;
+}
+
 // Print every flaky test and fail on one that is not quarantined. Return the
 // number of problems.
-function flakyGate(entries) {
-	const path =
-		process.env.E2E_FLAKY_QUARANTINE ??
-		fileURLToPath(new URL('../e2e/flaky-quarantine.json', import.meta.url));
-	const quarantine = readQuarantine(path);
-	const problems = [...quarantine.problems];
-	const now = today();
-	for (const entry of quarantine.entries) {
-		if (parseDate(entry.expires) < now) {
-			problems.push(
-				`Quarantine entry ${entry.project} ${entry.file}:${entry.line} expired on ${entry.expires} (issue #${entry.issue}). Fix the test or remove the entry.`
-			);
-		}
-	}
+function flakyGate(report, entries) {
+	const quarantine = readQuarantine(quarantinePath());
+	const problems = [...quarantine.problems, ...expiredProblems(quarantine.entries)];
+	const platform = report.config?.metadata?.environment?.platform ?? process.platform;
+	const repository = process.env.GITHUB_REPOSITORY || 'ThomasCrouzet/deckmark';
 	const rows = [];
+	const names = [];
 	for (const { test, location } of entries) {
 		if (test.status !== 'flaky') continue;
-		const entry = quarantine.entries.find((candidate) => sameTest(candidate, location));
 		const where = `${location.file}:${location.line}`;
+		const error = firstFailure(test);
+		const reason =
+			error
+				.split('\n')[0]
+				.replace(/^Error: /, '')
+				.trim() || 'no error text';
+		const listed = quarantine.entries.find((candidate) => sameTest(candidate, location, platform));
+		const entry = listed && error.includes(listed.signature) ? listed : undefined;
+		names.push(`${location.project} ${where} ${location.title}`);
 		console.log(`FLAKY ${location.project} ${where} ${location.title}`);
-		rows.push({ ...location, issue: entry ? `#${entry.issue}` : 'not quarantined' });
-		if (!entry) {
+		console.log(
+			`DIAGNOSTIC RETRY ${location.project} ${where}: the first attempt failed (${reason}). The retry is evidence of a flake, not a pass.`
+		);
+		rows.push([
+			location.project,
+			where,
+			location.title,
+			reason,
+			entry
+				? `[#${entry.issue}](https://github.com/${repository}/issues/${entry.issue}), ${entry.owner}, expires ${entry.expires}`
+				: 'not quarantined'
+		]);
+		if (listed && !entry) {
+			problems.push(
+				`Flaky test ${location.project} ${where} ${location.title} failed with another signature: ${error.split('\n')[0] || 'no error text'}. The quarantine entry of issue #${listed.issue} does not cover it.`
+			);
+		} else if (!entry) {
 			problems.push(
 				`Flaky test ${location.project} ${where} ${location.title} passed only on a retry and is not in e2e/flaky-quarantine.json.`
 			);
 		}
 	}
-	if (rows.length && process.env.GITHUB_STEP_SUMMARY) {
-		const table = [
-			'### Flaky tests',
+
+	const slice = sliceName(report);
+	const projects = tallyOf(entries);
+	console.log(`E2E-TALLY ${JSON.stringify({ slice, projects, tests: names })}`);
+	if (process.env.GITHUB_OUTPUT) {
+		appendFileSync(process.env.GITHUB_OUTPUT, `flaky=${rows.length > 0}\n`);
+	}
+	if (process.env.GITHUB_STEP_SUMMARY) {
+		const lines = [
+			`### E2E reliability, shard ${slice}`,
 			'',
-			'| Project | Location | Title | Quarantine |',
-			'| --- | --- | --- | --- |',
-			...rows.map(
-				(row) =>
-					`| ${markdownCell(row.project)} | ${markdownCell(`${row.file}:${row.line}`)} | ${markdownCell(row.title)} | ${markdownCell(row.issue)} |`
+			'| Browser | Executed | Flaky | Failed | Flake rate |',
+			'| --- | ---: | ---: | ---: | ---: |',
+			...Object.entries(projects).map(
+				([name, value]) =>
+					`| ${markdownCell(name)} | ${value.executed} | ${value.flaky} | ${value.failed} | ${((100 * value.flaky) / value.executed).toFixed(1)}% |`
 			),
 			''
-		].join('\n');
-		appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${table}\n`);
+		];
+		if (rows.length) {
+			lines.push(
+				'#### Flaky tests (the retry is diagnostic, not a pass)',
+				'',
+				'| Project | Location | Title | First failure | Quarantine |',
+				'| --- | --- | --- | --- | --- |',
+				...rows.map((row) => `| ${row.map(markdownCell).join(' | ')} |`),
+				''
+			);
+		}
+		appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${lines.join('\n')}\n`);
 	}
 	for (const problem of problems) console.error(problem);
 	return problems.length;
 }
 
-// eslint-disable-next-line no-control-regex
-const ANSI = /\u001b\[[0-9;]*m/g;
+// Check the quarantine file alone. An entry must point at a test declaration of
+// its spec, because a moved test makes the entry match nothing.
+function checkQuarantine() {
+	const path = quarantinePath();
+	const { entries, problems } = readQuarantine(path);
+	problems.push(...expiredProblems(entries));
+	for (const entry of entries) {
+		let line = '';
+		try {
+			line =
+				readFileSync(join(dirname(path), entry.file), 'utf8').split('\n')[entry.line - 1] ?? '';
+		} catch {
+			// The message below covers a missing spec.
+		}
+		if (!/^\s*test\b/.test(line)) {
+			problems.push(
+				`Quarantine entry ${entry.project} ${entry.file}:${entry.line} does not point at a test declaration (issue #${entry.issue}).`
+			);
+		}
+	}
+	for (const problem of problems) console.error(problem);
+	if (problems.length === 0) {
+		console.log(`The flaky quarantine is valid. Active entries: ${entries.length}.`);
+	}
+	return problems.length === 0 ? 0 : 1;
+}
 
 function stoppedAtMaxFailures(report) {
 	return (report.errors ?? []).some((error) =>
@@ -535,7 +693,7 @@ if (mode === 'execution') {
 		);
 		process.exit(1);
 	}
-	const flakyProblems = flakyGate(actualReport.entries);
+	const flakyProblems = flakyGate(actualRaw, actualReport.entries);
 	if (stoppedAtMaxFailures(actualRaw)) {
 		const notRun = actualReport.entries.filter(({ test }) => (test.results ?? []).length === 0);
 		console.error(
@@ -605,6 +763,29 @@ if (mode === 'execution') {
 		`Execution report covers every expected test exactly once (${expected.size} tests). Executed: ${executed}. Justified skips: ${justifiedSkips}. Retried results: ${actualReport.retried}. Quarantined flaky tests: ${flaky}.`
 	);
 	process.exit(0);
+}
+
+if (mode === 'flaky') {
+	if (args.length !== 1) {
+		console.error(USAGE);
+		process.exit(2);
+	}
+	const raw = readReport(args[0]);
+	const { entries } = collect(raw);
+	const problems = flakyGate(raw, entries);
+	if (isListReport(entries)) {
+		console.error('No test executed in this report.');
+		process.exit(1);
+	}
+	process.exit(problems > 0 ? 1 : 0);
+}
+
+if (mode === 'quarantine') {
+	if (args.length !== 0) {
+		console.error(USAGE);
+		process.exit(2);
+	}
+	process.exit(checkQuarantine());
 }
 
 console.error(USAGE);
