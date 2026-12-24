@@ -73,6 +73,8 @@ export interface VersionRow {
 	name: string;
 	content: string;
 	createdAt: number;
+	/** Name that the user gave to this version. Absent for a regular version. */
+	label?: string;
 }
 
 /**
@@ -412,6 +414,14 @@ class MdshDB extends Dexie {
 						row.manifest = encodeDraftManifest(row);
 					})
 			);
+
+		// v20: named versions. IndexedDB leaves a row without `label` out of the
+		// compound index, so the index holds named rows only. The history list and
+		// the pruning pass read names without a version body. Existing rows have no
+		// name and need no rewrite.
+		this.version(20).stores({
+			versions: 'id, draftId, createdAt, [draftId+createdAt], [draftId+createdAt+label]'
+		});
 
 		this.projectAssets.hook('creating', (_primaryKey, row) => {
 			row.bytes = row.data.byteLength;
