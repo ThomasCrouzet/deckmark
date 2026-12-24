@@ -7,7 +7,7 @@ import {
 	rewriteProjectDestinations
 } from './project-links';
 import { rewriteWikiLinkTargets } from './wiki-links';
-import { documentKindForFile, isBinaryDocument } from './document-kind';
+import { documentKindForFile, imageMimeForName, isBinaryDocument } from './document-kind';
 import { decodeBinaryDataBytes } from './data-url';
 import type { ProjectAssetRow } from './db';
 import { checkAborted } from './abort';
@@ -81,6 +81,8 @@ export interface ProjectInput {
 	assets: ProjectAssetInput[];
 	/** Raw folder paths excluded before portable path validation. */
 	skipped?: string[];
+	/** True when the archive has a DeckMark manifest. Its names are final. */
+	manifest?: boolean;
 }
 
 type ProjectDocumentKind = NonNullable<ProjectDocumentInput['kind']>;
@@ -95,9 +97,11 @@ interface ParsedProjectManifest {
 	documents: Map<string, ProjectManifestRole>;
 }
 
-const PROJECT_MANIFEST_PATH = '.mdsh/project.json';
+export const PROJECT_MANIFEST_PATH = '.mdsh/project.json';
+const TEXT_DOCUMENT_PATH = /\.(md|markdown|mdx|txt)$/i;
 const PROJECT_MANIFEST_FORMAT = 'mdsh-project';
 const PROJECT_MANIFEST_VERSION = 2;
+const PROJECT_NAME_LENGTH = 200;
 const PROJECT_MANIFEST_BYTES = 1024 * 1024;
 // Bound the raw folder scan separately from the admitted entry budget. Ignored
 // trees do not consume the budget, but the browser work stays finite.
@@ -131,6 +135,47 @@ function projectMime(value: unknown): string | undefined {
 	return value;
 }
 
+/**
+ * MIME of a typed image document. A document can be a BMP or an ICO image. A
+ * project asset with these extensions stays a file without an image type.
+ */
+function imageDocumentMime(path: string): string {
+	return imageMime(path) ?? imageMimeForName(path);
+}
+
+/** Returns the manifest type that the reader accepts at this path. */
+export function archiveDocumentRole(
+	path: string,
+	kind: ProjectDocumentKind,
+	mime: string | undefined
+): ProjectManifestRole | null {
+	if (kind === 'image') return mime && imageDocumentMime(path) === mime ? { kind, mime } : null;
+	if (kind === 'pdf')
+		return mime === 'application/pdf' && /\.pdf$/i.test(path) ? { kind, mime } : null;
+	if (kind !== 'code' && !TEXT_DOCUMENT_PATH.test(path)) return null;
+	const valid = mime && mime.length <= 200 && PROJECT_MIME_PATTERN.test(mime);
+	return { kind, ...(valid ? { mime } : {}) };
+}
+
+/** Serializes the archive manifest. Notes without a type use schema 1. */
+export function projectManifest(
+	name: string,
+	documents: readonly (ProjectManifestRole & { path: string })[]
+): string {
+	// The reader refuses a longer or empty name, so the writer shortens it.
+	const portableName = name.slice(0, PROJECT_NAME_LENGTH);
+	const header = {
+		format: PROJECT_MANIFEST_FORMAT,
+		schemaVersion: 1,
+		name: portableName.trim() ? portableName : 'Project'
+	};
+	return JSON.stringify(
+		documents.length ? { ...header, schemaVersion: PROJECT_MANIFEST_VERSION, documents } : header,
+		null,
+		2
+	);
+}
+
 function isBinaryKind(kind: ProjectDocumentKind): boolean {
 	return kind === 'image' || kind === 'pdf';
 }
@@ -160,7 +205,7 @@ function parseProjectManifest(text: string): ParsedProjectManifest {
 	if (
 		typeof manifest.name !== 'string' ||
 		manifest.name.trim().length === 0 ||
-		manifest.name.length > 200
+		manifest.name.length > PROJECT_NAME_LENGTH
 	)
 		throw new Error('Invalid project name');
 	const documents = new Map<string, ProjectManifestRole>();
@@ -215,7 +260,8 @@ function checkZipDirectory(bytes: Uint8Array): void {
 	const directorySize = view.getUint32(end + 12, true);
 	if (cursor + directorySize !== end) throw new Error('Unsupported ZIP directory');
 	let expanded = 0;
-	const names = new Set<string>();
+	const files = new Set<string>();
+	const folders = new Map<string, Set<string>>();
 	for (let index = 0; index < count; index++) {
 		if (cursor + 46 > end || view.getUint32(cursor, true) !== 0x02014b50)
 			throw new Error('Invalid ZIP entry');
@@ -233,8 +279,17 @@ function checkZipDirectory(bytes: Uint8Array): void {
 		);
 		const path = projectPath(name.endsWith('/') ? name.slice(0, -1) : name);
 		const key = pathKey(path);
-		if (names.has(key)) throw new Error('Duplicate archive path');
-		names.add(key);
+		// Two spellings of one folder merge on extraction and hold no data. A
+		// second file, or a file at the path of a folder, would lose data.
+		const spellings = folders.get(key);
+		if (name.endsWith('/')) {
+			if (files.has(key) || spellings?.has(name)) throw new Error('Duplicate archive path');
+			if (spellings) spellings.add(name);
+			else folders.set(key, new Set([name]));
+		} else {
+			if (files.has(key) || spellings) throw new Error('Duplicate archive path');
+			files.add(key);
+		}
 		const mode = view.getUint32(cursor + 38, true) >>> 16;
 		if ((mode & 0xf000) === 0xa000) throw new Error('Archive symlinks are not supported');
 		expanded += size;
@@ -306,7 +361,7 @@ function appendEntry(
 			const mime = role.mime!;
 			const maxBytes = role.kind === 'image' ? MAX_IMAGE_BYTES : IMPORT_LIMITS.maxFileBytes;
 			if (data.length > maxBytes) throw new Error('Project document size limit');
-			if (role.kind === 'image' && imageMime(path) !== mime)
+			if (role.kind === 'image' && imageDocumentMime(path) !== mime)
 				throw new Error('Project image type does not match its path');
 			if (role.kind === 'pdf' && !/\.pdf$/i.test(path))
 				throw new Error('Project PDF type does not match its path');
@@ -319,7 +374,7 @@ function appendEntry(
 			});
 			return;
 		}
-		if (/\.(md|markdown|mdx|txt)$/i.test(path) || role.kind === 'code') {
+		if (TEXT_DOCUMENT_PATH.test(path) || role.kind === 'code') {
 			const content = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(data);
 			validateDocumentText(content, path);
 			input.documents.push({
@@ -332,7 +387,7 @@ function appendEntry(
 		}
 		throw new Error('Project document type does not match its path');
 	}
-	if (/\.(md|markdown|mdx|txt)$/i.test(path)) {
+	if (TEXT_DOCUMENT_PATH.test(path)) {
 		if (input.documents.length >= projectDocumentLimit()) throw new Error('Project document limit');
 		const content = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(data);
 		validateDocumentText(content, path);
@@ -362,7 +417,8 @@ export async function readProjectZip(file: File): Promise<ProjectInput> {
 	const input: ProjectInput = {
 		name: manifest?.name ?? file.name.replace(/\.zip$/i, ''),
 		documents: [],
-		assets: []
+		assets: [],
+		...(manifest ? { manifest: true } : {})
 	};
 	const seen = new Set<string>();
 	let total = 0;
@@ -463,7 +519,8 @@ export async function readProjectFolder(files: readonly File[]): Promise<Project
 		name: manifest?.name ?? name,
 		documents: [],
 		assets: [],
-		...(skipped.length ? { skipped } : {})
+		...(skipped.length ? { skipped } : {}),
+		...(manifest ? { manifest: true } : {})
 	};
 	const paths = new Set<string>();
 	const seen = new Set<string>();
@@ -540,6 +597,7 @@ export async function buildProjectZip(
 		if (matches) matches.push(candidate);
 		else wikiById.set(candidate.id, [candidate]);
 	}
+	// The archive has no identifiers. The report must not resolve a link by one.
 	const exportedDocuments: ProjectDocumentInput[] = [];
 	const manifestDocuments: Array<{ path: string; kind: ProjectDocumentKind; mime?: string }> = [];
 	// The same inline image data URL can occur in many documents. Decode and
@@ -561,13 +619,12 @@ export async function buildProjectZip(
 				expectedMime: document.mime,
 				maxBytes: kind === 'image' ? MAX_IMAGE_BYTES : IMPORT_LIMITS.maxFileBytes
 			});
-			if (kind === 'image' && imageMime(documentPath) !== mime)
+			if (kind === 'image' && imageDocumentMime(documentPath) !== mime)
 				throw new Error('Project image type does not match its path');
 			if (kind === 'pdf' && !/\.pdf$/i.test(documentPath))
 				throw new Error('Project PDF type does not match its path');
 			occupied.add(documentKey);
 			exportedDocuments.push({
-				...(document.id ? { id: document.id } : {}),
 				relativePath: documentPath,
 				content: '',
 				kind
@@ -593,7 +650,8 @@ export async function buildProjectZip(
 			throw new Error('Project document size limit');
 		occupied.add(documentKey);
 		const replacements = new Map<string, string>();
-		for (const { source } of projectDestinations(portableContent)) {
+		// Only Markdown has links. The text of a code document stays unchanged.
+		for (const { source } of kind === 'code' ? [] : projectDestinations(portableContent)) {
 			const cached = inlineImageCache.get(source);
 			if (cached) {
 				replacements.set(source, relativeDestination(documentPath, cached.path));
@@ -636,15 +694,18 @@ export async function buildProjectZip(
 			inlineImageCache.set(source, { path });
 			replacements.set(source, relativeDestination(documentPath, path));
 		}
-		const content = rewriteProjectDestinations(
-			portableContent,
-			({ source }) => replacements.get(source) ?? null
-		);
+		const content = replacements.size
+			? rewriteProjectDestinations(
+					portableContent,
+					({ source }) => replacements.get(source) ?? null
+				)
+			: portableContent;
 		validateDocumentText(content, documentPath);
-		if (new TextEncoder().encode(content).length > IMPORT_LIMITS.maxFileBytes)
-			throw new Error('Project document size limit');
+		// JSZip encodes an unpaired surrogate as invalid UTF-8 in a browser, and
+		// the reader then refuses the archive. The platform encoder replaces it.
+		const encoded = new TextEncoder().encode(content);
+		if (encoded.length > IMPORT_LIMITS.maxFileBytes) throw new Error('Project document size limit');
 		exportedDocuments.push({
-			...(document.id ? { id: document.id } : {}),
 			relativePath: documentPath,
 			content,
 			kind
@@ -654,30 +715,29 @@ export async function buildProjectZip(
 			kind,
 			...(documentMime ? { mime: documentMime } : {})
 		});
-		zip.file(documentPath, content, entryOptions);
+		zip.file(documentPath, encoded, entryOptions);
 	}
 	for (const asset of exportedAssets.values())
 		zip.file(projectPath(asset.path), asset.data, entryOptions);
 	zip.file(
 		PROJECT_MANIFEST_PATH,
-		JSON.stringify(
-			manifestDocuments.some((document) => document.kind !== 'note')
-				? {
-						format: PROJECT_MANIFEST_FORMAT,
-						schemaVersion: PROJECT_MANIFEST_VERSION,
-						name,
-						documents: manifestDocuments
-					}
-				: { format: PROJECT_MANIFEST_FORMAT, schemaVersion: 1, name },
-			null,
-			2
+		projectManifest(
+			name,
+			manifestDocuments.some((document) => document.kind !== 'note' || document.mime)
+				? manifestDocuments
+				: []
 		),
 		entryOptions
 	);
 	zip.file(
 		'.mdsh/link-report.json',
 		JSON.stringify(
-			{ issues: projectLinkReport(exportedDocuments, [...exportedAssets.keys()]) },
+			{
+				issues: projectLinkReport(
+					exportedDocuments,
+					[...exportedAssets.values()].map((asset) => asset.path)
+				)
+			},
 			null,
 			2
 		),
