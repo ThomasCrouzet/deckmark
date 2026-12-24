@@ -5,6 +5,92 @@ All notable changes to **DeckMark** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.2.0](https://github.com/ThomasCrouzet/deckmark/compare/v4.1.0...v4.2.0) (2026-12-24)
+
+
+### Features
+
+* **backup:** include named versions in a backup ([#949](https://github.com/ThomasCrouzet/deckmark/issues/949)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **backup:** verify named versions with the integrity data ([#949](https://github.com/ThomasCrouzet/deckmark/issues/949)) ([#992](https://github.com/ThomasCrouzet/deckmark/issues/992)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **backup:** write SHA-256 integrity data and verify it without storage ([#992](https://github.com/ThomasCrouzet/deckmark/issues/992)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **cli:** add the backup verify command ([#992](https://github.com/ThomasCrouzet/deckmark/issues/992)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **cli:** validate the portable formats of a file or a project ([#995](https://github.com/ThomasCrouzet/deckmark/issues/995)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **desktop:** add a native audience window ([#997](https://github.com/ThomasCrouzet/deckmark/issues/997)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **export:** add optional presenter notes to HTML export ([#953](https://github.com/ThomasCrouzet/deckmark/issues/953)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **gallery:** add four starter projects and their capture script ([#998](https://github.com/ThomasCrouzet/deckmark/issues/998)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **history:** name and compare versions in the history dialog ([#949](https://github.com/ThomasCrouzet/deckmark/issues/949)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **history:** store named versions and keep them during pruning ([#949](https://github.com/ThomasCrouzet/deckmark/issues/949)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* import Marp, reveal.js and Slidev decks as presentations ([#947](https://github.com/ThomasCrouzet/deckmark/issues/947)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **links:** open a standalone deck from a wiki link ([#951](https://github.com/ThomasCrouzet/deckmark/issues/951)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **onboarding:** add the welcome samples on a first run ([#951](https://github.com/ThomasCrouzet/deckmark/issues/951)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **pwa:** receive shared Markdown files through the service worker ([#950](https://github.com/ThomasCrouzet/deckmark/issues/950)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **search:** index slide text in the local index ([#996](https://github.com/ThomasCrouzet/deckmark/issues/996)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **search:** weight the token bonus by word rarity ([#996](https://github.com/ThomasCrouzet/deckmark/issues/996)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **settings:** show backup age, restore checks and a verification report ([#992](https://github.com/ThomasCrouzet/deckmark/issues/992)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **site:** publish the roadmap and gallery pages in the Web build ([#954](https://github.com/ThomasCrouzet/deckmark/issues/954)) ([#998](https://github.com/ThomasCrouzet/deckmark/issues/998)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **slides:** add a presentation timer to Present mode ([#956](https://github.com/ThomasCrouzet/deckmark/issues/956)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **slides:** add a presenter console and an audience window ([#997](https://github.com/ThomasCrouzet/deckmark/issues/997)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **slides:** add the presentation duration to the published schema ([#956](https://github.com/ThomasCrouzet/deckmark/issues/956)) ([#995](https://github.com/ThomasCrouzet/deckmark/issues/995)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **slides:** store an optional presentation duration in the metadata ([#956](https://github.com/ThomasCrouzet/deckmark/issues/956)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+
+
+### Bug Fixes
+
+* **backup:** convert the export text in parts so the page stays usable ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **cli:** show named versions in the backup contents line ([#992](https://github.com/ThomasCrouzet/deckmark/issues/992)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **code:** disable the line ending button until the editor is ready ([#978](https://github.com/ThomasCrouzet/deckmark/issues/978)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **code:** keep the invisibles option set before the editor loads ([#978](https://github.com/ThomasCrouzet/deckmark/issues/978)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **desktop:** remove the menu bar from the audience window ([#997](https://github.com/ThomasCrouzet/deckmark/issues/997)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* do not convert the kept source of a deck again ([#947](https://github.com/ThomasCrouzet/deckmark/issues/947)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **editor:** keep the first heading in place on the first press ([#951](https://github.com/ThomasCrouzet/deckmark/issues/951)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **export:** mount the notes option with the open menu ([#953](https://github.com/ThomasCrouzet/deckmark/issues/953)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **export:** return document types and names from a library ZIP ([#946](https://github.com/ThomasCrouzet/deckmark/issues/946)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **format:** keep a trailing lone carriage return in element text ([#995](https://github.com/ThomasCrouzet/deckmark/issues/995)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **format:** read a .txt file as a code document ([#995](https://github.com/ThomasCrouzet/deckmark/issues/995)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **gallery:** correct the tides example and its description ([#998](https://github.com/ThomasCrouzet/deckmark/issues/998)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **import:** keep names and links that an import does not move ([#946](https://github.com/ThomasCrouzet/deckmark/issues/946)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **import:** mark each opening fence to strip highlight ranges ([#947](https://github.com/ThomasCrouzet/deckmark/issues/947)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* keep the project list reachable below the deck report ([#947](https://github.com/ThomasCrouzet/deckmark/issues/947)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **library:** keep the focused control clear of the panel edge ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **native:** close an audience window that failed after it opened ([#997](https://github.com/ThomasCrouzet/deckmark/issues/997)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **native:** deny application commands to the audience window ([#997](https://github.com/ThomasCrouzet/deckmark/issues/997)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **native:** keep full screen for a second-display audience ([#997](https://github.com/ThomasCrouzet/deckmark/issues/997)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **native:** reset the console when the audience window closes ([#997](https://github.com/ThomasCrouzet/deckmark/issues/997)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **native:** serialize audience window commands ([#997](https://github.com/ThomasCrouzet/deckmark/issues/997)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **native:** skip the audience window on a scale change ([#997](https://github.com/ThomasCrouzet/deckmark/issues/997)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **native:** wait for audience close before the next show ([#997](https://github.com/ThomasCrouzet/deckmark/issues/997)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **onboarding:** fit the sample slide titles in their boxes ([#951](https://github.com/ThomasCrouzet/deckmark/issues/951)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **onboarding:** fit the sample slide titles with a wide system font ([#951](https://github.com/ThomasCrouzet/deckmark/issues/951)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **presentations:** keep a quoted end marker inside its element ([#995](https://github.com/ThomasCrouzet/deckmark/issues/995)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **presentations:** report a missing end marker and a later version ([#995](https://github.com/ThomasCrouzet/deckmark/issues/995)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **projects:** give a late editor the caret after a document opens ([#981](https://github.com/ThomasCrouzet/deckmark/issues/981)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **projects:** keep types, folders and code text in a project ZIP ([#946](https://github.com/ThomasCrouzet/deckmark/issues/946)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **projects:** wait for a deferred body before focus ([#981](https://github.com/ThomasCrouzet/deckmark/issues/981)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **pwa:** activate an update while the offline extras load ([#968](https://github.com/ThomasCrouzet/deckmark/issues/968)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **pwa:** keep background downloads out of an update activation ([#968](https://github.com/ThomasCrouzet/deckmark/issues/968)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **search:** fold accents in the local index token bonus ([#996](https://github.com/ThomasCrouzet/deckmark/issues/996)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **share:** ask again for a share that a browser tab left behind ([#950](https://github.com/ThomasCrouzet/deckmark/issues/950)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **share:** check the origin and size of a share ([#950](https://github.com/ThomasCrouzet/deckmark/issues/950)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **share:** navigate the open app on a launch ([#950](https://github.com/ThomasCrouzet/deckmark/issues/950)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **share:** recover stored shares at startup ([#950](https://github.com/ThomasCrouzet/deckmark/issues/950)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **share:** skip durable documents on a share retry ([#950](https://github.com/ThomasCrouzet/deckmark/issues/950)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **site:** correct the presenter comparison and the public roadmap ([#952](https://github.com/ThomasCrouzet/deckmark/issues/952)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **slides:** report the full-screen audience window ([#997](https://github.com/ThomasCrouzet/deckmark/issues/997)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **storage:** count the active binary body at startup ([#993](https://github.com/ThomasCrouzet/deckmark/issues/993)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+
+
+### Performance Improvements
+
+* **bench:** add a versioned interaction benchmark ([#993](https://github.com/ThomasCrouzet/deckmark/issues/993)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **bench:** add budgets for the user interactions ([#993](https://github.com/ThomasCrouzet/deckmark/issues/993)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **editor:** defer the source restore parse at mount ([#993](https://github.com/ThomasCrouzet/deckmark/issues/993)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **editor:** sanitize each table and list icon once ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **editor:** sanitize each table icon one time ([#993](https://github.com/ThomasCrouzet/deckmark/issues/993)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **graph:** remove the quadratic work from the link graph ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **pwa:** announce the startup modules and page styles ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* skip the deck parser for notes without a deck line ([#947](https://github.com/ThomasCrouzet/deckmark/issues/947)) ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+* **storage:** read only the closed bodies that memory keeps ([f39b09a](https://github.com/ThomasCrouzet/deckmark/commit/f39b09a7127062fae28908a7772c0b5fdc2232c3))
+
 ## [4.1.0](https://github.com/ThomasCrouzet/deckmark/compare/v4.0.2...v4.1.0) (2026-12-20)
 
 
