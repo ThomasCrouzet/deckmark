@@ -118,7 +118,13 @@ export interface VerifyOptions {
 }
 
 const MAX_ISSUES = 200;
-const EXCLUDED = ['version-history', 'trash', 'disk-permissions', 'api-keys', 'preferences'];
+const EXCLUDED = [
+	'regular-version-history',
+	'trash',
+	'disk-permissions',
+	'api-keys',
+	'preferences'
+];
 
 class Findings {
 	readonly results = new Map<VerifyCheck, VerifyCheckResult>();

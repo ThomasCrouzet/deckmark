@@ -256,7 +256,8 @@ The data uses SHA-256 with lowercase hexadecimal text:
 2. A row line is the compact `JSON.stringify` text of the row, in file key
    order, with each payload replaced by its hash.
 3. `collections.<name>` has the row `count` and the hash of the row lines, joined
-   with one line feed.
+   with one line feed. A collection that is absent from the file, for example
+   `namedVersions`, has the values of an empty collection.
 4. `documents[]` has the `id` of each draft and the hash of its `data`, or of its
    `content` when `data` is absent. `assets[]` has the same pair for each project
    asset.

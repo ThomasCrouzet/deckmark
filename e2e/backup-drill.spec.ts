@@ -139,7 +139,7 @@ test('restores an encrypted backup into a fresh profile with the same hashes', a
 		let [context, page] = await openProfile(sourceProfile);
 		await seedCorpus(page, await backupCorpus());
 		const before = await readLibrary(page);
-		expect(before.versions).toHaveLength(1);
+		expect(before.versions).toHaveLength(2);
 		await openBackupSettings(page);
 		const encrypted = await exportFromSettings(page, PASSPHRASE);
 		await context.close();
@@ -183,9 +183,10 @@ test('restores an encrypted backup into a fresh profile with the same hashes', a
 		expect(hashes.after).toEqual(hashes.before);
 		expect(hashes.after.assets['drill-asset']).toBe(sha256(PIXEL));
 		expect(portable(after)).toEqual(portable(before));
-		// The backup excludes version history. The report must say so.
-		expect(after.versions).toEqual([]);
-		expect(report.scope.excluded).toContain('version-history');
+		// The backup keeps named versions and excludes regular ones. The report must say so.
+		expect(after.versions).toEqual(before.versions!.filter((row) => row.label !== undefined));
+		expect(after.versions).toHaveLength(1);
+		expect(report.scope.excluded).toContain('regular-version-history');
 
 		// 6. Open the restored workspace: its references give the note and the deck.
 		const ids = new Set(after.drafts!.map((row) => row.id));

@@ -17,17 +17,17 @@ These scenarios define the evidence that a backup can be restored.
 
 `e2e/backup-drill.spec.ts` uses a persistent browser profile. It creates a fixed
 library with notes, a presentation, a project, an image, a workspace, a template,
-a snippet, a comment and a history version. It exports an encrypted backup, closes
+a snippet, a comment, a named version and a regular version. It exports an encrypted backup, closes
 the browser and deletes the profile directory. It runs `deckmark backup verify` on
 the file. It then restores the file into a second, empty profile and compares each
 row and each content hash. It loads the workspace and opens the note and the
-presentation. Version history is not part of a backup. The scenario asserts this
-limit in the report and in the restored profile.
+presentation. A backup keeps named versions and excludes regular ones. The
+scenario asserts this rule in the report and in the restored profile.
 
 Other scenarios in the file check the Settings status, the saved report, a damaged
 file, a wrong passphrase, and the two library backups from release 4.1.0.
 
-`cli/backup.test.ts` runs the real command on 19 damaged files. It calculates the
+`cli/backup.test.ts` runs the real command on 22 damaged files. It calculates the
 integrity data with its own code, so it also checks the documented algorithm. Each
 case compares the bytes and the file times before and after the command.
 

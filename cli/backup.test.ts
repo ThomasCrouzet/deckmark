@@ -33,7 +33,8 @@ function sealed(edit: (backup: Backup) => void = () => {}): Backup {
 		'snippets',
 		'projects',
 		'projectAssets',
-		'comments'
+		'comments',
+		'namedVersions'
 	];
 	const payload = (name: string, value: string) =>
 		sha(name === 'projectAssets' ? Buffer.from(value, 'base64') : value);
@@ -41,9 +42,9 @@ function sealed(edit: (backup: Backup) => void = () => {}): Backup {
 		names.map((name) => [
 			name,
 			{
-				count: backup[name].length,
+				count: (backup[name] ?? []).length,
 				sha256: sha(
-					backup[name]
+					(backup[name] ?? [])
 						.map((row: Backup) =>
 							JSON.stringify({
 								...row,
@@ -85,6 +86,20 @@ function sealed(edit: (backup: Backup) => void = () => {}): Backup {
 		)
 	};
 	return backup;
+}
+
+function addNamedVersion(backup: Backup): void {
+	const { id: draftId, name } = backup.drafts[0];
+	backup.namedVersions = [
+		{
+			id: 'named',
+			draftId,
+			name,
+			content: 'earlier',
+			createdAt: 1_760_000_000_000,
+			label: 'Draft 1'
+		}
+	];
 }
 
 function encrypt(plain: string, passphrase: string): Backup {
@@ -173,7 +188,7 @@ describe('deckmark backup verify', () => {
 			},
 			summary: { errors: 0, warnings: 0 }
 		});
-		expect(report.scope.excluded).toContain('version-history');
+		expect(report.scope.excluded).toContain('regular-version-history');
 	});
 
 	it.each<[string, string, () => string | Buffer | Backup]>([
@@ -267,6 +282,33 @@ describe('deckmark backup verify', () => {
 			}
 		],
 		[
+			'changed text of a named version',
+			'hash-mismatch',
+			() => {
+				const backup = sealed(addNamedVersion);
+				backup.namedVersions[0].content += 'x';
+				return backup;
+			}
+		],
+		[
+			'removed named versions',
+			'count-mismatch',
+			() => {
+				const backup = sealed(addNamedVersion);
+				delete backup.namedVersions;
+				return backup;
+			}
+		],
+		[
+			'a named version without its document',
+			'invalid-structure',
+			() =>
+				sealed((backup) => {
+					addNamedVersion(backup);
+					backup.namedVersions[0].draftId = 'gone';
+				})
+		],
+		[
 			'damaged integrity data',
 			'integrity-invalid',
 			() => ({ ...sealed(), integrity: { version: 1 } })
@@ -276,6 +318,15 @@ describe('deckmark backup verify', () => {
 		expect(codes).toContain(code);
 		expect(status).toBe(5);
 		expect(report.status).toBe('failed');
+	});
+
+	it('verifies the named versions of a document', async () => {
+		const { status, report } = await verify(sealed(addNamedVersion));
+		expect(status).toBe(0);
+		expect(report).toMatchObject({
+			status: 'passed',
+			backup: { integrity: 'verified', counts: { namedVersions: 1 } }
+		});
 	});
 
 	it('warns about references and links that do not resolve', async () => {

@@ -30,7 +30,8 @@
 		snippets: 'backup.itemSnippet',
 		projects: 'backup.itemProject',
 		projectAssets: 'backup.itemProjectAsset',
-		comments: 'backup.itemComment'
+		comments: 'backup.itemComment',
+		namedVersions: 'backup.itemNamedVersion'
 	};
 
 	const step = $derived(backupStep(lastBackupAt, checks));

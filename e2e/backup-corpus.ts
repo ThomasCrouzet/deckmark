@@ -140,6 +140,14 @@ export async function backupCorpus(): Promise<Corpus> {
 				name: 'Target note.md',
 				content: '# Earlier target\n',
 				createdAt: AT - 1000
+			},
+			{
+				id: 'drill-named-version',
+				draftId: 'drill-target',
+				name: 'Target note.md',
+				content: '# Named target\n',
+				createdAt: AT - 2000,
+				label: 'Before the rewrite'
 			}
 		]
 	};
