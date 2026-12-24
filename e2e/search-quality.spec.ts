@@ -152,11 +152,12 @@ test('ranks the bilingual corpus as the evaluation command does, offline', async
 	await page.getByTestId('semantic-enabled').check();
 	expect(await indexedModels(page)).toEqual([]);
 
-	// The service worker setup can read its own file list at any time.
+	// The service worker setup can read its own file list at any time. WebKit also
+	// reports the check for a new worker. These two addresses carry no data.
+	const setup = ['/offline-extras.json', '/sw.js'].map((path) => new URL(path, page.url()).href);
 	const requests: string[] = [];
 	page.on('request', (request) => {
-		if (new URL(request.url()).pathname !== '/offline-extras.json' || request.postData())
-			requests.push(request.url());
+		if (!setup.includes(request.url()) || request.postData()) requests.push(request.url());
 	});
 	await context.setOffline(true);
 
