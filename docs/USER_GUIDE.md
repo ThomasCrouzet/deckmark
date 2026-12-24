@@ -287,7 +287,8 @@ results show the source path and line. Refresh the index after document changes.
 The feature-hash model matches word and character features. The local
 co-occurrence model uses terms that occur together in the selected documents.
 Both run on this device without a model download or provider request. The index
-contains note and code text in IndexedDB. **Clear index** removes the stored index.
+contains note, slide and code text in IndexedDB. It does not contain speaker
+notes. **Clear index** removes the stored index.
 Disabling search alone does not delete it.
 
 ## Snippets and content blocks

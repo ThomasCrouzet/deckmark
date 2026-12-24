@@ -251,6 +251,35 @@ test('a plain query finds a short accented name in the local index', async ({ pa
 	await evidence(info, 'search-quality-accented-name.json', report);
 });
 
+test('the local index finds slide text and opens the deck', async ({ page }, info) => {
+	await openCorpus(page);
+	await openLocalIndex(page);
+	await page.getByTestId('semantic-enabled').check();
+	const report: Record<string, string[]> = {};
+	for (const model of MODELS) {
+		await buildIndex(page, model);
+		for (const { query, expected } of [
+			{ query: 'solar panels', expected: 'solar-panels.md' },
+			{ query: 'hameconnage', expected: 'hameconnage.md' }
+		]) {
+			await page.getByTestId('semantic-query').fill('');
+			await expect(page.getByTestId('semantic-hit')).toHaveCount(0);
+			await page.getByTestId('semantic-query').fill(query);
+			await expect(page.getByTestId('semantic-hit').first()).toBeVisible();
+			const shown = await hitPaths(page);
+			report[`${model} ${query}`] = shown.slice(0, 5);
+			expect.soft(shown[0], `${model} ${query}`).toBe(expected);
+		}
+	}
+	// The layout metadata of a deck is not text that a user wrote.
+	const hit = page.getByTestId('semantic-hit').filter({ hasText: 'hameconnage.md' });
+	await expect(hit).not.toContainText('mdsh-presentation', { timeout: 1_000 });
+	await hit.click();
+	await expect(page.getByTestId('semantic-panel')).toHaveCount(0);
+	await expect(page.locator('main')).toContainText('Les escrocs copient le logo');
+	await evidence(info, 'search-quality-slides.json', report);
+});
+
 test('exact search ignores case and keeps accents significant', async ({ page }, info) => {
 	await openCorpus(page);
 	await page.keyboard.press('ControlOrMeta+Shift+f');

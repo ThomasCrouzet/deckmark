@@ -350,13 +350,27 @@ export function chunks(content: string): Array<{ line: number; text: string }> {
 	return result;
 }
 
+/**
+ * Text that the index can search. The layout metadata of a deck is the last
+ * block of the file and escapes angle brackets, so the last marker starts it.
+ * The slides before it keep their line numbers.
+ */
+function searchableText(file: FileItem): string | null {
+	const kind = documentKindForFile(file);
+	if (kind === 'note' || kind === 'code') return file.content;
+	if (kind !== 'presentation') return null;
+	const metadata = file.content.lastIndexOf('<!-- mdsh-presentation');
+	return metadata === -1 ? file.content : file.content.slice(0, metadata);
+}
+
 export function indexFile(
 	file: FileItem,
 	projectId: string | null,
 	embedder: Embedder = featureModel,
 	sourceRevision = revisionHash(file.content)
 ): SemanticIndexRow | null {
-	if (!['note', 'code'].includes(documentKindForFile(file))) return null;
+	const text = searchableText(file);
+	if (text === null) return null;
 	const path = file.relativePath ?? file.name;
 	if (SECRET.test(path)) return null;
 	return {
@@ -368,8 +382,8 @@ export function indexFile(
 		sourceRevision,
 		modelId: embedder.modelId,
 		modelRevision: embedder.revision,
-		vector: embedder.embed(file.content),
-		chunks: chunks(file.content),
+		vector: embedder.embed(text),
+		chunks: chunks(text),
 		updatedAt: Date.now()
 	};
 }

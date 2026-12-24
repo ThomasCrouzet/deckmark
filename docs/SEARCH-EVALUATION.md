@@ -190,3 +190,30 @@ Report: `scripts/search-evaluation/reports/1-fold-accents.json`, compared with `
 | 2,000 | feature-hash-v1 | fr | 0.646 > 0.667 | 0.264 > 0.271 | 0.701 > 0.74 | 0.669 > 0.693 | 39.14 > 36.773 |
 | 2,000 | cooccurrence-v1 | en | 0.271 > 0.375 | 0.146 > 0.188 | 0.417 > 0.51 | 0.329 > 0.426 | 24.136 > 23.778 |
 | 2,000 | cooccurrence-v1 | fr | 0.208 > 0.313 | 0.139 > 0.181 | 0.406 > 0.5 | 0.286 > 0.391 | 24.136 > 23.778 |
+
+## Change 2: index the text of slide decks
+
+The index held notes and code only. It now also holds the text of slide decks,
+without the layout metadata block. That block is JSON that the user did not
+write, and it also holds the speaker notes. The index therefore does not find a
+speaker note. Exact search still finds it.
+
+The local index holds six more documents, so a query on the smallest size takes
+about 0.1 ms longer. The limit of the change rule is 0.2 ms.
+
+Report: `scripts/search-evaluation/reports/2-index-slides.json`, compared with `106cede139e4`. The change rule passes.
+
+| Documents | Engine | Language | P@1 | P@3 | Recall@10 | MRR@10 | p95 ms |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 62 | feature-hash-v1 | en | 0.583 > 0.667 | 0.299 > 0.319 | 0.854 > 0.917 | 0.664 > 0.741 | 0.502 > 0.606 |
+| 62 | feature-hash-v1 | fr | 0.708 > 0.792 | 0.306 > 0.326 | 0.823 > 0.906 | 0.752 > 0.83 | 0.502 > 0.606 |
+| 62 | cooccurrence-v1 | en | 0.521 > 0.583 | 0.229 > 0.25 | 0.583 > 0.646 | 0.546 > 0.609 | 0.396 > 0.424 |
+| 62 | cooccurrence-v1 | fr | 0.479 > 0.563 | 0.257 > 0.278 | 0.719 > 0.802 | 0.576 > 0.656 | 0.396 > 0.424 |
+| 500 | feature-hash-v1 | en | 0.521 > 0.604 | 0.25 > 0.278 | 0.688 > 0.771 | 0.57 > 0.654 | 8.423 > 8.394 |
+| 500 | feature-hash-v1 | fr | 0.667 > 0.75 | 0.271 > 0.299 | 0.792 > 0.854 | 0.703 > 0.784 | 8.423 > 8.394 |
+| 500 | cooccurrence-v1 | en | 0.375 > 0.417 | 0.208 > 0.229 | 0.583 > 0.646 | 0.441 > 0.493 | 5.342 > 5.627 |
+| 500 | cooccurrence-v1 | fr | 0.313 > 0.375 | 0.194 > 0.215 | 0.563 > 0.646 | 0.406 > 0.473 | 5.342 > 5.627 |
+| 2,000 | feature-hash-v1 | en | 0.5 > 0.583 | 0.236 > 0.264 | 0.656 > 0.74 | 0.545 > 0.628 | 35.457 > 35.823 |
+| 2,000 | feature-hash-v1 | fr | 0.667 > 0.75 | 0.271 > 0.299 | 0.74 > 0.823 | 0.693 > 0.776 | 35.457 > 35.823 |
+| 2,000 | cooccurrence-v1 | en | 0.375 > 0.417 | 0.188 > 0.208 | 0.51 > 0.573 | 0.426 > 0.478 | 22.977 > 22.92 |
+| 2,000 | cooccurrence-v1 | fr | 0.313 > 0.375 | 0.181 > 0.201 | 0.5 > 0.583 | 0.391 > 0.457 | 22.977 > 22.92 |
