@@ -91,6 +91,30 @@
 			"note": "Empty current backup envelope with project collections."
 		},
 		{
+			"file": "backup-v2-library.json",
+			"sha256": "d803925102606757acba3bc7bdd5633eaaf1f2e12f12962b4e75993f87bf5b6a",
+			"bytes": 4527,
+			"origin": "released",
+			"expected": "backup schema 2, accepted, integrity absent",
+			"note": "Library backup without integrity data. The application source is identical to the release commit.",
+			"producer": {
+				"tag": "v4.1.0",
+				"commit": "26b5ad69fda1f4faf2ef5f1d50d61833c1b5dcd8"
+			}
+		},
+		{
+			"file": "backup-v2-library.encrypted.json",
+			"sha256": "b1cb11854680b414b5f085fa9bb29a8a283403394cf4ff7166670447b221d613",
+			"bytes": 6185,
+			"origin": "released",
+			"expected": "backup schema 2, accepted, integrity absent",
+			"note": "The same library, encrypted with the passphrase fixture-passphrase.",
+			"producer": {
+				"tag": "v4.1.0",
+				"commit": "26b5ad69fda1f4faf2ef5f1d50d61833c1b5dcd8"
+			}
+		},
+		{
 			"file": "project-manifest-v1.json",
 			"sha256": "c3976f568699c1b913830916c2c8c1c83cdef9b644ce056d95577b898b52b475",
 			"bytes": 88,
