@@ -1,5 +1,5 @@
 diff --git a/lib/esm/index.js b/lib/esm/index.js
-index 2f30a8e..f96da37 100644
+index d48bd86..321e136 100644
 --- a/lib/esm/index.js
 +++ b/lib/esm/index.js
 @@ -26,7 +26,14 @@ import { basicSetup } from 'codemirror';
@@ -18,7 +18,7 @@ index 2f30a8e..f96da37 100644
  import { redo, undo } from '@milkdown/kit/prose/history';
  import { keymap as keymap$1 } from '@milkdown/kit/prose/keymap';
  import { Schema } from '@milkdown/kit/prose/model';
-@@ -3140,8 +3147,12 @@ const mathInlineSchema = $nodeSchema(mathInlineId, () => ({
+@@ -3070,8 +3077,12 @@ const mathInlineSchema = $nodeSchema(mathInlineId, () => ({
      const dom = document.createElement("span");
      dom.dataset.type = mathInlineId;
      dom.dataset.value = code;
@@ -33,7 +33,7 @@ index 2f30a8e..f96da37 100644
      });
      return dom;
    },
-@@ -3447,6 +3458,7 @@ function inlineMathStringifyConfig(ctx) {
+@@ -3380,6 +3391,7 @@ function inlineMathStringifyConfig(ctx) {
    });
  }
  
@@ -41,7 +41,7 @@ index 2f30a8e..f96da37 100644
  const latex = (editor, config) => {
    editor.config(crepeFeatureConfig(CrepeFeature.Latex)).config(inlineMathStringifyConfig).config((ctx) => {
      const flags = useCrepeFeatures(ctx).get();
-@@ -3458,7 +3470,20 @@ const latex = (editor, config) => {
+@@ -3391,7 +3403,20 @@ const latex = (editor, config) => {
        ...prev,
        renderPreview: (language, content, applyPreview) => {
          if (language.toLowerCase() === "latex" && content.length > 0) {
@@ -63,7 +63,7 @@ index 2f30a8e..f96da37 100644
          }
          const renderPreview = prev.renderPreview;
          return renderPreview(language, content, applyPreview);
-@@ -3475,14 +3500,6 @@ const latex = (editor, config) => {
+@@ -3408,14 +3433,6 @@ const latex = (editor, config) => {
      });
    }).use(remarkMathPlugin).use(remarkMathBlockPlugin).use(remarkInlineMathGuardPlugin).use(mathInlineSchema).use(inlineLatexTooltip).use(mathInlineInputRule).use(mathBlockInputRule).use(blockLatexSchema).use(toggleLatexCommand);
  };

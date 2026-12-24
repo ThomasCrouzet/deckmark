@@ -1,7 +1,8 @@
 diff --git a/lib/image-block/index.js b/lib/image-block/index.js
+index 03cfd23..37103b6 100644
 --- a/lib/image-block/index.js
 +++ b/lib/image-block/index.js
-@@ -392,6 +392,8 @@ const ImageInput = defineComponent({
+@@ -395,6 +395,8 @@ const ImageInput = defineComponent({
        } }, uploadPlaceholderText))), currentLink.value && /* @__PURE__ */ h(Fragment, null, /* @__PURE__ */ h("div", { class: "image-preview" }, /* @__PURE__ */ h(
          "img",
          {
@@ -10,7 +11,7 @@ diff --git a/lib/image-block/index.js b/lib/image-block/index.js
            src: currentLink.value,
            alt: "",
            onError: (e) => Promise.resolve(onImageLoadError == null ? void 0 : onImageLoadError(e)).catch(() => {
-@@ -499,8 +501,8 @@ const ImageViewer = defineComponent({
+@@ -502,8 +504,8 @@ const ImageViewer = defineComponent({
        if (config.maxHeight && height > config.maxHeight)
          height = config.maxHeight;
        const h2 = Number(height).toFixed(2);
@@ -21,7 +22,7 @@ diff --git a/lib/image-block/index.js b/lib/image-block/index.js
      };
      const onResizeHandlePointerUp = () => {
        window.removeEventListener("pointermove", onResizeHandlePointerMove);
-@@ -526,6 +528,8 @@ const ImageViewer = defineComponent({
+@@ -529,6 +531,8 @@ const ImageViewer = defineComponent({
        return /* @__PURE__ */ h(Fragment, null, /* @__PURE__ */ h("div", { class: "image-wrapper" }, /* @__PURE__ */ h("div", { class: "operation" }, /* @__PURE__ */ h("div", { class: "operation-item", onPointerdown: onToggleCaption }, /* @__PURE__ */ h(Icon, { icon: config.captionIcon }))), /* @__PURE__ */ h(
          "img",
          {
@@ -30,7 +31,7 @@ diff --git a/lib/image-block/index.js b/lib/image-block/index.js
            ref: imageRef,
            "data-type": IMAGE_DATA_TYPE,
            onLoad: onImageLoad,
-@@ -646,7 +650,7 @@ const imageBlockView = $view(
+@@ -649,7 +653,7 @@ const imageBlockView = $view(
    imageBlockSchema.node,
    (ctx) => {
      return (initialNode, view, getPos) => {
@@ -40,6 +41,7 @@ diff --git a/lib/image-block/index.js b/lib/image-block/index.js
        const caption = ref(initialNode.attrs.caption);
        const ratio = ref(initialNode.attrs.ratio);
 diff --git a/lib/image-inline/index.js b/lib/image-inline/index.js
+index e58e243..986643d 100644
 --- a/lib/image-inline/index.js
 +++ b/lib/image-inline/index.js
 @@ -232,6 +232,8 @@ const ImageInput = defineComponent({
@@ -70,6 +72,7 @@ diff --git a/lib/image-inline/index.js b/lib/image-inline/index.js
        const title = ref(initialNode.attrs.title);
        const selected = ref(false);
 diff --git a/src/__internal__/components/image-input.tsx b/src/__internal__/components/image-input.tsx
+index 6673d3a..ec8c6e7 100644
 --- a/src/__internal__/components/image-input.tsx
 +++ b/src/__internal__/components/image-input.tsx
 @@ -163,6 +163,8 @@ export const ImageInput = defineComponent<ImageInputProps>({
@@ -82,6 +85,7 @@ diff --git a/src/__internal__/components/image-input.tsx b/src/__internal__/comp
                    alt=""
                    onError={(e) =>
 diff --git a/src/image-block/view/components/image-viewer.tsx b/src/image-block/view/components/image-viewer.tsx
+index 1d63bc1..d289320 100644
 --- a/src/image-block/view/components/image-viewer.tsx
 +++ b/src/image-block/view/components/image-viewer.tsx
 @@ -72,9 +72,10 @@ export const ImageViewer = defineComponent<MilkdownImageBlockProps>({
@@ -108,6 +112,7 @@ diff --git a/src/image-block/view/components/image-viewer.tsx b/src/image-block/
                data-type={IMAGE_DATA_TYPE}
                onLoad={onImageLoad}
 diff --git a/src/image-block/view/index.ts b/src/image-block/view/index.ts
+index 8ae7f6f..be2b7df 100644
 --- a/src/image-block/view/index.ts
 +++ b/src/image-block/view/index.ts
 @@ -16,7 +16,7 @@ export const imageBlockView = $view(
@@ -120,6 +125,7 @@ diff --git a/src/image-block/view/index.ts b/src/image-block/view/index.ts
        const caption = ref(initialNode.attrs.caption)
        const ratio = ref(initialNode.attrs.ratio)
 diff --git a/src/image-inline/components/image-inline.tsx b/src/image-inline/components/image-inline.tsx
+index 24fbb2e..b4b217d 100644
 --- a/src/image-inline/components/image-inline.tsx
 +++ b/src/image-inline/components/image-inline.tsx
 @@ -75,6 +75,8 @@ export const MilkdownImageInline = defineComponent<MilkdownImageInlineProps>({
@@ -132,6 +138,7 @@ diff --git a/src/image-inline/components/image-inline.tsx b/src/image-inline/com
            alt={alt.value}
            title={title.value}
 diff --git a/src/image-inline/view.ts b/src/image-inline/view.ts
+index 04224d7..e318341 100644
 --- a/src/image-inline/view.ts
 +++ b/src/image-inline/view.ts
 @@ -15,7 +15,7 @@ export const inlineImageView = $view(

@@ -149,7 +149,7 @@
 		"@codemirror/view": "^6.44.3",
 		"@lezer/highlight": "1.2.5",
 		"@lucide/svelte": "1.91.0",
-		"@milkdown/crepe": "^7.24.0",
+		"@milkdown/crepe": "^7.25.0",
 		"@milkdown/kit": "^7.23.1",
 		"@tauri-apps/api": "2.13.0",
 		"@tauri-apps/plugin-dialog": "2.9.0",

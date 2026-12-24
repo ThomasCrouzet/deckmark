@@ -1,5 +1,5 @@
 diff --git a/lib/list-item-block/index.js b/lib/list-item-block/index.js
-index 0492741..e1e7c42 100644
+index 3ef2471..a816df7 100644
 --- a/lib/list-item-block/index.js
 +++ b/lib/list-item-block/index.js
 @@ -48,13 +48,23 @@ function keepAlive(..._args) {
@@ -28,10 +28,10 @@ index 0492741..e1e7c42 100644
    );
  }
 diff --git a/lib/table-block/index.js b/lib/table-block/index.js
-index a90ed87..7632bcc 100644
+index f20272b..2d6f1f8 100644
 --- a/lib/table-block/index.js
 +++ b/lib/table-block/index.js
-@@ -88,13 +88,23 @@ function keepAlive(..._args) {
+@@ -89,13 +89,23 @@ function keepAlive(..._args) {
  }
  
  keepAlive(h);

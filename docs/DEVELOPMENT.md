@@ -257,10 +257,10 @@ The settings are in Settings, Editor, Images (`src/lib/image-import-settings.sve
 
 ### Milkdown image proxy patch
 
-Milkdown 7.23.1 initializes each image view with the raw Markdown source.
+Milkdown 7.25.0 initializes each image view with the raw Markdown source.
 The view mounts before an asynchronous image proxy resolves.
 A relative project path can therefore cause a request to the application origin.
-Milkdown 7.23.1 also rebinds the source only while the bound source is empty,
+Milkdown 7.25.0 also rebinds the source only while the bound source is empty,
 and it answers a later source change with a new view.
 
 `patches/milkdown/image-proxy-race.patch` initializes block and inline image views with an empty source.
@@ -280,7 +280,7 @@ Remove the patch after Milkdown ships the same fix and the browser media workflo
 
 ### Milkdown block handle patch
 
-Milkdown 7.23.1 creates the floating-ui subscription of the block handle when
+Milkdown 7.25.0 creates the floating-ui subscription of the block handle when
 the editor mounts. It releases the subscription only when the editor unmounts.
 floating-ui listens to the ancestors of the handle, and those ancestors include
 the visual viewport. An open note therefore holds one `scroll` listener and one
@@ -298,7 +298,7 @@ Remove the patch after Milkdown subscribes only while the handle is visible.
 
 ### Milkdown icon sanitize cache patch
 
-Milkdown 7.24.0 calls DOMPurify for each icon of each table and each list item
+Milkdown 7.25.0 calls DOMPurify for each icon of each table and each list item
 that it mounts. A note with many tables cleans the same constant strings many
 times. `patches/milkdown/icon-sanitize-cache.patch` keeps the clean result for
 each exact string, for a maximum of 64 strings. Each different icon is still
