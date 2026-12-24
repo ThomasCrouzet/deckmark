@@ -363,7 +363,6 @@ test('opens the audience window offline', async ({ page, context, browserName })
 		browserName === 'webkit',
 		'Playwright WebKit offline emulation rejects service worker responses'
 	);
-	test.setTimeout(60_000);
 	const editor = await openTalk(page);
 	await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
 	await expect(async () => {

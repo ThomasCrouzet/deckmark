@@ -148,7 +148,6 @@ test('the page announces each module that the library load needs', async ({ page
 });
 
 test('the link graph of a large library does not block the page', async ({ page }, info) => {
-	test.setTimeout(120_000);
 	const documents = 1_200;
 	await resetAppState(page);
 	await seedLibrary(page, documents, 200);

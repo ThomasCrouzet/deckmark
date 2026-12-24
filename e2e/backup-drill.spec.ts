@@ -115,7 +115,6 @@ test('restores an encrypted backup into a fresh profile with the same hashes', a
 	browserName,
 	baseURL
 }, info) => {
-	test.setTimeout(120_000);
 	const openProfile = async (directory: string): Promise<[BrowserContext, Page]> => {
 		const context = await playwright[browserName].launchPersistentContext(directory, {
 			baseURL: baseURL!,

@@ -138,49 +138,54 @@ async function expectRanking(
 	await expect.poll(() => hitPaths(page), { message }).toEqual(expected);
 }
 
-test('ranks the bilingual corpus as the evaluation command does, offline', async ({
-	page,
-	context
-}, info) => {
-	test.setTimeout(180_000);
-	await openCorpus(page);
-	await openLocalIndex(page);
+// One test for each model and query language. The complete corpus in one test
+// needs most of the default time limit.
+for (const model of MODELS) {
+	for (const language of ['en', 'fr'] as const) {
+		test(`ranks the bilingual corpus as the evaluation command does, offline: ${model}, ${language}`, async ({
+			page,
+			context
+		}, info) => {
+			await openCorpus(page);
+			await openLocalIndex(page);
 
-	// The index exists only after the explicit build action.
-	await expect(page.getByTestId('semantic-enabled')).not.toBeChecked();
-	expect(await indexedModels(page)).toEqual([]);
-	await page.getByTestId('semantic-enabled').check();
-	expect(await indexedModels(page)).toEqual([]);
+			// The index exists only after the explicit build action.
+			await expect(page.getByTestId('semantic-enabled')).not.toBeChecked();
+			expect(await indexedModels(page)).toEqual([]);
+			await page.getByTestId('semantic-enabled').check();
+			expect(await indexedModels(page)).toEqual([]);
 
-	// The service worker setup can read its own file list at any time. WebKit also
-	// reports the check for a new worker. These two addresses carry no data.
-	const setup = ['/offline-extras.json', '/sw.js'].map((path) => new URL(path, page.url()).href);
-	const requests: string[] = [];
-	page.on('request', (request) => {
-		if (!setup.includes(request.url()) || request.postData()) requests.push(request.url());
-	});
-	await context.setOffline(true);
+			// The service worker setup can read its own file list at any time. WebKit also
+			// reports the check for a new worker. These two addresses carry no data.
+			const setup = ['/offline-extras.json', '/sw.js'].map(
+				(path) => new URL(path, page.url()).href
+			);
+			const requests: string[] = [];
+			page.on('request', (request) => {
+				if (!setup.includes(request.url()) || request.postData()) requests.push(request.url());
+			});
+			await context.setOffline(true);
 
-	const engines = await createEngines(await loadModules(null), library);
-	const report: Record<string, unknown> = {};
-	for (const model of MODELS) {
-		await buildIndex(page, model);
-		const lists: Record<string, string[]> = {};
-		for (const query of queries) {
-			const expected = engines[model]!.run(query.query);
-			await expectRanking(page, query.query, expected, `${model} ${query.id}`);
-			lists[query.id] = expected.slice(0, 10);
-		}
-		report[model] = lists;
+			const engines = await createEngines(await loadModules(null), library);
+			const selected = queries.filter((query) => query.language === language);
+			expect(selected.length).toBeGreaterThan(0);
+			await buildIndex(page, model);
+			const lists: Record<string, string[]> = {};
+			for (const query of selected) {
+				const expected = engines[model]!.run(query.query);
+				await expectRanking(page, query.query, expected, `${model} ${query.id}`);
+				lists[query.id] = expected.slice(0, 10);
+			}
+
+			// No query text, content or figure leaves the page or stays in preferences.
+			expect(requests).toEqual([]);
+			const preferences = await page.evaluate(() => JSON.stringify(localStorage));
+			for (const query of selected.filter((entry) => entry.query.length > 8))
+				expect(preferences).not.toContain(query.query);
+			await evidence(info, 'search-quality-ranking.json', { requests, model, language, lists });
+		});
 	}
-
-	// No query text, content or figure leaves the page or stays in preferences.
-	expect(requests).toEqual([]);
-	const preferences = await page.evaluate(() => JSON.stringify(localStorage));
-	for (const query of queries.filter((entry) => entry.query.length > 8))
-		expect(preferences).not.toContain(query.query);
-	await evidence(info, 'search-quality-ranking.json', { requests, report });
-});
+}
 
 /** Queries that must give one ranking in every accent and case form. */
 const SPELLINGS = [
@@ -207,7 +212,6 @@ const SPELLINGS = [
 ];
 
 test('the local index ignores accents and case in French and English', async ({ page }, info) => {
-	test.setTimeout(120_000);
 	await openCorpus(page);
 	await openLocalIndex(page);
 	await page.getByTestId('semantic-enabled').check();

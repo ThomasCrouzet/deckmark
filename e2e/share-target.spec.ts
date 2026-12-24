@@ -11,7 +11,6 @@ import { expect, test, type Page, type TestInfo } from '@playwright/test';
 // must answer it, because no server handles that POST.
 
 test.use({ locale: 'en-US' });
-test.describe.configure({ timeout: 90_000 });
 
 const FORM_PATH = '/api/__share_form__';
 
@@ -259,7 +258,6 @@ test('a form of another site cannot add documents', async ({ page, baseURL }) =>
 });
 
 test('a no-referrer form of another site asks before import', async ({ page, baseURL }, info) => {
-	test.setTimeout(90_000);
 	await install(page);
 	const action = await shareAction(page);
 	// `localhost` and `127.0.0.1` are different sites on the same server.
@@ -333,7 +331,6 @@ test('the installed app asks about a share that a closed tab left behind', async
 	page,
 	baseURL
 }) => {
-	test.setTimeout(90_000);
 	// The second start plays the installed app.
 	await page.addInitScript(() => {
 		if (localStorage.getItem('test:standalone') === null) return;
@@ -366,7 +363,6 @@ test('the installed app asks about a share that a closed tab left behind', async
 });
 
 test('a stored share is imported at startup', async ({ page }, info) => {
-	test.setTimeout(90_000);
 	await install(page);
 	await page.evaluate(async () => {
 		const cache = await caches.open('mdsh-share-1700000000000-stored');

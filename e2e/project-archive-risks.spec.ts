@@ -211,7 +211,6 @@ test.describe('slow editor load', () => {
 	test('a delayed body read does not steal the focus from another control', async ({
 		page
 	}, info) => {
-		test.setTimeout(60_000);
 		await page.addInitScript(() => {
 			const originalGet = IDBObjectStore.prototype.get;
 			IDBObjectStore.prototype.get = function (this: IDBObjectStore, ...args: unknown[]) {
@@ -282,7 +281,6 @@ test.describe('slow editor load', () => {
 	});
 
 	test('a project document takes the caret after a delayed body read', async ({ page }, info) => {
-		test.setTimeout(60_000);
 		await page.addInitScript(() => {
 			const originalGet = IDBObjectStore.prototype.get;
 			IDBObjectStore.prototype.get = function (this: IDBObjectStore, ...args: unknown[]) {
