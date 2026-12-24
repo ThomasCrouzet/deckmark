@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
-import { resetAppState } from './helpers';
+import { openPalette, resetAppState } from './helpers';
 
 // Risks: a large library makes startup read bodies that it drops at once, a
 // startup module loads one round trip late, or the link graph blocks input.
@@ -145,4 +145,46 @@ test('the page announces each module that the library load needs', async ({ page
 	// A hint that the loader cannot use makes the browser get the file again.
 	expect(styles.length).toBeGreaterThan(0);
 	expect(styles.filter((file, index) => styles.indexOf(file) !== index)).toEqual([]);
+});
+
+test('the link graph of a large library does not block the page', async ({ page }, info) => {
+	test.setTimeout(120_000);
+	const documents = 1_200;
+	await resetAppState(page);
+	await seedLibrary(page, documents, 200);
+	await page.reload();
+	await page.locator(SHELL).waitFor();
+	await openPalette(page);
+	await page.getByRole('combobox').fill('Graphe des liens');
+	await page.evaluate(() => {
+		let previous = performance.now();
+		const gap = { max: 0 };
+		Object.assign(window, { __gap: gap });
+		setInterval(() => {
+			const now = performance.now();
+			gap.max = Math.max(gap.max, now - previous);
+			previous = now;
+		}, 16);
+	});
+	await page.keyboard.press('Enter');
+	const dialog = page.getByRole('dialog', { name: 'Graphe des liens' });
+	await expect(dialog.locator('g[role="button"]')).toHaveCount(documents, { timeout: 60_000 });
+	await expect(dialog.locator('.graph-links > li')).toHaveCount(documents);
+	const maxGapMs = await page.evaluate(
+		() =>
+			new Promise<number>((done) =>
+				setTimeout(() => done((window as unknown as { __gap: { max: number } }).__gap.max), 100)
+			)
+	);
+	await attachEvidence(info, page, { documents, maxGapMs });
+	// The text view names each target of the source note, in link order.
+	const first = dialog.locator('.graph-links > li').first();
+	await expect(first.locator('.graph-link-source')).toHaveText('Scale 0');
+	await expect(first.locator('.graph-link-target button')).toHaveText([
+		'Scale 1',
+		'Scale 7',
+		'Scale 31',
+		'Scale 101'
+	]);
+	expect(maxGapMs).toBeLessThan(2_000);
 });
