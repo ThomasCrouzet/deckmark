@@ -3734,6 +3734,23 @@ Keep `stale-index-transaction-panel-return.json` and its failing report.
 Injected faults are browser evidence. They do not reproduce a real quota limit,
 a native IndexedDB implementation or a physical device.
 
+## Search quality
+
+Issue #996 adds a bilingual corpus with expected results. The retained risks are
+an evaluation command that ranks differently from the panel, an index build or a
+request without a user action, and a different result for another accent or case
+form. `e2e/search-quality.spec.ts` covers them. It compares each result list in
+the panel with the evaluation command, offline, for the two models. Read
+`docs/SEARCH-EVALUATION.md` for the corpus, the figures and the change rule.
+
+```sh
+npx playwright test e2e/search-quality.spec.ts --project=chromium --workers=1 --retries=0
+```
+
+Keep the `search-quality-ranking.json`, `search-quality-spelling.json` and
+`search-quality-exact.json` attachments. They hold the corpus digest and the
+result lists. This case does not measure latency on a physical device.
+
 ## Documentation check risks
 
 The documentation check must not change files or start requests. A broad scan can

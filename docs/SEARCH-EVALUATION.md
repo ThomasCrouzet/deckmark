@@ -1,0 +1,169 @@
+# Search quality evaluation
+
+This document defines how DeckMark measures local search. It covers issue #996.
+Read it before you change a ranking, a tokenizer or the local index.
+
+The evaluation runs on your machine. It downloads no model, starts no request
+and collects no query from a user. The application does not import the corpus or
+the command, so they add no byte to the startup bundle.
+
+## Run the evaluation
+
+```sh
+npm run evaluate:search
+npm run evaluate:search -- --against <git-revision> --json report.json
+npx playwright test e2e/search-quality.spec.ts --project=chromium --workers=1 --retries=0
+```
+
+The first command measures the working tree. The second command also measures
+the search modules of a Git revision on the same corpus. The latency rounds
+alternate between the two versions in one process, so a slow period on the
+machine affects both. Compare latency only inside one such report.
+
+The browser test proves that the command describes the product. It restores the
+corpus in the application, goes offline, builds the index with the button, and
+compares each result list in the panel with the list from the command.
+
+## Corpus
+
+| Part | Path |
+| --- | --- |
+| Documents | `scripts/search-evaluation/corpus/{en,fr}/` |
+| Queries and expected documents | `scripts/search-evaluation/queries.json` |
+| Filler documents for larger sizes | `scripts/search-evaluation/filler.mjs` |
+| Reports | `scripts/search-evaluation/reports/` |
+
+The corpus has 62 documents: 44 notes with tags and properties, 6 slide decks,
+6 code files and 6 JSON files. Each language has one half. Many subjects exist
+in both languages, so a query must also reject the other language. The text was
+written for this corpus. It holds no user document.
+
+The 96 queries are known-answer queries, 48 for each language. The categories
+are keyword, accent, case, stemming, typo, synonym, phrase, metadata, code, JSON
+and slide. A query is in the `tune` or the `holdout` split. Use only the `tune`
+split to select a parameter. The `holdout` split shows if the parameter also
+helps queries that did not guide it.
+
+The 500 and 2,000 document sizes add seeded filler notes about other subjects.
+They measure noise and latency. They are not relevant to a query.
+
+Each report has the SHA-256 digest of the documents and the queries. Two
+reports are comparable only when the digests match. If you change the corpus,
+publish a new baseline in the same commit.
+
+## Engines
+
+| Engine | Product surface |
+| --- | --- |
+| `exact-search` | Search in all files (`src/lib/search-core.ts`). The list follows the library order and has no rank. |
+| `feature-hash-v1` | Local search index, default model (`src/lib/semantic-search.ts`). |
+| `cooccurrence-v1` | Local search index, model trained on the local corpus. |
+| `collection-filter` | Filter field of the table and board views (`src/lib/collection.ts`). Metadata queries only. |
+
+## Figures
+
+- P@1 and P@3: the part of the first 1 or 3 results that is relevant.
+- Recall@10: the part of the expected documents in the first 10 results.
+- MRR@10: the mean of 1 divided by the rank of the first expected document.
+- p50 and p95: the time of one query with a warm cache, over all queries.
+- `firstQuery` and `indexBuild` in the JSON report: one sample each. Read them
+  as an indication only.
+
+Most queries have one expected document. No ranking can reach more than 0.417 for
+P@3 in English and 0.389 in French.
+
+## Rule for a ranking or index change
+
+A change is acceptable only when `--against` exits with 0. This is the rule:
+
+1. The local index has a relevance gain in English and in French.
+2. No P@1, P@3, Recall@10 or MRR@10 figure of an engine decreases at any corpus
+   size, in a language or in a split.
+3. No p95 latency increases by more than 10% or 0.2 ms, whichever is larger.
+   This margin covers timer noise. It is not a budget to use.
+
+Put one change in one commit, with its report in `reports/` and its before and
+after figures in this document.
+
+## Baseline
+
+Report: `scripts/search-evaluation/reports/0-baseline.json`, source revision
+`366bfa654e3b`, Node v22.24.0, Intel(R) Xeon(R) Processor @ 2.10GHz.
+
+### 62 documents
+
+| Engine | Language | P@1 | P@3 | Recall@10 | MRR@10 | p50 ms | p95 ms |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| exact-search | en | 0.479 | 0.215 | 0.479 | 0.479 | 0.111 | 0.207 |
+| exact-search | fr | 0.417 | 0.174 | 0.417 | 0.417 | 0.111 | 0.207 |
+| feature-hash-v1 | en | 0.521 | 0.271 | 0.833 | 0.615 | 0.418 | 0.588 |
+| feature-hash-v1 | fr | 0.708 | 0.292 | 0.792 | 0.742 | 0.418 | 0.588 |
+| cooccurrence-v1 | en | 0.417 | 0.201 | 0.521 | 0.456 | 0.259 | 0.369 |
+| cooccurrence-v1 | fr | 0.375 | 0.201 | 0.628 | 0.467 | 0.259 | 0.369 |
+| collection-filter | en | 0.833 | 0.556 | 1 | 0.889 | 0.005 | 0.007 |
+| collection-filter | fr | 0.833 | 0.5 | 0.833 | 0.833 | 0.005 | 0.007 |
+
+### 500 documents
+
+| Engine | Language | P@1 | P@3 | Recall@10 | MRR@10 | p50 ms | p95 ms |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| exact-search | en | 0.479 | 0.215 | 0.479 | 0.479 | 1.017 | 1.484 |
+| exact-search | fr | 0.417 | 0.174 | 0.417 | 0.417 | 1.017 | 1.484 |
+| feature-hash-v1 | en | 0.458 | 0.222 | 0.656 | 0.52 | 7.309 | 8.394 |
+| feature-hash-v1 | fr | 0.646 | 0.264 | 0.753 | 0.677 | 7.309 | 8.394 |
+| cooccurrence-v1 | en | 0.313 | 0.167 | 0.479 | 0.363 | 4.391 | 5.356 |
+| cooccurrence-v1 | fr | 0.208 | 0.153 | 0.448 | 0.295 | 4.391 | 5.356 |
+| collection-filter | en | 0.833 | 0.556 | 1 | 0.889 | 0.01 | 0.017 |
+| collection-filter | fr | 0.833 | 0.5 | 0.833 | 0.833 | 0.01 | 0.017 |
+
+### 2,000 documents
+
+| Engine | Language | P@1 | P@3 | Recall@10 | MRR@10 | p50 ms | p95 ms |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| exact-search | en | 0.479 | 0.215 | 0.479 | 0.479 | 4.12 | 4.985 |
+| exact-search | fr | 0.417 | 0.174 | 0.417 | 0.417 | 4.12 | 4.985 |
+| feature-hash-v1 | en | 0.458 | 0.215 | 0.615 | 0.508 | 31.011 | 36.625 |
+| feature-hash-v1 | fr | 0.646 | 0.264 | 0.701 | 0.669 | 31.011 | 36.625 |
+| cooccurrence-v1 | en | 0.271 | 0.146 | 0.417 | 0.329 | 18.415 | 21.795 |
+| cooccurrence-v1 | fr | 0.208 | 0.139 | 0.406 | 0.286 | 18.415 | 21.795 |
+| collection-filter | en | 0.833 | 0.556 | 1 | 0.889 | 0.034 | 0.068 |
+| collection-filter | fr | 0.833 | 0.5 | 0.833 | 0.833 | 0.034 | 0.068 |
+
+### Recall@10 / MRR@10 by category, 2,000 documents
+
+| Category | Language | exact-search | feature-hash-v1 | cooccurrence-v1 | collection-filter |
+| --- | --- | --- | --- | --- | --- |
+| keyword | en | 0 / 0 | 1 / 1 | 0.75 / 0.625 | n/a |
+| keyword | fr | 0 / 0 | 1 / 0.875 | 0.25 / 0.125 | n/a |
+| accent | en | 0 / 0 | 0.417 / 0.278 | 0.167 / 0.083 | n/a |
+| accent | fr | 0 / 0 | 0.333 / 0.333 | 0.5 / 0.354 | n/a |
+| case | en | 1 / 1 | 1 / 1 | 0.75 / 0.5 | n/a |
+| case | fr | 1 / 1 | 1 / 1 | 0.625 / 0.583 | n/a |
+| stemming | en | 0 / 0 | 0.25 / 0.05 | 0 / 0 | n/a |
+| stemming | fr | 0 / 0 | 1 / 1 | 0 / 0 | n/a |
+| typo | en | 0 / 0 | 0.5 / 0.313 | 0.25 / 0.025 | n/a |
+| typo | fr | 0 / 0 | 0.75 / 0.531 | 0.25 / 0.25 | n/a |
+| synonym | en | 0 / 0 | 0 / 0 | 0 / 0 | n/a |
+| synonym | fr | 0 / 0 | 0 / 0 | 0 / 0 | n/a |
+| phrase | en | 1 / 1 | 0.5 / 0.5 | 0.75 / 0.75 | n/a |
+| phrase | fr | 1 / 1 | 1 / 1 | 0.25 / 0.25 | n/a |
+| metadata | en | 1 / 1 | 1 / 0.542 | 0.5 / 0.367 | 1 / 0.889 |
+| metadata | fr | 0.833 / 0.833 | 0.778 / 0.75 | 0.833 / 0.472 | 0.833 / 0.833 |
+| code | en | 0.75 / 0.75 | 1 / 1 | 1 / 0.875 | n/a |
+| code | fr | 0.75 / 0.75 | 1 / 1 | 0.75 / 0.625 | n/a |
+| json | en | 0.5 / 0.5 | 1 / 1 | 0.5 / 0.5 | n/a |
+| json | fr | 0.5 / 0.5 | 1 / 1 | 0.75 / 0.362 | n/a |
+| slide | en | 1 / 1 | 0 / 0 | 0 / 0 | n/a |
+| slide | fr | 0.5 / 0.5 | 0 / 0 | 0 / 0 | n/a |
+
+### What the baseline shows
+
+- The local index does not contain slide decks. Each slide query has a recall of
+  0 in both models.
+- The local index loses documents with accents. The token bonus compares a query
+  without accents with source text that keeps them.
+- The co-occurrence model keeps 500 words. A query with only rare words has no
+  vector in that model, so the result is empty or random.
+- Exact search finds a phrase, but no typo, no other word form and no spelling
+  without accents.
+- No engine finds a synonym in a corpus of this size.

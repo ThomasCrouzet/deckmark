@@ -1,0 +1,3149 @@
+{
+	"version": 1,
+	"command": "node scripts/search-evaluation.mjs --json scripts/search-evaluation/reports/0-baseline.json",
+	"corpus": {
+		"digest": "fe84183e323ef5c20db36ff36f6f3d227076657be4c3549740c4fb744d524e6a",
+		"documents": 62,
+		"queries": 96
+	},
+	"environment": {
+		"node": "v22.24.0",
+		"v8": "12.4.254.21-node.57",
+		"platform": "linux x64",
+		"cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+		"cores": 4
+	},
+	"rounds": 5,
+	"ceiling": {
+		"en": {
+			"queries": 48,
+			"p1": 1,
+			"p3": 0.417,
+			"recall10": 1,
+			"mrr10": 1
+		},
+		"fr": {
+			"queries": 48,
+			"p1": 1,
+			"p3": 0.389,
+			"recall10": 1,
+			"mrr10": 1
+		}
+	},
+	"result": {
+		"source": {
+			"commit": "366bfa654e3b86680e8db93dde86400bdc18b37b",
+			"dirty": false
+		},
+		"sizes": {
+			"62": {
+				"exact-search": {
+					"languages": {
+						"en": {
+							"queries": 48,
+							"p1": 0.479,
+							"p3": 0.215,
+							"recall10": 0.479,
+							"mrr10": 0.479
+						},
+						"fr": {
+							"queries": 48,
+							"p1": 0.417,
+							"p3": 0.174,
+							"recall10": 0.417,
+							"mrr10": 0.417
+						}
+					},
+					"tune": {
+						"en": {
+							"queries": 24,
+							"p1": 0.5,
+							"p3": 0.222,
+							"recall10": 0.5,
+							"mrr10": 0.5
+						},
+						"fr": {
+							"queries": 24,
+							"p1": 0.458,
+							"p3": 0.208,
+							"recall10": 0.458,
+							"mrr10": 0.458
+						}
+					},
+					"holdout": {
+						"en": {
+							"queries": 24,
+							"p1": 0.458,
+							"p3": 0.208,
+							"recall10": 0.458,
+							"mrr10": 0.458
+						},
+						"fr": {
+							"queries": 24,
+							"p1": 0.375,
+							"p3": 0.139,
+							"recall10": 0.375,
+							"mrr10": 0.375
+						}
+					},
+					"categories": {
+						"en": {
+							"keyword": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0,
+								"mrr10": 0
+							},
+							"accent": {
+								"queries": 6,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0,
+								"mrr10": 0
+							},
+							"case": {
+								"queries": 4,
+								"p1": 1,
+								"p3": 0.417,
+								"recall10": 1,
+								"mrr10": 1
+							},
+							"stemming": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0,
+								"mrr10": 0
+							},
+							"typo": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0,
+								"mrr10": 0
+							},
+							"synonym": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0,
+								"mrr10": 0
+							},
+							"phrase": {
+								"queries": 4,
+								"p1": 1,
+								"p3": 0.333,
+								"recall10": 1,
+								"mrr10": 1
+							},
+							"metadata": {
+								"queries": 6,
+								"p1": 1,
+								"p3": 0.667,
+								"recall10": 1,
+								"mrr10": 1
+							},
+							"code": {
+								"queries": 4,
+								"p1": 0.75,
+								"p3": 0.333,
+								"recall10": 0.75,
+								"mrr10": 0.75
+							},
+							"json": {
+								"queries": 4,
+								"p1": 0.5,
+								"p3": 0.167,
+								"recall10": 0.5,
+								"mrr10": 0.5
+							},
+							"slide": {
+								"queries": 4,
+								"p1": 1,
+								"p3": 0.333,
+								"recall10": 1,
+								"mrr10": 1
+							}
+						},
+						"fr": {
+							"keyword": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0,
+								"mrr10": 0
+							},
+							"accent": {
+								"queries": 6,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0,
+								"mrr10": 0
+							},
+							"case": {
+								"queries": 4,
+								"p1": 1,
+								"p3": 0.417,
+								"recall10": 1,
+								"mrr10": 1
+							},
+							"stemming": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0,
+								"mrr10": 0
+							},
+							"typo": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0,
+								"mrr10": 0
+							},
+							"synonym": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0,
+								"mrr10": 0
+							},
+							"phrase": {
+								"queries": 4,
+								"p1": 1,
+								"p3": 0.333,
+								"recall10": 1,
+								"mrr10": 1
+							},
+							"metadata": {
+								"queries": 6,
+								"p1": 0.833,
+								"p3": 0.5,
+								"recall10": 0.833,
+								"mrr10": 0.833
+							},
+							"code": {
+								"queries": 4,
+								"p1": 0.75,
+								"p3": 0.25,
+								"recall10": 0.75,
+								"mrr10": 0.75
+							},
+							"json": {
+								"queries": 4,
+								"p1": 0.5,
+								"p3": 0.167,
+								"recall10": 0.5,
+								"mrr10": 0.5
+							},
+							"slide": {
+								"queries": 4,
+								"p1": 0.5,
+								"p3": 0.167,
+								"recall10": 0.5,
+								"mrr10": 0.5
+							}
+						}
+					},
+					"ranks": {
+						"en-keyword-1": [null],
+						"en-keyword-2": [null],
+						"en-keyword-3": [null],
+						"en-keyword-4": [null],
+						"en-accent-1": [null],
+						"en-accent-2": [null],
+						"en-accent-3": [null, null],
+						"en-accent-4": [null],
+						"en-accent-5": [null, null],
+						"en-accent-6": [null, null],
+						"en-case-1": [1, 2],
+						"en-case-2": [1],
+						"en-case-3": [1],
+						"en-case-4": [1],
+						"en-stemming-1": [null],
+						"en-stemming-2": [null],
+						"en-stemming-3": [null],
+						"en-stemming-4": [null],
+						"en-typo-1": [null],
+						"en-typo-2": [null],
+						"en-typo-3": [null],
+						"en-typo-4": [null],
+						"en-synonym-1": [null],
+						"en-synonym-2": [null],
+						"en-synonym-3": [null],
+						"en-synonym-4": [null],
+						"en-phrase-1": [1],
+						"en-phrase-2": [1],
+						"en-phrase-3": [1],
+						"en-phrase-4": [1],
+						"en-metadata-1": [1, 2],
+						"en-metadata-2": [1, 2],
+						"en-metadata-3": [2, 1],
+						"en-metadata-4": [1],
+						"en-metadata-5": [2, 1],
+						"en-metadata-6": [3, 2, 1],
+						"en-code-1": [1],
+						"en-code-2": [1],
+						"en-code-3": [null, null],
+						"en-code-4": [2, 1],
+						"en-json-1": [1],
+						"en-json-2": [null],
+						"en-json-3": [null],
+						"en-json-4": [1],
+						"en-slide-1": [1],
+						"en-slide-2": [1],
+						"en-slide-3": [1],
+						"en-slide-4": [1],
+						"fr-keyword-1": [null],
+						"fr-keyword-2": [null],
+						"fr-keyword-3": [null],
+						"fr-keyword-4": [null],
+						"fr-accent-1": [null],
+						"fr-accent-2": [null],
+						"fr-accent-3": [null, null],
+						"fr-accent-4": [null],
+						"fr-accent-5": [null],
+						"fr-accent-6": [null],
+						"fr-case-1": [2, 1],
+						"fr-case-2": [1],
+						"fr-case-3": [1],
+						"fr-case-4": [1],
+						"fr-stemming-1": [null],
+						"fr-stemming-2": [null],
+						"fr-stemming-3": [null],
+						"fr-stemming-4": [null],
+						"fr-typo-1": [null],
+						"fr-typo-2": [null],
+						"fr-typo-3": [null],
+						"fr-typo-4": [null],
+						"fr-synonym-1": [null],
+						"fr-synonym-2": [null],
+						"fr-synonym-3": [null],
+						"fr-synonym-4": [null],
+						"fr-phrase-1": [1],
+						"fr-phrase-2": [1],
+						"fr-phrase-3": [1],
+						"fr-phrase-4": [1],
+						"fr-metadata-1": [2, 1],
+						"fr-metadata-2": [1, 2],
+						"fr-metadata-3": [1, 3],
+						"fr-metadata-4": [1],
+						"fr-metadata-5": [1, 2],
+						"fr-metadata-6": [null, null, null],
+						"fr-code-1": [1],
+						"fr-code-2": [1],
+						"fr-code-3": [1],
+						"fr-code-4": [null],
+						"fr-json-1": [1],
+						"fr-json-2": [null],
+						"fr-json-3": [null],
+						"fr-json-4": [1],
+						"fr-slide-1": [1],
+						"fr-slide-2": [null],
+						"fr-slide-3": [null],
+						"fr-slide-4": [1]
+					},
+					"latencyMs": {
+						"samples": 480,
+						"p50": 0.111,
+						"p95": 0.207,
+						"firstQuery": 0.705
+					}
+				},
+				"feature-hash-v1": {
+					"languages": {
+						"en": {
+							"queries": 48,
+							"p1": 0.521,
+							"p3": 0.271,
+							"recall10": 0.833,
+							"mrr10": 0.615
+						},
+						"fr": {
+							"queries": 48,
+							"p1": 0.708,
+							"p3": 0.292,
+							"recall10": 0.792,
+							"mrr10": 0.742
+						}
+					},
+					"tune": {
+						"en": {
+							"queries": 24,
+							"p1": 0.5,
+							"p3": 0.25,
+							"recall10": 0.792,
+							"mrr10": 0.593
+						},
+						"fr": {
+							"queries": 24,
+							"p1": 0.708,
+							"p3": 0.292,
+							"recall10": 0.792,
+							"mrr10": 0.734
+						}
+					},
+					"holdout": {
+						"en": {
+							"queries": 24,
+							"p1": 0.542,
+							"p3": 0.292,
+							"recall10": 0.875,
+							"mrr10": 0.638
+						},
+						"fr": {
+							"queries": 24,
+							"p1": 0.708,
+							"p3": 0.292,
+							"recall10": 0.792,
+							"mrr10": 0.75
+						}
+					},
+					"categories": {
+						"en": {
+							"keyword": {
+								"queries": 4,
+								"p1": 1,
+								"p3": 0.333,
+								"recall10": 1,
+								"mrr10": 1
+							},
+							"accent": {
+								"queries": 6,
+								"p1": 0.333,
+								"p3": 0.278,
+								"recall10": 0.833,
+								"mrr10": 0.528
+							},
+							"case": {
+								"queries": 4,
+								"p1": 1,
+								"p3": 0.417,
+								"recall10": 1,
+								"mrr10": 1
+							},
+							"stemming": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0.167,
+								"recall10": 1,
+								"mrr10": 0.28
+							},
+							"typo": {
+								"queries": 4,
+								"p1": 0.25,
+								"p3": 0.083,
+								"recall10": 1,
+								"mrr10": 0.373
+							},
+							"synonym": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0.083,
+								"recall10": 0.25,
+								"mrr10": 0.125
+							},
+							"phrase": {
+								"queries": 4,
+								"p1": 1,
+								"p3": 0.333,
+								"recall10": 1,
+								"mrr10": 1
+							},
+							"metadata": {
+								"queries": 6,
+								"p1": 0.333,
+								"p3": 0.389,
+								"recall10": 1,
+								"mrr10": 0.542
+							},
+							"code": {
+								"queries": 4,
+								"p1": 1,
+								"p3": 0.5,
+								"recall10": 1,
+								"mrr10": 1
+							},
+							"json": {
+								"queries": 4,
+								"p1": 1,
+								"p3": 0.333,
+								"recall10": 1,
+								"mrr10": 1
+							},
+							"slide": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0,
+								"mrr10": 0
+							}
+						},
+						"fr": {
+							"keyword": {
+								"queries": 4,
+								"p1": 0.75,
+								"p3": 0.333,
+								"recall10": 1,
+								"mrr10": 0.875
+							},
+							"accent": {
+								"queries": 6,
+								"p1": 0.833,
+								"p3": 0.278,
+								"recall10": 0.833,
+								"mrr10": 0.833
+							},
+							"case": {
+								"queries": 4,
+								"p1": 1,
+								"p3": 0.417,
+								"recall10": 1,
+								"mrr10": 1
+							},
+							"stemming": {
+								"queries": 4,
+								"p1": 1,
+								"p3": 0.333,
+								"recall10": 1,
+								"mrr10": 1
+							},
+							"typo": {
+								"queries": 4,
+								"p1": 0.5,
+								"p3": 0.167,
+								"recall10": 0.75,
+								"mrr10": 0.531
+							},
+							"synonym": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0.083,
+								"recall10": 0.25,
+								"mrr10": 0.125
+							},
+							"phrase": {
+								"queries": 4,
+								"p1": 1,
+								"p3": 0.333,
+								"recall10": 1,
+								"mrr10": 1
+							},
+							"metadata": {
+								"queries": 6,
+								"p1": 0.667,
+								"p3": 0.5,
+								"recall10": 0.833,
+								"mrr10": 0.75
+							},
+							"code": {
+								"queries": 4,
+								"p1": 1,
+								"p3": 0.333,
+								"recall10": 1,
+								"mrr10": 1
+							},
+							"json": {
+								"queries": 4,
+								"p1": 1,
+								"p3": 0.333,
+								"recall10": 1,
+								"mrr10": 1
+							},
+							"slide": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0,
+								"mrr10": 0
+							}
+						}
+					},
+					"ranks": {
+						"en-keyword-1": [1],
+						"en-keyword-2": [1],
+						"en-keyword-3": [1],
+						"en-keyword-4": [1],
+						"en-accent-1": [1],
+						"en-accent-2": [3],
+						"en-accent-3": [13, 12],
+						"en-accent-4": [2],
+						"en-accent-5": [3, 4],
+						"en-accent-6": [1, 5],
+						"en-case-1": [1, 2],
+						"en-case-2": [1],
+						"en-case-3": [1],
+						"en-case-4": [1],
+						"en-stemming-1": [3],
+						"en-stemming-2": [2],
+						"en-stemming-3": [7],
+						"en-stemming-4": [7],
+						"en-typo-1": [1],
+						"en-typo-2": [7],
+						"en-typo-3": [4],
+						"en-typo-4": [10],
+						"en-synonym-1": [null],
+						"en-synonym-2": [null],
+						"en-synonym-3": [2],
+						"en-synonym-4": [null],
+						"en-phrase-1": [1],
+						"en-phrase-2": [1],
+						"en-phrase-3": [1],
+						"en-phrase-4": [1],
+						"en-metadata-1": [3, 7],
+						"en-metadata-2": [3, 4],
+						"en-metadata-3": [4, 5],
+						"en-metadata-4": [1],
+						"en-metadata-5": [6, 3],
+						"en-metadata-6": [3, 2, 1],
+						"en-code-1": [1],
+						"en-code-2": [1],
+						"en-code-3": [1, 2],
+						"en-code-4": [2, 1],
+						"en-json-1": [1],
+						"en-json-2": [1],
+						"en-json-3": [1],
+						"en-json-4": [1],
+						"en-slide-1": [null],
+						"en-slide-2": [null],
+						"en-slide-3": [null],
+						"en-slide-4": [null],
+						"fr-keyword-1": [1],
+						"fr-keyword-2": [1],
+						"fr-keyword-3": [1],
+						"fr-keyword-4": [2],
+						"fr-accent-1": [1],
+						"fr-accent-2": [1],
+						"fr-accent-3": [5, 1],
+						"fr-accent-4": [11],
+						"fr-accent-5": [1],
+						"fr-accent-6": [1],
+						"fr-case-1": [2, 1],
+						"fr-case-2": [1],
+						"fr-case-3": [1],
+						"fr-case-4": [1],
+						"fr-stemming-1": [1],
+						"fr-stemming-2": [1],
+						"fr-stemming-3": [1],
+						"fr-stemming-4": [1],
+						"fr-typo-1": [1],
+						"fr-typo-2": [8],
+						"fr-typo-3": [1],
+						"fr-typo-4": [17],
+						"fr-synonym-1": [null],
+						"fr-synonym-2": [null],
+						"fr-synonym-3": [2],
+						"fr-synonym-4": [null],
+						"fr-phrase-1": [1],
+						"fr-phrase-2": [1],
+						"fr-phrase-3": [1],
+						"fr-phrase-4": [1],
+						"fr-metadata-1": [null, 14],
+						"fr-metadata-2": [1, 2],
+						"fr-metadata-3": [2, 3],
+						"fr-metadata-4": [1],
+						"fr-metadata-5": [2, 1],
+						"fr-metadata-6": [1, 7, 2],
+						"fr-code-1": [1],
+						"fr-code-2": [1],
+						"fr-code-3": [1],
+						"fr-code-4": [1],
+						"fr-json-1": [1],
+						"fr-json-2": [1],
+						"fr-json-3": [1],
+						"fr-json-4": [1],
+						"fr-slide-1": [null],
+						"fr-slide-2": [null],
+						"fr-slide-3": [null],
+						"fr-slide-4": [null]
+					},
+					"latencyMs": {
+						"samples": 480,
+						"p50": 0.418,
+						"p95": 0.588,
+						"firstQuery": 4.711,
+						"indexBuild": 8.9
+					}
+				},
+				"cooccurrence-v1": {
+					"languages": {
+						"en": {
+							"queries": 48,
+							"p1": 0.417,
+							"p3": 0.201,
+							"recall10": 0.521,
+							"mrr10": 0.456
+						},
+						"fr": {
+							"queries": 48,
+							"p1": 0.375,
+							"p3": 0.201,
+							"recall10": 0.628,
+							"mrr10": 0.467
+						}
+					},
+					"tune": {
+						"en": {
+							"queries": 24,
+							"p1": 0.417,
+							"p3": 0.194,
+							"recall10": 0.542,
+							"mrr10": 0.462
+						},
+						"fr": {
+							"queries": 24,
+							"p1": 0.417,
+							"p3": 0.208,
+							"recall10": 0.604,
+							"mrr10": 0.497
+						}
+					},
+					"holdout": {
+						"en": {
+							"queries": 24,
+							"p1": 0.417,
+							"p3": 0.208,
+							"recall10": 0.5,
+							"mrr10": 0.45
+						},
+						"fr": {
+							"queries": 24,
+							"p1": 0.333,
+							"p3": 0.194,
+							"recall10": 0.653,
+							"mrr10": 0.438
+						}
+					},
+					"categories": {
+						"en": {
+							"keyword": {
+								"queries": 4,
+								"p1": 0.75,
+								"p3": 0.25,
+								"recall10": 0.75,
+								"mrr10": 0.75
+							},
+							"accent": {
+								"queries": 6,
+								"p1": 0.167,
+								"p3": 0.167,
+								"recall10": 0.333,
+								"mrr10": 0.278
+							},
+							"case": {
+								"queries": 4,
+								"p1": 1,
+								"p3": 0.417,
+								"recall10": 1,
+								"mrr10": 1
+							},
+							"stemming": {
+								"queries": 4,
+								"p1": 0.25,
+								"p3": 0.083,
+								"recall10": 0.25,
+								"mrr10": 0.25
+							},
+							"typo": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0,
+								"mrr10": 0
+							},
+							"synonym": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0.5,
+								"mrr10": 0.056
+							},
+							"phrase": {
+								"queries": 4,
+								"p1": 1,
+								"p3": 0.333,
+								"recall10": 1,
+								"mrr10": 1
+							},
+							"metadata": {
+								"queries": 6,
+								"p1": 0.333,
+								"p3": 0.278,
+								"recall10": 0.5,
+								"mrr10": 0.417
+							},
+							"code": {
+								"queries": 4,
+								"p1": 0.75,
+								"p3": 0.5,
+								"recall10": 1,
+								"mrr10": 0.875
+							},
+							"json": {
+								"queries": 4,
+								"p1": 0.5,
+								"p3": 0.167,
+								"recall10": 0.5,
+								"mrr10": 0.5
+							},
+							"slide": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0,
+								"mrr10": 0
+							}
+						},
+						"fr": {
+							"keyword": {
+								"queries": 4,
+								"p1": 0.5,
+								"p3": 0.333,
+								"recall10": 1,
+								"mrr10": 0.75
+							},
+							"accent": {
+								"queries": 6,
+								"p1": 0.333,
+								"p3": 0.167,
+								"recall10": 0.5,
+								"mrr10": 0.361
+							},
+							"case": {
+								"queries": 4,
+								"p1": 0.5,
+								"p3": 0.25,
+								"recall10": 0.625,
+								"mrr10": 0.625
+							},
+							"stemming": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0.25,
+								"mrr10": 0.036
+							},
+							"typo": {
+								"queries": 4,
+								"p1": 0.25,
+								"p3": 0.083,
+								"recall10": 0.5,
+								"mrr10": 0.278
+							},
+							"synonym": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0.25,
+								"mrr10": 0.063
+							},
+							"phrase": {
+								"queries": 4,
+								"p1": 1,
+								"p3": 0.333,
+								"recall10": 1,
+								"mrr10": 1
+							},
+							"metadata": {
+								"queries": 6,
+								"p1": 0.5,
+								"p3": 0.389,
+								"recall10": 0.944,
+								"mrr10": 0.681
+							},
+							"code": {
+								"queries": 4,
+								"p1": 0.5,
+								"p3": 0.333,
+								"recall10": 1,
+								"mrr10": 0.708
+							},
+							"json": {
+								"queries": 4,
+								"p1": 0.5,
+								"p3": 0.25,
+								"recall10": 0.75,
+								"mrr10": 0.583
+							},
+							"slide": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0,
+								"mrr10": 0
+							}
+						}
+					},
+					"ranks": {
+						"en-keyword-1": [1],
+						"en-keyword-2": [1],
+						"en-keyword-3": [null],
+						"en-keyword-4": [1],
+						"en-accent-1": [1],
+						"en-accent-2": [null],
+						"en-accent-3": [null, null],
+						"en-accent-4": [null],
+						"en-accent-5": [null, 3],
+						"en-accent-6": [3, null],
+						"en-case-1": [1, 2],
+						"en-case-2": [1],
+						"en-case-3": [1],
+						"en-case-4": [1],
+						"en-stemming-1": [1],
+						"en-stemming-2": [null],
+						"en-stemming-3": [null],
+						"en-stemming-4": [16],
+						"en-typo-1": [11],
+						"en-typo-2": [null],
+						"en-typo-3": [null],
+						"en-typo-4": [null],
+						"en-synonym-1": [10],
+						"en-synonym-2": [null],
+						"en-synonym-3": [null],
+						"en-synonym-4": [8],
+						"en-phrase-1": [1],
+						"en-phrase-2": [1],
+						"en-phrase-3": [1],
+						"en-phrase-4": [1],
+						"en-metadata-1": [null, 14],
+						"en-metadata-2": [2, 3],
+						"en-metadata-3": [null, 20],
+						"en-metadata-4": [1],
+						"en-metadata-5": [15, 17],
+						"en-metadata-6": [4, 1, 2],
+						"en-code-1": [1],
+						"en-code-2": [2],
+						"en-code-3": [1, 2],
+						"en-code-4": [1, 2],
+						"en-json-1": [1],
+						"en-json-2": [null],
+						"en-json-3": [1],
+						"en-json-4": [18],
+						"en-slide-1": [null],
+						"en-slide-2": [null],
+						"en-slide-3": [null],
+						"en-slide-4": [null],
+						"fr-keyword-1": [2],
+						"fr-keyword-2": [1],
+						"fr-keyword-3": [1],
+						"fr-keyword-4": [2],
+						"fr-accent-1": [1],
+						"fr-accent-2": [6],
+						"fr-accent-3": [2, 1],
+						"fr-accent-4": [null],
+						"fr-accent-5": [null],
+						"fr-accent-6": [null],
+						"fr-case-1": [null, 2],
+						"fr-case-2": [null],
+						"fr-case-3": [1],
+						"fr-case-4": [1],
+						"fr-stemming-1": [14],
+						"fr-stemming-2": [11],
+						"fr-stemming-3": [7],
+						"fr-stemming-4": [15],
+						"fr-typo-1": [1],
+						"fr-typo-2": [null],
+						"fr-typo-3": [null],
+						"fr-typo-4": [9],
+						"fr-synonym-1": [null],
+						"fr-synonym-2": [null],
+						"fr-synonym-3": [null],
+						"fr-synonym-4": [4],
+						"fr-phrase-1": [1],
+						"fr-phrase-2": [1],
+						"fr-phrase-3": [1],
+						"fr-phrase-4": [1],
+						"fr-metadata-1": [4, 10],
+						"fr-metadata-2": [1, 5],
+						"fr-metadata-3": [3, 2],
+						"fr-metadata-4": [1],
+						"fr-metadata-5": [2, 1],
+						"fr-metadata-6": [3, 4, 11],
+						"fr-code-1": [1],
+						"fr-code-2": [1],
+						"fr-code-3": [3],
+						"fr-code-4": [2],
+						"fr-json-1": [1],
+						"fr-json-2": [null],
+						"fr-json-3": [1],
+						"fr-json-4": [3],
+						"fr-slide-1": [null],
+						"fr-slide-2": [null],
+						"fr-slide-3": [null],
+						"fr-slide-4": [null]
+					},
+					"latencyMs": {
+						"samples": 480,
+						"p50": 0.259,
+						"p95": 0.369,
+						"firstQuery": 2.245,
+						"indexBuild": 79.5
+					}
+				},
+				"collection-filter": {
+					"languages": {
+						"en": {
+							"queries": 6,
+							"p1": 0.833,
+							"p3": 0.556,
+							"recall10": 1,
+							"mrr10": 0.889
+						},
+						"fr": {
+							"queries": 6,
+							"p1": 0.833,
+							"p3": 0.5,
+							"recall10": 0.833,
+							"mrr10": 0.833
+						}
+					},
+					"tune": {
+						"en": {
+							"queries": 3,
+							"p1": 1,
+							"p3": 0.667,
+							"recall10": 1,
+							"mrr10": 1
+						},
+						"fr": {
+							"queries": 3,
+							"p1": 1,
+							"p3": 0.667,
+							"recall10": 1,
+							"mrr10": 1
+						}
+					},
+					"holdout": {
+						"en": {
+							"queries": 3,
+							"p1": 0.667,
+							"p3": 0.444,
+							"recall10": 1,
+							"mrr10": 0.778
+						},
+						"fr": {
+							"queries": 3,
+							"p1": 0.667,
+							"p3": 0.333,
+							"recall10": 0.667,
+							"mrr10": 0.667
+						}
+					},
+					"categories": {
+						"en": {
+							"metadata": {
+								"queries": 6,
+								"p1": 0.833,
+								"p3": 0.556,
+								"recall10": 1,
+								"mrr10": 0.889
+							}
+						},
+						"fr": {
+							"metadata": {
+								"queries": 6,
+								"p1": 0.833,
+								"p3": 0.5,
+								"recall10": 0.833,
+								"mrr10": 0.833
+							}
+						}
+					},
+					"ranks": {
+						"en-metadata-1": [1, 2],
+						"en-metadata-2": [1, 2],
+						"en-metadata-3": [2, 1],
+						"en-metadata-4": [1],
+						"en-metadata-5": [2, 1],
+						"en-metadata-6": [5, 4, 3],
+						"fr-metadata-1": [2, 1],
+						"fr-metadata-2": [1, 2],
+						"fr-metadata-3": [1, 2],
+						"fr-metadata-4": [1],
+						"fr-metadata-5": [1, 2],
+						"fr-metadata-6": [null, null, null]
+					},
+					"latencyMs": {
+						"samples": 60,
+						"p50": 0.005,
+						"p95": 0.007,
+						"firstQuery": 0.186
+					}
+				}
+			},
+			"500": {
+				"exact-search": {
+					"languages": {
+						"en": {
+							"queries": 48,
+							"p1": 0.479,
+							"p3": 0.215,
+							"recall10": 0.479,
+							"mrr10": 0.479
+						},
+						"fr": {
+							"queries": 48,
+							"p1": 0.417,
+							"p3": 0.174,
+							"recall10": 0.417,
+							"mrr10": 0.417
+						}
+					},
+					"tune": {
+						"en": {
+							"queries": 24,
+							"p1": 0.5,
+							"p3": 0.222,
+							"recall10": 0.5,
+							"mrr10": 0.5
+						},
+						"fr": {
+							"queries": 24,
+							"p1": 0.458,
+							"p3": 0.208,
+							"recall10": 0.458,
+							"mrr10": 0.458
+						}
+					},
+					"holdout": {
+						"en": {
+							"queries": 24,
+							"p1": 0.458,
+							"p3": 0.208,
+							"recall10": 0.458,
+							"mrr10": 0.458
+						},
+						"fr": {
+							"queries": 24,
+							"p1": 0.375,
+							"p3": 0.139,
+							"recall10": 0.375,
+							"mrr10": 0.375
+						}
+					},
+					"categories": {
+						"en": {
+							"keyword": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0,
+								"mrr10": 0
+							},
+							"accent": {
+								"queries": 6,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0,
+								"mrr10": 0
+							},
+							"case": {
+								"queries": 4,
+								"p1": 1,
+								"p3": 0.417,
+								"recall10": 1,
+								"mrr10": 1
+							},
+							"stemming": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0,
+								"mrr10": 0
+							},
+							"typo": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0,
+								"mrr10": 0
+							},
+							"synonym": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0,
+								"mrr10": 0
+							},
+							"phrase": {
+								"queries": 4,
+								"p1": 1,
+								"p3": 0.333,
+								"recall10": 1,
+								"mrr10": 1
+							},
+							"metadata": {
+								"queries": 6,
+								"p1": 1,
+								"p3": 0.667,
+								"recall10": 1,
+								"mrr10": 1
+							},
+							"code": {
+								"queries": 4,
+								"p1": 0.75,
+								"p3": 0.333,
+								"recall10": 0.75,
+								"mrr10": 0.75
+							},
+							"json": {
+								"queries": 4,
+								"p1": 0.5,
+								"p3": 0.167,
+								"recall10": 0.5,
+								"mrr10": 0.5
+							},
+							"slide": {
+								"queries": 4,
+								"p1": 1,
+								"p3": 0.333,
+								"recall10": 1,
+								"mrr10": 1
+							}
+						},
+						"fr": {
+							"keyword": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0,
+								"mrr10": 0
+							},
+							"accent": {
+								"queries": 6,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0,
+								"mrr10": 0
+							},
+							"case": {
+								"queries": 4,
+								"p1": 1,
+								"p3": 0.417,
+								"recall10": 1,
+								"mrr10": 1
+							},
+							"stemming": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0,
+								"mrr10": 0
+							},
+							"typo": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0,
+								"mrr10": 0
+							},
+							"synonym": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0,
+								"mrr10": 0
+							},
+							"phrase": {
+								"queries": 4,
+								"p1": 1,
+								"p3": 0.333,
+								"recall10": 1,
+								"mrr10": 1
+							},
+							"metadata": {
+								"queries": 6,
+								"p1": 0.833,
+								"p3": 0.5,
+								"recall10": 0.833,
+								"mrr10": 0.833
+							},
+							"code": {
+								"queries": 4,
+								"p1": 0.75,
+								"p3": 0.25,
+								"recall10": 0.75,
+								"mrr10": 0.75
+							},
+							"json": {
+								"queries": 4,
+								"p1": 0.5,
+								"p3": 0.167,
+								"recall10": 0.5,
+								"mrr10": 0.5
+							},
+							"slide": {
+								"queries": 4,
+								"p1": 0.5,
+								"p3": 0.167,
+								"recall10": 0.5,
+								"mrr10": 0.5
+							}
+						}
+					},
+					"ranks": {
+						"en-keyword-1": [null],
+						"en-keyword-2": [null],
+						"en-keyword-3": [null],
+						"en-keyword-4": [null],
+						"en-accent-1": [null],
+						"en-accent-2": [null],
+						"en-accent-3": [null, null],
+						"en-accent-4": [null],
+						"en-accent-5": [null, null],
+						"en-accent-6": [null, null],
+						"en-case-1": [1, 2],
+						"en-case-2": [1],
+						"en-case-3": [1],
+						"en-case-4": [1],
+						"en-stemming-1": [null],
+						"en-stemming-2": [null],
+						"en-stemming-3": [null],
+						"en-stemming-4": [null],
+						"en-typo-1": [null],
+						"en-typo-2": [null],
+						"en-typo-3": [null],
+						"en-typo-4": [null],
+						"en-synonym-1": [null],
+						"en-synonym-2": [null],
+						"en-synonym-3": [null],
+						"en-synonym-4": [null],
+						"en-phrase-1": [1],
+						"en-phrase-2": [1],
+						"en-phrase-3": [1],
+						"en-phrase-4": [1],
+						"en-metadata-1": [1, 2],
+						"en-metadata-2": [1, 2],
+						"en-metadata-3": [2, 1],
+						"en-metadata-4": [1],
+						"en-metadata-5": [2, 1],
+						"en-metadata-6": [3, 2, 1],
+						"en-code-1": [1],
+						"en-code-2": [1],
+						"en-code-3": [null, null],
+						"en-code-4": [2, 1],
+						"en-json-1": [1],
+						"en-json-2": [null],
+						"en-json-3": [null],
+						"en-json-4": [1],
+						"en-slide-1": [1],
+						"en-slide-2": [1],
+						"en-slide-3": [1],
+						"en-slide-4": [1],
+						"fr-keyword-1": [null],
+						"fr-keyword-2": [null],
+						"fr-keyword-3": [null],
+						"fr-keyword-4": [null],
+						"fr-accent-1": [null],
+						"fr-accent-2": [null],
+						"fr-accent-3": [null, null],
+						"fr-accent-4": [null],
+						"fr-accent-5": [null],
+						"fr-accent-6": [null],
+						"fr-case-1": [2, 1],
+						"fr-case-2": [1],
+						"fr-case-3": [1],
+						"fr-case-4": [1],
+						"fr-stemming-1": [null],
+						"fr-stemming-2": [null],
+						"fr-stemming-3": [null],
+						"fr-stemming-4": [null],
+						"fr-typo-1": [null],
+						"fr-typo-2": [null],
+						"fr-typo-3": [null],
+						"fr-typo-4": [null],
+						"fr-synonym-1": [null],
+						"fr-synonym-2": [null],
+						"fr-synonym-3": [null],
+						"fr-synonym-4": [null],
+						"fr-phrase-1": [1],
+						"fr-phrase-2": [1],
+						"fr-phrase-3": [1],
+						"fr-phrase-4": [1],
+						"fr-metadata-1": [2, 1],
+						"fr-metadata-2": [1, 2],
+						"fr-metadata-3": [1, 3],
+						"fr-metadata-4": [1],
+						"fr-metadata-5": [1, 2],
+						"fr-metadata-6": [null, null, null],
+						"fr-code-1": [1],
+						"fr-code-2": [1],
+						"fr-code-3": [1],
+						"fr-code-4": [null],
+						"fr-json-1": [1],
+						"fr-json-2": [null],
+						"fr-json-3": [null],
+						"fr-json-4": [1],
+						"fr-slide-1": [1],
+						"fr-slide-2": [null],
+						"fr-slide-3": [null],
+						"fr-slide-4": [1]
+					},
+					"latencyMs": {
+						"samples": 480,
+						"p50": 1.017,
+						"p95": 1.484,
+						"firstQuery": 1.218
+					}
+				},
+				"feature-hash-v1": {
+					"languages": {
+						"en": {
+							"queries": 48,
+							"p1": 0.458,
+							"p3": 0.222,
+							"recall10": 0.656,
+							"mrr10": 0.52
+						},
+						"fr": {
+							"queries": 48,
+							"p1": 0.646,
+							"p3": 0.264,
+							"recall10": 0.753,
+							"mrr10": 0.677
+						}
+					},
+					"tune": {
+						"en": {
+							"queries": 24,
+							"p1": 0.417,
+							"p3": 0.181,
+							"recall10": 0.583,
+							"mrr10": 0.465
+						},
+						"fr": {
+							"queries": 24,
+							"p1": 0.625,
+							"p3": 0.264,
+							"recall10": 0.729,
+							"mrr10": 0.657
+						}
+					},
+					"holdout": {
+						"en": {
+							"queries": 24,
+							"p1": 0.5,
+							"p3": 0.264,
+							"recall10": 0.729,
+							"mrr10": 0.575
+						},
+						"fr": {
+							"queries": 24,
+							"p1": 0.667,
+							"p3": 0.264,
+							"recall10": 0.778,
+							"mrr10": 0.697
+						}
+					},
+					"categories": {
+						"en": {
+							"keyword": {
+								"queries": 4,
+								"p1": 1,
+								"p3": 0.333,
+								"recall10": 1,
+								"mrr10": 1
+							},
+							"accent": {
+								"queries": 6,
+								"p1": 0.167,
+								"p3": 0.167,
+								"recall10": 0.583,
+								"mrr10": 0.347
+							},
+							"case": {
+								"queries": 4,
+								"p1": 1,
+								"p3": 0.417,
+								"recall10": 1,
+								"mrr10": 1
+							},
+							"stemming": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0.5,
+								"mrr10": 0.094
+							},
+							"typo": {
+								"queries": 4,
+								"p1": 0.25,
+								"p3": 0.083,
+								"recall10": 0.5,
+								"mrr10": 0.313
+							},
+							"synonym": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0,
+								"mrr10": 0
+							},
+							"phrase": {
+								"queries": 4,
+								"p1": 0.5,
+								"p3": 0.167,
+								"recall10": 0.5,
+								"mrr10": 0.5
+							},
+							"metadata": {
+								"queries": 6,
+								"p1": 0.333,
+								"p3": 0.389,
+								"recall10": 1,
+								"mrr10": 0.542
+							},
+							"code": {
+								"queries": 4,
+								"p1": 1,
+								"p3": 0.5,
+								"recall10": 1,
+								"mrr10": 1
+							},
+							"json": {
+								"queries": 4,
+								"p1": 1,
+								"p3": 0.333,
+								"recall10": 1,
+								"mrr10": 1
+							},
+							"slide": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0,
+								"mrr10": 0
+							}
+						},
+						"fr": {
+							"keyword": {
+								"queries": 4,
+								"p1": 0.75,
+								"p3": 0.333,
+								"recall10": 1,
+								"mrr10": 0.875
+							},
+							"accent": {
+								"queries": 6,
+								"p1": 0.333,
+								"p3": 0.111,
+								"recall10": 0.583,
+								"mrr10": 0.378
+							},
+							"case": {
+								"queries": 4,
+								"p1": 1,
+								"p3": 0.417,
+								"recall10": 1,
+								"mrr10": 1
+							},
+							"stemming": {
+								"queries": 4,
+								"p1": 1,
+								"p3": 0.333,
+								"recall10": 1,
+								"mrr10": 1
+							},
+							"typo": {
+								"queries": 4,
+								"p1": 0.5,
+								"p3": 0.167,
+								"recall10": 0.75,
+								"mrr10": 0.531
+							},
+							"synonym": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0.25,
+								"mrr10": 0.025
+							},
+							"phrase": {
+								"queries": 4,
+								"p1": 1,
+								"p3": 0.333,
+								"recall10": 1,
+								"mrr10": 1
+							},
+							"metadata": {
+								"queries": 6,
+								"p1": 0.667,
+								"p3": 0.5,
+								"recall10": 0.778,
+								"mrr10": 0.75
+							},
+							"code": {
+								"queries": 4,
+								"p1": 1,
+								"p3": 0.333,
+								"recall10": 1,
+								"mrr10": 1
+							},
+							"json": {
+								"queries": 4,
+								"p1": 1,
+								"p3": 0.333,
+								"recall10": 1,
+								"mrr10": 1
+							},
+							"slide": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0,
+								"mrr10": 0
+							}
+						}
+					},
+					"ranks": {
+						"en-keyword-1": [1],
+						"en-keyword-2": [1],
+						"en-keyword-3": [1],
+						"en-keyword-4": [1],
+						"en-accent-1": [1],
+						"en-accent-2": [null],
+						"en-accent-3": [null, null],
+						"en-accent-4": [2],
+						"en-accent-5": [3, 9],
+						"en-accent-6": [4, null],
+						"en-case-1": [1, 2],
+						"en-case-2": [1],
+						"en-case-3": [1],
+						"en-case-4": [1],
+						"en-stemming-1": [4],
+						"en-stemming-2": [16],
+						"en-stemming-3": [8],
+						"en-stemming-4": [17],
+						"en-typo-1": [1],
+						"en-typo-2": [null],
+						"en-typo-3": [4],
+						"en-typo-4": [null],
+						"en-synonym-1": [null],
+						"en-synonym-2": [null],
+						"en-synonym-3": [null],
+						"en-synonym-4": [null],
+						"en-phrase-1": [null],
+						"en-phrase-2": [null],
+						"en-phrase-3": [1],
+						"en-phrase-4": [1],
+						"en-metadata-1": [3, 7],
+						"en-metadata-2": [3, 4],
+						"en-metadata-3": [4, 5],
+						"en-metadata-4": [1],
+						"en-metadata-5": [6, 3],
+						"en-metadata-6": [3, 2, 1],
+						"en-code-1": [1],
+						"en-code-2": [1],
+						"en-code-3": [1, 2],
+						"en-code-4": [2, 1],
+						"en-json-1": [1],
+						"en-json-2": [1],
+						"en-json-3": [1],
+						"en-json-4": [1],
+						"en-slide-1": [null],
+						"en-slide-2": [null],
+						"en-slide-3": [null],
+						"en-slide-4": [null],
+						"fr-keyword-1": [1],
+						"fr-keyword-2": [1],
+						"fr-keyword-3": [1],
+						"fr-keyword-4": [2],
+						"fr-accent-1": [1],
+						"fr-accent-2": [11],
+						"fr-accent-3": [null, 7],
+						"fr-accent-4": [null],
+						"fr-accent-5": [8],
+						"fr-accent-6": [1],
+						"fr-case-1": [2, 1],
+						"fr-case-2": [1],
+						"fr-case-3": [1],
+						"fr-case-4": [1],
+						"fr-stemming-1": [1],
+						"fr-stemming-2": [1],
+						"fr-stemming-3": [1],
+						"fr-stemming-4": [1],
+						"fr-typo-1": [1],
+						"fr-typo-2": [8],
+						"fr-typo-3": [1],
+						"fr-typo-4": [null],
+						"fr-synonym-1": [null],
+						"fr-synonym-2": [null],
+						"fr-synonym-3": [10],
+						"fr-synonym-4": [null],
+						"fr-phrase-1": [1],
+						"fr-phrase-2": [1],
+						"fr-phrase-3": [1],
+						"fr-phrase-4": [1],
+						"fr-metadata-1": [null, 14],
+						"fr-metadata-2": [1, 2],
+						"fr-metadata-3": [2, 3],
+						"fr-metadata-4": [1],
+						"fr-metadata-5": [2, 1],
+						"fr-metadata-6": [1, 11, 2],
+						"fr-code-1": [1],
+						"fr-code-2": [1],
+						"fr-code-3": [1],
+						"fr-code-4": [1],
+						"fr-json-1": [1],
+						"fr-json-2": [1],
+						"fr-json-3": [1],
+						"fr-json-4": [1],
+						"fr-slide-1": [null],
+						"fr-slide-2": [null],
+						"fr-slide-3": [null],
+						"fr-slide-4": [null]
+					},
+					"latencyMs": {
+						"samples": 480,
+						"p50": 7.309,
+						"p95": 8.394,
+						"firstQuery": 37.997,
+						"indexBuild": 34.8
+					}
+				},
+				"cooccurrence-v1": {
+					"languages": {
+						"en": {
+							"queries": 48,
+							"p1": 0.313,
+							"p3": 0.167,
+							"recall10": 0.479,
+							"mrr10": 0.363
+						},
+						"fr": {
+							"queries": 48,
+							"p1": 0.208,
+							"p3": 0.153,
+							"recall10": 0.448,
+							"mrr10": 0.295
+						}
+					},
+					"tune": {
+						"en": {
+							"queries": 24,
+							"p1": 0.25,
+							"p3": 0.139,
+							"recall10": 0.5,
+							"mrr10": 0.325
+						},
+						"fr": {
+							"queries": 24,
+							"p1": 0.25,
+							"p3": 0.167,
+							"recall10": 0.438,
+							"mrr10": 0.313
+						}
+					},
+					"holdout": {
+						"en": {
+							"queries": 24,
+							"p1": 0.375,
+							"p3": 0.194,
+							"recall10": 0.458,
+							"mrr10": 0.401
+						},
+						"fr": {
+							"queries": 24,
+							"p1": 0.167,
+							"p3": 0.139,
+							"recall10": 0.458,
+							"mrr10": 0.278
+						}
+					},
+					"categories": {
+						"en": {
+							"keyword": {
+								"queries": 4,
+								"p1": 0.5,
+								"p3": 0.25,
+								"recall10": 1,
+								"mrr10": 0.661
+							},
+							"accent": {
+								"queries": 6,
+								"p1": 0.167,
+								"p3": 0.056,
+								"recall10": 0.167,
+								"mrr10": 0.167
+							},
+							"case": {
+								"queries": 4,
+								"p1": 0.5,
+								"p3": 0.25,
+								"recall10": 0.75,
+								"mrr10": 0.625
+							},
+							"stemming": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0,
+								"mrr10": 0
+							},
+							"typo": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0.25,
+								"mrr10": 0.031
+							},
+							"synonym": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0,
+								"mrr10": 0
+							},
+							"phrase": {
+								"queries": 4,
+								"p1": 0.75,
+								"p3": 0.25,
+								"recall10": 0.75,
+								"mrr10": 0.75
+							},
+							"metadata": {
+								"queries": 6,
+								"p1": 0.333,
+								"p3": 0.333,
+								"recall10": 0.667,
+								"mrr10": 0.41
+							},
+							"code": {
+								"queries": 4,
+								"p1": 0.75,
+								"p3": 0.5,
+								"recall10": 1,
+								"mrr10": 0.875
+							},
+							"json": {
+								"queries": 4,
+								"p1": 0.5,
+								"p3": 0.167,
+								"recall10": 0.75,
+								"mrr10": 0.55
+							},
+							"slide": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0,
+								"mrr10": 0
+							}
+						},
+						"fr": {
+							"keyword": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0.083,
+								"recall10": 0.25,
+								"mrr10": 0.125
+							},
+							"accent": {
+								"queries": 6,
+								"p1": 0.333,
+								"p3": 0.167,
+								"recall10": 0.5,
+								"mrr10": 0.361
+							},
+							"case": {
+								"queries": 4,
+								"p1": 0.5,
+								"p3": 0.25,
+								"recall10": 0.75,
+								"mrr10": 0.583
+							},
+							"stemming": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0,
+								"mrr10": 0
+							},
+							"typo": {
+								"queries": 4,
+								"p1": 0.25,
+								"p3": 0.083,
+								"recall10": 0.25,
+								"mrr10": 0.25
+							},
+							"synonym": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0,
+								"mrr10": 0
+							},
+							"phrase": {
+								"queries": 4,
+								"p1": 0.25,
+								"p3": 0.083,
+								"recall10": 0.5,
+								"mrr10": 0.292
+							},
+							"metadata": {
+								"queries": 6,
+								"p1": 0.167,
+								"p3": 0.389,
+								"recall10": 0.917,
+								"mrr10": 0.472
+							},
+							"code": {
+								"queries": 4,
+								"p1": 0.5,
+								"p3": 0.25,
+								"recall10": 0.75,
+								"mrr10": 0.625
+							},
+							"json": {
+								"queries": 4,
+								"p1": 0.25,
+								"p3": 0.25,
+								"recall10": 0.75,
+								"mrr10": 0.417
+							},
+							"slide": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0,
+								"mrr10": 0
+							}
+						}
+					},
+					"ranks": {
+						"en-keyword-1": [1],
+						"en-keyword-2": [7],
+						"en-keyword-3": [1],
+						"en-keyword-4": [2],
+						"en-accent-1": [1],
+						"en-accent-2": [null],
+						"en-accent-3": [null, null],
+						"en-accent-4": [null],
+						"en-accent-5": [null, null],
+						"en-accent-6": [null, null],
+						"en-case-1": [11, null],
+						"en-case-2": [2],
+						"en-case-3": [1],
+						"en-case-4": [1],
+						"en-stemming-1": [null],
+						"en-stemming-2": [null],
+						"en-stemming-3": [null],
+						"en-stemming-4": [18],
+						"en-typo-1": [8],
+						"en-typo-2": [null],
+						"en-typo-3": [null],
+						"en-typo-4": [null],
+						"en-synonym-1": [null],
+						"en-synonym-2": [null],
+						"en-synonym-3": [null],
+						"en-synonym-4": [null],
+						"en-phrase-1": [1],
+						"en-phrase-2": [null],
+						"en-phrase-3": [1],
+						"en-phrase-4": [1],
+						"en-metadata-1": [null, null],
+						"en-metadata-2": [2, 1],
+						"en-metadata-3": [5, 3],
+						"en-metadata-4": [8],
+						"en-metadata-5": [null, null],
+						"en-metadata-6": [3, 2, 1],
+						"en-code-1": [1],
+						"en-code-2": [2],
+						"en-code-3": [1, 3],
+						"en-code-4": [1, 2],
+						"en-json-1": [1],
+						"en-json-2": [5],
+						"en-json-3": [1],
+						"en-json-4": [null],
+						"en-slide-1": [null],
+						"en-slide-2": [null],
+						"en-slide-3": [null],
+						"en-slide-4": [null],
+						"fr-keyword-1": [null],
+						"fr-keyword-2": [null],
+						"fr-keyword-3": [null],
+						"fr-keyword-4": [2],
+						"fr-accent-1": [1],
+						"fr-accent-2": [6],
+						"fr-accent-3": [3, 1],
+						"fr-accent-4": [null],
+						"fr-accent-5": [null],
+						"fr-accent-6": [null],
+						"fr-case-1": [10, 3],
+						"fr-case-2": [null],
+						"fr-case-3": [1],
+						"fr-case-4": [1],
+						"fr-stemming-1": [null],
+						"fr-stemming-2": [null],
+						"fr-stemming-3": [null],
+						"fr-stemming-4": [null],
+						"fr-typo-1": [1],
+						"fr-typo-2": [null],
+						"fr-typo-3": [null],
+						"fr-typo-4": [null],
+						"fr-synonym-1": [null],
+						"fr-synonym-2": [null],
+						"fr-synonym-3": [null],
+						"fr-synonym-4": [null],
+						"fr-phrase-1": [17],
+						"fr-phrase-2": [null],
+						"fr-phrase-3": [1],
+						"fr-phrase-4": [6],
+						"fr-metadata-1": [6, 16],
+						"fr-metadata-2": [1, 2],
+						"fr-metadata-3": [3, 2],
+						"fr-metadata-4": [2],
+						"fr-metadata-5": [6, 9],
+						"fr-metadata-6": [3, 2, 9],
+						"fr-code-1": [1],
+						"fr-code-2": [1],
+						"fr-code-3": [null],
+						"fr-code-4": [2],
+						"fr-json-1": [3],
+						"fr-json-2": [null],
+						"fr-json-3": [1],
+						"fr-json-4": [3],
+						"fr-slide-1": [null],
+						"fr-slide-2": [null],
+						"fr-slide-3": [null],
+						"fr-slide-4": [null]
+					},
+					"latencyMs": {
+						"samples": 480,
+						"p50": 4.391,
+						"p95": 5.356,
+						"firstQuery": 33.7,
+						"indexBuild": 201.9
+					}
+				},
+				"collection-filter": {
+					"languages": {
+						"en": {
+							"queries": 6,
+							"p1": 0.833,
+							"p3": 0.556,
+							"recall10": 1,
+							"mrr10": 0.889
+						},
+						"fr": {
+							"queries": 6,
+							"p1": 0.833,
+							"p3": 0.5,
+							"recall10": 0.833,
+							"mrr10": 0.833
+						}
+					},
+					"tune": {
+						"en": {
+							"queries": 3,
+							"p1": 1,
+							"p3": 0.667,
+							"recall10": 1,
+							"mrr10": 1
+						},
+						"fr": {
+							"queries": 3,
+							"p1": 1,
+							"p3": 0.667,
+							"recall10": 1,
+							"mrr10": 1
+						}
+					},
+					"holdout": {
+						"en": {
+							"queries": 3,
+							"p1": 0.667,
+							"p3": 0.444,
+							"recall10": 1,
+							"mrr10": 0.778
+						},
+						"fr": {
+							"queries": 3,
+							"p1": 0.667,
+							"p3": 0.333,
+							"recall10": 0.667,
+							"mrr10": 0.667
+						}
+					},
+					"categories": {
+						"en": {
+							"metadata": {
+								"queries": 6,
+								"p1": 0.833,
+								"p3": 0.556,
+								"recall10": 1,
+								"mrr10": 0.889
+							}
+						},
+						"fr": {
+							"metadata": {
+								"queries": 6,
+								"p1": 0.833,
+								"p3": 0.5,
+								"recall10": 0.833,
+								"mrr10": 0.833
+							}
+						}
+					},
+					"ranks": {
+						"en-metadata-1": [1, 2],
+						"en-metadata-2": [1, 2],
+						"en-metadata-3": [2, 1],
+						"en-metadata-4": [1],
+						"en-metadata-5": [2, 1],
+						"en-metadata-6": [5, 4, 3],
+						"fr-metadata-1": [2, 1],
+						"fr-metadata-2": [1, 2],
+						"fr-metadata-3": [1, 2],
+						"fr-metadata-4": [1],
+						"fr-metadata-5": [1, 2],
+						"fr-metadata-6": [null, null, null]
+					},
+					"latencyMs": {
+						"samples": 60,
+						"p50": 0.01,
+						"p95": 0.017,
+						"firstQuery": 0.062
+					}
+				}
+			},
+			"2000": {
+				"exact-search": {
+					"languages": {
+						"en": {
+							"queries": 48,
+							"p1": 0.479,
+							"p3": 0.215,
+							"recall10": 0.479,
+							"mrr10": 0.479
+						},
+						"fr": {
+							"queries": 48,
+							"p1": 0.417,
+							"p3": 0.174,
+							"recall10": 0.417,
+							"mrr10": 0.417
+						}
+					},
+					"tune": {
+						"en": {
+							"queries": 24,
+							"p1": 0.5,
+							"p3": 0.222,
+							"recall10": 0.5,
+							"mrr10": 0.5
+						},
+						"fr": {
+							"queries": 24,
+							"p1": 0.458,
+							"p3": 0.208,
+							"recall10": 0.458,
+							"mrr10": 0.458
+						}
+					},
+					"holdout": {
+						"en": {
+							"queries": 24,
+							"p1": 0.458,
+							"p3": 0.208,
+							"recall10": 0.458,
+							"mrr10": 0.458
+						},
+						"fr": {
+							"queries": 24,
+							"p1": 0.375,
+							"p3": 0.139,
+							"recall10": 0.375,
+							"mrr10": 0.375
+						}
+					},
+					"categories": {
+						"en": {
+							"keyword": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0,
+								"mrr10": 0
+							},
+							"accent": {
+								"queries": 6,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0,
+								"mrr10": 0
+							},
+							"case": {
+								"queries": 4,
+								"p1": 1,
+								"p3": 0.417,
+								"recall10": 1,
+								"mrr10": 1
+							},
+							"stemming": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0,
+								"mrr10": 0
+							},
+							"typo": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0,
+								"mrr10": 0
+							},
+							"synonym": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0,
+								"mrr10": 0
+							},
+							"phrase": {
+								"queries": 4,
+								"p1": 1,
+								"p3": 0.333,
+								"recall10": 1,
+								"mrr10": 1
+							},
+							"metadata": {
+								"queries": 6,
+								"p1": 1,
+								"p3": 0.667,
+								"recall10": 1,
+								"mrr10": 1
+							},
+							"code": {
+								"queries": 4,
+								"p1": 0.75,
+								"p3": 0.333,
+								"recall10": 0.75,
+								"mrr10": 0.75
+							},
+							"json": {
+								"queries": 4,
+								"p1": 0.5,
+								"p3": 0.167,
+								"recall10": 0.5,
+								"mrr10": 0.5
+							},
+							"slide": {
+								"queries": 4,
+								"p1": 1,
+								"p3": 0.333,
+								"recall10": 1,
+								"mrr10": 1
+							}
+						},
+						"fr": {
+							"keyword": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0,
+								"mrr10": 0
+							},
+							"accent": {
+								"queries": 6,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0,
+								"mrr10": 0
+							},
+							"case": {
+								"queries": 4,
+								"p1": 1,
+								"p3": 0.417,
+								"recall10": 1,
+								"mrr10": 1
+							},
+							"stemming": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0,
+								"mrr10": 0
+							},
+							"typo": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0,
+								"mrr10": 0
+							},
+							"synonym": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0,
+								"mrr10": 0
+							},
+							"phrase": {
+								"queries": 4,
+								"p1": 1,
+								"p3": 0.333,
+								"recall10": 1,
+								"mrr10": 1
+							},
+							"metadata": {
+								"queries": 6,
+								"p1": 0.833,
+								"p3": 0.5,
+								"recall10": 0.833,
+								"mrr10": 0.833
+							},
+							"code": {
+								"queries": 4,
+								"p1": 0.75,
+								"p3": 0.25,
+								"recall10": 0.75,
+								"mrr10": 0.75
+							},
+							"json": {
+								"queries": 4,
+								"p1": 0.5,
+								"p3": 0.167,
+								"recall10": 0.5,
+								"mrr10": 0.5
+							},
+							"slide": {
+								"queries": 4,
+								"p1": 0.5,
+								"p3": 0.167,
+								"recall10": 0.5,
+								"mrr10": 0.5
+							}
+						}
+					},
+					"ranks": {
+						"en-keyword-1": [null],
+						"en-keyword-2": [null],
+						"en-keyword-3": [null],
+						"en-keyword-4": [null],
+						"en-accent-1": [null],
+						"en-accent-2": [null],
+						"en-accent-3": [null, null],
+						"en-accent-4": [null],
+						"en-accent-5": [null, null],
+						"en-accent-6": [null, null],
+						"en-case-1": [1, 2],
+						"en-case-2": [1],
+						"en-case-3": [1],
+						"en-case-4": [1],
+						"en-stemming-1": [null],
+						"en-stemming-2": [null],
+						"en-stemming-3": [null],
+						"en-stemming-4": [null],
+						"en-typo-1": [null],
+						"en-typo-2": [null],
+						"en-typo-3": [null],
+						"en-typo-4": [null],
+						"en-synonym-1": [null],
+						"en-synonym-2": [null],
+						"en-synonym-3": [null],
+						"en-synonym-4": [null],
+						"en-phrase-1": [1],
+						"en-phrase-2": [1],
+						"en-phrase-3": [1],
+						"en-phrase-4": [1],
+						"en-metadata-1": [1, 2],
+						"en-metadata-2": [1, 2],
+						"en-metadata-3": [2, 1],
+						"en-metadata-4": [1],
+						"en-metadata-5": [2, 1],
+						"en-metadata-6": [3, 2, 1],
+						"en-code-1": [1],
+						"en-code-2": [1],
+						"en-code-3": [null, null],
+						"en-code-4": [2, 1],
+						"en-json-1": [1],
+						"en-json-2": [null],
+						"en-json-3": [null],
+						"en-json-4": [1],
+						"en-slide-1": [1],
+						"en-slide-2": [1],
+						"en-slide-3": [1],
+						"en-slide-4": [1],
+						"fr-keyword-1": [null],
+						"fr-keyword-2": [null],
+						"fr-keyword-3": [null],
+						"fr-keyword-4": [null],
+						"fr-accent-1": [null],
+						"fr-accent-2": [null],
+						"fr-accent-3": [null, null],
+						"fr-accent-4": [null],
+						"fr-accent-5": [null],
+						"fr-accent-6": [null],
+						"fr-case-1": [2, 1],
+						"fr-case-2": [1],
+						"fr-case-3": [1],
+						"fr-case-4": [1],
+						"fr-stemming-1": [null],
+						"fr-stemming-2": [null],
+						"fr-stemming-3": [null],
+						"fr-stemming-4": [null],
+						"fr-typo-1": [null],
+						"fr-typo-2": [null],
+						"fr-typo-3": [null],
+						"fr-typo-4": [null],
+						"fr-synonym-1": [null],
+						"fr-synonym-2": [null],
+						"fr-synonym-3": [null],
+						"fr-synonym-4": [null],
+						"fr-phrase-1": [1],
+						"fr-phrase-2": [1],
+						"fr-phrase-3": [1],
+						"fr-phrase-4": [1],
+						"fr-metadata-1": [2, 1],
+						"fr-metadata-2": [1, 2],
+						"fr-metadata-3": [1, 3],
+						"fr-metadata-4": [1],
+						"fr-metadata-5": [1, 2],
+						"fr-metadata-6": [null, null, null],
+						"fr-code-1": [1],
+						"fr-code-2": [1],
+						"fr-code-3": [1],
+						"fr-code-4": [null],
+						"fr-json-1": [1],
+						"fr-json-2": [null],
+						"fr-json-3": [null],
+						"fr-json-4": [1],
+						"fr-slide-1": [1],
+						"fr-slide-2": [null],
+						"fr-slide-3": [null],
+						"fr-slide-4": [1]
+					},
+					"latencyMs": {
+						"samples": 480,
+						"p50": 4.12,
+						"p95": 4.985,
+						"firstQuery": 4.782
+					}
+				},
+				"feature-hash-v1": {
+					"languages": {
+						"en": {
+							"queries": 48,
+							"p1": 0.458,
+							"p3": 0.215,
+							"recall10": 0.615,
+							"mrr10": 0.508
+						},
+						"fr": {
+							"queries": 48,
+							"p1": 0.646,
+							"p3": 0.264,
+							"recall10": 0.701,
+							"mrr10": 0.669
+						}
+					},
+					"tune": {
+						"en": {
+							"queries": 24,
+							"p1": 0.417,
+							"p3": 0.181,
+							"recall10": 0.583,
+							"mrr10": 0.463
+						},
+						"fr": {
+							"queries": 24,
+							"p1": 0.625,
+							"p3": 0.264,
+							"recall10": 0.708,
+							"mrr10": 0.651
+						}
+					},
+					"holdout": {
+						"en": {
+							"queries": 24,
+							"p1": 0.5,
+							"p3": 0.25,
+							"recall10": 0.646,
+							"mrr10": 0.552
+						},
+						"fr": {
+							"queries": 24,
+							"p1": 0.667,
+							"p3": 0.264,
+							"recall10": 0.694,
+							"mrr10": 0.688
+						}
+					},
+					"categories": {
+						"en": {
+							"keyword": {
+								"queries": 4,
+								"p1": 1,
+								"p3": 0.333,
+								"recall10": 1,
+								"mrr10": 1
+							},
+							"accent": {
+								"queries": 6,
+								"p1": 0.167,
+								"p3": 0.111,
+								"recall10": 0.417,
+								"mrr10": 0.278
+							},
+							"case": {
+								"queries": 4,
+								"p1": 1,
+								"p3": 0.417,
+								"recall10": 1,
+								"mrr10": 1
+							},
+							"stemming": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0.25,
+								"mrr10": 0.05
+							},
+							"typo": {
+								"queries": 4,
+								"p1": 0.25,
+								"p3": 0.083,
+								"recall10": 0.5,
+								"mrr10": 0.313
+							},
+							"synonym": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0,
+								"mrr10": 0
+							},
+							"phrase": {
+								"queries": 4,
+								"p1": 0.5,
+								"p3": 0.167,
+								"recall10": 0.5,
+								"mrr10": 0.5
+							},
+							"metadata": {
+								"queries": 6,
+								"p1": 0.333,
+								"p3": 0.389,
+								"recall10": 1,
+								"mrr10": 0.542
+							},
+							"code": {
+								"queries": 4,
+								"p1": 1,
+								"p3": 0.5,
+								"recall10": 1,
+								"mrr10": 1
+							},
+							"json": {
+								"queries": 4,
+								"p1": 1,
+								"p3": 0.333,
+								"recall10": 1,
+								"mrr10": 1
+							},
+							"slide": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0,
+								"mrr10": 0
+							}
+						},
+						"fr": {
+							"keyword": {
+								"queries": 4,
+								"p1": 0.75,
+								"p3": 0.333,
+								"recall10": 1,
+								"mrr10": 0.875
+							},
+							"accent": {
+								"queries": 6,
+								"p1": 0.333,
+								"p3": 0.111,
+								"recall10": 0.333,
+								"mrr10": 0.333
+							},
+							"case": {
+								"queries": 4,
+								"p1": 1,
+								"p3": 0.417,
+								"recall10": 1,
+								"mrr10": 1
+							},
+							"stemming": {
+								"queries": 4,
+								"p1": 1,
+								"p3": 0.333,
+								"recall10": 1,
+								"mrr10": 1
+							},
+							"typo": {
+								"queries": 4,
+								"p1": 0.5,
+								"p3": 0.167,
+								"recall10": 0.75,
+								"mrr10": 0.531
+							},
+							"synonym": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0,
+								"mrr10": 0
+							},
+							"phrase": {
+								"queries": 4,
+								"p1": 1,
+								"p3": 0.333,
+								"recall10": 1,
+								"mrr10": 1
+							},
+							"metadata": {
+								"queries": 6,
+								"p1": 0.667,
+								"p3": 0.5,
+								"recall10": 0.778,
+								"mrr10": 0.75
+							},
+							"code": {
+								"queries": 4,
+								"p1": 1,
+								"p3": 0.333,
+								"recall10": 1,
+								"mrr10": 1
+							},
+							"json": {
+								"queries": 4,
+								"p1": 1,
+								"p3": 0.333,
+								"recall10": 1,
+								"mrr10": 1
+							},
+							"slide": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0,
+								"mrr10": 0
+							}
+						}
+					},
+					"ranks": {
+						"en-keyword-1": [1],
+						"en-keyword-2": [1],
+						"en-keyword-3": [1],
+						"en-keyword-4": [1],
+						"en-accent-1": [1],
+						"en-accent-2": [null],
+						"en-accent-3": [null, null],
+						"en-accent-4": [2],
+						"en-accent-5": [6, 20],
+						"en-accent-6": [null, null],
+						"en-case-1": [1, 2],
+						"en-case-2": [1],
+						"en-case-3": [1],
+						"en-case-4": [1],
+						"en-stemming-1": [5],
+						"en-stemming-2": [null],
+						"en-stemming-3": [18],
+						"en-stemming-4": [null],
+						"en-typo-1": [1],
+						"en-typo-2": [null],
+						"en-typo-3": [4],
+						"en-typo-4": [null],
+						"en-synonym-1": [null],
+						"en-synonym-2": [null],
+						"en-synonym-3": [null],
+						"en-synonym-4": [null],
+						"en-phrase-1": [null],
+						"en-phrase-2": [null],
+						"en-phrase-3": [1],
+						"en-phrase-4": [1],
+						"en-metadata-1": [3, 7],
+						"en-metadata-2": [3, 4],
+						"en-metadata-3": [4, 5],
+						"en-metadata-4": [1],
+						"en-metadata-5": [6, 3],
+						"en-metadata-6": [3, 2, 1],
+						"en-code-1": [1],
+						"en-code-2": [1],
+						"en-code-3": [1, 2],
+						"en-code-4": [2, 1],
+						"en-json-1": [1],
+						"en-json-2": [1],
+						"en-json-3": [1],
+						"en-json-4": [1],
+						"en-slide-1": [null],
+						"en-slide-2": [null],
+						"en-slide-3": [null],
+						"en-slide-4": [null],
+						"fr-keyword-1": [1],
+						"fr-keyword-2": [1],
+						"fr-keyword-3": [1],
+						"fr-keyword-4": [2],
+						"fr-accent-1": [1],
+						"fr-accent-2": [null],
+						"fr-accent-3": [null, null],
+						"fr-accent-4": [null],
+						"fr-accent-5": [null],
+						"fr-accent-6": [1],
+						"fr-case-1": [2, 1],
+						"fr-case-2": [1],
+						"fr-case-3": [1],
+						"fr-case-4": [1],
+						"fr-stemming-1": [1],
+						"fr-stemming-2": [1],
+						"fr-stemming-3": [1],
+						"fr-stemming-4": [1],
+						"fr-typo-1": [1],
+						"fr-typo-2": [8],
+						"fr-typo-3": [1],
+						"fr-typo-4": [null],
+						"fr-synonym-1": [null],
+						"fr-synonym-2": [null],
+						"fr-synonym-3": [null],
+						"fr-synonym-4": [null],
+						"fr-phrase-1": [1],
+						"fr-phrase-2": [1],
+						"fr-phrase-3": [1],
+						"fr-phrase-4": [1],
+						"fr-metadata-1": [null, 17],
+						"fr-metadata-2": [1, 3],
+						"fr-metadata-3": [2, 3],
+						"fr-metadata-4": [1],
+						"fr-metadata-5": [2, 1],
+						"fr-metadata-6": [1, null, 2],
+						"fr-code-1": [1],
+						"fr-code-2": [1],
+						"fr-code-3": [1],
+						"fr-code-4": [1],
+						"fr-json-1": [1],
+						"fr-json-2": [1],
+						"fr-json-3": [1],
+						"fr-json-4": [1],
+						"fr-slide-1": [null],
+						"fr-slide-2": [null],
+						"fr-slide-3": [null],
+						"fr-slide-4": [null]
+					},
+					"latencyMs": {
+						"samples": 480,
+						"p50": 31.011,
+						"p95": 36.625,
+						"firstQuery": 120.957,
+						"indexBuild": 144
+					}
+				},
+				"cooccurrence-v1": {
+					"languages": {
+						"en": {
+							"queries": 48,
+							"p1": 0.271,
+							"p3": 0.146,
+							"recall10": 0.417,
+							"mrr10": 0.329
+						},
+						"fr": {
+							"queries": 48,
+							"p1": 0.208,
+							"p3": 0.139,
+							"recall10": 0.406,
+							"mrr10": 0.286
+						}
+					},
+					"tune": {
+						"en": {
+							"queries": 24,
+							"p1": 0.208,
+							"p3": 0.125,
+							"recall10": 0.417,
+							"mrr10": 0.283
+						},
+						"fr": {
+							"queries": 24,
+							"p1": 0.25,
+							"p3": 0.153,
+							"recall10": 0.417,
+							"mrr10": 0.307
+						}
+					},
+					"holdout": {
+						"en": {
+							"queries": 24,
+							"p1": 0.333,
+							"p3": 0.167,
+							"recall10": 0.417,
+							"mrr10": 0.375
+						},
+						"fr": {
+							"queries": 24,
+							"p1": 0.167,
+							"p3": 0.125,
+							"recall10": 0.396,
+							"mrr10": 0.265
+						}
+					},
+					"categories": {
+						"en": {
+							"keyword": {
+								"queries": 4,
+								"p1": 0.5,
+								"p3": 0.25,
+								"recall10": 0.75,
+								"mrr10": 0.625
+							},
+							"accent": {
+								"queries": 6,
+								"p1": 0,
+								"p3": 0.056,
+								"recall10": 0.167,
+								"mrr10": 0.083
+							},
+							"case": {
+								"queries": 4,
+								"p1": 0.25,
+								"p3": 0.25,
+								"recall10": 0.75,
+								"mrr10": 0.5
+							},
+							"stemming": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0,
+								"mrr10": 0
+							},
+							"typo": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0.25,
+								"mrr10": 0.025
+							},
+							"synonym": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0,
+								"mrr10": 0
+							},
+							"phrase": {
+								"queries": 4,
+								"p1": 0.75,
+								"p3": 0.25,
+								"recall10": 0.75,
+								"mrr10": 0.75
+							},
+							"metadata": {
+								"queries": 6,
+								"p1": 0.333,
+								"p3": 0.222,
+								"recall10": 0.5,
+								"mrr10": 0.367
+							},
+							"code": {
+								"queries": 4,
+								"p1": 0.75,
+								"p3": 0.417,
+								"recall10": 1,
+								"mrr10": 0.875
+							},
+							"json": {
+								"queries": 4,
+								"p1": 0.5,
+								"p3": 0.167,
+								"recall10": 0.5,
+								"mrr10": 0.5
+							},
+							"slide": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0,
+								"mrr10": 0
+							}
+						},
+						"fr": {
+							"keyword": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0.083,
+								"recall10": 0.25,
+								"mrr10": 0.125
+							},
+							"accent": {
+								"queries": 6,
+								"p1": 0.333,
+								"p3": 0.167,
+								"recall10": 0.5,
+								"mrr10": 0.354
+							},
+							"case": {
+								"queries": 4,
+								"p1": 0.5,
+								"p3": 0.25,
+								"recall10": 0.625,
+								"mrr10": 0.583
+							},
+							"stemming": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0,
+								"mrr10": 0
+							},
+							"typo": {
+								"queries": 4,
+								"p1": 0.25,
+								"p3": 0.083,
+								"recall10": 0.25,
+								"mrr10": 0.25
+							},
+							"synonym": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0,
+								"mrr10": 0
+							},
+							"phrase": {
+								"queries": 4,
+								"p1": 0.25,
+								"p3": 0.083,
+								"recall10": 0.25,
+								"mrr10": 0.25
+							},
+							"metadata": {
+								"queries": 6,
+								"p1": 0.167,
+								"p3": 0.389,
+								"recall10": 0.833,
+								"mrr10": 0.472
+							},
+							"code": {
+								"queries": 4,
+								"p1": 0.5,
+								"p3": 0.25,
+								"recall10": 0.75,
+								"mrr10": 0.625
+							},
+							"json": {
+								"queries": 4,
+								"p1": 0.25,
+								"p3": 0.083,
+								"recall10": 0.75,
+								"mrr10": 0.362
+							},
+							"slide": {
+								"queries": 4,
+								"p1": 0,
+								"p3": 0,
+								"recall10": 0,
+								"mrr10": 0
+							}
+						}
+					},
+					"ranks": {
+						"en-keyword-1": [1],
+						"en-keyword-2": [null],
+						"en-keyword-3": [1],
+						"en-keyword-4": [2],
+						"en-accent-1": [2],
+						"en-accent-2": [null],
+						"en-accent-3": [null, null],
+						"en-accent-4": [null],
+						"en-accent-5": [null, null],
+						"en-accent-6": [null, null],
+						"en-case-1": [null, null],
+						"en-case-2": [2],
+						"en-case-3": [2],
+						"en-case-4": [1],
+						"en-stemming-1": [null],
+						"en-stemming-2": [null],
+						"en-stemming-3": [null],
+						"en-stemming-4": [null],
+						"en-typo-1": [10],
+						"en-typo-2": [null],
+						"en-typo-3": [null],
+						"en-typo-4": [null],
+						"en-synonym-1": [null],
+						"en-synonym-2": [null],
+						"en-synonym-3": [null],
+						"en-synonym-4": [null],
+						"en-phrase-1": [1],
+						"en-phrase-2": [null],
+						"en-phrase-3": [1],
+						"en-phrase-4": [1],
+						"en-metadata-1": [null, null],
+						"en-metadata-2": [2, 1],
+						"en-metadata-3": [8, 5],
+						"en-metadata-4": [null],
+						"en-metadata-5": [null, null],
+						"en-metadata-6": [4, 2, 1],
+						"en-code-1": [1],
+						"en-code-2": [2],
+						"en-code-3": [1, 4],
+						"en-code-4": [1, 2],
+						"en-json-1": [1],
+						"en-json-2": [17],
+						"en-json-3": [1],
+						"en-json-4": [null],
+						"en-slide-1": [null],
+						"en-slide-2": [null],
+						"en-slide-3": [null],
+						"en-slide-4": [null],
+						"fr-keyword-1": [null],
+						"fr-keyword-2": [null],
+						"fr-keyword-3": [null],
+						"fr-keyword-4": [2],
+						"fr-accent-1": [1],
+						"fr-accent-2": [8],
+						"fr-accent-3": [3, 1],
+						"fr-accent-4": [null],
+						"fr-accent-5": [null],
+						"fr-accent-6": [null],
+						"fr-case-1": [15, 3],
+						"fr-case-2": [null],
+						"fr-case-3": [1],
+						"fr-case-4": [1],
+						"fr-stemming-1": [null],
+						"fr-stemming-2": [null],
+						"fr-stemming-3": [null],
+						"fr-stemming-4": [null],
+						"fr-typo-1": [1],
+						"fr-typo-2": [null],
+						"fr-typo-3": [null],
+						"fr-typo-4": [null],
+						"fr-synonym-1": [null],
+						"fr-synonym-2": [null],
+						"fr-synonym-3": [null],
+						"fr-synonym-4": [null],
+						"fr-phrase-1": [null],
+						"fr-phrase-2": [null],
+						"fr-phrase-3": [1],
+						"fr-phrase-4": [null],
+						"fr-metadata-1": [6, 16],
+						"fr-metadata-2": [1, 2],
+						"fr-metadata-3": [3, 2],
+						"fr-metadata-4": [2],
+						"fr-metadata-5": [6, 11],
+						"fr-metadata-6": [3, 2, 9],
+						"fr-code-1": [1],
+						"fr-code-2": [1],
+						"fr-code-3": [null],
+						"fr-code-4": [2],
+						"fr-json-1": [4],
+						"fr-json-2": [null],
+						"fr-json-3": [1],
+						"fr-json-4": [5],
+						"fr-slide-1": [null],
+						"fr-slide-2": [null],
+						"fr-slide-3": [null],
+						"fr-slide-4": [null]
+					},
+					"latencyMs": {
+						"samples": 480,
+						"p50": 18.415,
+						"p95": 21.795,
+						"firstQuery": 143.379,
+						"indexBuild": 1036.8
+					}
+				},
+				"collection-filter": {
+					"languages": {
+						"en": {
+							"queries": 6,
+							"p1": 0.833,
+							"p3": 0.556,
+							"recall10": 1,
+							"mrr10": 0.889
+						},
+						"fr": {
+							"queries": 6,
+							"p1": 0.833,
+							"p3": 0.5,
+							"recall10": 0.833,
+							"mrr10": 0.833
+						}
+					},
+					"tune": {
+						"en": {
+							"queries": 3,
+							"p1": 1,
+							"p3": 0.667,
+							"recall10": 1,
+							"mrr10": 1
+						},
+						"fr": {
+							"queries": 3,
+							"p1": 1,
+							"p3": 0.667,
+							"recall10": 1,
+							"mrr10": 1
+						}
+					},
+					"holdout": {
+						"en": {
+							"queries": 3,
+							"p1": 0.667,
+							"p3": 0.444,
+							"recall10": 1,
+							"mrr10": 0.778
+						},
+						"fr": {
+							"queries": 3,
+							"p1": 0.667,
+							"p3": 0.333,
+							"recall10": 0.667,
+							"mrr10": 0.667
+						}
+					},
+					"categories": {
+						"en": {
+							"metadata": {
+								"queries": 6,
+								"p1": 0.833,
+								"p3": 0.556,
+								"recall10": 1,
+								"mrr10": 0.889
+							}
+						},
+						"fr": {
+							"metadata": {
+								"queries": 6,
+								"p1": 0.833,
+								"p3": 0.5,
+								"recall10": 0.833,
+								"mrr10": 0.833
+							}
+						}
+					},
+					"ranks": {
+						"en-metadata-1": [1, 2],
+						"en-metadata-2": [1, 2],
+						"en-metadata-3": [2, 1],
+						"en-metadata-4": [1],
+						"en-metadata-5": [2, 1],
+						"en-metadata-6": [5, 4, 3],
+						"fr-metadata-1": [2, 1],
+						"fr-metadata-2": [1, 2],
+						"fr-metadata-3": [1, 2],
+						"fr-metadata-4": [1],
+						"fr-metadata-5": [1, 2],
+						"fr-metadata-6": [null, null, null]
+					},
+					"latencyMs": {
+						"samples": 60,
+						"p50": 0.034,
+						"p95": 0.068,
+						"firstQuery": 0.119
+					}
+				}
+			}
+		}
+	}
+}

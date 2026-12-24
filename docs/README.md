@@ -25,6 +25,7 @@
 - [Continuous integration](CI.md): required checks, scheduling, and tier protocol.
 - [Testing](TESTING.md): commands, failure risks, and repeatable evidence.
 - [Performance](PERFORMANCE.md): measured desktop bottlenecks and results.
+- [Search quality](SEARCH-EVALUATION.md): bilingual corpus, evaluation command, baseline and change rule.
 - [Performance roadmap](ROADMAP.md): active and closed performance and integrity register.
 - [GitHub settings](GITHUB_SETTINGS.md): repository controls and release checks.
 - [Desktop signing decision](decisions/desktop-signing.md): current state and revisit trigger.
