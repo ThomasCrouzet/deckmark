@@ -269,9 +269,14 @@ test.describe('slow editor load', () => {
 		await expect(page.getByTestId('code-wrap')).toHaveAttribute('aria-pressed', 'true');
 		await expect.poll(() => held).toBeGreaterThan(0);
 		await expect(page.locator('.cm-content')).toHaveCount(0);
+		// A line ending conversion needs the editor.
+		const convert = page.getByTestId('code-eol-toggle');
+		await expect(convert).toBeDisabled();
 		release();
 		await expect(page.locator('.cm-content')).toHaveClass(/cm-lineWrapping/);
 		await expect(page.locator('.cm-invisible-newline').first()).toBeVisible();
+		await convert.click();
+		await expect.poll(() => savedContent(page)).toBe('fn main() {}\r\n');
 		await info.attach('late-code-options.json', {
 			body: JSON.stringify({ held, text: await editorText(page) }),
 			contentType: 'application/json'

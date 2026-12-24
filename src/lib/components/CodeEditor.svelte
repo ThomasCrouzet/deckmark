@@ -133,6 +133,7 @@
 	// The requested options stay unchanged; the effective options are reduced
 	// and the toolbar shows the difference.
 	let degraded = $state(false);
+	let editorReady = $state(false);
 	let riskTimer: ReturnType<typeof setTimeout> | null = null;
 	let languageRequest = 0;
 	let featureRefs: {
@@ -586,6 +587,7 @@
 				loadedLanguageId = initialDegraded ? '' : language.id;
 				publish.lastEmitted = content;
 				publish.buffer = publish.createText(content, view.state.doc);
+				editorReady = true;
 				native.reset();
 				const tabListener = (event: KeyboardEvent) => {
 					if (
@@ -690,6 +692,7 @@
 				});
 				view.destroy();
 				view = null;
+				editorReady = false;
 				publish.buffer = null;
 				publish.cancelPublish();
 			}
@@ -759,7 +762,13 @@
 			{/if}
 			<span class="code-spacer" aria-hidden="true"></span>
 			<span class="code-eol" data-testid="code-eol">{eolLabel}</span>
-			<button type="button" onclick={toggleLineEnding} data-testid="code-eol-toggle">
+			<!-- The conversion needs the editor, so the button waits for it. -->
+			<button
+				type="button"
+				disabled={!editorReady}
+				onclick={toggleLineEnding}
+				data-testid="code-eol-toggle"
+			>
 				{eol === '\n' ? t('code.toCrlf') : t('code.toLf')}
 			</button>
 			<button
@@ -970,6 +979,9 @@
 	}
 	.code-toolbar button:hover:not(:disabled) {
 		background: var(--color-hover);
+	}
+	.code-toolbar button:disabled {
+		cursor: not-allowed;
 	}
 	.code-toolbar button[aria-pressed='true'] {
 		background: var(--color-selected);
