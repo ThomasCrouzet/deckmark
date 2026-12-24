@@ -8,6 +8,7 @@
 import { IMPORT_LIMITS } from '../config';
 import { decryptString, isEncryptedEnvelope } from '../crypto';
 import { documentKindForFile } from '../document-kind';
+import { backupVerifyEn } from '../i18n/messages/backup-verify-en';
 import { projectDestinations } from '../project-links';
 import { isExternalDestination, resolveProjectPath } from '../project-paths';
 import type { FileItem } from '../types';
@@ -54,35 +55,10 @@ export type VerifyIssueCode =
 	| 'asset-unresolved'
 	| 'presentation-invalid';
 
-/** Stable English text for each code. The codes are the interface for scripts. */
-const MESSAGES: Record<VerifyIssueCode, string> = {
-	'file-too-large': 'The file is larger than the 64 MiB backup limit.',
-	'invalid-encoding': 'The file is not UTF-8 text.',
-	truncated: 'The file ends before its JSON text is complete.',
-	'invalid-json': 'The file is not valid JSON.',
-	'invalid-envelope': 'The encryption envelope is damaged or not supported.',
-	'passphrase-required': 'The backup is encrypted. A passphrase is necessary.',
-	'wrong-passphrase': 'The passphrase is wrong, or the encrypted data is damaged.',
-	'not-a-backup': 'The file is not a DeckMark backup.',
-	'invalid-schema': 'The schema version is missing or not valid.',
-	'unsupported-schema': 'A newer version of DeckMark made this backup.',
-	'invalid-rows': 'One or more stored rows are not valid.',
-	'invalid-structure': 'The backup structure is not valid.',
-	'limit-exceeded': 'The backup exceeds a restore limit.',
-	'integrity-absent': 'The backup has no integrity data. An older version made it.',
-	'integrity-invalid': 'The integrity data is damaged.',
-	'integrity-unsupported': 'This version cannot read the integrity data.',
-	'hashing-unavailable': 'This environment cannot calculate SHA-256 hashes.',
-	'count-mismatch': 'The number of rows is different from the integrity data.',
-	'hash-mismatch': 'The stored data is different from the exported data.',
-	'document-missing': 'A document from the export is missing.',
-	'asset-missing': 'A project asset from the export is missing.',
-	'workspace-reference-missing': 'A workspace refers to a document that is not in the backup.',
-	'comment-reference-missing': 'A comment refers to a document that is not in the backup.',
-	'link-unresolved': 'A document link has no target in the backup.',
-	'asset-unresolved': 'A project document shows an image that is not in the backup.',
-	'presentation-invalid': 'A presentation cannot be opened as slides.'
-};
+/** A report always uses English. The codes are the interface for scripts. */
+function issueMessage(code: VerifyIssueCode): string {
+	return backupVerifyEn[`backupIssue.${code}`];
+}
 
 export interface VerifyIssue {
 	code: VerifyIssueCode;
@@ -161,7 +137,7 @@ class Findings {
 	): void {
 		if (severity === 'error') this.results.set(check, 'failed');
 		else if (this.results.get(check) !== 'failed') this.results.set(check, 'warning');
-		this.issues.push({ code, severity, message: MESSAGES[code], ...place });
+		this.issues.push({ code, severity, message: issueMessage(code), ...place });
 	}
 
 	get failed(): boolean {

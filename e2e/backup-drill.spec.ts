@@ -194,7 +194,7 @@ test('restores an encrypted backup into a fresh profile with the same hashes', a
 		await expect(page.locator('.cm-content')).toContainText('exact bytes.');
 		const open = (await readLibrary(page)).drafts!.filter((row) => row.open).map((row) => row.id);
 		expect(open.sort()).toEqual(['drill-deck', 'drill-target']);
-		await page.getByRole('button', { name: /^Deck/ }).first().click();
+		await page.locator('aside button[data-file-id="drill-deck"]').click();
 		const editor = await waitForPresentation(page);
 		await expect(editor.getByTestId('slide-thumbnail')).toHaveCount(2);
 		await expect(editor.getByTestId('slide-source-error')).toHaveCount(0);
@@ -210,12 +210,17 @@ test('restores an encrypted backup into a fresh profile with the same hashes', a
 });
 
 async function openWorkspace(page: Page, name: string): Promise<void> {
-	await page.keyboard.press('ControlOrMeta+k');
-	await page.getByRole('dialog', { name: 'Command palette' }).getByRole('combobox').fill(name);
-	await page
-		.getByRole('option', { name: new RegExp(name) })
-		.first()
-		.click();
+	await openPalette(page, 'Load a workspace');
+	const dialog = page.getByRole('dialog', { name: 'Workspaces' });
+	await dialog.getByRole('button', { name: new RegExp(`^Load .*${name}`) }).click();
+	await expect(dialog).toBeHidden();
+}
+
+async function openPalette(page: Page, command: string): Promise<void> {
+	await page.getByRole('button', { name: 'Command palette' }).click();
+	await expect(page.getByRole('dialog', { name: 'Command palette' })).toBeVisible();
+	await page.keyboard.type(command);
+	await page.keyboard.press('Enter');
 }
 
 function status(page: Page) {
@@ -245,9 +250,13 @@ test('shows the backup age and the restore check in Settings, then saves a repor
 		name: 'Backup checked. Your library has not changed.'
 	});
 	await expect(dialog).toBeVisible();
-	await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+	await dialog.getByRole('button', { name: 'Close', exact: true }).last().click();
 	await expect(status(page)).toContainText('Last successful restore check:');
 	await expect(status(page)).not.toContainText('The latest backup is not checked yet.');
+	await info.attach('settings-backup-status.png', {
+		body: await page.screenshot(),
+		contentType: 'image/png'
+	});
 	expect(await readLibrary(page)).toEqual(libraryBefore);
 
 	const download = page.waitForEvent('download');

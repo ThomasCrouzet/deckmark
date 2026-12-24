@@ -9,6 +9,7 @@ import { splitFr } from './split-fr';
 import { projectFr } from './project-fr';
 import { diffFr } from './diff-fr';
 import { backupProjectFr } from './backup-project-fr';
+import { backupVerifyFr } from './backup-verify-fr';
 import { desktopBackupFr } from './desktop-backup-fr';
 import { slidesFr } from './slides-fr';
 import { snippetsFr } from './snippets-fr';
@@ -24,6 +25,7 @@ export const fr: Record<MessageKey, string> = {
 	...projectFr,
 	...diffFr,
 	...backupProjectFr,
+	...backupVerifyFr,
 	...desktopBackupFr,
 	'docsCheck.command': 'Vérifier la documentation',
 	'docsCheck.commandHint': 'Lancez un audit hors ligne du projet sélectionné.',

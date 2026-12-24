@@ -1,0 +1,60 @@
+export const backupVerifyEn = {
+	'settings.backupAge': 'Backup age: {days} day(s)',
+	'settings.restoreCheckNone': 'No successful restore check recorded on this device.',
+	'settings.restoreCheckLast': 'Last successful restore check: {date} (backup from {backup}).',
+	'settings.restoreCheckPending': 'The latest backup is not checked yet.',
+	'settings.restoreCheckDone': 'The latest backup is checked.',
+	'settings.backupGuideTitle': 'Back up and check in three steps',
+	'settings.backupGuideExport':
+		'Export a backup file. Encrypt it if other people can read its location.',
+	'settings.backupGuideCopy': 'Copy the file to another device or drive.',
+	'settings.backupGuideCheck':
+		'Check the copy. The check reads the file, compares its hashes and does not change it.',
+	'settings.backupGuideStart': 'Start the guided export...',
+	'settings.backupGuideVerify': 'Check this backup file...',
+	'settings.backupGuideChoice': 'Encrypt this backup?',
+	'settings.backupGuideChoiceMessage':
+		'An encrypted file needs its passphrase for each restore. DeckMark cannot recover a lost passphrase.',
+	'settings.backupGuideEncrypt': 'Encrypt',
+	'settings.backupGuidePlain': 'Do not encrypt',
+	'settings.checkingBackup': 'Checking the backup...',
+	'settings.backupCheckFailed':
+		'The backup check failed. Do not rely on this file. Export a new backup.',
+	'settings.backupCheckWarnings': 'The backup can be restored. The check found these points:',
+	'settings.backupCheckPassed': 'The backup can be restored. All checks passed.',
+	'settings.backupCheckMore': '{n} more item(s) are in the report.',
+	'settings.backupReportSave': 'Save the verification report',
+	'settings.backupReportHint':
+		'The report contains no title, path or text of your documents. DeckMark does not send it.',
+	'settings.backupReportFailed': 'The verification report could not be saved.',
+	'settings.restoreDamageWarning':
+		'The integrity check found damage. A restore can give changed or missing data. Keep your current library or use another backup.',
+	'backupIssue.file-too-large': 'The file is larger than the 64 MiB backup limit.',
+	'backupIssue.invalid-encoding': 'The file is not UTF-8 text.',
+	'backupIssue.truncated': 'The file ends before its JSON text is complete.',
+	'backupIssue.invalid-json': 'The file is not valid JSON.',
+	'backupIssue.invalid-envelope': 'The encryption envelope is damaged or not supported.',
+	'backupIssue.passphrase-required': 'The backup is encrypted. A passphrase is necessary.',
+	'backupIssue.wrong-passphrase': 'The passphrase is wrong, or the encrypted data is damaged.',
+	'backupIssue.not-a-backup': 'The file is not a DeckMark backup.',
+	'backupIssue.invalid-schema': 'The schema version is missing or not valid.',
+	'backupIssue.unsupported-schema': 'A newer version of DeckMark made this backup.',
+	'backupIssue.invalid-rows': 'One or more stored rows are not valid.',
+	'backupIssue.invalid-structure': 'The backup structure is not valid.',
+	'backupIssue.limit-exceeded': 'The backup exceeds a restore limit.',
+	'backupIssue.integrity-absent': 'The backup has no integrity data. An older version made it.',
+	'backupIssue.integrity-invalid': 'The integrity data is damaged.',
+	'backupIssue.integrity-unsupported': 'This version cannot read the integrity data.',
+	'backupIssue.hashing-unavailable': 'This environment cannot calculate SHA-256 hashes.',
+	'backupIssue.count-mismatch': 'The number of rows is different from the integrity data.',
+	'backupIssue.hash-mismatch': 'The stored data is different from the exported data.',
+	'backupIssue.document-missing': 'A document from the export is missing.',
+	'backupIssue.asset-missing': 'A project asset from the export is missing.',
+	'backupIssue.workspace-reference-missing':
+		'A workspace refers to a document that is not in the backup.',
+	'backupIssue.comment-reference-missing':
+		'A comment refers to a document that is not in the backup.',
+	'backupIssue.link-unresolved': 'A document link has no target in the backup.',
+	'backupIssue.asset-unresolved': 'A project document shows an image that is not in the backup.',
+	'backupIssue.presentation-invalid': 'A presentation cannot be opened as slides.'
+} as const;
