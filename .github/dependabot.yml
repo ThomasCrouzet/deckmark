@@ -30,8 +30,8 @@ updates:
       - dependencies
     commit-message:
       prefix: 'build(deps)'
-    # One weekly pull request for patch and minor updates, and one for
-    # Milkdown, which has a history of breaking minor releases.
+    # One weekly pull request for patch and minor updates, one for Milkdown,
+    # which has a history of breaking minor releases, and one for Tauri.
     groups:
       npm-minor-patch:
         update-types:
@@ -39,9 +39,15 @@ updates:
           - patch
         exclude-patterns:
           - '@milkdown/*'
+          - '@tauri-apps/*'
       milkdown:
         patterns:
           - '@milkdown/*'
+      # `tauri build` stops when an npm package and its Rust crate have
+      # different minor versions. Move this group together with Cargo.lock.
+      tauri:
+        patterns:
+          - '@tauri-apps/*'
     # Major upgrades remain visible as separate pull requests for manual review.
     # A previous major-version ignore hid them entirely.
     ignore:
