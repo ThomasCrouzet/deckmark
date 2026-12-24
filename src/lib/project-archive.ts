@@ -24,6 +24,28 @@ function validateDocumentText(content: string, path: string): void {
 	}
 }
 
+export type ProjectFormatErrorCode =
+	| 'manifest-document-missing'
+	| 'manifest-format-unknown'
+	| 'manifest-invalid'
+	| 'manifest-json-invalid'
+	| 'manifest-type-mismatch'
+	| 'manifest-version-unsupported'
+	| 'path-duplicate'
+	| 'path-not-portable'
+	| 'path-reserved';
+
+/** A project that does not follow the format. The code is stable for scripts. */
+export class ProjectFormatError extends Error {
+	constructor(
+		readonly code: ProjectFormatErrorCode,
+		message: string
+	) {
+		super(message);
+		this.name = 'ProjectFormatError';
+	}
+}
+
 /** Compression progress for a bounded archive. */
 export interface ZipProgress {
 	phase: 'compress';
@@ -188,46 +210,70 @@ function bytesToDataUrl(mime: string, bytes: Uint8Array): string {
 	return `data:${mime};base64,${btoa(binary)}`;
 }
 
-function parseProjectManifest(text: string): ParsedProjectManifest {
+/** Checks a path and gives a format error, with the message of `projectPath`. */
+function portablePath(value: string): string {
+	try {
+		return projectPath(value);
+	} catch {
+		throw new ProjectFormatError('path-not-portable', 'Invalid project path');
+	}
+}
+
+/**
+ * Parses `.mdsh/project.json`. Unknown fields are ignored, so that a later writer can
+ * add optional data. A later schema version is refused.
+ */
+export function parseProjectManifest(text: string): ParsedProjectManifest {
 	let value: unknown;
 	try {
 		value = JSON.parse(text);
 	} catch {
-		throw new Error('Invalid project manifest');
+		throw new ProjectFormatError('manifest-json-invalid', 'Invalid project manifest');
 	}
 	if (!value || typeof value !== 'object' || Array.isArray(value))
-		throw new Error('Invalid project manifest');
+		throw new ProjectFormatError('manifest-invalid', 'Invalid project manifest');
 	const manifest = value as Record<string, unknown>;
-	if (manifest.format !== PROJECT_MANIFEST_FORMAT) throw new Error('Unknown project format');
+	if (manifest.format !== PROJECT_MANIFEST_FORMAT)
+		throw new ProjectFormatError('manifest-format-unknown', 'Unknown project format');
 	const version = manifest.schemaVersion;
 	if (version !== 1 && version !== PROJECT_MANIFEST_VERSION)
-		throw new Error('Unsupported project manifest version');
+		throw new ProjectFormatError(
+			'manifest-version-unsupported',
+			'Unsupported project manifest version'
+		);
 	if (
 		typeof manifest.name !== 'string' ||
 		manifest.name.trim().length === 0 ||
 		manifest.name.length > PROJECT_NAME_LENGTH
 	)
-		throw new Error('Invalid project name');
+		throw new ProjectFormatError('manifest-invalid', 'Invalid project name');
 	const documents = new Map<string, ProjectManifestRole>();
 	if (version === 2) {
-		if (!Array.isArray(manifest.documents)) throw new Error('Invalid project manifest documents');
+		if (!Array.isArray(manifest.documents))
+			throw new ProjectFormatError('manifest-invalid', 'Invalid project manifest documents');
 		for (const value of manifest.documents) {
-			if (!value || typeof value !== 'object') throw new Error('Invalid project document entry');
+			if (!value || typeof value !== 'object')
+				throw new ProjectFormatError('manifest-invalid', 'Invalid project document entry');
 			const entry = value as Record<string, unknown>;
-			if (typeof entry.path !== 'string') throw new Error('Invalid project document path');
-			const path = projectPath(entry.path);
-			if (path.startsWith('.mdsh/')) throw new Error('Reserved project path');
+			if (typeof entry.path !== 'string')
+				throw new ProjectFormatError('manifest-invalid', 'Invalid project document path');
+			const path = portablePath(entry.path);
+			if (path.startsWith('.mdsh/'))
+				throw new ProjectFormatError('path-reserved', 'Reserved project path');
 			const kind = entry.kind as ProjectDocumentKind;
-			if (!DOCUMENT_KINDS.has(kind)) throw new Error('Invalid project document kind');
+			if (!DOCUMENT_KINDS.has(kind))
+				throw new ProjectFormatError('manifest-invalid', 'Invalid project document kind');
 			const mime = projectMime(entry.mime);
 			const key = pathKey(path);
-			if (documents.has(key)) throw new Error('Duplicate project document path');
+			if (documents.has(key))
+				throw new ProjectFormatError('path-duplicate', 'Duplicate project document path');
 			if (isBinaryKind(kind)) {
-				if (!mime) throw new Error('Missing project document type');
+				if (!mime)
+					throw new ProjectFormatError('manifest-invalid', 'Missing project document type');
 				if (kind === 'pdf' && mime !== 'application/pdf')
-					throw new Error('Project PDF type does not match');
+					throw new ProjectFormatError('manifest-invalid', 'Project PDF type does not match');
 				if (kind === 'image' && !mime.startsWith('image/'))
-					throw new Error('Project image type does not match');
+					throw new ProjectFormatError('manifest-invalid', 'Project image type does not match');
 			}
 			documents.set(key, {
 				kind,
@@ -277,17 +323,19 @@ function checkZipDirectory(bytes: Uint8Array): void {
 		const name = new TextDecoder('utf-8', { fatal: true }).decode(
 			bytes.subarray(cursor + 46, cursor + 46 + nameSize)
 		);
-		const path = projectPath(name.endsWith('/') ? name.slice(0, -1) : name);
+		const path = portablePath(name.endsWith('/') ? name.slice(0, -1) : name);
 		const key = pathKey(path);
 		// Two spellings of one folder merge on extraction and hold no data. A
 		// second file, or a file at the path of a folder, would lose data.
 		const spellings = folders.get(key);
 		if (name.endsWith('/')) {
-			if (files.has(key) || spellings?.has(name)) throw new Error('Duplicate archive path');
+			if (files.has(key) || spellings?.has(name))
+				throw new ProjectFormatError('path-duplicate', 'Duplicate archive path');
 			if (spellings) spellings.add(name);
 			else folders.set(key, new Set([name]));
 		} else {
-			if (files.has(key) || spellings) throw new Error('Duplicate archive path');
+			if (files.has(key) || spellings)
+				throw new ProjectFormatError('path-duplicate', 'Duplicate archive path');
 			files.add(key);
 		}
 		const mode = view.getUint32(cursor + 38, true) >>> 16;
@@ -350,10 +398,11 @@ function appendEntry(
 ): void {
 	if (path.startsWith('.mdsh/')) {
 		if (path !== PROJECT_MANIFEST_PATH && path !== '.mdsh/link-report.json')
-			throw new Error('Reserved project path');
+			throw new ProjectFormatError('path-reserved', 'Reserved project path');
 		return;
 	}
-	if (pathKey(path).startsWith('.mdsh/')) throw new Error('Reserved project path');
+	if (pathKey(path).startsWith('.mdsh/'))
+		throw new ProjectFormatError('path-reserved', 'Reserved project path');
 	const role = roles.get(pathKey(path));
 	if (role) {
 		if (input.documents.length >= projectDocumentLimit()) throw new Error('Project document limit');
@@ -362,9 +411,15 @@ function appendEntry(
 			const maxBytes = role.kind === 'image' ? MAX_IMAGE_BYTES : IMPORT_LIMITS.maxFileBytes;
 			if (data.length > maxBytes) throw new Error('Project document size limit');
 			if (role.kind === 'image' && imageDocumentMime(path) !== mime)
-				throw new Error('Project image type does not match its path');
+				throw new ProjectFormatError(
+					'manifest-type-mismatch',
+					'Project image type does not match its path'
+				);
 			if (role.kind === 'pdf' && !/\.pdf$/i.test(path))
-				throw new Error('Project PDF type does not match its path');
+				throw new ProjectFormatError(
+					'manifest-type-mismatch',
+					'Project PDF type does not match its path'
+				);
 			input.documents.push({
 				relativePath: path,
 				content: '',
@@ -385,7 +440,10 @@ function appendEntry(
 			});
 			return;
 		}
-		throw new Error('Project document type does not match its path');
+		throw new ProjectFormatError(
+			'manifest-type-mismatch',
+			'Project document type does not match its path'
+		);
 	}
 	if (TEXT_DOCUMENT_PATH.test(path)) {
 		if (input.documents.length >= projectDocumentLimit()) throw new Error('Project document limit');
@@ -425,8 +483,9 @@ export async function readProjectZip(file: File): Promise<ProjectInput> {
 	for (const entry of Object.values(zip.files)) {
 		if (entry.dir) continue;
 		const original = (entry as JSZipObject & { unsafeOriginalName?: string }).unsafeOriginalName;
-		const path = projectPath(original ?? entry.name);
-		if (path !== entry.name.normalize('NFC')) throw new Error('Unsafe archive path');
+		const path = portablePath(original ?? entry.name);
+		if (path !== entry.name.normalize('NFC'))
+			throw new ProjectFormatError('path-not-portable', 'Unsafe archive path');
 		const data = await readZipEntry(
 			entry,
 			Math.min(IMPORT_LIMITS.maxFileBytes, PROJECT_LIMITS.maxBytes - total)
@@ -435,12 +494,14 @@ export async function readProjectZip(file: File): Promise<ProjectInput> {
 		appendEntry(input, path, data, roles);
 		const key = pathKey(path);
 		if (roles.has(key)) {
-			if (seen.has(key)) throw new Error('Duplicate project document path');
+			if (seen.has(key))
+				throw new ProjectFormatError('path-duplicate', 'Duplicate project document path');
 			seen.add(key);
 		}
 	}
 	for (const key of roles.keys())
-		if (!seen.has(key)) throw new Error('Missing project document entry');
+		if (!seen.has(key))
+			throw new ProjectFormatError('manifest-document-missing', 'Missing project document entry');
 	if (!input.documents.length) throw new Error('The project contains no Markdown documents');
 	return input;
 }
@@ -528,7 +589,7 @@ export async function readProjectFolder(files: readonly File[]): Promise<Project
 	for (const { file, path } of entries) {
 		if (path === PROJECT_MANIFEST_PATH) continue;
 		const key = pathKey(path);
-		if (paths.has(key)) throw new Error('Duplicate project path');
+		if (paths.has(key)) throw new ProjectFormatError('path-duplicate', 'Duplicate project path');
 		paths.add(key);
 		size += file.size;
 		if (file.size > IMPORT_LIMITS.maxFileBytes || size > PROJECT_LIMITS.maxBytes)
@@ -537,7 +598,8 @@ export async function readProjectFolder(files: readonly File[]): Promise<Project
 		if (roles.has(key)) seen.add(key);
 	}
 	for (const key of roles.keys())
-		if (!seen.has(key)) throw new Error('Missing project document entry');
+		if (!seen.has(key))
+			throw new ProjectFormatError('manifest-document-missing', 'Missing project document entry');
 	if (!input.documents.length) throw new Error('The project contains no Markdown documents');
 	return input;
 }
