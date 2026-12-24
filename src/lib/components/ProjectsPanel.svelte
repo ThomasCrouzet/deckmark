@@ -437,11 +437,6 @@
 				{/if}
 			</section>
 		{/if}
-		{#if deckReport}
-			{#await import('./DeckImportReport.svelte') then { default: DeckImportReportView }}
-				<DeckImportReportView report={deckReport} />
-			{/await}
-		{/if}
 		{#if error}<p role="alert" class="projects-alert">
 				{errorDetail || t('projects.operationFailed')}
 			</p>{/if}
@@ -500,6 +495,11 @@
 				{t('projects.busy')}
 			</p>{/if}
 		<div class="projects-body">
+			{#if deckReport}
+				{#await import('./DeckImportReport.svelte') then { default: DeckImportReportView }}
+					<DeckImportReportView report={deckReport} />
+				{/await}
+			{/if}
 			{#if projects.length}
 				<label class="projects-name">
 					<span class="ui-field-label">{t('projects.name')}</span>

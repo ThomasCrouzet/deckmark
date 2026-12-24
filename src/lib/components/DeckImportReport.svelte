@@ -14,8 +14,7 @@
 	}
 </script>
 
-<!-- A keyboard user must reach a long report to scroll it. -->
-<section class="deck-report" aria-label={td('title')} data-testid="deck-import-report" tabindex="0">
+<section class="deck-report" aria-label={td('title')} data-testid="deck-import-report">
 	<strong>{td('title')}</strong>
 	{#if report.decks.length}
 		<p>{td('intro')}</p>
@@ -65,10 +64,7 @@
 <style>
 	.deck-report {
 		flex: none;
-		max-height: 35dvh;
-		margin: 12px 24px 0;
 		padding: 12px;
-		overflow: auto;
 		border: 1px solid var(--color-line);
 		border-radius: var(--radius-surface);
 		background: var(--color-chrome);
