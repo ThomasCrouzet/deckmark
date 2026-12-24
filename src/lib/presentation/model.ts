@@ -990,10 +990,12 @@ function encodeSourceContent(value: string): EncodedSourceContent {
 		fence = nextFence(line.text, fence);
 	}
 	const gap = !content.endsWith('\n');
+	// A content CR at the end must not combine with the framing line break.
+	const gapBreak = content.endsWith('\r') ? '\r\n' : '\n';
 	if (fence) {
-		return { content: content + (gap ? '\n' : '') + fence + '\n', gap, fence };
+		return { content: content + (gap ? gapBreak : '') + fence + '\n', gap, fence };
 	}
-	return { content: content + (gap ? '\n' : ''), gap };
+	return { content: content + (gap ? gapBreak : ''), gap };
 }
 
 function serializeSourceElement(element: PresentationElement): string {

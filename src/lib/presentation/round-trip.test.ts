@@ -67,7 +67,9 @@ const text = fc
 		lines: fc.array(line, { maxLength: 7 }),
 		eol: fc.constantFrom('\n', '\n', '\r\n')
 	})
-	.map(({ lines, eol }) => lines.join(eol));
+	.chain(({ lines, eol }) =>
+		fc.constantFrom('', '\r').map((suffix) => `${lines.join(eol)}${suffix}`)
+	);
 
 const imageSource = fc.oneof(
 	fc.constantFrom(
@@ -187,6 +189,21 @@ describe('presentation source round trip', () => {
 			if (!isPresentation(source))
 				expect(serializePresentation(parsePresentation(source))).toBe(source);
 		});
+	});
+
+	it('keeps a trailing lone carriage return in text content', () => {
+		for (const value of ['x\r', 'x\r\r', 'x\r\n', '\r', 'x\n\r', '```\r\nx\r']) {
+			const input = createDeck({
+				slides: [
+					createSlide({
+						id: 's0',
+						elements: [createElement('text', { id: 's0-e0', content: value })]
+					})
+				]
+			});
+			const output = parsePresentation(serializePresentation(input));
+			expect(output.slides[0]!.elements[0]!.content).toBe(value);
+		}
 	});
 
 	it('refuses a damaged source with a format error only', () => {
