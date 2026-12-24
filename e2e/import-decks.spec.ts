@@ -1,3 +1,5 @@
+import { mkdir, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { marpDeck, ordinaryNotes, revealDeck, slidevDeck } from './fixtures/import-decks';
@@ -263,6 +265,35 @@ test('does not convert a deck source inside a DeckMark project archive', async (
 	await expect(again.getByTestId('deck-import-report')).toHaveCount(0);
 	expect(await projectRows(page)).toEqual(first);
 	await record(info, page, 'archive-round-trip', { paths: Object.keys(first) });
+});
+
+test('converts a deck in a folder but not in an extracted DeckMark export', async ({
+	page
+}, info) => {
+	const manifest = JSON.stringify({ format: 'mdsh-project', schemaVersion: 1, name: 'Kept' });
+	const folder = async (name: string, files: Record<string, string>) => {
+		for (const [path, body] of Object.entries(files)) {
+			const target = join(info.outputPath(name), path);
+			await mkdir(dirname(target), { recursive: true });
+			await writeFile(target, body);
+		}
+		return info.outputPath(name);
+	};
+	const dialog = await openProjects(page);
+	const input = dialog.locator('input[type="file"][webkitdirectory]');
+	await input.setInputFiles(await folder('talks', { 'a/tides.md': marpDeck }));
+	await expect(dialog.locator('[data-deck-path="a/tides.md"]')).toBeVisible();
+
+	const again = await openProjects(page);
+	await again
+		.locator('input[type="file"][webkitdirectory]')
+		.setInputFiles(
+			await folder('export', { 'tides.md': marpDeck, '.mdsh/project.json': manifest })
+		);
+	await expect(again.getByTestId('migration-report')).toBeVisible();
+	await expect(again.getByTestId('deck-import-report')).toHaveCount(0);
+	expect(await projectRows(page)).toEqual({ 'tides.md': marpDeck });
+	await record(info, page, 'folder-import', { converted: ['a/tides.md'] });
 });
 
 test('imports selected deck files, also without a deck marker', async ({ page }, info) => {

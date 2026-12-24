@@ -126,7 +126,8 @@ const firefoxFull = [
 	'**/ime-dialogs.spec.ts',
 	'**/snippets-keyboard.spec.ts',
 	'**/frontmatter-properties.spec.ts',
-	'**/export-profiles.spec.ts'
+	'**/export-profiles.spec.ts',
+	'**/import-decks.spec.ts'
 ];
 
 const webkitCore = [
@@ -222,7 +223,8 @@ const webkitFull = [
 	'**/frontmatter-properties.spec.ts',
 	'**/export-profiles.spec.ts',
 	'**/backup-control-characters.spec.ts',
-	'**/docs-site-export-active-content.spec.ts'
+	'**/docs-site-export-active-content.spec.ts',
+	'**/import-decks.spec.ts'
 ];
 
 const firefoxSpecs = nightly ? [...new Set([...firefoxCore, ...firefoxFull])] : firefoxCore;
