@@ -152,7 +152,8 @@ test('names the current version from an empty history and keeps it first', async
 });
 
 test('compares two named versions and loads only the bodies that it shows', async ({
-	page
+	page,
+	browserName
 }, info) => {
 	await observeBodyReads(page);
 	await resetAppState(page);
@@ -208,7 +209,12 @@ test('compares two named versions and loads only the bodies that it shows', asyn
 		await page.evaluate((value) => {
 			document.documentElement.dataset.theme = value;
 		}, theme);
-		const scan = await new AxeBuilder({ page }).include('[role="dialog"]').analyze();
+		// This rule crashes the page process of Firefox. The locator of the dialog
+		// checks its name.
+		const scan = await new AxeBuilder({ page })
+			.include('[role="dialog"]')
+			.disableRules(browserName === 'firefox' ? ['aria-dialog-name'] : [])
+			.analyze();
 		expect(
 			scan.violations
 				.filter((entry) => entry.impact === 'serious' || entry.impact === 'critical')
