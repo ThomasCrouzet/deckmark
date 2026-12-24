@@ -14,6 +14,8 @@
 import { browser } from '$app/env';
 import { registerFileLaunch, type FileLaunchQueue } from '#lib/launch-files.js';
 import { t } from '#lib/i18n/index.js';
+import { reportError } from '#lib/report.js';
+import type { SharedText } from '#lib/share-inbox.js';
 
 interface FilesStoreRef {
 	active: { id: string } | null;
@@ -22,6 +24,7 @@ interface FilesStoreRef {
 	hasPendingSave: boolean;
 	createNew: (name?: string, content?: string, options?: { focusEditor?: boolean }) => void;
 	flushPending: () => void;
+	flushPendingAwait: () => Promise<void>;
 	importFiles: (files: File[]) => Promise<unknown>;
 }
 
@@ -85,7 +88,41 @@ export function createFileIntents(opts: FileIntentsOptions) {
 		};
 	});
 
-	// §A - PWA Share Target API integration (incoming share via GET params).
+	function createSharedNote({ title, text, url }: SharedText) {
+		const name = title ? `${title}.md` : t('fileIntents.sharedFilename');
+		const body = [title ? `# ${title}` : '', text ?? '', url ? `\n${url}` : '']
+			.filter(Boolean)
+			.join('\n\n');
+		opts.getFilesStore().createNew(name, body);
+	}
+
+	function cleanAddress() {
+		const cleanUrl = window.location.pathname + window.location.hash;
+		window.history.replaceState({}, '', cleanUrl);
+	}
+
+	// Issue 950 - The service worker keeps a POST share and opens `?share=<id>`.
+	// The address keeps the id until the documents are durable, so a reload after
+	// a failure tries again.
+	async function receiveShare(id: string) {
+		try {
+			if (id === 'error') throw new Error('The service worker could not keep the share.');
+			const store = opts.getFilesStore();
+			const { importShare } = await import('#lib/share-inbox.js');
+			await importShare(id, {
+				importFiles: (files) => store.importFiles(files),
+				createText: createSharedNote,
+				flushPendingAwait: () => store.flushPendingAwait()
+			});
+			cleanAddress();
+		} catch (error) {
+			if (id === 'error') cleanAddress();
+			reportError('receive share', error, { notifyUser: t('fileIntents.openReceivedFailed') });
+		}
+	}
+
+	// §A - PWA Share Target API integration. An app installed before issue 950
+	// keeps the GET parameters until the browser updates its manifest.
 	// Called in onMount (browser only) after filesStore.load().
 	// Returns true when the launch brought content or a command.
 	function handleShareTarget(): boolean {
@@ -95,23 +132,22 @@ export function createFileIntents(opts: FileIntentsOptions) {
 		const title = params.get('title');
 		const text = params.get('text');
 		const url = params.get('url');
-		const store = opts.getFilesStore();
+		const share = params.get('share');
+		if (share) {
+			void receiveShare(share);
+			return true;
+		}
 		if (action === 'new') {
-			store.createNew(t('files.untitledFilename'), '', { focusEditor: true });
+			opts.getFilesStore().createNew(t('files.untitledFilename'), '', { focusEditor: true });
 		} else if (action === 'search' || action === 'palette') {
 			// §2.11 - App shortcuts: open a modal without creating a file.
 			opts.onUiAction?.(action);
 		} else if (title || text || url) {
-			const name = title ? `${title}.md` : t('fileIntents.sharedFilename');
-			const body = [title ? `# ${title}` : '', text ?? '', url ? `\n${url}` : '']
-				.filter(Boolean)
-				.join('\n\n');
-			store.createNew(name, body);
+			createSharedNote({ title: title ?? '', text: text ?? '', url: url ?? '' });
 		} else {
 			return false;
 		}
-		const cleanUrl = window.location.pathname + window.location.hash;
-		window.history.replaceState({}, '', cleanUrl);
+		cleanAddress();
 		return true;
 	}
 

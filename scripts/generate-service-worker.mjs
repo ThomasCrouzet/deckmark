@@ -223,7 +223,15 @@ const cleanup = `self.addEventListener('activate', (event) => {
   );
 });
 `;
-await writeFile(serviceWorkerPath, (await readFile(serviceWorkerPath, 'utf8')) + cleanup);
+// Desktop Complete has no web manifest, so only the web edition receives shares.
+const shareTarget =
+	process.env.VITE_EDITION === 'desktop'
+		? ''
+		: `(() => {\n${await readFile(resolve(projectRoot, 'scripts/share-target-worker.js'), 'utf8')}})();\n`;
+await writeFile(
+	serviceWorkerPath,
+	(await readFile(serviceWorkerPath, 'utf8')) + cleanup + shareTarget
+);
 console.log(
 	`service worker: ${result.count} files / ${result.size} bytes; ${mermaidExtras.length} offline extras cached after idle in ${extraCacheName}`
 );
