@@ -40,6 +40,13 @@ impl AudienceState {
         self.lock().session = Some(session);
     }
 
+    fn clear_session(&self, session: &str) {
+        let mut runtime = self.lock();
+        if runtime.session.as_deref() == Some(session) {
+            runtime.session = None;
+        }
+    }
+
     fn destroyed(&self) -> u64 {
         self.lock().destroyed
     }
@@ -91,6 +98,18 @@ fn second_display(app: &AppHandle) -> Result<Option<Monitor>, String> {
         .find(|monitor| monitor.position() != current.position()))
 }
 
+/// Clears the recorded session when a window command fails.
+fn clear_on_error<T>(
+    state: &AudienceState,
+    session: &str,
+    result: Result<T, tauri::Error>,
+) -> Result<T, String> {
+    result.map_err(|error| {
+        state.clear_session(session);
+        error.to_string()
+    })
+}
+
 /// Opens the audience window. Returns `second-display`, `window` or `none`.
 #[tauri::command]
 pub async fn desktop_audience_show(
@@ -106,40 +125,44 @@ pub async fn desktop_audience_show(
         return Ok("none");
     }
     let url = audience_url(&app, &session)?;
+    let state = app.state::<AudienceState>();
+    state.set_session(session.clone());
     let window = match app.get_webview_window(AUDIENCE_LABEL) {
         Some(window) => {
-            window.navigate(url).map_err(|error| error.to_string())?;
+            clear_on_error(&state, &session, window.navigate(url))?;
             window
         }
         // The console keeps the focus, so the keyboard controls stay active.
         None => {
-            let window = WebviewWindowBuilder::new(&app, AUDIENCE_LABEL, WebviewUrl::External(url))
-                .title(AUDIENCE_TITLE)
-                .inner_size(AUDIENCE_WIDTH, AUDIENCE_HEIGHT)
-                .min_inner_size(AUDIENCE_MINIMUM.0, AUDIENCE_MINIMUM.1)
-                .focused(false)
-                .build()
-                .map_err(|error| error.to_string())?;
+            let window = clear_on_error(
+                &state,
+                &session,
+                WebviewWindowBuilder::new(&app, AUDIENCE_LABEL, WebviewUrl::External(url))
+                    .title(AUDIENCE_TITLE)
+                    .inner_size(AUDIENCE_WIDTH, AUDIENCE_HEIGHT)
+                    .min_inner_size(AUDIENCE_MINIMUM.0, AUDIENCE_MINIMUM.1)
+                    .focused(false)
+                    .build(),
+            )?;
             // Linux and Windows put the application menu in each window. The
             // macOS menu belongs to the application, not to a window.
             #[cfg(not(target_os = "macos"))]
-            window.remove_menu().map_err(|error| error.to_string())?;
+            clear_on_error(&state, &session, window.remove_menu())?;
             window
         }
     };
-    app.state::<AudienceState>().set_session(session);
     let Some(display) = display else {
         return Ok("window");
     };
     // Full screen uses the display that holds the window, so move it first.
     let area = WorkArea::from_monitor(&display);
     let (x, y) = area.centered_position((AUDIENCE_WIDTH, AUDIENCE_HEIGHT));
-    window
-        .set_position(LogicalPosition::new(x, y))
-        .map_err(|error| error.to_string())?;
-    window
-        .set_fullscreen(true)
-        .map_err(|error| error.to_string())?;
+    clear_on_error(
+        &state,
+        &session,
+        window.set_position(LogicalPosition::new(x, y)),
+    )?;
+    clear_on_error(&state, &session, window.set_fullscreen(true))?;
     Ok("second-display")
 }
 

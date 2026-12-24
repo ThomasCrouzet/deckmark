@@ -191,6 +191,19 @@ async function run() {
 	await click('slide-source-apply');
 	await click('slide-present');
 	await click('slide-present-console');
+	await click('slide-present-exit');
+	await delay(1_500);
+	assert.ok(
+		!(await handles()).includes('audience'),
+		'A close during a pending open left the audience window'
+	);
+	passed('a close during a pending open leaves no audience window');
+	await until(
+		() => execute(`return document.querySelector('[data-testid="slide-present-exit"]') === null;`),
+		'presentation closed after immediate exit'
+	);
+	await click('slide-present');
+	await click('slide-present-console');
 	await until(async () => (await handles()).includes('audience'), 'audience window');
 	passed('the console opens the audience window on a two-display session');
 

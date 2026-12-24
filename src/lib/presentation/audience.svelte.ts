@@ -2,7 +2,8 @@ import {
 	hideNativeAudience,
 	listenNativeAudienceClosed,
 	nativeAudienceAvailable,
-	showNativeAudience
+	showNativeAudience,
+	type NativeAudiencePlacement
 } from '#lib/presentation/audience-native.js';
 import { reportError } from '../report';
 import type { PresentationDeck, PresentationSlide } from './model';
@@ -106,7 +107,7 @@ export class AudienceWindow {
 	private channel: BroadcastChannel | null = null;
 	private handle: Window | null = null;
 	private native = false;
-	private hideRequest: Promise<void> = Promise.resolve();
+	private nativeWork: Promise<void> = Promise.resolve();
 	private stopClosed: (() => void) | null = null;
 	private poll: ReturnType<typeof setInterval> | undefined;
 
@@ -144,24 +145,21 @@ export class AudienceWindow {
 			this.native = true;
 			this.listen(channel, Promise.resolve(null));
 			this.listenClosed(channel, session);
-			const hide = this.hideRequest;
-			void hide
-				.then(() => {
-					if (this.channel !== channel) return undefined;
-					return showNativeAudience(session, automatic);
-				})
-				.then(
-					(placement) => {
-						if (placement === undefined || this.channel !== channel) return;
-						this.placed = this.fullscreen = placement === 'second-display';
-						if (placement === 'none') this.release('closed');
-						else if (placement === 'window') onLeaveFullscreen?.();
-					},
-					(error: unknown) => {
-						reportError('open audience window', error);
-						if (this.channel === channel) this.release('unavailable');
-					}
-				);
+			this.enqueueNative('open audience window', async () => {
+				if (this.channel !== channel) return;
+				let placement: NativeAudiencePlacement;
+				try {
+					placement = await showNativeAudience(session, automatic);
+				} catch (error) {
+					reportError('open audience window', error);
+					if (this.channel === channel) this.release('unavailable');
+					return;
+				}
+				if (this.channel !== channel) return;
+				this.placed = this.fullscreen = placement === 'second-display';
+				if (placement === 'none') this.release('closed');
+				else if (placement === 'window') onLeaveFullscreen?.();
+			});
 			return;
 		}
 		// Start the display request first: a new window uses the user action.
@@ -232,11 +230,15 @@ export class AudienceWindow {
 		this.post({ type: 'end' });
 		this.handle?.close();
 		if (this.native) {
-			this.hideRequest = hideNativeAudience().catch((error: unknown) =>
-				reportError('close audience window', error)
-			);
+			this.enqueueNative('close audience window', () => hideNativeAudience());
 		}
 		this.release('closed');
+	}
+
+	private enqueueNative(scope: string, step: () => Promise<void>): void {
+		this.nativeWork = this.nativeWork.then(step).catch((error: unknown) => {
+			reportError(scope, error);
+		});
 	}
 
 	private release(status: AudienceStatus): void {
