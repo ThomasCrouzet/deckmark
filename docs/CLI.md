@@ -116,6 +116,7 @@ directly.
 | `render <file>` | Render one Markdown note to standalone HTML. |
 | `export <path> --format <md\|html\|zip> --out <file>` | Export a note, file, or project. |
 | `inspect <file>` | Report the document kind, front matter, headings, and link counts. |
+| `validate <path>` | Validate the portable formats of a file, a project, or an archive. |
 
 Each command accepts `--help`. Use `deckmark --version` for the package version.
 
@@ -127,7 +128,7 @@ Each command accepts `--help`. Use `deckmark --version` for the package version.
 | `--timeout <ms>` | `30000` | Stop after this time. `0` disables the limit. Maximum: `3600000`. |
 | `--concurrency <n>` | `4` | Read this many files at the same time. Range: `1` to `32`. |
 
-`check`, `search`, `render`, and `export` accept the timeout and concurrency
+`check`, `search`, `render`, `export`, and `validate` accept the timeout and concurrency
 options. `inspect` does not read files in parallel.
 
 ## Exit codes
@@ -141,7 +142,7 @@ The exit codes are stable for scripts.
 | `2` | Usage | An option, command, format, input kind, or output extension is not supported. |
 | `3` | Input | An input path is missing, unreadable, too large, or not UTF-8 text. |
 | `4` | Unsafe path | An output path contains `..` or leaves the working directory. |
-| `5` | Check failed | `check` found errors. With `--strict`, it also fails on warnings. |
+| `5` | Check failed | `check` or `validate` found errors. With `--strict`, it also fails on warnings. |
 | `6` | Output | The CLI cannot create or write the output file. |
 | `7` | Aborted | The timeout expired or the operator cancelled with `SIGINT`. |
 
@@ -340,6 +341,47 @@ syntax, so the two values can be different.
 
 Image and PDF inspection are not supported. The command exits `3` for a binary
 document and writes no report.
+
+## validate
+
+```sh
+deckmark validate notes/slides.md
+deckmark validate . --json
+deckmark validate project.zip --strict
+```
+
+`validate` examines the portable formats. It uses the readers of the application and does
+not change a file. `check` examines links and document structure, and `validate` does not.
+
+| Input | Scope |
+| --- | --- |
+| A Markdown file | Encoding, front matter, and presentation format. |
+| A `.json` file | The project manifest format. |
+| A `.zip` file | The archive, its manifest, and each document. |
+| A directory | The paths, `.mdsh/project.json`, and each document. |
+
+- `--strict` also fails on warnings.
+- Each other input type gives `unsupported-format` and exit `2`.
+- A directory scan ignores the folders in [Limits and cancellation](#limits-and-cancellation).
+  The command still examines a document that the manifest lists.
+
+The JSON output uses the `deckmark-validate/1` schema. Its JSON Schema is
+[validate-report-v1.schema.json](schemas/validate-report-v1.schema.json):
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `schema` | string | `deckmark-validate/1`. |
+| `input` | string | Input path. |
+| `type` | string | `document`, `manifest`, `project`, or `archive`. |
+| `valid` | boolean | True when the report has no error. A warning does not change it. |
+| `summary.errors` | number | Count of errors. |
+| `summary.warnings` | number | Count of warnings. |
+| `manifest` | object or null | `path` and `version` of the project manifest. The version is null when the manifest is not valid. |
+| `documents[]` | array | `path`, `kind`, and `version` in path order. The version is null for a document that is not a valid presentation. |
+| `issues[].code` | string | Stable code from [the code table](FORMAT-COMPATIBILITY.md#validator). |
+| `issues[].severity` | string | `error` or `warning`. |
+| `issues[].path` | string | File that has the problem. |
+| `issues[].message` | string | English message. The text can change. |
 
 ## JSON errors
 

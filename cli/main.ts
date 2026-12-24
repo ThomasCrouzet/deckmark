@@ -12,6 +12,7 @@ import {
 	reportWarnings
 } from './render';
 import { runSearch } from './search';
+import { runValidate } from './validate';
 import { documentKindForFile } from '../src/lib/document-kind';
 import { stripMdExtension } from '../src/lib/file-names';
 
@@ -32,6 +33,7 @@ Commands:
   export <path> --format <md|html|zip> --out <file>
                           Export a note, project, or single file.
   inspect <file>          Show document kind, front matter, headings, and links.
+  validate <path>         Validate the portable formats of a file or a project.
 
 Global options:
   -h, --help              Show help.
@@ -109,6 +111,19 @@ Options:
   --json                  Write the deckmark-inspect/1 report.
 `;
 
+const VALIDATE_HELP = `Usage: deckmark validate <path> [options]
+
+Validates the portable formats of a Markdown file, a project manifest (.json), a
+project archive (.zip), or a project directory. It does not change a file.
+Use "deckmark check" for links and document structure.
+
+Options:
+  --strict                Fail when warnings are present.
+  --json                  Write the deckmark-validate/1 report.
+  --timeout <ms>          Stop after this time. Default: 30000. 0 disables.
+  --concurrency <n>       File reads at the same time. Default: 4, max: 32.
+`;
+
 function commandHelp(command: string): string {
 	switch (command) {
 		case 'check':
@@ -121,6 +136,8 @@ function commandHelp(command: string): string {
 			return EXPORT_HELP;
 		case 'inspect':
 			return INSPECT_HELP;
+		case 'validate':
+			return VALIDATE_HELP;
 		default:
 			return GENERAL_HELP;
 	}
@@ -296,6 +313,17 @@ async function run(argv: readonly string[]): Promise<number> {
 		case 'inspect': {
 			const args = parseArgs(tokens, { values: [], flags: ['json'] });
 			return runInspect({ input: onePositional(args, 'inspect'), json: hasOption(args, 'json') });
+		}
+		case 'validate': {
+			const args = parseArgs(tokens, {
+				values: ['concurrency', 'timeout'],
+				flags: ['json', 'strict']
+			});
+			return runValidate({
+				input: onePositional(args, 'validate'),
+				strict: hasOption(args, 'strict'),
+				...commonOptions(args)
+			});
 		}
 		default:
 			throw new CliError(EXIT.USAGE, 'usage', `Unknown command: ${command}`);
