@@ -56,6 +56,8 @@
 	} from '#lib/projects-native.js';
 	import { gitActionLabel, loadGitPanel } from '#lib/git-panel.js';
 	import { projectFolderImport } from '#lib/project-folder-import.svelte.js';
+	import type { ProjectInput } from '#lib/project-archive.js';
+	import type { DeckImportOptions, DeckImportReport } from '#lib/deck-import/index.js';
 
 	let {
 		onClose,
@@ -76,8 +78,10 @@
 	let nativeFailures = $state<NativeProjectFailure[]>([]);
 	let missing = $state<NativeProjectMissingEntry[]>([]);
 	let migration = $state<MigrationReport | null>(null);
+	let deckReport = $state.raw<DeckImportReport | null>(null);
 	let gitOpen = $state(false);
 	let zipInput: HTMLInputElement;
+	let deckInput: HTMLInputElement;
 	let folderInput: HTMLInputElement;
 	let closeButton: HTMLButtonElement;
 	const documents = $derived(
@@ -211,23 +215,36 @@
 		});
 	}
 
+	/** Converts slide decks, then stores the project and shows both reports. */
+	async function storeImport(input: ProjectInput, options: DeckImportOptions) {
+		const migrated = normalizeImportedProject(input);
+		const { convertProjectDecks } = await import('#lib/deck-import/index.js');
+		const converted = await convertProjectDecks(migrated.input, options);
+		migration = migrated.report;
+		deckReport = null;
+		selected = (await importProject(converted.input)).id;
+		deckReport = converted.report;
+	}
+
 	async function importZip(event: Event) {
 		const input = event.currentTarget as HTMLInputElement;
 		const file = input.files?.[0];
 		if (file)
 			await run(async () => {
-				const migrated = normalizeImportedProject(await readProjectZip(file));
-				migration = migrated.report;
-				selected = (await importProject(migrated.input)).id;
+				await storeImport(await readProjectZip(file), {
+					isDeckMarkExport: async () =>
+						(await import('#lib/deck-import/index.js')).isDeckMarkZip(file)
+				});
 			});
 		input.value = '';
 	}
 
 	async function importFolderFiles(files: File[]) {
 		await run(async () => {
-			const migrated = normalizeImportedProject(await readProjectFolder(files));
-			migration = migrated.report;
-			selected = (await importProject(migrated.input)).id;
+			await storeImport(await readProjectFolder(files), {
+				isDeckMarkExport: async () =>
+					(await import('#lib/deck-import/index.js')).isDeckMarkFolder(files)
+			});
 		});
 	}
 
@@ -235,6 +252,17 @@
 		const input = event.currentTarget as HTMLInputElement;
 		const files = Array.from(input.files ?? []);
 		if (files.length) await importFolderFiles(files);
+		input.value = '';
+	}
+
+	async function importDecks(event: Event) {
+		const input = event.currentTarget as HTMLInputElement;
+		const files = Array.from(input.files ?? []);
+		if (files.length)
+			await run(async () => {
+				const { readDeckFiles } = await import('#lib/deck-import/index.js');
+				await storeImport(await readDeckFiles(files), { selected: true });
+			});
 		input.value = '';
 	}
 
@@ -326,6 +354,9 @@
 				<button class="ui-btn" disabled={busy} onclick={() => folderInput.click()}>
 					{t('projects.importFolder')}
 				</button>
+				<button class="ui-btn" disabled={busy} onclick={() => deckInput.click()}>
+					{t('projects.importDecks')}
+				</button>
 				{#if nativeAvailable}<button class="ui-btn" disabled={busy} onclick={openNativeFolder}>
 						<FolderOpen size={16} aria-hidden="true" />
 						{t('projects.nativeOpen')}
@@ -360,6 +391,15 @@
 				onchange={importFolder}
 				class="hidden"
 				aria-label={t('projects.importFolder')}
+			/>
+			<input
+				bind:this={deckInput}
+				type="file"
+				multiple
+				accept=".md,.markdown"
+				onchange={importDecks}
+				class="hidden"
+				aria-label={t('projects.importDecks')}
 			/>
 		</header>
 		{#if migration}
@@ -396,6 +436,11 @@
 					</details>
 				{/if}
 			</section>
+		{/if}
+		{#if deckReport}
+			{#await import('./DeckImportReport.svelte') then { default: DeckImportReportView }}
+				<DeckImportReportView report={deckReport} />
+			{/await}
 		{/if}
 		{#if error}<p role="alert" class="projects-alert">
 				{errorDetail || t('projects.operationFailed')}

@@ -94,7 +94,9 @@ function readDeck(markdown: string): Deck {
 		const body = new RegExp(
 			`<!-- mdsh-element:${element.id} -->\\n([\\s\\S]*?)<!-- mdsh-end-element:${element.id} `
 		).exec(markdown)?.[1];
-		if (body !== undefined) element.content = body.replace(/\n$/, '');
+		// The format puts a literal marker before a dash line inside an element.
+		if (body !== undefined)
+			element.content = body.replaceAll('<!-- mdsh-literal -->\n', '').replace(/\n$/, '');
 	}
 	return deck;
 }

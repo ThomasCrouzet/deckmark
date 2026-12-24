@@ -29,6 +29,8 @@ export const marpDeck = [
 	'Two readings a day',
 	'---',
 	'',
+	'---',
+	'',
 	'```yaml',
 	'---',
 	'kept: "<!-- inside code -->"',
