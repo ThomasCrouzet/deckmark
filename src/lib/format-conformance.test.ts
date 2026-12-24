@@ -333,7 +333,8 @@ const mutation: fc.Arbitrary<Mutation> = fc.record({
 	key: fc.constantFrom(
 		...['version', 'width', 'height', 'theme', 'slides', 'id', 'background', 'notes', 'elements'],
 		...['type', 'x', 'y', 'rotation', 'fill', 'stroke', 'strokeWidth', 'color', 'fontSize'],
-		...['textAlign', 'content', 'groupId', 'startId', 'endId', 'frontmatter', 'extra']
+		...['textAlign', 'content', 'groupId', 'startId', 'endId', 'frontmatter', 'extra'],
+		'durationMinutes'
 	),
 	value,
 	remove: fc.boolean()

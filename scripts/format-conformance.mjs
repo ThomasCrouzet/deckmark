@@ -62,7 +62,8 @@ export function schemaErrors(schema, value, path = '$', document = schema) {
 	const check = (inner, item, at) => errors.push(...schemaErrors(inner, item, at, document));
 	const object = typeof value === 'object' && value !== null && !Array.isArray(value);
 	const type = value === null ? 'null' : Array.isArray(value) ? 'array' : typeof value;
-	if (schema.type && ![schema.type].flat().includes(type)) {
+	const integer = schema.type === 'integer' && Number.isInteger(value);
+	if (schema.type && !integer && ![schema.type].flat().includes(type)) {
 		report('type');
 		return errors;
 	}

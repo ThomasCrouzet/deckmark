@@ -216,6 +216,7 @@ the committed bytes.
 | Date | Format | Decision |
 | --- | --- | --- |
 | 2026-12-24 | `presentation` 1 | First published schema of the released version 1. The format does not change. |
+| 2026-12-24 | `presentation` 1 | Add the optional `durationMinutes` field. The version does not change, because a deck without a duration keeps its bytes. DeckMark 4.1.0 and earlier refuse a deck with a duration and keep its source. |
 | 2026-12-24 | `project-manifest` 1 | First published schema of the released version 1. The format does not change. |
 | 2026-12-24 | `project-manifest` 2 | First published schema of the released version 2. The format does not change. |
 

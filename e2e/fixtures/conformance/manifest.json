@@ -12,6 +12,11 @@
 					"date": "2026-12-24",
 					"change": "First published schema of the released version 1. The format does not change.",
 					"schemaSha256": "c181f042f967f2315798d252bac84bdc1c38fc8a24b17ab143713584892a13ac"
+				},
+				{
+					"date": "2026-12-24",
+					"change": "Add the optional `durationMinutes` field. The version does not change, because a deck without a duration keeps its bytes. DeckMark 4.1.0 and earlier refuse a deck with a duration and keep its source.",
+					"schemaSha256": "80527fa8991553fa30f54f934a0c1cce659e5c4013538ff7d8e5e0317d8d1b76"
 				}
 			]
 		},
@@ -332,6 +337,32 @@
 					"path": "presentations/minimal.deck.json",
 					"bytes": 176,
 					"sha256": "e16d8de9abf46f5f5d1af7b5f26b2fed6812f50e5b6b959f500c71a592e22b75"
+				}
+			]
+		},
+		{
+			"id": "presentation/duration",
+			"type": "presentation",
+			"path": "presentations/duration.md",
+			"version": 1,
+			"features": [
+				"metadata"
+			],
+			"valid": true,
+			"issues": [],
+			"roundTrip": "bytes",
+			"expected": "presentations/duration.deck.json",
+			"note": "The planned length of the talk is 20 minutes.",
+			"files": [
+				{
+					"path": "presentations/duration.md",
+					"bytes": 208,
+					"sha256": "4a59a71a8e851c2dc9ffa6b910ace89130305b5e0e3ecd79903b509468445b4c"
+				},
+				{
+					"path": "presentations/duration.deck.json",
+					"bytes": 200,
+					"sha256": "473f27a093d986ca0048b91ff1df7387cb8f807bccf6f413dc8fd275d02f1b88"
 				}
 			]
 		},
@@ -826,6 +857,31 @@
 					"path": "presentations/out-of-range.md",
 					"bytes": 377,
 					"sha256": "d09a4bbb7e43dc3cb298bc7af5fe4e4ef74836b3302edf5fde0c2536fc165fe1"
+				}
+			]
+		},
+		{
+			"id": "presentation/duration-not-whole",
+			"type": "presentation",
+			"path": "presentations/duration-not-whole.md",
+			"version": 1,
+			"features": [
+				"malformed"
+			],
+			"valid": false,
+			"issues": [
+				{
+					"code": "presentation-metadata-invalid",
+					"severity": "error"
+				}
+			],
+			"roundTrip": "refused",
+			"note": "A duration is a whole number of minutes.",
+			"files": [
+				{
+					"path": "presentations/duration-not-whole.md",
+					"bytes": 210,
+					"sha256": "2645e1b9fb2f9f6126e25ef4ce836bbd58132610bbbade4fbb5bd528a17a2f98"
 				}
 			]
 		},

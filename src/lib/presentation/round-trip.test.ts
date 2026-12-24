@@ -125,6 +125,7 @@ const deck: fc.Arbitrary<PresentationDeck> = fc
 		frontmatter,
 		width: fc.constantFrom(1280, 960, 7680),
 		theme: fc.constantFrom('light', 'dark', 'custom.theme-1'),
+		durationMinutes: fc.constantFrom(undefined, 1, 20, 600),
 		slides: fc.array(
 			fc.record({
 				background: fc.constantFrom('#ffffff', 'transparent', '#123'),
@@ -134,9 +135,10 @@ const deck: fc.Arbitrary<PresentationDeck> = fc
 			{ minLength: 1, maxLength: 3 }
 		)
 	})
-	.map(({ frontmatter, width, theme, slides }) =>
+	.map(({ frontmatter, width, theme, durationMinutes, slides }) =>
 		createDeck({
 			...(frontmatter === undefined ? {} : { frontmatter }),
+			...(durationMinutes === undefined ? {} : { durationMinutes }),
 			width,
 			height: 720,
 			theme,
