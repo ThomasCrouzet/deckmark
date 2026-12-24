@@ -13,11 +13,15 @@ export interface PresentationRenderOptions {
 	signal?: AbortSignal;
 	/** Active slide work goes ahead of offscreen thumbnail work. */
 	priority?: 'active' | 'background';
+	/** Adds the presenter notes after the slides. Only the HTML export sets it. */
+	includeNotes?: boolean;
 }
 
 export interface RenderedPresentation {
 	html: string;
 	source: string;
+	/** True when `html` ends with the presenter notes panel. */
+	hasNotes?: boolean;
 }
 
 interface ContentCacheEntry {
@@ -170,6 +174,23 @@ async function resolveProjectContext(
 	return projectContextFor(options.fileId);
 }
 
+/** The one Markdown and sanitizer path for slide text and presenter notes. */
+async function renderPresentationMarkdown(
+	source: string,
+	options: PresentationRenderOptions
+): Promise<string> {
+	const { renderMarkdown } = await import('../render/markdown');
+	const projectContext = await resolveProjectContext(options);
+	checkAborted(options.signal);
+	return renderMarkdown(source, {
+		...(projectContext ? { projectContext } : {}),
+		showFrontmatter: false,
+		wikiLinks: false,
+		allowRemoteImages: options.allowRemoteImages === true,
+		priority: options.priority ?? 'background'
+	});
+}
+
 /** Renders only the content that depends on an element's text or image source. */
 export async function renderPresentationElementContent(
 	element: PresentationElement,
@@ -178,16 +199,7 @@ export async function renderPresentationElementContent(
 	checkAborted(options.signal);
 	if (element.type !== 'image' && element.type !== 'line' && element.type !== 'arrow') {
 		if (options.hideTextId === element.id) return '';
-		const { renderMarkdown } = await import('../render/markdown');
-		const projectContext = await resolveProjectContext(options);
-		checkAborted(options.signal);
-		return renderMarkdown(element.content, {
-			...(projectContext ? { projectContext } : {}),
-			showFrontmatter: false,
-			wikiLinks: false,
-			allowRemoteImages: options.allowRemoteImages === true,
-			priority: options.priority ?? 'background'
-		});
+		return renderPresentationMarkdown(element.content, options);
 	}
 	if (element.type !== 'image') return '';
 
@@ -457,6 +469,28 @@ export async function renderPresentationSlide(
 	return `<section class="mdsh-slide" data-slide-index="${index}" data-slide-id="${escapeHTML(slide.id)}" aria-label="${escapeHTML(t('slides.slide', { n: index + 1 }))}" style="width:${deck.width}px;height:${deck.height}px;--slide-background:${color(slide.background, '#ffffff')}">${elements}</section>`;
 }
 
+/**
+ * Renders the presenter notes as one panel with a section for each slide. The
+ * notes use the Markdown renderer and the sanitizer of the slide text.
+ */
+async function renderPresentationNotes(
+	deck: PresentationDeck,
+	options: PresentationRenderOptions
+): Promise<string> {
+	const label = escapeHTML(t('slides.notes'));
+	const sections: string[] = [];
+	for (const [index, slide] of deck.slides.entries()) {
+		const content = slide.notes.trim()
+			? await renderPresentationMarkdown(slide.notes, options)
+			: `<p class="mdsh-notes-empty">${escapeHTML(t('slides.notesEmpty'))}</p>`;
+		checkAborted(options.signal);
+		sections.push(
+			`<section data-notes-index="${index}" aria-label="${label}, ${escapeHTML(t('slides.slide', { n: index + 1 }))}">${content}</section>`
+		);
+	}
+	return `<details class="mdsh-notes"><summary>${label}</summary><div class="mdsh-notes-body" role="group" aria-label="${label}" tabindex="0">${sections.join('')}</div></details>`;
+}
+
 export async function renderPresentationDeck(
 	deck: PresentationDeck,
 	options: PresentationRenderOptions = {}
@@ -468,8 +502,12 @@ export async function renderPresentationDeck(
 		slides.push(await renderPresentationSlide(deck, slide, index, options));
 		checkAborted(options.signal);
 	}
+	const hasNotes =
+		options.includeNotes === true && deck.slides.some((slide) => slide.notes.trim() !== '');
+	const notes = hasNotes ? await renderPresentationNotes(deck, options) : '';
 	return {
-		html: `<main class="mdsh-presentation" data-slide-width="${deck.width}" data-slide-height="${deck.height}" data-theme="${escapeHTML(deck.theme)}">${slides.join('')}</main>`,
+		...(hasNotes ? { hasNotes } : {}),
+		html: `<main class="mdsh-presentation" data-slide-width="${deck.width}" data-slide-height="${deck.height}" data-theme="${escapeHTML(deck.theme)}">${slides.join('')}</main>${notes}`,
 		source: deck.slides
 			.flatMap((slide) => slide.elements)
 			.filter(
@@ -480,6 +518,7 @@ export async function renderPresentationDeck(
 					!isPlaceholderText(element)
 			)
 			.map((element) => element.content)
+			.concat(hasNotes ? deck.slides.map((slide) => slide.notes) : [])
 			.join('\n\n')
 	};
 }

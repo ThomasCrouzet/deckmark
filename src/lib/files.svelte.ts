@@ -2019,11 +2019,11 @@ class FilesStore {
 			await exportAllZipOp({ ...this.exportDeps, getFiles: () => snapshot });
 		});
 	}
-	async exportHTML(id: string): Promise<void> {
+	async exportHTML(id: string, options: { includeNotes?: boolean } = {}): Promise<void> {
 		this.dispatchEditorFlush();
 		return this.pinned('export', [id], async () => {
 			await this.ensureContent([id], 'export');
-			await exportHTMLOp(id, this.exportDeps);
+			await exportHTMLOp(id, this.exportDeps, options);
 		});
 	}
 	async exportActiveHTML(): Promise<void> {

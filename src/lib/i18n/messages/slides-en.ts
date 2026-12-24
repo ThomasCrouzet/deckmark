@@ -115,7 +115,9 @@ export const slidesEn = {
 	'slides.background': 'Slide background',
 	'slides.aspect': 'Slide format',
 	'slides.notes': 'Presenter notes',
-	'slides.notesPlaceholder': 'Write your speech. It stays out of slide exports.',
+	'slides.notesEmpty': 'This slide has no notes.',
+	'slides.notesPlaceholder':
+		'Write your speech. Slide exports omit it unless you include it in HTML.',
 	'slides.source': 'Markdown source',
 	'slides.visual': 'Visual editor',
 	'slides.sourceHint':
@@ -124,6 +126,7 @@ export const slidesEn = {
 		'The presentation source is invalid. Correct the source to continue visual editing.',
 	'slides.exportMarkdown': 'Markdown',
 	'slides.exportHtml': 'HTML',
+	'slides.exportNotes': 'Include presenter notes',
 	'slides.exportPdf': 'PDF / Print',
 	'slides.present': 'Present',
 	'slides.presentSourceHint': 'Apply or cancel source changes to present.',

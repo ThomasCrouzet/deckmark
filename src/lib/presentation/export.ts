@@ -230,15 +230,69 @@ body {
 `;
 }
 
-function navigationScript(deck: PresentationDeck): string {
+/** Styles for the optional presenter notes panel. Print omits the panel. */
+const NOTES_CSS = `
+.mdsh-notes {
+	position: fixed;
+	left: 16px;
+	bottom: 16px;
+	z-index: var(--z-toast);
+	width: min(560px, calc(100vw - 220px));
+	border: 1px solid #64748b;
+	border-radius: 10px;
+	background: #0f172a;
+	color: #f8fafc;
+	font: 400 18px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+.mdsh-notes:not([open]) { width: auto; }
+.mdsh-notes summary { padding: 12px 14px; border-radius: 9px; font-size: 14px; font-weight: 600; cursor: pointer; }
+.mdsh-notes summary:focus-visible, .mdsh-notes-body:focus-visible { outline: 2px solid #f8fafc; outline-offset: -4px; }
+.mdsh-notes-body { max-height: 40vh; padding: 4px 14px 14px; overflow: auto; overflow-wrap: anywhere; }
+.mdsh-notes-body > section[hidden] { display: none; }
+.mdsh-notes-body p, .mdsh-notes-body li { white-space: pre-line; }
+.mdsh-notes-body section > :first-child { margin-top: 0; }
+.mdsh-notes-body section > :last-child { margin-bottom: 0; }
+.mdsh-notes-body h1, .mdsh-notes-body h2, .mdsh-notes-body h3 { font-size: 1.15em; line-height: 1.3; }
+.mdsh-notes-body a { color: inherit; }
+.mdsh-notes-body img, .mdsh-notes-body svg { max-width: 100%; height: auto; }
+.mdsh-notes-body pre, .mdsh-notes-body .mermaid-block { padding: 8px; overflow: auto; border-radius: 6px; background: #f8fafc; color: #0f172a; }
+.mdsh-notes-body code { font-family: ui-monospace, "SFMono-Regular", Consolas, monospace; font-size: 0.85em; }
+.mdsh-notes-body table { border-collapse: collapse; }
+.mdsh-notes-body th, .mdsh-notes-body td { padding: 0.25em 0.4em; border: 1px solid currentColor; }
+.mdsh-notes-empty { color: #cbd5e1; }
+@media (max-width: 640px) {
+	.mdsh-notes { bottom: 72px; }
+	.mdsh-notes[open] { right: 16px; width: auto; }
+}
+@media print { .mdsh-notes { display: none !important; } }
+`;
+
+function navigationScript(deck: PresentationDeck, hasNotes: boolean): string {
+	// Without notes, each fragment is empty and the script keeps its exact bytes.
+	const notesQuery = hasNotes
+		? `
+	const notes = Array.from(document.querySelectorAll('.mdsh-notes-body > section'));
+	const notesBody = document.querySelector('.mdsh-notes-body');
+	const inNotes = (event) => event.target instanceof Element && Boolean(event.target.closest('.mdsh-notes-body') || (event.key === ' ' && event.target.closest('.mdsh-notes')));`
+		: '';
+	const notesShow = hasNotes
+		? `
+		notes.forEach((section, index) => { section.hidden = index !== current; });
+		if (notesBody) notesBody.scrollTop = 0;`
+		: '';
+	const notesKey = hasNotes
+		? `
+		if (inNotes(event)) return;`
+		: '';
+	const notesTouch = hasNotes ? ' && !inNotes(event)' : '';
 	return `(() => {
 	const slides = Array.from(document.querySelectorAll('.mdsh-slide'));
-	const counter = document.querySelector('.mdsh-slide-counter');
+	const counter = document.querySelector('.mdsh-slide-counter');${notesQuery}
 	let current = 0;
 	const show = (next) => {
 		if (!slides.length) return;
 		current = Math.max(0, Math.min(slides.length - 1, next));
-		slides.forEach((slide, index) => slide.classList.toggle('is-active', index === current));
+		slides.forEach((slide, index) => slide.classList.toggle('is-active', index === current));${notesShow}
 		if (counter) counter.textContent = String(current + 1) + ' / ' + String(slides.length);
 		document.title = document.title.replace(/ \u00b7 \\d+ \\/ \\d+$/, '') + ' \u00b7 ' + String(current + 1) + ' / ' + String(slides.length);
 	};
@@ -248,14 +302,14 @@ function navigationScript(deck: PresentationDeck): string {
 	};
 	document.querySelector('[data-action="previous"]')?.addEventListener('click', () => show(current - 1));
 	document.querySelector('[data-action="next"]')?.addEventListener('click', () => show(current + 1));
-	document.addEventListener('keydown', (event) => {
+	document.addEventListener('keydown', (event) => {${notesKey}
 		if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(event.key)) { event.preventDefault(); show(current - 1); }
 		if (['ArrowRight', 'ArrowDown', 'PageDown', ' '].includes(event.key)) { event.preventDefault(); show(current + 1); }
 		if (event.key === 'Home') { event.preventDefault(); show(0); }
 		if (event.key === 'End') { event.preventDefault(); show(slides.length - 1); }
 	});
 	let touchStart = null;
-	document.addEventListener('pointerdown', (event) => { if (event.pointerType !== 'mouse') touchStart = event.clientX; });
+	document.addEventListener('pointerdown', (event) => { if (event.pointerType !== 'mouse'${notesTouch}) touchStart = event.clientX; });
 	document.addEventListener('pointerup', (event) => {
 		if (touchStart === null) return;
 		const distance = event.clientX - touchStart;
@@ -289,12 +343,12 @@ export async function buildPresentationHtmlDocument(
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-${SCRIPT_NONCE}'; object-src 'none'; base-uri 'none'; form-action 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:">
 <title>${safeTitle}</title>
 ${katexCss ? `<style>${katexCss}</style>` : ''}
-<style>${presentationCss(deck)}</style>
+<style>${presentationCss(deck)}${rendered.hasNotes ? NOTES_CSS : ''}</style>
 </head>
 <body>
 ${rendered.html}
 ${controls}
-<script nonce="${SCRIPT_NONCE}">${navigationScript(deck)}</script>
+<script nonce="${SCRIPT_NONCE}">${navigationScript(deck, rendered.hasNotes === true)}</script>
 </body>
 </html>`;
 }

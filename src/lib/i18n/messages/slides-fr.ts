@@ -121,7 +121,9 @@ export const slidesFr: Record<SlidesMessageKey, string> = {
 	'slides.background': 'Fond de la diapositive',
 	'slides.aspect': 'Format des diapositives',
 	'slides.notes': 'Notes du présentateur',
-	'slides.notesPlaceholder': 'Écrivez votre discours. Il reste hors des exports de diapositives.',
+	'slides.notesEmpty': 'Cette diapositive n’a pas de notes.',
+	'slides.notesPlaceholder':
+		'Écrivez votre discours. Les exports l’omettent, sauf si vous l’incluez dans le HTML.',
 	'slides.source': 'Source Markdown',
 	'slides.visual': 'Éditeur visuel',
 	'slides.sourceHint':
@@ -130,6 +132,7 @@ export const slidesFr: Record<SlidesMessageKey, string> = {
 		'La source de la présentation est invalide. Corrigez-la pour reprendre l’édition visuelle.',
 	'slides.exportMarkdown': 'Markdown',
 	'slides.exportHtml': 'HTML',
+	'slides.exportNotes': 'Inclure les notes du présentateur',
 	'slides.exportPdf': 'PDF / Imprimer',
 	'slides.present': 'Présenter',
 	'slides.presentSourceHint': 'Appliquez ou annulez les modifications de la source pour présenter.',

@@ -113,6 +113,8 @@
 	let parseAlert = $state<HTMLParagraphElement | null>(null);
 	let advancedOpen = $state(false);
 	let exportOpen = $state(false);
+	// Off for each opened deck: a shared HTML file must not surprise its author.
+	let exportNotes = $state(false);
 	let advancedSummary = $state<HTMLElement | null>(null);
 	let presentButton = $state<HTMLButtonElement | null>(null);
 	// Phone frames put every present control in one bottom bar
@@ -1043,7 +1045,7 @@
 		try {
 			await filesStore.flushPendingAwait();
 			if (kind === 'md') filesStore.export(fileId);
-			else if (kind === 'html') await filesStore.exportHTML(fileId);
+			else if (kind === 'html') await filesStore.exportHTML(fileId, { includeNotes: exportNotes });
 			else await filesStore.exportPDF(fileId);
 		} catch (error) {
 			reportError('export presentation', error);
@@ -1334,6 +1336,15 @@
 							undefined,
 							Code2
 						)}
+						<label class="export-option">
+							<input
+								type="checkbox"
+								class="ui-check"
+								data-testid="slide-export-notes"
+								disabled={busy || editor.error}
+								bind:checked={exportNotes}
+							/><span>{t('slides.exportNotes')}</span>
+						</label>
 						{@render action(
 							'export-pdf',
 							'slides.exportPdf',
@@ -2297,6 +2308,15 @@
 		text-align: start;
 		white-space: normal;
 	}
+	/* The HTML option sits under its command, aligned with the command text. */
+	.export-option {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		min-height: 32px;
+		padding: 0 8px 0 32px;
+		cursor: pointer;
+	}
 	.action-menu button :global(svg) {
 		color: var(--color-muted);
 	}
@@ -2312,6 +2332,7 @@
 	:global(:is(.is-touch, .is-phone)) .header-actions {
 		gap: 2px;
 	}
+	:global(:is(.is-touch, .is-phone)) .export-option,
 	:global(:is(.is-touch, .is-phone)) .action-menu button {
 		min-height: 44px;
 		font-size: 15px;
