@@ -217,3 +217,31 @@ Report: `scripts/search-evaluation/reports/2-index-slides.json`, compared with `
 | 2,000 | feature-hash-v1 | fr | 0.667 > 0.75 | 0.271 > 0.299 | 0.74 > 0.823 | 0.693 > 0.776 | 35.457 > 35.823 |
 | 2,000 | cooccurrence-v1 | en | 0.375 > 0.417 | 0.188 > 0.208 | 0.51 > 0.573 | 0.426 > 0.478 | 22.977 > 22.92 |
 | 2,000 | cooccurrence-v1 | fr | 0.313 > 0.375 | 0.181 > 0.201 | 0.5 > 0.583 | 0.391 > 0.457 | 22.977 > 22.92 |
+
+## Change 3: weight the token bonus by rarity
+
+Each query token gave the same bonus of 0.05, so "the" or "de" counted as much
+as the only useful word. The bonus is now 0.5 for a chunk that contains every
+query token. Each token gets a part of it by its rarity in the searched chunks.
+A query computes the rarity from the index rows, so stored rows stay valid.
+
+The value 0.5 comes from the `tune` split. The values 0.05, 0.1, 0.2, 0.3, 0.5
+and 1 were compared at 62 and 500 documents. From 0.5, the MRR@10 did not
+increase in both languages.
+
+Report: `scripts/search-evaluation/reports/3-rare-words.json`, compared with `121d2fb04f88`. The change rule passes.
+
+| Documents | Engine | Language | P@1 | P@3 | Recall@10 | MRR@10 | p95 ms |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 62 | feature-hash-v1 | en | 0.667 > 0.771 | 0.319 > 0.361 | 0.917 > 0.917 | 0.741 > 0.812 | 0.566 > 0.509 |
+| 62 | feature-hash-v1 | fr | 0.792 > 0.854 | 0.326 > 0.354 | 0.906 > 0.917 | 0.83 > 0.874 | 0.566 > 0.509 |
+| 62 | cooccurrence-v1 | en | 0.583 > 0.771 | 0.25 > 0.347 | 0.646 > 0.833 | 0.609 > 0.786 | 0.421 > 0.327 |
+| 62 | cooccurrence-v1 | fr | 0.563 > 0.75 | 0.278 > 0.313 | 0.802 > 0.833 | 0.656 > 0.77 | 0.421 > 0.327 |
+| 500 | feature-hash-v1 | en | 0.604 > 0.771 | 0.278 > 0.34 | 0.771 > 0.833 | 0.654 > 0.784 | 8.673 > 6.218 |
+| 500 | feature-hash-v1 | fr | 0.75 > 0.833 | 0.299 > 0.333 | 0.854 > 0.885 | 0.784 > 0.851 | 8.673 > 6.218 |
+| 500 | cooccurrence-v1 | en | 0.417 > 0.729 | 0.229 > 0.34 | 0.646 > 0.771 | 0.493 > 0.75 | 4.684 > 3.321 |
+| 500 | cooccurrence-v1 | fr | 0.375 > 0.729 | 0.215 > 0.313 | 0.646 > 0.771 | 0.473 > 0.75 | 4.684 > 3.321 |
+| 2,000 | feature-hash-v1 | en | 0.583 > 0.771 | 0.264 > 0.34 | 0.74 > 0.813 | 0.628 > 0.78 | 38.872 > 30.946 |
+| 2,000 | feature-hash-v1 | fr | 0.75 > 0.833 | 0.299 > 0.333 | 0.823 > 0.875 | 0.776 > 0.846 | 38.872 > 30.946 |
+| 2,000 | cooccurrence-v1 | en | 0.417 > 0.729 | 0.208 > 0.34 | 0.573 > 0.771 | 0.478 > 0.75 | 21.132 > 16.656 |
+| 2,000 | cooccurrence-v1 | fr | 0.375 > 0.729 | 0.201 > 0.313 | 0.583 > 0.771 | 0.457 > 0.75 | 21.132 > 16.656 |

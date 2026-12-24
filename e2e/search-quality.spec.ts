@@ -280,6 +280,29 @@ test('the local index finds slide text and opens the deck', async ({ page }, inf
 	await evidence(info, 'search-quality-slides.json', report);
 });
 
+test('a rare query word decides the order before common words', async ({ page }, info) => {
+	await openCorpus(page);
+	await openLocalIndex(page);
+	await page.getByTestId('semantic-enabled').check();
+	const report: Record<string, string[]> = {};
+	for (const model of MODELS) {
+		await buildIndex(page, model);
+		for (const { query, expected } of [
+			{ query: 'status: accepted', expected: ['password-rules.md', 'storage-decision.md'] },
+			{ query: 'la date de l’inspection des pneus', expected: ['freins-voiture.md'] }
+		]) {
+			await page.getByTestId('semantic-query').fill('');
+			await expect(page.getByTestId('semantic-hit')).toHaveCount(0);
+			await page.getByTestId('semantic-query').fill(query);
+			await expect(page.getByTestId('semantic-hit').first()).toBeVisible();
+			const shown = (await hitPaths(page)).slice(0, expected.length).sort();
+			report[`${model} ${query}`] = shown;
+			expect.soft(shown, `${model} ${query}`).toEqual(expected);
+		}
+	}
+	await evidence(info, 'search-quality-rare-words.json', report);
+});
+
 test('exact search ignores case and keeps accents significant', async ({ page }, info) => {
 	await openCorpus(page);
 	await page.keyboard.press('ControlOrMeta+Shift+f');

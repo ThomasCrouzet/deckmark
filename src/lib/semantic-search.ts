@@ -419,6 +419,24 @@ export function indexFiles(
 	return rows;
 }
 
+/** Largest bonus, when a chunk contains every query token. */
+const TOKEN_BONUS = 0.5;
+
+/**
+ * Splits the token bonus between the query tokens. A token that few chunks
+ * contain gets the larger part, so a common word such as "the" or "les" does
+ * not decide the order.
+ */
+function tokenWeights(tokens: number, matches: readonly (readonly boolean[])[]): number[] {
+	const rarity = Array.from({ length: tokens }, (_, token) => {
+		let found = 0;
+		for (const chunk of matches) if (chunk[token]) found += 1;
+		return Math.log(1 + matches.length / (found + 1));
+	});
+	const sum = rarity.reduce((total, value) => total + value, 0) || 1;
+	return rarity.map((value) => (TOKEN_BONUS * value) / sum);
+}
+
 export function search(
 	rows: readonly SemanticIndexRow[],
 	query: string,
@@ -427,20 +445,34 @@ export function search(
 ): SemanticHit[] {
 	if (!query.trim()) return [];
 	const queryVector = embedder.embed(query);
-	const queryTokens = new Set(words(query));
+	const queryTokens = [...new Set(words(query))];
 	// A row from another model revision has a different coordinate space. A
 	// cosine score across the two spaces looks plausible but ranks unrelated
 	// text, so those rows are never scored.
-	return rows
+	const scored = rows
 		.filter((row) => row.modelId === embedder.modelId && row.modelRevision === embedder.revision)
-		.map((row) => {
-			let best: { chunk: SemanticIndexRow['chunks'][number]; score: number } | undefined;
-			for (const chunk of row.chunks) {
+		.map((row) => ({
+			row,
+			chunks: row.chunks.map((chunk) => {
 				const prepared = prepareChunk(embedder, chunk.text);
-				const score = cosine(queryVector, prepared.vector);
-				let tokenBonus = 0;
-				for (const token of queryTokens) if (prepared.folded.includes(token)) tokenBonus += 1;
-				const total = score + tokenBonus * 0.05;
+				return {
+					chunk,
+					similarity: cosine(queryVector, prepared.vector),
+					matches: queryTokens.map((token) => prepared.folded.includes(token))
+				};
+			})
+		}));
+	const weights = tokenWeights(
+		queryTokens.length,
+		scored.flatMap((entry) => entry.chunks.map((chunk) => chunk.matches))
+	);
+	return scored
+		.map(({ row, chunks: candidates }) => {
+			let best: { chunk: SemanticIndexRow['chunks'][number]; score: number } | undefined;
+			for (const { chunk, similarity, matches } of candidates) {
+				let total = similarity;
+				for (let index = 0; index < weights.length; index++)
+					if (matches[index]) total += weights[index]!;
 				// Keep the first chunk on a tie, matching the stable sort order.
 				if (!best || total > best.score) best = { chunk, score: total };
 			}
