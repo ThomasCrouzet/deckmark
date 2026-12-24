@@ -122,13 +122,15 @@ test('restores an encrypted backup into a fresh profile with the same hashes', a
 			locale: 'en-US',
 			acceptDownloads: true
 		});
-		const page = context.pages()[0] ?? (await context.newPage());
-		await page.goto('/');
-		await waitForShell(page);
-		await page.evaluate(() => {
+		// A persistent profile ignores the stored state of the configuration. The
+		// editor mode keeps the first-run samples out of the compared library.
+		await context.addInitScript(() => {
 			localStorage.setItem('mdsh:locale', 'en');
 			localStorage.setItem('mdsh:mode', 'source');
 		});
+		const page = context.pages()[0] ?? (await context.newPage());
+		await page.goto('/');
+		await waitForShell(page);
 		return [context, page];
 	};
 
