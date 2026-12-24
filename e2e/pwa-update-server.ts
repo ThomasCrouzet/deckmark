@@ -24,6 +24,9 @@ export async function createPwaUpdateServer(buildDirectory: string, basePath = '
 	let version = 1;
 	// Paths that answer 503, to make a service worker install fail.
 	const failing = new Set<string>();
+	// Paths whose response stays open, to keep the active service worker busy.
+	const holding = new Set<string>();
+	const held: Array<{ key: string; answer: () => void }> = [];
 	const types: Record<string, string> = {
 		'.html': 'text/html',
 		'.js': 'application/javascript',
@@ -66,11 +69,15 @@ export async function createPwaUpdateServer(buildDirectory: string, basePath = '
 					`\nself.addEventListener('message', event => { if (event.data?.type === 'PWA_TEST_VERSION') event.ports[0]?.postMessage(${version}); });\n`
 			);
 		}
-		response.writeHead(200, {
-			'Content-Type': types[extname(key)] ?? 'application/octet-stream',
-			'Cache-Control': 'no-store'
-		});
-		response.end(body);
+		const answer = () => {
+			response.writeHead(200, {
+				'Content-Type': types[extname(key)] ?? 'application/octet-stream',
+				'Cache-Control': 'no-store'
+			});
+			response.end(body);
+		};
+		if (holding.has(key)) held.push({ key, answer });
+		else answer();
 	});
 	await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
 	const address = server.address();
@@ -85,6 +92,17 @@ export async function createPwaUpdateServer(buildDirectory: string, basePath = '
 		},
 		restoreAssets() {
 			failing.clear();
+		},
+		/** Leaves each later request for `path` open until `releaseAssets`. */
+		holdAsset(path: string) {
+			holding.add(path);
+		},
+		heldRequests() {
+			return held.map(({ key }) => key);
+		},
+		releaseAssets() {
+			holding.clear();
+			for (const { answer } of held.splice(0)) answer();
 		},
 		async close() {
 			server.closeAllConnections();

@@ -49,9 +49,13 @@ export async function warmOfflineExtras(): Promise<number> {
 			await Promise.all(
 				batch.map(async (url) => {
 					try {
-						const result = await fetch(url);
+						// The query keeps the request out of the service worker route.
+						// A browser does not activate the next worker while the active
+						// one has an open request, so a slow file here blocked an
+						// accepted update. The new response drops the query address.
+						const result = await fetch(`${url}?warm`);
 						if (!result.ok) return;
-						await cache.put(url, result);
+						await cache.put(url, new Response(result.body, result));
 						stored += 1;
 					} catch {
 						// Keep the shell usable when one optional chunk fails.
