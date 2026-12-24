@@ -2,7 +2,8 @@
 	// §2.4 - Version history panel for the active file.
 	//
 	// Lists the timestamped snapshots (db.versions), shows a preview of a selected
-	// version's content with a bounded line diff, and allows a safe restore.
+	// version's content with a bounded line diff, and allows a safe restore. The
+	// user can name versions. Named versions come first and can be compared.
 	// All local (Dexie), no network.
 
 	import { tick } from 'svelte';
@@ -15,8 +16,20 @@
 	import { notify } from '#lib/notify.svelte.js';
 	import { reportError } from '#lib/report.js';
 	import { formatSaveAge, reportPersistenceError } from '#lib/storage.js';
-	import { getVersion, listVersionSummaries, type VersionSummary } from '#lib/version-history.js';
-	import { History, RefreshCw, RotateCcw, X } from '@lucide/svelte';
+	import {
+		VERSION_LIMITS,
+		getVersion,
+		listVersionSummaries,
+		type VersionSummary
+	} from '#lib/version-history.js';
+	import {
+		MAX_VERSION_LABEL,
+		nameCurrentVersion,
+		normalizeVersionLabel,
+		setVersionLabel,
+		type NameVersionResult
+	} from '#lib/named-versions.js';
+	import { History, RefreshCw, RotateCcw, Tag, X } from '@lucide/svelte';
 	import DiffView from './DiffView.svelte';
 
 	interface Props {
@@ -35,9 +48,40 @@
 	let loadedId = $state<string | null>(null);
 	let missingVersion = $state(false);
 	let closeButton: HTMLButtonElement | null = $state(null);
+	let nameButton: HTMLButtonElement | null = $state(null);
+	let compareId = $state<string | null>(null);
+	let baseContent = $state<string | null>(null);
+	let baseMissing = $state(false);
 
 	const selected = $derived(versions.find((v) => v.id === selectedId) ?? null);
 	const currentContent = $derived(filesStore.active?.content ?? '');
+	const namedVersions = $derived(versions.filter((v) => v.label !== undefined));
+	// Named versions first. Each group keeps the newest version first.
+	const groups = $derived(
+		[
+			{ id: 'named', title: t('versionHistory.named'), rows: namedVersions },
+			{
+				id: 'regular',
+				title: t('versionHistory.availableVersions'),
+				rows: versions.filter((v) => v.label === undefined)
+			}
+		].filter((group) => group.rows.length > 0)
+	);
+	const positions = $derived(new Map(versions.map((v, index) => [v.id, index])));
+	// Only two named versions can be compared. Every other selection shows the
+	// change from the current document.
+	const compareTargets = $derived(
+		selected?.label === undefined ? [] : namedVersions.filter((v) => v.id !== selected.id)
+	);
+	const base = $derived(compareTargets.find((v) => v.id === compareId) ?? null);
+	const baseId = $derived(base?.id ?? null);
+	// A binary document has no text to keep in a version.
+	const canNameCurrent = $derived(
+		Boolean(filesStore.active) &&
+			!filesStore.active?.data &&
+			filesStore.active?.kind !== 'image' &&
+			filesStore.active?.kind !== 'pdf'
+	);
 
 	$effect(() => {
 		if (!open || !browser) return;
@@ -118,6 +162,142 @@
 		};
 	});
 
+	$effect(() => {
+		const requestedId = baseId;
+		void refreshRevision;
+		baseContent = null;
+		baseMissing = false;
+		if (!open || !browser || !requestedId) return;
+		let cancelled = false;
+		void getVersion(requestedId)
+			.then((row) => {
+				if (cancelled) return;
+				if (row) baseContent = row.content;
+				else baseMissing = true;
+			})
+			.catch((err) => {
+				if (cancelled) return;
+				baseMissing = true;
+				reportError('load version body', err, {
+					notifyUser: t('versionHistory.loadError')
+				});
+			});
+		return () => {
+			cancelled = true;
+		};
+	});
+
+	/** Asks for a name until it is valid or the user cancels. */
+	async function askName(title: string, initial = ''): Promise<string | null> {
+		let defaultValue = initial;
+		let message: string | undefined;
+		for (;;) {
+			const value = await promptStore.prompt({
+				title,
+				label: t('versionHistory.nameLabel'),
+				placeholder: t('versionHistory.namePlaceholder'),
+				confirmLabel: t('versionHistory.nameSave'),
+				defaultValue,
+				...(message ? { message } : {})
+			});
+			if (value === null) return null;
+			const label = normalizeVersionLabel(value);
+			if (label) return label;
+			defaultValue = value;
+			message = t('versionHistory.nameInvalid', { max: MAX_VERSION_LABEL });
+			await tick();
+		}
+	}
+
+	/**
+	 * Applies one name change, then reads the summaries again. The dialog stays
+	 * mounted, so the control that opened the prompt keeps the focus.
+	 */
+	async function applyName(
+		targetId: string,
+		change: () => Promise<NameVersionResult>,
+		success: string
+	): Promise<void> {
+		if (filesStore.activeId !== targetId) {
+			notify.error(t('versionHistory.staleDocument'));
+			return;
+		}
+		try {
+			const result = await change();
+			if (result.status === 'limit') {
+				notify.error(t('versionHistory.nameLimit', { max: VERSION_LIMITS.maxNamedPerDraft }));
+				return;
+			}
+			const rows = await listVersionSummaries(targetId);
+			if (filesStore.activeId !== targetId) return;
+			versions = rows;
+			if (result.status === 'missing') {
+				notify.error(t('versionHistory.missing'));
+				if (!rows.some((row) => row.id === selectedId)) selectedId = rows[0]?.id ?? null;
+				return;
+			}
+			selectedId = result.id;
+			notify.success(success);
+		} catch (err) {
+			reportError('name version', err, { notifyUser: t('versionHistory.nameError') });
+		}
+	}
+
+	async function handleNameCurrent(): Promise<void> {
+		const targetId = loadedId;
+		if (!targetId) return;
+		const label = await askName(t('versionHistory.nameCurrent'));
+		if (!label) return;
+		await applyName(
+			targetId,
+			async () => {
+				// The editor can hold input that the store has not received.
+				filesStore.flushDocumentEdits();
+				const file = filesStore.active!;
+				return nameCurrentVersion({ id: file.id, name: file.name, content: file.content }, label);
+			},
+			t('versionHistory.nameSaved', { name: label })
+		);
+	}
+
+	async function handleNameSelected(): Promise<void> {
+		const version = selected;
+		const targetId = loadedId;
+		if (!version || !targetId) return;
+		const label = await askName(
+			version.label === undefined
+				? t('versionHistory.nameSelected')
+				: t('versionHistory.renameTitle'),
+			version.label
+		);
+		if (!label || label === version.label) return;
+		await applyName(
+			targetId,
+			() => setVersionLabel(targetId, version.id, label),
+			t('versionHistory.nameSaved', { name: label })
+		);
+	}
+
+	async function handleRemoveName(): Promise<void> {
+		const version = selected;
+		const targetId = loadedId;
+		if (!version || !targetId) return;
+		const ok = await promptStore.confirm({
+			title: t('versionHistory.removeNameTitle'),
+			message: t('versionHistory.removeNameMessage'),
+			confirmLabel: t('versionHistory.removeName')
+		});
+		if (!ok) return;
+		await applyName(
+			targetId,
+			() => setVersionLabel(targetId, version.id, null),
+			t('versionHistory.nameRemoved')
+		);
+		// The Remove control left the page with the name.
+		await tick();
+		nameButton?.focus();
+	}
+
 	/** Rebuilds the summary list after a missing row and selects a usable one. */
 	async function refreshVersions(): Promise<void> {
 		const targetId = loadedId;
@@ -134,7 +314,7 @@
 					contentLoading = false;
 					missingVersion = false;
 				}
-			} else if (missingVersion) {
+			} else if (missingVersion || baseMissing) {
 				refreshRevision += 1;
 			}
 		} catch (err) {
@@ -205,6 +385,19 @@
 					{t('versionHistory.title')}
 					{#if filesStore.active}<span class="history-file">{filesStore.active.name}</span>{/if}
 				</h2>
+				{#if canNameCurrent}
+					<button
+						type="button"
+						class="ui-btn history-name-current"
+						onclick={() => void handleNameCurrent()}
+						aria-label={t('versionHistory.nameCurrent')}
+						title={t('versionHistory.nameCurrent')}
+						disabled={loading}
+					>
+						<Tag aria-hidden="true" />
+						<span>{t('versionHistory.nameCurrent')}</span>
+					</button>
+				{/if}
 				<button
 					bind:this={closeButton}
 					type="button"
@@ -228,40 +421,87 @@
 				<div class="history-main">
 					<!-- Version list -->
 					<div class="history-list">
-						<h3 id="history-list-title" class="ui-group-title history-list-title">
-							{t('versionHistory.availableVersions')}
-						</h3>
-						<ul aria-labelledby="history-list-title">
-							{#each versions as v, i (v.id)}
-								<li>
-									<button
-										type="button"
-										class="history-version"
-										class:is-selected={v.id === selectedId}
-										onclick={() => (selectedId = v.id)}
-										aria-current={v.id === selectedId}
-									>
-										<History class="history-version-icon" aria-hidden="true" />
-										<span class="history-version-text">
-											<span class="history-age">{formatSaveAge(v.createdAt)}</span>
-											<span class="history-label">
-												{i === 0
-													? t('versionHistory.mostRecent')
-													: t('versionHistory.versionLabel', { n: versions.length - i })}
+						{#each groups as group (group.id)}
+							<h3 id={`history-${group.id}-title`} class="ui-group-title history-list-title">
+								{group.title}
+							</h3>
+							<ul aria-labelledby={`history-${group.id}-title`}>
+								{#each group.rows as v (v.id)}
+									<li>
+										<button
+											type="button"
+											class="history-version"
+											class:is-selected={v.id === selectedId}
+											onclick={() => (selectedId = v.id)}
+											aria-current={v.id === selectedId}
+										>
+											{#if v.label === undefined}
+												<History class="history-version-icon" aria-hidden="true" />
+											{:else}
+												<Tag class="history-version-icon" aria-hidden="true" />
+											{/if}
+											<span class="history-version-text">
+												{#if v.label !== undefined}
+													<span class="history-age history-name" title={v.label}>{v.label}</span>
+													<span class="history-label">{formatSaveAge(v.createdAt)}</span>
+												{:else}
+													<span class="history-age">{formatSaveAge(v.createdAt)}</span>
+													<span class="history-label">
+														{positions.get(v.id) === 0
+															? t('versionHistory.mostRecent')
+															: t('versionHistory.versionLabel', {
+																	n: versions.length - (positions.get(v.id) ?? 0)
+																})}
+													</span>
+												{/if}
 											</span>
-										</span>
-									</button>
-								</li>
-							{/each}
-						</ul>
+										</button>
+									</li>
+								{/each}
+							</ul>
+						{/each}
 					</div>
 
 					<!-- Preview of the selected version -->
 					<div class="history-preview">
 						{#if selected}
-							{#if contentLoading}
+							{#if !missingVersion}
+								<div class="history-tools">
+									<button
+										bind:this={nameButton}
+										type="button"
+										class="ui-btn"
+										onclick={() => void handleNameSelected()}
+									>
+										{selected.label === undefined
+											? t('versionHistory.nameSelected')
+											: t('versionHistory.rename')}
+									</button>
+									{#if selected.label !== undefined}
+										<button type="button" class="ui-btn" onclick={() => void handleRemoveName()}>
+											{t('versionHistory.removeName')}
+										</button>
+									{/if}
+									{#if compareTargets.length > 0}
+										<label class="history-compare">
+											<span>{t('versionHistory.compareWith')}</span>
+											<select
+												class="ui-select"
+												value={baseId ?? ''}
+												onchange={(event) => (compareId = event.currentTarget.value || null)}
+											>
+												<option value="">{t('versionHistory.compareCurrent')}</option>
+												{#each compareTargets as target (target.id)}
+													<option value={target.id}>{target.label}</option>
+												{/each}
+											</select>
+										</label>
+									{/if}
+								</div>
+							{/if}
+							{#if contentLoading || (base && baseContent === null && !baseMissing)}
 								<p class="history-note">{t('versionHistory.loading')}</p>
-							{:else if missingVersion}
+							{:else if missingVersion || baseMissing}
 								<div class="history-missing">
 									<p role="status" data-testid="history-missing" class="history-note">
 										{t('versionHistory.missing')}
@@ -276,6 +516,14 @@
 										{t('versionHistory.refresh')}
 									</button>
 								</div>
+							{:else if base}
+								<DiffView
+									before={baseContent ?? ''}
+									after={selectedContent}
+									beforeLabel={base.label ?? ''}
+									afterLabel={selected.label ?? ''}
+									maxHeight="55vh"
+								/>
 							{:else}
 								<DiffView
 									before={currentContent}
@@ -439,6 +687,44 @@
 		color: var(--color-dim);
 		font-size: 12px;
 	}
+	.history-name {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.history-name-current {
+		flex: none;
+		margin-left: auto;
+	}
+	.history-tools {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px;
+		margin-bottom: 12px;
+	}
+	.history-compare {
+		display: flex;
+		min-width: 0;
+		flex: 1 1 14rem;
+		align-items: center;
+		justify-content: flex-end;
+		gap: 8px;
+		color: var(--color-muted);
+		font-size: 13px;
+	}
+	.history-compare > span {
+		flex: none;
+	}
+	.history-compare select {
+		min-width: 0;
+		max-width: 18rem;
+	}
+	.history-preview :global(.diff-before),
+	.history-preview :global(.diff-after) {
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
 	.history-preview {
 		grid-area: preview;
 		min-height: 0;
@@ -509,6 +795,9 @@
 		:global(:root[data-touch-capable='true']) .history-version.is-selected .history-age {
 			font-weight: 400;
 		}
+		:global(:root[data-touch-capable='true']) .history-name {
+			max-width: 100%;
+		}
 	}
 	@media (min-width: 600px) and (max-width: 999.98px) {
 		:global(:root[data-touch-capable='true']) .history-main {
@@ -539,6 +828,9 @@
 
 	/* Narrow fine pointer: the list stacks over the preview. */
 	@media (max-width: 639.98px) {
+		.history-name-current > span {
+			display: none;
+		}
 		.history-main {
 			grid-template-columns: minmax(0, 1fr);
 			grid-template-rows: auto minmax(0, 1fr) auto;
@@ -624,6 +916,10 @@
 		}
 		:global(:root[data-touch-capable='true']) .history-missing {
 			padding: 16px;
+		}
+		:global(:root[data-touch-capable='true']) .history-tools {
+			margin: 0;
+			padding: 10px 16px;
 		}
 		:global(:root[data-touch-capable='true']) .history-footer {
 			min-height: 64px;
