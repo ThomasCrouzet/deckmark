@@ -1336,15 +1336,16 @@
 							undefined,
 							Code2
 						)}
-						<label class="export-option">
-							<input
-								type="checkbox"
-								class="ui-check"
-								data-testid="slide-export-notes"
-								disabled={busy || editor.error}
-								bind:checked={exportNotes}
-							/><span>{t('slides.exportNotes')}</span>
-						</label>
+						<!-- A closed menu keeps no extra input in the top bar. -->
+						{#if exportOpen}<label class="export-option">
+								<input
+									type="checkbox"
+									class="ui-check"
+									data-testid="slide-export-notes"
+									disabled={busy || editor.error}
+									bind:checked={exportNotes}
+								/><span>{t('slides.exportNotes')}</span>
+							</label>{/if}
 						{@render action(
 							'export-pdf',
 							'slides.exportPdf',
