@@ -224,8 +224,9 @@ function sampleSlide(index: number, heading: string, body: string, notes: string
 				y: 120,
 				width: 1088,
 				height: 170,
-				// The heading style doubles this size. One line must fit the box.
-				fontSize: 44,
+				// The heading style doubles this size. One line must fit the box, also
+				// with a wide system font such as DejaVu Sans.
+				fontSize: 32,
 				content: `# ${heading}`
 			}),
 			createElement('text', {
