@@ -968,9 +968,16 @@ class FilesStore {
 	async importFiles(
 		fileList: FileList | File[],
 		options: ImportOptions = {}
-	): Promise<{ created: FileItem[]; skipped: number; failed: number; report: ImportReport }> {
+	): Promise<{
+		created: FileItem[];
+		skipped: number;
+		failed: number;
+		report: ImportReport;
+		createdFrom: Array<{ file: File; id: string }>;
+	}> {
 		const session = new ImportSession(this.beginImport(options));
 		const created: FileItem[] = [];
+		const createdFrom: Array<{ file: File; id: string }> = [];
 		session.publish();
 		try {
 			for (const file of Array.from(fileList)) {
@@ -992,14 +999,14 @@ class FilesStore {
 							session.options.signal
 						);
 						const mime = pdf ? 'application/pdf' : file.type || imageMimeForName(file.name);
-						created.push(
-							this.createNew(file.name, '', {
-								origin: 'imported',
-								kind: pdf ? 'pdf' : 'image',
-								mime,
-								data
-							})
-						);
+						const item = this.createNew(file.name, '', {
+							origin: 'imported',
+							kind: pdf ? 'pdf' : 'image',
+							mime,
+							data
+						});
+						created.push(item);
+						createdFrom.push({ file, id: item.id });
 						session.accept();
 					} catch {
 						if (!session.cancelled) session.fail(file.name, 'read');
@@ -1016,22 +1023,24 @@ class FilesStore {
 					if (this.closedFiles.includes(existing)) await this.openDocument(existing.id);
 					else this.setActive(existing.id);
 					created.push(existing);
+					createdFrom.push({ file, id: existing.id });
 					session.accept();
 					continue;
 				}
-				created.push(
-					this.createNew(file.name, content, {
-						origin: 'imported',
-						kind: code ? 'code' : documentKind(content)
-					})
-				);
+				const item = this.createNew(file.name, content, {
+					origin: 'imported',
+					kind: code ? 'code' : documentKind(content)
+				});
+				created.push(item);
+				createdFrom.push({ file, id: item.id });
 				session.accept();
 			}
 			return {
 				created,
 				skipped: session.report.skipped,
 				failed: session.report.failed,
-				report: session.publish()
+				report: session.publish(),
+				createdFrom
 			};
 		} finally {
 			this.finishImport(session.publish(), session.options.signal);

@@ -23,10 +23,17 @@ interface FilesStoreRef {
 	displayTitle: (id: string) => string;
 	/** True while an armed timer, an in-flight put or a failed put exists. */
 	hasPendingSave: boolean;
-	createNew: (name?: string, content?: string, options?: { focusEditor?: boolean }) => void;
+	library: ReadonlyArray<{ id: string }>;
+	createNew: (
+		name?: string,
+		content?: string,
+		options?: { focusEditor?: boolean }
+	) => { id: string };
 	flushPending: () => void;
 	flushPendingAwait: () => Promise<void>;
-	importFiles: (files: File[]) => Promise<unknown>;
+	importFiles: (
+		files: File[]
+	) => Promise<{ createdFrom?: ReadonlyArray<{ file: File; id: string }> }>;
 }
 
 export interface FileIntentsOptions {
@@ -89,12 +96,12 @@ export function createFileIntents(opts: FileIntentsOptions) {
 		};
 	});
 
-	function createSharedNote({ title, text, url }: SharedText) {
+	function createSharedNote({ title, text, url }: SharedText): string {
 		const name = title ? `${title}.md` : t('fileIntents.sharedFilename');
 		const body = [title ? `# ${title}` : '', text ?? '', url ? `\n${url}` : '']
 			.filter(Boolean)
 			.join('\n\n');
-		opts.getFilesStore().createNew(name, body);
+		return opts.getFilesStore().createNew(name, body).id;
 	}
 
 	function cleanAddress() {
@@ -114,6 +121,7 @@ export function createFileIntents(opts: FileIntentsOptions) {
 				importFiles: (files) => store.importFiles(files),
 				createText: createSharedNote,
 				flushPendingAwait: () => store.flushPendingAwait(),
+				hasDocument: (documentId) => store.library.some((file) => file.id === documentId),
 				isStandalone: () =>
 					typeof window.matchMedia === 'function' &&
 					window.matchMedia('(display-mode: standalone)').matches,
