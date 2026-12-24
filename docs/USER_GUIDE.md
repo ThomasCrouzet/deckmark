@@ -410,7 +410,13 @@ are deleted too.
 
 Trash also retains documents for 30 days. Closing tabs does not free this space.
 
+The **Data** section shows the age of the latest backup and the last successful restore check. These dates stay on this device. **Start the guided export** exports a file, then asks you to copy it and to check the copy. A check counts for the latest backup only when you check the file from that export.
+
 Select **Check a backup** to validate a JSON file or decrypt and validate an encrypted backup without changing your library. A restore first shows the backup date and document counts, then asks whether to merge or replace. In a browser, wait for the download to finish before you rely on an exported file.
+
+A check compares the SHA-256 hashes, the counts, the workspace references, the links and the presentations. It does not change the file. A backup from version 4.1.0 or older has no hashes, so the check shows a warning. If a restore finds damage, it warns you before you choose a mode.
+
+**Save the verification report** writes a JSON file with the version, the platform, the backup schema and the check results. The report contains no title, path or text of your documents. DeckMark does not send it. You can attach it to an issue. The [command-line interface](CLI.md#backup-verify) makes the same report.
 
 A backup contains open and closed documents, their named versions, projects, assets, workspaces, custom templates, snippets, and comments.
 It excludes trash, regular version history, the search index, API keys, browser file handles, and Desktop path permissions.

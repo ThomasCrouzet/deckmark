@@ -75,6 +75,7 @@ const firefoxCore = [
 ];
 
 const firefoxFull = [
+	'**/backup-drill.spec.ts',
 	'**/backup-reminder.spec.ts',
 	'**/navigation-stats-scroll.spec.ts',
 	'**/json-tools.spec.ts',
@@ -161,6 +162,7 @@ const webkitCore = [
 
 const webkitFull = [
 	'**/landing.spec.ts',
+	'**/backup-drill.spec.ts',
 	'**/backup-reminder.spec.ts',
 	'**/json-tools.spec.ts',
 	'**/code-editor.spec.ts',

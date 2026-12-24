@@ -242,6 +242,32 @@ behavior of the released reader, unless the table states a correction.
 | Do size limits count bytes, code points, or code units? | UTF-16 code units for text values. Bytes for files. |
 | Is the BMP or ICO type valid for an image document? | Yes. Version 2 always permitted `image/*`. An earlier reader refuses these two types. |
 
+## Backup integrity data
+
+A backup can have an `integrity` object at its end. The schema stays at version
+2, because older readers ignore this field and restore the other data. A backup
+without the field stays valid. The fixtures `backup-v2-library.json` and
+`backup-v2-library.encrypted.json` come from release 4.1.0 and pin this rule.
+
+The data uses SHA-256 with lowercase hexadecimal text:
+
+1. The payload fields are `content`, `code` and `data`. A payload hash uses the
+   UTF-8 text. For `projectAssets`, it uses the decoded Base64 bytes.
+2. A row line is the compact `JSON.stringify` text of the row, in file key
+   order, with each payload replaced by its hash.
+3. `collections.<name>` has the row `count` and the hash of the row lines, joined
+   with one line feed.
+4. `documents[]` has the `id` of each draft and the hash of its `data`, or of its
+   `content` when `data` is absent. `assets[]` has the same pair for each project
+   asset.
+5. `sha256` is the hash of the compact JSON array `[format, schemaVersion,
+   exportedAt, collections, documents, assets]`.
+
+The data detects damage. It is not a signature: a person who changes a backup can
+also calculate new hashes. The writer omits the field on an insecure origin,
+where WebCrypto is not available, and when only this field would put the file
+over the 64 MiB limit.
+
 ## Limits
 
 The corpus proves the listed cases on the tested source. It does not prove that

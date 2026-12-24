@@ -135,6 +135,8 @@ Generate brand assets with [BRANDING.md](BRANDING.md). Do not use a separate ico
 | `src/lib/cross-tab*.ts` | Broadcast delivery and conflict policy. |
 | `src/lib/disk-sync.ts`, `fsa.ts`, `disk-tauri.ts` | Browser and native disk links, revision checks, rename, and permission renewal. |
 | `src/lib/services/backup.ts`, `crypto.ts` | Validated backup, merge, replacement, and optional encryption. |
+| `src/lib/services/backup-format.ts` | Backup types, limits, and validation without storage. The CLI uses the same reader. |
+| `src/lib/services/backup-integrity.ts`, `backup-verify.ts` | SHA-256 integrity data and the read-only verification report. |
 | `src/lib/meta-index.ts`, `wiki-links.ts` | Cached metadata, link resolution, backlinks, and target rewriting. |
 | `src/lib/workspaces.svelte.ts`, `templates.svelte.ts` | Saved tab sessions and document templates. |
 | `src/lib/version-history.ts` | Checkpoints, retention, and version comparisons. |
