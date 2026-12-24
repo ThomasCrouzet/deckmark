@@ -5,6 +5,7 @@
 //! application commands only from the main and capture windows.
 
 use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 use tauri::{AppHandle, LogicalPosition, Manager, Monitor, Url, WebviewUrl, WebviewWindowBuilder};
 
@@ -17,14 +18,16 @@ const AUDIENCE_WIDTH: f64 = 960.0;
 const AUDIENCE_HEIGHT: f64 = 540.0;
 const AUDIENCE_MINIMUM: (f64, f64) = (320.0, 180.0);
 const MAX_SESSION_LENGTH: usize = 64;
+const CLOSE_TIMEOUT: Duration = Duration::from_secs(2);
+const CLOSE_STEP: Duration = Duration::from_millis(20);
 
 #[derive(Default)]
 struct AudienceRuntime {
-    closing: Option<String>,
     session: Option<String>,
+    destroyed: u64,
 }
 
-/// Keeps the session of the window that the application is closing.
+/// Keeps the session of the audience window and counts destroyed windows.
 #[derive(Default)]
 pub struct AudienceState(Mutex<AudienceRuntime>);
 
@@ -33,21 +36,22 @@ impl AudienceState {
         self.0.lock().unwrap_or_else(|error| error.into_inner())
     }
 
-    fn begin_close(&self) {
-        let mut runtime = self.lock();
-        runtime.closing = runtime.session.take();
-    }
-
     fn set_session(&self, session: String) {
         self.lock().session = Some(session);
+    }
+
+    fn destroyed(&self) -> u64 {
+        self.lock().destroyed
+    }
+
+    fn has_session(&self) -> bool {
+        self.lock().session.is_some()
     }
 
     /// Returns the session for the destroyed window and clears its record.
     pub fn take_destroyed(&self) -> Option<String> {
         let mut runtime = self.lock();
-        if let Some(closing) = runtime.closing.take() {
-            return Some(closing);
-        }
+        runtime.destroyed = runtime.destroyed.wrapping_add(1);
         runtime.session.take()
     }
 }
@@ -139,12 +143,36 @@ pub async fn desktop_audience_show(
     Ok("second-display")
 }
 
+/// Waits until the window leaves the manager and its destroy event is handled.
+async fn wait_until_closed(app: &AppHandle, before: u64) -> bool {
+    let deadline = Instant::now() + CLOSE_TIMEOUT;
+    loop {
+        let gone = app.get_webview_window(AUDIENCE_LABEL).is_none();
+        let handled = app.state::<AudienceState>().destroyed() > before;
+        if gone && handled {
+            return true;
+        }
+        if Instant::now() >= deadline {
+            return false;
+        }
+        // Sleep off the main thread in short steps.
+        let _ = tauri::async_runtime::spawn_blocking(|| std::thread::sleep(CLOSE_STEP)).await;
+    }
+}
+
 /// Closes the audience window. A missing window is not an error.
 #[tauri::command]
 pub async fn desktop_audience_hide(app: AppHandle) -> Result<(), String> {
+    let state = app.state::<AudienceState>();
+    let before = state.destroyed();
+    let pending = state.has_session();
     if let Some(window) = app.get_webview_window(AUDIENCE_LABEL) {
-        app.state::<AudienceState>().begin_close();
         window.destroy().map_err(|error| error.to_string())?;
+        if !wait_until_closed(&app, before).await {
+            return Err("The audience window did not close.".to_string());
+        }
+    } else if pending && !wait_until_closed(&app, before).await {
+        return Err("The audience window did not close.".to_string());
     }
     Ok(())
 }

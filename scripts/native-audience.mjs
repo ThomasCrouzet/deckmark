@@ -281,6 +281,55 @@ async function run() {
 	passed('Enter and a double-click do not add DOM full screen');
 	await switchWindow('main');
 
+	const listener = await request(`/session/${session}/execute/async`, {
+		script: `const done = arguments[arguments.length - 1];
+			window.__probeClosed = [];
+			window.__TAURI__.event
+				.listen('mdsh://audience-closed', (event) => {
+					window.__probeClosed.push(event.payload);
+				})
+				.then(() => done({ ok: true }), (error) => done({ error: String(error) }));`,
+		args: []
+	});
+	assert.equal(listener.error, undefined, listener.error);
+	const probeSessions = [];
+	for (let index = 0; index < 3; index += 1) {
+		const probeSession = `probe-${index}`;
+		const shown = await request(`/session/${session}/execute/async`, {
+			script: `const done = arguments[arguments.length - 1];
+				(async () => {
+					await window.__TAURI__.core.invoke('desktop_audience_hide');
+					const placement = await window.__TAURI__.core.invoke('desktop_audience_show', {
+						session: arguments[0],
+						secondDisplayOnly: false
+					});
+					done({ placement });
+				})().catch((error) => done({ error: String(error) }));`,
+			args: [probeSession]
+		});
+		assert.equal(shown.error, undefined, shown.error);
+		assert.equal(shown.placement, 'second-display', 'The probe window did not open');
+		await until(async () => (await handles()).includes('audience'), `probe ${probeSession} window`);
+		await switchWindow('audience');
+		await request(`/session/${session}/window`, undefined, 'DELETE');
+		await switchWindow('main');
+		await until(
+			() => execute(`return window.__probeClosed.includes(arguments[0]);`, [probeSession]),
+			`probe ${probeSession} close event`
+		);
+		probeSessions.push({
+			session: probeSession,
+			closed: await execute('return window.__probeClosed;')
+		});
+	}
+	evidence.probeSessions = probeSessions;
+	assert.deepEqual(
+		probeSessions.at(-1)?.closed.slice(-probeSessions.length),
+		probeSessions.map((entry) => entry.session),
+		'A native close reported the wrong audience session'
+	);
+	passed('a show that follows a hide gets a new session that reports its native close');
+
 	await click('slide-present-exit');
 	await until(async () => !(await handles()).includes('audience'), 'audience window closed');
 	passed('exit closes the audience window');
