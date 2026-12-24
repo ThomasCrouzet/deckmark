@@ -40,6 +40,23 @@ another test covers the risk:
 save the status bar replaces the save state with the saving label, so a
 measurement at that time returned 0.
 
+## Public site pages
+
+Issues #954 and #998 cover the static roadmap and the example gallery. Risks:
+
+- The service worker can answer a page address with the app.
+- A page can load a script, a remote resource or an archive without a user action.
+- An archive can lose a file, change bytes, or contain an unresolved link.
+- A deck, a formula, a diagram or a figure can fail after an offline import.
+
+```sh
+npx playwright test e2e/roadmap-page.spec.ts e2e/gallery.spec.ts --project=chromium --retries=0
+```
+
+The specs attach the page screenshots and each tested archive. The archive cases use
+the server of `e2e/pwa-update-server.ts`: the Vite preview server sends
+`Vary: Origin`, and a cached diagram module then does not match an offline import.
+
 ## Backup download lifetime
 
 The backup and encrypted backup downloads use the shared `triggerDownload`.

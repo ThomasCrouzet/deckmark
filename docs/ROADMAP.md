@@ -25,19 +25,34 @@ acceptance criteria and the tests.
 The roadmap issue #345 and the benchmark tracker #327 are closed. This file keeps
 them in the closed register. The GitHub issue state is the source of truth.
 
-## Product outlook: Now / Next / Not planned
+## Product outlook
 
-The pre-launch campaign is the current work. Each open issue holds its own scope
-and acceptance criteria.
+The public roadmap page shows the product direction in three columns:
+[deckmark.dev/roadmap](https://www.deckmark.dev/roadmap). The Web build makes the
+page from `site/roadmap.json`. That file is the only list of product items, so
+this register does not repeat them.
 
-- **Now:** the open issues #712 through #765: public docs and release naming, the
-  exported documentation site security and search, accessibility and mobile
-  layout, and the PWA update prompt.
-- **Next:** the installed CLI and MCP package that runs without a source checkout
-  (#748), and the physical-device and native-client validation checklist (#703).
-- **Not planned:** Desktop update delivery stays on standby (see
-  `docs/decisions/desktop-updates-standby.md`). The project adds no required
-  backend, telemetry, cloud storage, or network request.
+- An item is one open issue that changes something for a user. Do not list a flaky
+  test, a CI task or an internal check.
+- The column follows the priority label of the issue. `P1` is **Now**, `P2` is
+  **Next**, and an issue without a priority label is **Later**.
+- Do not add a date or a promise. Remove an item when its issue closes.
+
+Before each release, compare the file with GitHub and update `checkedOn`. The
+command prints each item that is closed or has another priority label:
+
+```sh
+jq -r '.items[] | "\(.issue) \(.priority // "none")"' site/roadmap.json \
+  | while read -r issue priority; do
+      actual=$(gh issue view "$issue" --repo ThomasCrouzet/deckmark --json state,labels \
+        -q '.state + " " + ([.labels[].name | select(startswith("priority: ")) | ltrimstr("priority: ")][0] // "none")')
+      [ "$actual" = "OPEN $priority" ] || echo "#$issue is $actual, the file has $priority"
+    done
+```
+
+**Not planned:** Desktop update delivery stays on standby (see
+`docs/decisions/desktop-updates-standby.md`). The project adds no required
+backend, telemetry, cloud storage, or network request.
 
 ## Check procedure
 

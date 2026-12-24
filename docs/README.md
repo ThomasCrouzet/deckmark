@@ -5,6 +5,8 @@
 - [Project overview](../README.md): features, downloads, browser support, and limits.
 - [Editions](EDITIONS.md): DeckMark Web and DeckMark Desktop capabilities, requirements, and support limits.
 - [User guide](USER_GUIDE.md): document types, AI consent, snippets, search, disk links, and backups.
+- [Example gallery](https://www.deckmark.dev/gallery): starter projects to download and import.
+- [Product roadmap](https://www.deckmark.dev/roadmap): open issues in Now, Next, and Later columns.
 - [Documentation projects](USER_GUIDE.md#check-and-export-documentation): offline checks and static site export.
 - [Desktop tools](USER_GUIDE.md#desktop-tools): local Git and global quick capture.
 - [Presentation editor](presentation-editor.md): build, present, and export a slide deck.

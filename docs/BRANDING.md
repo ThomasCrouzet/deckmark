@@ -63,6 +63,23 @@ versions can affect raster output.
 | `presentation-present.png` | Launch deck in presentation mode. |
 | `presentation-editor-mobile.png` | Slide editor at a 390-pixel viewport width. |
 
+## Capture the example gallery
+
+The public gallery shows one screenshot for each project in `site/gallery/projects`.
+Install the capture fonts from the next section, then run:
+
+```sh
+npm run build
+node scripts/capture-gallery.mjs
+npm run build
+```
+
+The script exports each project with the CLI, imports it in the real app, and writes
+`site/gallery/screenshots/<slug>.webp` at 1600 pixels wide. The second build
+publishes the new images. For a new example, run the script before the build,
+because the build needs the screenshot. Update the alt text in
+`site/gallery/gallery.json` when the content of an image changes.
+
 ## Capture the README hero and gallery
 
 The README top shows `docs/hero-dark.webp` or `docs/hero-light.webp`, a still of

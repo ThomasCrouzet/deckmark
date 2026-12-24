@@ -544,6 +544,30 @@ matrix values. The live run reports `build (false)` and `build (/deckmark, true)
 and the required checks use those reported names. Do not rename the matrix keys
 without a separately reviewed rule change.
 
+## Public site pages
+
+`scripts/build-edition.mjs web` runs `scripts/build-site-pages.mjs` after the app
+build, so each Web build job makes the public pages. The Desktop build does not
+contain them. The script reads repository files only and makes no network request.
+
+| Input | Output in `build/` |
+| --- | --- |
+| `site/roadmap.json` | `roadmap.html`, `roadmap-fr.html` |
+| `site/gallery/gallery.json` | `gallery.html`, `gallery-fr.html` |
+| `site/gallery/projects/<slug>/` | `gallery-files/<slug>.zip`, and `<slug>.md` for a deck |
+| `site/gallery/screenshots/` | `gallery-files/<slug>.webp` |
+| `site/messages/`, `site/site.css` | Text and inline style of each page |
+
+The build stops for an unknown priority, an empty column, a missing translation, a
+documentation check issue, an unresolved link in an archive, or an archive that the
+project code refuses. The pages contain no script. They are not in the service
+worker precache, and the navigation fallback excludes them, so they need a
+connection. `docs/ROADMAP.md` gives the procedure that compares the roadmap file
+with GitHub.
+
+`e2e/roadmap-page.spec.ts` and `e2e/gallery.spec.ts` run in the Chromium shards.
+The gallery spec imports each published archive offline.
+
 ## Security workflow
 
 `.github/workflows/security.yml` owns dependency and static analysis. It is
