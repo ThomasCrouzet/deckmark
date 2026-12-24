@@ -4989,6 +4989,21 @@ isolated test:
 `scripts/ci-web-workflow.test.mjs` checks the shell, the gate and the upload of both
 workflows.
 
+## Disk image retry
+
+Only a release run on a hosted macOS runner executes this step, so these failure risks
+need an isolated test:
+
+- A transient `Resource busy` result stops a release.
+- The retry hides another `hdiutil` error, or changes its exit code.
+- The retry has no limit, or no log of the failed attempts.
+- A partial image of a failed attempt reaches the signature.
+- The diagnostic upload includes the signing material.
+
+`scripts/desktop-disk-image.test.mjs` runs the real step from `desktop.yml` with fake
+`hdiutil`, `ditto` and `sleep` commands. It does not prove the behavior of the real
+`hdiutil`. A release run must confirm the signed and notarized image.
+
 ## Commit message hook tests
 
 The browser suite cannot observe a Git hook. These failure risks need an isolated

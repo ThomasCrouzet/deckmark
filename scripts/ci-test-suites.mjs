@@ -46,6 +46,7 @@ export const META_TESTS = [
 	'scripts/ci-cli-contract.test.mjs',
 	'scripts/desktop-release-policy.test.mjs',
 	'scripts/collect-desktop-assets.test.mjs',
+	'scripts/desktop-disk-image.test.mjs',
 	'scripts/desktop-release-orchestration.test.mjs',
 	'scripts/ci-release-coordinator.test.mjs',
 	'scripts/native-smoke-process.test.mjs'

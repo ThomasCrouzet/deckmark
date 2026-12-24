@@ -206,7 +206,7 @@ same-tree proof.
 | Contract tests | Inputs change | Main | Nightly | Desktop `changes` |
 | --- | --- | --- | --- | --- |
 | `desktop-release-orchestration`, `ci-release-coordinator`, `native-smoke-process` | Yes | Yes | Yes | Every Desktop run |
-| `desktop-release-policy`, `collect-desktop-assets`, `desktop-changes` | Yes | Yes | Yes | No |
+| `desktop-release-policy`, `desktop-disk-image`, `collect-desktop-assets`, `desktop-changes` | Yes | Yes | Yes | No |
 | `ci-tier`, `ci-changes`, `ci-tree-proof`, `ci-fail-fast`, `ci-web-workflow`, `ci-test-suites`, `ci-report` | Yes | Yes | Yes | No |
 | `ci-security-scope`, `ci-security-gitleaks`, `ci-security-cargo-audit`, `ci-security-workflow` | Yes | Yes | Yes | No |
 | `check-e2e-manifest`, `e2e-shards`, `e2e-shard-weights`, `ci-playwright-image`, `configure-ubuntu-apt` | Yes | Yes | Yes | No |
@@ -545,7 +545,8 @@ Example:
   project, then remove the entry in the same change. The issue closes with its own
   fix. A quarantine or its removal never closes an issue.
 - Scope: the quarantine covers Playwright tests. A native, benchmark or release job
-  has no quarantine and no test retry. Its failure is red.
+  has no quarantine and no test retry. Its failure is red. The bounded `hdiutil`
+  retry in `sign-macos` is a build step, not a test.
 
 `node scripts/check-e2e-manifest.mjs quarantine` checks the file, the dates and the
 test declarations. Run it after you edit the list or a listed spec.
@@ -591,9 +592,10 @@ and the network log. The uploads are:
 | `web-benchmark` | `web-benchmark-failure-<browser>-attempt-<n>` | The benchmark JSON report with the page state of the failure, the failed and pending requests, and the state of the failed export sample |
 | `native-smoke` | `native-smoke-failure-<platform>-attempt-<n>` | `native-test-results/` (page dumps and smoke results, never the application) |
 | `native-benchmark` | `native-benchmark-failure-<platform>-attempt-<n>` | The benchmark JSON report and `native-test-results/` |
+| `sign-macos` | `sign-macos-failure-attempt-<n>` | `hdiutil.log`, the output of each disk image attempt. Never the signing material |
 
 These native and benchmark jobs run each test once, so their first failure is the
-uploaded one. The release build jobs keep their evidence in the job log.
+uploaded one. The other release jobs keep their evidence in the job log.
 
 Open a trace with `npx playwright show-trace <trace.zip>`. Public-deployment
 reports stay on the runner. No workflow uploads SARIF, a coverage report or a
@@ -933,7 +935,11 @@ key material:
   entitlements file: a Tauri v2 application hosts its content in the system
   WKWebView process.
 - Build the disk image with `hdiutil` (`DeckMark.app` plus an `Applications`
-  symlink, UDZO) and sign it.
+  symlink, UDZO) and sign it. `hdiutil create` runs again only when its output has the
+  exact line `hdiutil: create failed - Resource busy`, a transient state of the hosted
+  runner. It stops after 5 attempts with waits of 5, 10, 15 and 20 seconds, prints a
+  warning for each retry, and removes the partial image first. Any other error fails
+  the step at once with its own exit code.
 - Submit it with `xcrun notarytool submit --wait`. The job fails when the status
   is not `Accepted` and prints the notarization log, which holds no secret.
 - Staple the ticket to the application and to the disk image.

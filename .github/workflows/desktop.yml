@@ -1074,6 +1074,11 @@ jobs:
         # The installer name keeps the Tauri form with the aarch64 suffix. The
         # collector renames it to DeckMark_<version>_macOS_Apple-Silicon.dmg,
         # which is the published name.
+        # `hdiutil create` can fail with "Resource busy" while a system process
+        # of the hosted runner holds the staged files (issue #969). Only that
+        # exact message is retried, at most 5 attempts, and each one is logged.
+        # Any other error fails the step at once. The retry stays in this step,
+        # because the job runs no script from this repository.
         run: |
           set -euo pipefail
           umask 077
@@ -1089,7 +1094,29 @@ jobs:
           mkdir -p "$stage" out
           ditto "$app" "$stage/$(basename "$app")"
           ln -s /Applications "$stage/Applications"
-          hdiutil create -volname 'DeckMark' -srcfolder "$stage" -fs HFS+ -format UDZO -ov "$dmg" > /dev/null
+          log="$RUNNER_TEMP/hdiutil.log"
+          : > "$log"
+          attempts=5
+          attempt=1
+          while :; do
+            status=0
+            output=$(hdiutil create -volname 'DeckMark' -srcfolder "$stage" -fs HFS+ -format UDZO -ov "$dmg" 2>&1) || status=$?
+            printf 'attempt %s, exit %s\n%s\n' "$attempt" "$status" "$output" | tee -a "$log"
+            [ "$status" -ne 0 ] || break
+            if ! grep -Eq '^hdiutil: create failed - Resource busy[[:space:]]*$' <<< "$output"; then
+              echo "::error::hdiutil create failed with exit code $status. This error is not retried."
+              exit "$status"
+            fi
+            if [ "$attempt" -ge "$attempts" ]; then
+              echo "::error::hdiutil create reported Resource busy on $attempts attempts."
+              exit "$status"
+            fi
+            delay=$((attempt * 5))
+            echo "::warning::hdiutil create attempt $attempt of $attempts failed: Resource busy. Next attempt in $delay seconds."
+            rm -f "$dmg"
+            sleep "$delay"
+            attempt=$((attempt + 1))
+          done
           test -f "$dmg"
           cp "$dmg" out/
           cp unsigned/desktop-source.json out/
@@ -1184,6 +1211,17 @@ jobs:
             out/desktop-source.json
           if-no-files-found: error
           retention-days: 1
+
+      - name: Upload the disk image log
+        # The log holds the hdiutil output of each attempt and no secret. Name
+        # this one file: RUNNER_TEMP also holds the signing material.
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sign-macos-failure-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/hdiutil.log
+          if-no-files-found: ignore
+          retention-days: 3
 
       - name: Remove the signing material
         if: always()
