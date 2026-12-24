@@ -4919,6 +4919,26 @@ and Rust CodeQL aggregates must fail when the classifier fails or when the scan 
 missing. `codeql (rust, none)` must use build mode `none` without a full build, and
 analysis must stay local.
 
+## Commit message hook tests
+
+The browser suite cannot observe a Git hook. These failure risks need an isolated
+test:
+
+- A message in French or another language can enter the history and the release
+  notes. The hook must stop the commit and name the reason.
+- An English message that quotes French interface text, or that uses a loan word,
+  must not be stopped. A hook with false positives gets disabled.
+- Git adds comment lines in the locale of the user, and `git commit --verbose`
+  adds the diff. Neither is part of the message.
+- Merge, revert and fixup messages that Git writes must pass.
+- The configuration can be correct while the hook does not run it.
+
+`scripts/ci-commit-message.test.mjs` starts the real commitlint CLI with the
+committed configuration. One case installs the `commit-msg` hook in a temporary
+repository and makes two real commits. Run
+`node --test scripts/ci-commit-message.test.mjs`. No CI job lints commits, so the
+published history does not change.
+
 ## CI tier policy tests
 
 `scripts/ci-tier.mjs` classifies a workflow run as full or draft from the event
