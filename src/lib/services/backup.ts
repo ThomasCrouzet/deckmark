@@ -816,6 +816,13 @@ export interface BackupEncodeOptions {
 	run?: ExportPipelineRun;
 }
 
+interface EncodedBackup {
+	/** UTF-8 parts. A file made of these parts needs no second conversion. */
+	parts: Blob[];
+	/** UTF-8 size of all parts. */
+	bytes: number;
+}
+
 /**
  * Serializes a backup into bounded JSON chunks. Each item is serialized once.
  * The output matches `JSON.stringify(backup, null, 2)` byte for byte.
@@ -823,16 +830,20 @@ export interface BackupEncodeOptions {
 export async function serializeBackupBounded(
 	backup: BackupFile,
 	options: BackupEncodeOptions = {}
-): Promise<string[]> {
+): Promise<EncodedBackup> {
 	const run = options.run ?? new ExportPipelineRun('backup-encode');
 	const expected = estimateBackupChars(backup);
-	const output: string[] = [];
+	const parts: Blob[] = [];
 	let buffer = '';
 	let encoded = 0;
+	let bytes = 0;
 	run.beginPhase('encode');
 	const flush = async () => {
 		if (!buffer) return;
-		output.push(buffer);
+		// Converted here, because one conversion of the complete text blocks the page.
+		const part = new Blob([buffer]);
+		parts.push(part);
+		bytes += part.size;
 		encoded += buffer.length;
 		run.noteChunk(buffer.length);
 		buffer = '';
@@ -855,7 +866,7 @@ export async function serializeBackupBounded(
 	await flush();
 	run.endPhase();
 	run.noteProgress(90);
-	return output;
+	return { parts, bytes };
 }
 
 /** Indentation-independent size estimate for progress only. */
@@ -1558,13 +1569,16 @@ export async function downloadBackup(
 			run
 		});
 		const encodeOptions = { signal: options.signal, onProgress: options.onProgress, run };
-		let chunks = await serializeBackupBounded(backup, encodeOptions);
+		let encoded = await serializeBackupBounded(backup, encodeOptions);
 		// The integrity data must not stop a backup that fits without it.
-		if (backup.integrity && chunksExceedLimit(chunks, passphrase !== undefined)) {
+		if (backup.integrity && exceedsFileLimit(encoded.bytes, passphrase !== undefined)) {
 			delete backup.integrity;
-			chunks = await serializeBackupBounded(backup, encodeOptions);
+			encoded = await serializeBackupBounded(backup, encodeOptions);
 		}
-		assertBackupChunksSize(chunks);
+		// Rejects a text over the backup limit before any output.
+		if (exceedsFileLimit(encoded.bytes, false))
+			throw new BackupParseError(t('backup.fileTooLarge'));
+		const { parts } = encoded;
 		const publish = async (blob: Blob, name: string): Promise<boolean> => {
 			const saved = await triggerDownload(blob, name);
 			if (saved) options.onExported?.(now);
@@ -1574,7 +1588,7 @@ export async function downloadBackup(
 		if (passphrase) {
 			// AES-GCM takes one contiguous plaintext buffer. The joined copy is
 			// measured and stays bounded by the 64 MiB backup limit.
-			const json = chunks.join('');
+			const json = await new Blob(parts).text();
 			run.noteJoinedCopy(json.length);
 			assertBackupTextSize(json);
 			run.beginPhase('encrypt');
@@ -1589,7 +1603,7 @@ export async function downloadBackup(
 		}
 		run.noteProgress(100);
 		run.finish('completed');
-		const blob = new Blob(chunks, { type: 'application/json;charset=utf-8' });
+		const blob = new Blob(parts, { type: 'application/json;charset=utf-8' });
 		return await publish(blob, `deckmark-backup-${stamp}.json`);
 	} catch (error) {
 		run.finish(isAbortError(error) ? 'cancelled' : 'failed');
@@ -1643,20 +1657,8 @@ export async function inspectBackupText(text: string, passphrase?: string): Prom
 }
 
 /** True when the JSON text, or its encrypted Base64 form, is over the file limit. */
-function chunksExceedLimit(chunks: readonly string[], encrypted: boolean): boolean {
-	const encoder = new TextEncoder();
-	const bytes = chunks.reduce((total, chunk) => total + encoder.encode(chunk).byteLength, 0);
+function exceedsFileLimit(bytes: number, encrypted: boolean): boolean {
 	// The envelope adds the GCM tag and less than 256 characters of JSON.
 	const size = encrypted ? Math.ceil((bytes + 16) / 3) * 4 + 256 : bytes;
 	return size > IMPORT_LIMITS.maxBatchBytes;
-}
-
-/** Rejects a generated JSON text over the backup limit before any output. */
-function assertBackupChunksSize(chunks: readonly string[]): void {
-	const encoder = new TextEncoder();
-	let bytes = 0;
-	for (const chunk of chunks) {
-		bytes += encoder.encode(chunk).byteLength;
-		if (bytes > IMPORT_LIMITS.maxBatchBytes) throw new BackupParseError(t('backup.fileTooLarge'));
-	}
 }
