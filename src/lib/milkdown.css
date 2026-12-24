@@ -91,6 +91,7 @@ milkdown-editor,
 	line-height: inherit;
 }
 .milkdown .ProseMirror > :first-child,
+.milkdown .ProseMirror > .ProseMirror-widget:first-child + *,
 .milkdown .ProseMirror > .prosemirror-virtual-cursor:first-child + * {
 	margin-top: 0;
 }
