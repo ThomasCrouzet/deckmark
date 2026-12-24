@@ -214,7 +214,7 @@ class DeckConverter {
 	/** Keeps the language of a code block and drops its line and step ranges. */
 	private plainFences(block: SourceBlock): SourceBlock {
 		const lines = block.lines.map((line, index) => {
-			if (block.kinds[index] !== 'fence' || block.kinds[index - 1] === 'fence') return line;
+			if (block.kinds[index] !== 'fence-open') return line;
 			const match = /^( {0,3}(?:`{3,}|~{3,})[ \t]*[\w+#-]*)[ \t]*([[{].*)$/.exec(line);
 			if (!match) return line;
 			this.losses.add('code-highlight', match[2]!);
@@ -429,7 +429,7 @@ class DeckConverter {
 		const last = draft.texts.at(-1)!;
 		const open = last.lastIndexOf('<!--');
 		const lastKind = block.kinds[block.lines.findLastIndex((line) => line.trim())];
-		if (open >= 0 && last.endsWith('-->') && lastKind !== 'fence') {
+		if (open >= 0 && last.endsWith('-->') && lastKind !== 'fence' && lastKind !== 'fence-open') {
 			const inner = last.slice(open + 4, -3);
 			if (!inner.includes('-->')) {
 				if (inner.trim()) draft.notes.push(inner.trim());

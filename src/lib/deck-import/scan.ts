@@ -1,6 +1,6 @@
 import { nextPresentationFence } from '../presentation/detect';
 
-export type LineKind = 'text' | 'fence' | 'math' | 'comment';
+export type LineKind = 'text' | 'fence' | 'fence-open' | 'math' | 'comment';
 
 export interface SourceBlock {
 	lines: string[];
@@ -34,7 +34,7 @@ export function scanLines(source: string): SourceBlock {
 		}
 		const next = nextPresentationFence(line, fence);
 		if (fence || next) {
-			kinds.push('fence');
+			kinds.push(fence ? 'fence' : 'fence-open');
 			fence = next;
 			continue;
 		}
@@ -159,7 +159,7 @@ function closingBackticks(text: string): Map<number, number> {
 export function rewriteBlock(block: SourceBlock, visitor: ProseVisitor): string {
 	const parts: string[] = [];
 	let start = 0;
-	const verbatim = (kind: LineKind) => kind === 'fence' || kind === 'math';
+	const verbatim = (kind: LineKind) => kind === 'fence' || kind === 'fence-open' || kind === 'math';
 	while (start < block.lines.length) {
 		let end = start + 1;
 		const code = verbatim(block.kinds[start]!);
