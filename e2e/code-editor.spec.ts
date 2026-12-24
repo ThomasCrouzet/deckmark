@@ -214,6 +214,9 @@ test('toggles invisibles, wrapping and indentation', async ({ page }, info: Test
 	await expect(content).toBeFocused();
 	await page.keyboard.press('ControlOrMeta+End');
 	await page.keyboard.press('Enter');
+	// On Android, CodeMirror applies Enter in the next animation frame and drops
+	// it when another change comes first. Wait for the new line before Tab.
+	await expect(content.locator('.cm-line')).toHaveCount(3);
 	await page.keyboard.press('Tab');
 	await expect.poll(() => savedContent(page)).toBe('fn main() {}\n\n\t');
 
