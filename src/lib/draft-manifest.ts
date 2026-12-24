@@ -225,7 +225,7 @@ export function selectInlineContentIds(
 	let used = 0;
 	if (active) {
 		ids.add(active.id);
-		used = active.contentLength;
+		used = manifestBodyChars(active);
 	}
 	for (const manifest of [...manifests].sort(
 		(a, b) => a.order - b.order || a.id.localeCompare(b.id)
@@ -238,4 +238,12 @@ export function selectInlineContentIds(
 		used += manifest.contentLength;
 	}
 	return ids;
+}
+
+/** Logical characters of the body that `bodyChars` counts for a loaded row. */
+function manifestBodyChars(manifest: DraftManifest): number {
+	if (!manifest.hasData) return manifest.contentLength;
+	const mime = manifest.mime ?? 'application/octet-stream';
+	const payload = Math.ceil(manifest.binaryBytes / 3) * 4;
+	return manifest.contentLength + `data:${mime};base64,`.length + payload;
 }
