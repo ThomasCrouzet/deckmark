@@ -61,7 +61,9 @@ https://github.com/user-attachments/assets/1550e5d7-edff-40ca-8d1b-6028a56e43fe
   offline as a PWA, or take the desktop app for native files.
 
 <details>
-<summary><strong>How DeckMark compares</strong> with Obsidian, Typora, and Joplin</summary>
+<summary><strong>How DeckMark compares</strong> with Obsidian, Typora, Joplin, Marp, reveal.js, and Slidev</summary>
+
+**Note apps**
 
 | | DeckMark | Obsidian | Typora | Joplin |
 | --- | :---: | :---: | :---: | :---: |
@@ -73,6 +75,25 @@ https://github.com/user-attachments/assets/1550e5d7-edff-40ca-8d1b-6028a56e43fe
 | Plugins and sync services | None | Community plugins, paid Sync | Themes only | Plugins, several sync services |
 
 <sub>Checked 27 November 2026 against each project's license file, pricing page, and documentation. Verify each product's current terms.</sub>
+
+**Slide tools**
+
+| | DeckMark | Marp | reveal.js | Slidev |
+| --- | --- | --- | --- | --- |
+| License, price | MIT, free | MIT, free | MIT, free | MIT, free |
+| What you need | A browser | VS Code, or the CLI (Node 18+ or a standalone binary) | A text editor and a browser; Node 20.19+ for the full setup | Node 22.22+ |
+| Offline use | ✅ after the first load | Runs locally | Runs locally | Runs locally; declared web fonts load from Google Fonts by default |
+| Edit in a browser, install-free | ✅ Visual and source | VS Code for the Web, without export; Marp Web is inactive | No editor in the project; Slides.com is a separate service | Online, through StackBlitz |
+| Notes and slides in one library | ✅ | No, deck files only | No, deck files only | No, deck files only |
+| Presenter view | Notes in the same window | Separate window | Separate window, timer, next slide | Separate window, phone remote |
+| Code steps and animations | No | Transitions, step-by-step lists | Code steps, fragments, auto-animate | Code steps, click animations, Vue components, live code |
+| Export | Markdown, HTML, PDF | HTML, PDF, PPTX, images | HTML deck, PDF through print | HTML, PDF, PPTX, PNG |
+
+These tools are better than DeckMark for some decks. Choose Marp to convert Markdown to
+PPTX or images from a script. Choose reveal.js for animated HTML decks with a presenter
+window. Choose Slidev for developer talks with live code and Vue components.
+
+<sub>Checked 24 December 2026 against each project's license file and official documentation. "No" means that the documentation does not describe the feature. Verify each project's current state.</sub>
 
 </details>
 
