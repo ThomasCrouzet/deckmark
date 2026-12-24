@@ -59,7 +59,7 @@ and an unknown path requests both audits. Dependabot version proposals target th
 request. A Dependabot security update targets `main` and merges only through the
 normal checks.
 
-`npm ci` runs the prepare script, which installs the lefthook hooks. `pre-commit` runs Prettier and ESLint on staged files. `commit-msg` runs commitlint on the message. `pre-push` runs `npm run check` and `vitest --changed origin/main`, and runs `npm run test:ci` only when a file under `scripts/`, `.github/` or `src-tauri/`, or a package file, changed. Run the full `npm test` once before a batch push.
+`npm ci` runs the prepare script, which installs the lefthook hooks. `pre-commit` runs Prettier and ESLint on staged files. `commit-msg` runs commitlint on the message. `pre-push` runs `npm run check` and `vitest --changed origin/main`, and runs `npm run test:ci` only when a file under `scripts/`, `.github/` or `src-tauri/`, a package file, a hook file or the flaky-test quarantine changed. Run the full `npm test` once before a batch push.
 
 ## Commit messages
 
@@ -165,7 +165,9 @@ percentages are diagnostic, not a release gate.
 check. `npm run test:ci` runs the Node tests for the benchmark gates, build
 provenance, E2E partition, CI tier and routing class, image pin, security scope
 and Desktop release policy. Run it alone when you change a workflow, a CI script
-or a release script. `npm run test:coverage` keeps the local coverage report for
+or a release script. Add a new Node test file to `scripts/ci-test-suites.mjs`. CI
+skips the contract tests on a pull request that changes none of their inputs, and
+runs them each night ([docs/CI.md](docs/CI.md#contract-test-scope)). `npm run test:coverage` keeps the local coverage report for
 diagnosis; CI writes no coverage file.
 
 Each standard browser run writes an HTML report, a JSON result file, and run

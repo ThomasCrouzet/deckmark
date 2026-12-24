@@ -59,6 +59,9 @@ requests only. A new push to a pull request cancels the runs of the previous hea
 A newer main push never cancels a main run that started; GitHub replaces a pending
 main run with the newest one, and a proven main run is short.
 
+`CI contract nightly` (`ci-meta-nightly.yml`) runs every contract test at 01:47 UTC
+and by hand. See [Contract test scope](#contract-test-scope).
+
 `CLI package` uses path filters for CLI sources, shared library modules, bundle
 and package scripts, dependency files, and runtime configuration. It also runs
 by hand. It validates the installed companion on Linux x64, Windows x64 and
@@ -77,6 +80,7 @@ permissions for contents, Actions and pull requests. It publishes these outputs:
 | --- | --- |
 | `full`, `tier` | `scripts/ci-tier.mjs` |
 | `class`, `class_reason` | `scripts/ci-changes.mjs` |
+| `meta_tests` | `scripts/ci-test-suites.mjs scope`: `run` or `skip` |
 | `image`, `playwright` | `scripts/ci-playwright-image.mjs` and `package.json` |
 | `shard_count`, `shard_matrix` | One `shards` step: `[1,...,16]` and `16` |
 | `reuse`, `proof_run` | `scripts/ci-tree-proof.mjs` on a main push; `false` and empty otherwise |
@@ -94,7 +98,7 @@ select a cheap route.
 | `fail-fast` | `ci-tier` (full tier) | Watches every run of the commit and cancels them at the first failed job |
 | `typecheck` | `ci-tier` | Svelte and TypeScript checks |
 | `lint` | `ci-tier` | ESLint, Prettier, third-party notices |
-| `unit` | `ci-tier` | Isolated failure tests and the CI contract tests; no coverage report |
+| `unit` | `ci-tier` | Isolated failure tests, and the CI contract tests when their inputs change; no coverage report |
 | `check` | `ci-tier`, `typecheck`, `lint`, `unit` | Required stable aggregate name |
 | `e2e-build` | `ci-tier` (full class) | One instrumented Web build with provenance |
 | `e2e-shard` (16 shards) | `ci-tier`, `e2e-build` | Browser suite on Chromium, Firefox and WebKit |
@@ -103,6 +107,7 @@ select a cheap route.
 | `build` (two matrix jobs) | `pages-config` | Production artifacts and bundle budgets |
 | `lighthouse` | `ci-tier`, `build` | Performance and accessibility gate |
 | `e2e` | `ci-tier`, `e2e-build`, `e2e-shard`, `e2e-manifest` | Required browser aggregate |
+| `ci-cost` | `check`, `build`, `e2e`, `lighthouse` | Job durations in the run summary; gates nothing |
 | `deploy` and `deploy-cloudflare` | `check`, `build`, `e2e`, `lighthouse` | Publication to both origins |
 | `verify-public` | `deploy`, `deploy-cloudflare` | Public checks on both origins |
 
@@ -174,6 +179,52 @@ though it is documentation. A checker source change selects the full class.
 A draft documentation-only pull request still fails `e2e` with the deferred
 message, because the tier check runs before the class check. Mark the pull
 request ready to obtain the accepted not-applicable result.
+
+## Contract test scope
+
+`scripts/ci-test-suites.mjs` lists each Node test file in one of two suites.
+`npm run test:ci` runs both. `npm test` still runs everything, so the local
+command before a batch push did not change.
+
+- The product suite checks the web manifest identity and the build provenance. It
+  runs in `unit` on every pull request, with Vitest and the backup scheduler check
+  (`npm run test:gate`). The native edition boundary check stays in each Web build.
+- The contract suite checks the CI, benchmark and release scripts. `unit` runs it
+  (`npm run test:ci:meta`) unless the policy job proved that no input changed.
+
+The policy job selects `skip` only for a pull request whose changed paths are all
+under `src/`, `static/`, `e2e/`, `e2e-production/` or `docs/`, or are root
+documentation files other than `README.md`. Three files under those paths are
+contract inputs and select `run`: `docs/EDITIONS.md`, `docs/USER_GUIDE.md` and
+`e2e/flaky-quarantine.json`. Every other path, an empty change set, a missing output
+and every other event select `run`. A rejected event name fails the policy job.
+
+This table maps each contract test to the events that run it. "Inputs change" is a
+pull request with a path outside the list above. "Main" is a main push that has no
+same-tree proof.
+
+| Contract tests | Inputs change | Main | Nightly | Desktop `changes` |
+| --- | --- | --- | --- | --- |
+| `desktop-release-orchestration`, `ci-release-coordinator`, `native-smoke-process` | Yes | Yes | Yes | Every Desktop run |
+| `desktop-release-policy`, `collect-desktop-assets`, `desktop-changes` | Yes | Yes | Yes | No |
+| `ci-tier`, `ci-changes`, `ci-tree-proof`, `ci-fail-fast`, `ci-web-workflow`, `ci-test-suites`, `ci-report` | Yes | Yes | Yes | No |
+| `ci-security-scope`, `ci-security-gitleaks`, `ci-security-cargo-audit`, `ci-security-workflow` | Yes | Yes | Yes | No |
+| `check-e2e-manifest`, `e2e-shards`, `e2e-shard-weights`, `ci-playwright-image`, `configure-ubuntu-apt` | Yes | Yes | Yes | No |
+| `ci-cli-contract`, `ci-pr-override`, `ci-commit-message` | Yes | Yes | Yes | No |
+| `benchmark-shared`, `benchmark-modes`, `benchmark-stress`, `representative-audit` | Yes | Yes | Yes | No |
+
+The release gate is not weaker. A release pull request changes `package.json`, so it
+selects `run`. A main push without a proof selects `run`. A proven main push has the
+tree of a green pull request, which ran the contract tests if one of their inputs
+changed. The Desktop release chain still starts with its three release tests on
+every event. `scripts/pack-cli.test.mjs` runs in the CLI package workflow.
+
+When a nightly run finds a regression that a pull request missed, add the missed
+path to `CONTRACT_INPUTS` in the same fix.
+
+`ci-cost` writes the elapsed time, the job-minutes, the duration of each job group and
+the duration of the two test steps to the run summary. It reads the jobs API with
+`actions: read`. No job needs it. An API error prints a warning and exits 0.
 
 ## Pinned browser container
 
@@ -637,7 +688,8 @@ event, and their latest jobs. At the first job with conclusion `failure` or
 cancels every open run, its own run last. These rules apply:
 
 - `e2e`, `check`, `desktop-validation`, `codeql (rust, none)` and `fail-fast` are not
-  a cause. They fail only because a dependency failed or the tier is deferred.
+  a cause. They fail only because a dependency failed or the tier is deferred. The
+  `ci-cost` report is not a cause either.
 - `pr-body` is not a cause and is never cancelled: it checks the body text.
 - A run is never cancelled once a publication job is queued, in progress or
   succeeded: `deploy`, `deploy-cloudflare`, `verify-public`, `release-please`,
@@ -904,8 +956,9 @@ The batch flow keeps one head in flight, so jobs do not queue:
 ## Verification and rollback
 
 `npm test` runs Vitest, then `npm run test:ci`, then the desktop backup scheduler
-check. `npm run test:ci` runs the Node test files with
-`--test-concurrency=1`. It covers the benchmark contracts, build provenance,
+check. `npm run test:ci` runs the Node test files of `scripts/ci-test-suites.mjs` with
+`--test-concurrency=1`. CI splits this command
+([Contract test scope](#contract-test-scope)). It covers the benchmark contracts, build provenance,
 E2E manifest, flaky gate, shard plan and weight refresh, the CI tier and Web
 workflow guards, the fail-fast sentinel, the same-tree proof, the override block
 check, the APT helper,

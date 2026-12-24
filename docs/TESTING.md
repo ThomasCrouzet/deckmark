@@ -4915,7 +4915,9 @@ leave the editor state intact; the existing error cases assert this.
 `npm run test:ci` is the single entry point for the Node tests that guard the CI
 protocol. `npm test` runs it after Vitest, and `npm run test:coverage` runs it
 after the local coverage report. `npm run test:benchmark-gate` is an alias for the
-same command. The step uses `--test-concurrency=1` because several files start
+same command. `scripts/ci-test-suites.mjs` holds the file list. A pull request that
+changes no input of these scripts runs only the product suite in CI, and the nightly
+workflow runs everything ([CI.md](CI.md#contract-test-scope)). The step uses `--test-concurrency=1` because several files start
 real child processes, write temporary output files and run workflow shell
 fragments. Parallel files would change those shared inputs.
 
@@ -4944,6 +4946,30 @@ both audits. A malformed path must exit nonzero. The required `dependency-audit`
 and Rust CodeQL aggregates must fail when the classifier fails or when the scan is
 missing. `codeql (rust, none)` must use build mode `none` without a full build, and
 analysis must stay local.
+
+## Contract test scope
+
+The browser suite cannot observe which Node tests CI selects. These failure risks
+need an isolated test:
+
+- A new test file is in no suite, so no event runs it.
+- A change to a release, build, benchmark or CI script skips its tests.
+- An unknown path, an empty change set, a missing output or an event that is not a
+  pull request selects the skip.
+- A contract test starts to read a file that the scope rule treats as unrelated.
+- The scheduled workflow or the Desktop release gate loses its tests.
+
+`scripts/ci-test-suites.test.mjs` starts the real CLI and reads the workflows.
+
+## CI cost and reliability report
+
+These failure risks need an isolated test, because the report reads the GitHub API:
+
+- An API error or an incomplete job stops the run or prints a wrong total.
+- A matrix hides its longest job in the sum.
+- The report becomes a dependency of a gate or of a deployment.
+
+`scripts/ci-report.test.mjs` starts the real script with a fake `gh` command.
 
 ## Commit message hook tests
 

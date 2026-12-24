@@ -48,4 +48,7 @@ pre-push:
         - 'src-tauri/**'
         - 'package.json'
         - 'package-lock.json'
+        - 'commitlint.config.mjs'
+        - 'lefthook.yml'
+        - 'e2e/flaky-quarantine.json'
       run: npm run test:ci && node scripts/verify-desktop-backup-scheduler.mjs

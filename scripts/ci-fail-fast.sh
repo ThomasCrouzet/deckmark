@@ -7,9 +7,9 @@
 # so it is the only job that holds `actions: write`.
 #
 # Rules:
-# - An aggregate job (e2e, check, desktop-validation, codeql (rust, none)) and
-#   this job are not a cause: they fail only because a dependency failed or
-#   the tier is deferred.
+# - An aggregate job (e2e, check, desktop-validation, codeql (rust, none)), the
+#   ci-cost report and this job are not a cause. An aggregate fails only because
+#   a dependency failed or the tier is deferred. The report gates nothing.
 # - The pr-body workflow is metadata about the pull request text. Its result
 #   neither triggers nor receives a cancellation.
 # - A run is never cancelled once a publication job is queued, in progress or
@@ -36,7 +36,7 @@ RUN_WINDOW_SECONDS="${RUN_WINDOW_SECONDS:-300}"
 SELF_CANCEL_WAIT_SECONDS="${SELF_CANCEL_WAIT_SECONDS:-60}"
 API_RETRY_SECONDS="${API_RETRY_SECONDS:-2}"
 
-AGGREGATES='^(e2e|check|desktop-validation|codeql \(rust, none\)|fail-fast)$'
+AGGREGATES='^(e2e|check|desktop-validation|codeql \(rust, none\)|ci-cost|fail-fast)$'
 PUBLICATION='^(deploy|deploy-cloudflare|verify-public / .*|release-please|plan-release|build-desktop( \(.*\))?|sign-macos|verify-packaging|publish-desktop|update-homebrew-tap|cli-package / .*|cli-verify)$'
 EXCLUDED_WORKFLOW='^\.github/workflows/pr-body\.yml(@.*)?$'
 

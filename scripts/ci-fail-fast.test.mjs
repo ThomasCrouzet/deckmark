@@ -189,6 +189,7 @@ test('an aggregate failure is not a cause', () => {
 			[SELF]: [
 				job('fail-fast'),
 				job('e2e', 'completed', 'failure', at(3)),
+				job('ci-cost', 'completed', 'failure', at(1)),
 				job('check', 'completed', 'failure', at(3))
 			],
 			200: [job('desktop-validation', 'completed', 'failure', at(3))],

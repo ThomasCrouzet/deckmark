@@ -51,6 +51,9 @@ jobs:
       tier: ${{ steps.tier.outputs.tier }}
       class: ${{ steps.changes.outputs.class }}
       class_reason: ${{ steps.changes.outputs.reason }}
+      # skip only when no changed path of a pull request is an input of the CI
+      # contract tests. Any other value runs them.
+      meta_tests: ${{ steps.meta.outputs.meta }}
       image: ${{ steps.image.outputs.image }}
       playwright: ${{ steps.image.outputs.playwright }}
       shard_count: ${{ steps.shards.outputs.count }}
@@ -98,6 +101,20 @@ jobs:
           else
             # Every other event selects full validation.
             node scripts/ci-changes.mjs --event-name "$EVENT_NAME" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Select the CI contract tests
+        id: meta
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if [ "$EVENT_NAME" = 'pull_request' ]; then
+            git diff --no-renames --name-only -z "$BASE_SHA...$HEAD_SHA" \
+              | node scripts/ci-test-suites.mjs scope --event-name "$EVENT_NAME" >> "$GITHUB_OUTPUT"
+          else
+            node scripts/ci-test-suites.mjs scope --event-name "$EVENT_NAME" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Resolve the pinned Playwright image
@@ -277,7 +294,12 @@ jobs:
       # The same isolated failure tests run on every tier and every class.
       # No workflow step reads a coverage report, so the run does not write one.
       - name: Isolated failure tests
-        run: npm test
+        run: npm run test:gate
+      # The tests of the CI, benchmark and release scripts. A pull request that
+      # changes none of their inputs skips them. The nightly run covers them.
+      - name: CI contract tests
+        if: needs.ci-tier.outputs.meta_tests != 'skip'
+        run: npm run test:ci:meta
 
   check:
     # Keep the required check name after the fast checks run in parallel.
@@ -748,6 +770,30 @@ jobs:
           budgetPath: ./.github/lighthouse-budget.json
           uploadArtifacts: false
           temporaryPublicStorage: false
+
+  ci-cost:
+    # Publish the duration of every job in the run summary. The report is
+    # information: no job needs it, and it exits 0 on an API error.
+    needs: [check, build, e2e, lighthouse]
+    if: '!cancelled()'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .node-version
+      - name: Report the job durations
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/ci-report.mjs cost --repo "$GITHUB_REPOSITORY" --run "$GITHUB_RUN_ID"
 
   deploy:
     # Publishing requires the fast checks, build, browser suite, and Lighthouse.
