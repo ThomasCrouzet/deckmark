@@ -54,13 +54,13 @@ const patches = [
 		patchPath: resolve(root, 'patches/milkdown/block-handle-viewport.patch')
 	},
 	{
-		// Milkdown 7.24.0 sanitizes each table icon again for every table that
-		// it mounts. The icons are constant strings. The patch keeps the clean
-		// result for each exact string, so every icon is still sanitized once.
-		name: 'Milkdown table icon cache patch',
+		// Milkdown 7.24.0 sanitizes the same icon strings again for every table
+		// and list item. The patch keeps the sanitized markup of each distinct
+		// string, so a note with many tables runs the sanitizer once per icon.
+		name: 'Milkdown icon sanitize cache patch',
 		packageDirectory: 'node_modules/@milkdown/components',
 		expectedVersion: '7.24.0',
-		patchPath: resolve(root, 'patches/milkdown/table-icon-cache.patch')
+		patchPath: resolve(root, 'patches/milkdown/icon-sanitize-cache.patch')
 	}
 ];
 
