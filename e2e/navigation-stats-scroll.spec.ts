@@ -1,5 +1,11 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
-import { createFirstFile, resetAppState, seedFiles, writeSourceContent } from './helpers';
+import {
+	createFirstFile,
+	importNotes,
+	resetAppState,
+	seedFiles,
+	writeSourceContent
+} from './helpers';
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -1187,10 +1193,6 @@ test('scroll controls reach both ends of long notes in every mode', async ({
 test('split navigation discards the outgoing file geometry during rapid jumps', async ({
 	page
 }, info) => {
-	// Two 340 and 370 heading notes exceed the default 30 s budget while WebKit
-	// inserts the fixture through real keyboard input. The navigation assertions
-	// below stay unchanged.
-	test.setTimeout(90_000);
 	await resetAppState(page);
 	const first = Array.from(
 		{ length: 340 },
@@ -1200,7 +1202,7 @@ test('split navigation discards the outgoing file geometry during rapid jumps', 
 		{ length: 370 },
 		(_, index) => `## Second heading ${index + 1}\n\nSecond paragraph.`
 	).join('\n\n');
-	await seedFiles(page, [
+	await importNotes(page, [
 		{ name: 'Geometry First', content: first },
 		{ name: 'Geometry Second', content: second }
 	]);
