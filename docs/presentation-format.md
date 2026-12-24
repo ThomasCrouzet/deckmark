@@ -97,13 +97,14 @@ The Markdown body controls slide order and source-backed content.
 Version 1 uses slide coordinates in CSS pixels. The default slide size is 1280 by 720.
 A 4:3 deck can use 960 by 720. Custom sizes are valid within the documented limits.
 
-The deck object has these fields. Each field is necessary.
+The deck object has these fields. Only `durationMinutes` is optional.
 
 | Field | Type | Rule |
 | --- | --- | --- |
 | `version` | number | `1`. The reader examines this field first. |
 | `width`, `height` | number | 320 to 7680. |
 | `theme` | string | A letter or a digit, then up to 63 letters, digits, `.`, `_`, or `-`. The reader does not know each theme name. |
+| `durationMinutes` | number | The planned length of the talk. A whole number from 1 to 600. |
 | `slides` | array | 1 to 1000 slides. |
 
 A slide has these fields. Each field is necessary.
@@ -143,6 +144,10 @@ The schema cannot state these rules:
 - `content` is not longer than 2 MiB of UTF-16 code units, or 48 MiB for an image. An
   image source has no line break and no NUL character.
 - The JSON text is not longer than 64 MiB. White space around it is ignored.
+
+The optional `durationMinutes` key stores the planned length of the talk. Its value
+is a whole number from 1 to 600. The serializer writes it between `theme` and `slides`,
+and only when the author sets a duration. The parser refuses any other value.
 
 The serializer writes the `slides` array in the slide order of the body.
 When the two orders differ, the body order wins and the next save writes the array again.
@@ -264,6 +269,25 @@ It rejects duplicate identifiers and invalid connector references.
 The serializer applies the same validation before it writes data.
 Creation helpers provide safe defaults for new decks, slides, and elements.
 Geometry helpers keep edited rectangles inside the slide bounds.
+
+## Format decision: presentation duration
+
+Date: 2026-12-24. Status: proposed, for maintainer review.
+
+`durationMinutes` is an optional key of version 1. The version number does not change.
+
+- The serializer omits the key when no duration is set. Existing files and new files
+  without a duration keep their exact bytes and stay readable in all releases.
+- DeckMark 4.1.0 and earlier refuse unknown metadata keys. They show the source error
+  for a file with a duration and keep its bytes. The author can remove the key in the
+  source to open the file there.
+- A version 2 marker gives the same result in those releases, because they refuse it
+  with the same message. It would also make each other version 1 reader and the
+  version 2 refusal fixture change for one optional number.
+- `docs/FORMAT-COMPATIBILITY.md`, version policy rule 1, asks for a version bump when
+  an older reader cannot understand a change. This decision is an exception to that
+  rule. If the maintainer rejects it, write version 2 only for a deck with a duration.
+- The timer display choice is a setting of the device. It is not in the file.
 
 ## Compatibility
 

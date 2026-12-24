@@ -49,6 +49,8 @@ export interface PresentationDeck {
 	width: number;
 	height: number;
 	theme: string;
+	/** Planned length of the talk in complete minutes. Absent without a plan. */
+	durationMinutes?: number;
 	slides: PresentationSlide[];
 	frontmatter?: string;
 	/** Original source for a document that has no presentation metadata. */
@@ -99,6 +101,7 @@ const MAX_SLIDES = 1000;
 const MAX_ELEMENTS_PER_SLIDE = 2000;
 const MIN_DECK_SIZE = 320;
 const MAX_DECK_SIZE = 7680;
+export const MAX_DURATION_MINUTES = 600;
 
 let fallbackIdSequence = 0;
 
@@ -291,7 +294,7 @@ function validateDeck(
 	if (value.version !== PRESENTATION_VERSION) {
 		fail(`Presentation version ${String(value.version)} is not supported.`, 'UNSUPPORTED_VERSION');
 	}
-	const keys = ['version', 'width', 'height', 'theme', 'slides'];
+	const keys = ['version', 'width', 'height', 'theme', 'durationMinutes', 'slides'];
 	if (allowFrontmatter) keys.push('frontmatter');
 	assertKnownKeys(value, keys, 'presentation');
 	const width = readNumber(value.width, 'presentation.width', MIN_DECK_SIZE, MAX_DECK_SIZE);
@@ -346,6 +349,12 @@ function validateDeck(
 		}
 	}
 	const result: PresentationDeck = { version: PRESENTATION_VERSION, width, height, theme, slides };
+	if ('durationMinutes' in value && value.durationMinutes !== undefined) {
+		const path = 'presentation.durationMinutes';
+		const minutes = readNumber(value.durationMinutes, path, 1, MAX_DURATION_MINUTES);
+		if (!Number.isInteger(minutes)) fail(`${path} must be a whole number.`);
+		result.durationMinutes = minutes;
+	}
 	if ('frontmatter' in value) {
 		const frontmatter = readString(value.frontmatter, 'presentation.frontmatter', 1024 * 1024);
 		if (frontmatter) {
@@ -406,6 +415,7 @@ export function createDeck(overrides: Partial<PresentationDeck> = {}): Presentat
 		theme: overrides.theme ?? 'light',
 		slides: overrides.slides?.map((slide) => createSlide(slide)) ?? [createSlide()]
 	};
+	if (overrides.durationMinutes !== undefined) result.durationMinutes = overrides.durationMinutes;
 	if (overrides.frontmatter !== undefined) result.frontmatter = overrides.frontmatter;
 	return validateDeck(result, true);
 }
@@ -892,6 +902,7 @@ function deckFingerprint(deck: PresentationDeck): string {
 		width: deck.width,
 		height: deck.height,
 		theme: deck.theme,
+		durationMinutes: deck.durationMinutes ?? null,
 		slides: deck.slides,
 		frontmatter: deck.frontmatter ?? null
 	});
@@ -1112,7 +1123,9 @@ export function serializePresentationCached(
 		recordEditorCounter('presentation.metadata.serialize');
 		return fragment;
 	});
-	const metadata = `{"version":${JSON.stringify(deck.version)},"width":${JSON.stringify(deck.width)},"height":${JSON.stringify(deck.height)},"theme":${JSON.stringify(deck.theme)},"slides":[${metadataSlides.join(',')}]}`;
+	const duration =
+		deck.durationMinutes === undefined ? '' : `,"durationMinutes":${deck.durationMinutes}`;
+	const metadata = `{"version":${JSON.stringify(deck.version)},"width":${JSON.stringify(deck.width)},"height":${JSON.stringify(deck.height)},"theme":${JSON.stringify(deck.theme)}${duration},"slides":[${metadataSlides.join(',')}]}`;
 	let result = deck.frontmatter ?? '';
 	if (result && result !== '\uFEFF' && !result.endsWith('\n')) result += '\n';
 	result += body;
