@@ -153,6 +153,8 @@ export class AudienceWindow {
 				} catch (error) {
 					reportError('open audience window', error);
 					if (this.channel === channel) this.release('unavailable');
+					// The display step can fail after the window opened.
+					await hideNativeAudience();
 					return;
 				}
 				if (this.channel !== channel) return;

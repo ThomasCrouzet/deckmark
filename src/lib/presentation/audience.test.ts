@@ -121,6 +121,30 @@ describe('AudienceWindow native queue', () => {
 		]);
 	});
 
+	it('closes a window that failed after it opened, before the next show', async () => {
+		const events: string[] = [];
+		native.show.mockImplementationOnce(async () => {
+			events.push('show failed');
+			throw new Error('full screen failed');
+		});
+		native.show.mockImplementationOnce(async () => {
+			events.push('show');
+			return 'second-display';
+		});
+		native.hide.mockImplementation(async () => {
+			events.push('hide');
+		});
+		const audience = new AudienceWindow(
+			() => {},
+			() => {}
+		);
+		audience.open();
+		await vi.waitFor(() => expect(audience.status).toBe('unavailable'));
+		audience.open();
+		await vi.waitFor(() => expect(audience.placed).toBe(true));
+		expect(events).toEqual(['show failed', 'hide', 'show']);
+	});
+
 	it('continues with the next show when hide is rejected', async () => {
 		const error = new Error('hide failed');
 		native.show.mockResolvedValue('second-display');
