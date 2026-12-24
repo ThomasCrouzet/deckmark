@@ -60,14 +60,15 @@ for (const stage of ['debounce', 'transaction', 'backup', 'workspace', 'conflict
 		try {
 			const browser = await launch();
 			const context = browser.contexts()[0]!;
-			const page = await context.newPage();
-			// Persistent contexts do not inherit the runner base URL.
-			await page.goto(baseURL!);
-			await page.evaluate(() => {
+			// This profile ignores the stored state of the configuration. Set the editor
+			// mode before the first load, because a first run adds the welcome samples.
+			await context.addInitScript(() => {
 				localStorage.setItem('mdsh:mode', 'source');
 				localStorage.setItem('mdsh:locale', 'fr');
 			});
-			await page.reload();
+			const page = await context.newPage();
+			// Persistent contexts do not inherit the runner base URL.
+			await page.goto(baseURL!);
 			await createFirstFile(page);
 			await writeSourceContent(page, baseline);
 			await expect.poll(async () => (await databaseState(page)).drafts[0]?.content).toBe(baseline);
