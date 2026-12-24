@@ -1,5 +1,9 @@
 import { basename, dirname, extname, join, resolve } from 'node:path';
-import { documentKindForFile, type DocumentKind } from '../src/lib/document-kind';
+import {
+	documentKindForFile,
+	isMarkdownExtension,
+	type DocumentKind
+} from '../src/lib/document-kind';
 import { parseFrontmatter, stripFrontmatter } from '../src/lib/frontmatter';
 import { ImportReadError } from '../src/lib/import-limits';
 import {
@@ -28,7 +32,7 @@ import {
 	walkFiles
 } from './paths';
 
-const MARKDOWN_EXTENSION = /\.(?:md|markdown|mdx|txt)$/i;
+const TEXT_EXTENSION = /\.(?:md|markdown|mdx|txt)$/i;
 const PROJECT_ARCHIVE_BYTES = 64 * 1024 * 1024;
 const FORMAT_FILES = new Set([PROJECT_MANIFEST_PATH, '.mdsh/link-report.json']);
 
@@ -112,15 +116,21 @@ function decodeText(bytes: Uint8Array, path: string, issues: ValidationIssue[]):
 	return null;
 }
 
-/** Validates a Markdown document. Its content selects a note or a presentation. */
+/** Validates a text document. Its name and content select the kind. */
 async function validateMarkdown(
 	text: string,
 	path: string,
 	deadline: Deadline,
-	issues: ValidationIssue[]
+	issues: ValidationIssue[],
+	declaredKind?: DocumentKind
 ): Promise<ValidatedDocument> {
-	const kind = documentKindForFile({ content: text });
+	const kind = documentKindForFile({
+		name: path,
+		content: text,
+		...(declaredKind && !isMarkdownExtension(path) ? { kind: declaredKind } : {})
+	});
 	const document: ValidatedDocument = { path, kind, version: null };
+	if (kind === 'code') return document;
 	if (kind === 'presentation') {
 		try {
 			document.version = deadline.runSync(() => parsePresentation(text)).version;
@@ -263,7 +273,7 @@ async function validateDirectory(root: string, input: ValidateInput): Promise<Fi
 			);
 	}
 	const candidates = [...byKey].filter(
-		([key, path]) => roles.has(key) || MARKDOWN_EXTENSION.test(path)
+		([key, path]) => roles.has(key) || TEXT_EXTENSION.test(path)
 	);
 	if (!candidates.length && !issues.length)
 		throw new CliError(EXIT.INPUT, 'no-documents', 'The input contains no documents');
@@ -275,8 +285,9 @@ async function validateDirectory(root: string, input: ValidateInput): Promise<Fi
 			const kind = roles.get(key)?.kind;
 			if (kind === 'image' || kind === 'pdf') return { path, kind, version: null };
 			const text = decodeText(await readBytes(root, path, { deadline }), path, issues);
-			if (kind === 'code' || text === null) return { path, kind: kind ?? 'note', version: null };
-			return validateMarkdown(text, path, deadline, issues);
+			if (kind === 'code' || text === null)
+				return { path, kind: kind ?? documentKindForFile({ name: path }), version: null };
+			return validateMarkdown(text, path, deadline, issues, kind);
 		}
 	);
 	return { type: 'project', manifest, documents, issues };
@@ -321,7 +332,7 @@ async function validateArchive(
 			const { relativePath: path, kind, content } = document;
 			if (kind === 'image' || kind === 'pdf' || kind === 'code')
 				documents.push({ path, kind, version: null });
-			else documents.push(await validateMarkdown(content, path, deadline, issues));
+			else documents.push(await validateMarkdown(content, path, deadline, issues, kind));
 		}
 	} catch (cause) {
 		if (cause instanceof CliError) throw cause;
@@ -350,16 +361,16 @@ async function validateFile(file: string, input: ValidateInput): Promise<Finding
 		const { version } = validateManifest(await readBytes(root, name, { deadline }), path, issues);
 		return { type: 'manifest', manifest: { path, version }, documents: [], issues };
 	}
-	if (!MARKDOWN_EXTENSION.test(name))
+	if (!TEXT_EXTENSION.test(name))
 		throw new CliError(
 			EXIT.USAGE,
 			'unsupported-format',
-			`validate supports a Markdown file, a project manifest, a project archive, or a directory: ${input.input}`
+			`validate supports a Markdown or text file, a project manifest, a project archive, or a directory: ${input.input}`
 		);
 	const text = decodeText(await readBytes(root, name, { deadline }), path, issues);
 	const documents: ValidatedDocument[] =
 		text === null
-			? [{ path, kind: 'note', version: null }]
+			? [{ path, kind: documentKindForFile({ name }), version: null }]
 			: [await validateMarkdown(text, path, deadline, issues)];
 	return { type: 'document', manifest: null, documents, issues };
 }

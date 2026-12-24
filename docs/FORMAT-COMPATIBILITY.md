@@ -25,13 +25,15 @@ counts Unicode code points accepts some longer texts.
 
 ## Markdown document
 
-A document is a UTF-8 file with the extension `.md`, `.markdown`, `.mdx`, or `.txt`. A
-byte order mark is permitted and stays in the file. LF and CRLF line endings are
-permitted and stay in the file. A NUL character marks a binary file. The reader refuses
-that file and a file that is not UTF-8.
+A Markdown document is a UTF-8 file with the extension `.md`, `.markdown`, or `.mdx`.
+A `.txt` file is a text document of kind `code`. DeckMark applies the same UTF-8 and NUL
+checks to it, but without a manifest kind it never reads it as Markdown or as a
+presentation. A byte order mark is permitted and stays in the file. LF and CRLF line
+endings are permitted and stay in the file. A NUL character marks a binary file. The
+reader refuses that file and a file that is not UTF-8.
 
-The text is CommonMark with the GitHub extensions for tables, task lists, strikethrough,
-and autolinks. DeckMark adds these constructs:
+The text of a Markdown document is CommonMark with the GitHub extensions for tables,
+task lists, strikethrough, and autolinks. DeckMark adds these constructs:
 
 - **Front matter.** The first line is `---`, with optional white space. The block ends at
   the next line that starts with `---` and has no other character. The content is a YAML
@@ -61,9 +63,11 @@ A project is a directory, or a ZIP archive of that directory. The optional file
 | `documents[].kind` | 2 | `note`, `presentation`, `code`, `image`, or `pdf`. |
 | `documents[].mime` | 2 | A media type of a maximum of 200 characters. An image or a PDF needs it. |
 
-A file that the list does not contain is a Markdown document when it has a Markdown
-extension. Each other file is an asset. For a Markdown extension, the content of the file
-selects a note or a presentation. A `note` or `presentation` value does not change this.
+A file that the list does not contain is a text document when it has the extension
+`.md`, `.markdown`, `.mdx`, or `.txt`. Each other file is an asset. For a Markdown
+extension, the content of the file selects a note or a presentation. A `note` or
+`presentation` value does not change this. A `.txt` file without a manifest kind is a
+`code` document. A `note` or `presentation` kind gives that kind to a `.txt` file.
 The media type of an image agrees with the extension: `png`, `jpg`, `jpeg`, `webp`,
 `gif`, `avif`, `bmp`, or `ico`. A PDF has the extension `.pdf`. A code document can have
 each extension.
@@ -235,7 +239,7 @@ behavior of the released reader, unless the table states a correction.
 | Is a source without end markers valid? | Yes. It uses the early framing. |
 | Is an end marker without a start valid, also inside a fence? | No, when the slide has no element. In a slide that has an element, it is unmarked text. |
 | Does an unknown metadata field stay, or stop the reader? | It stops the reader for a presentation. It is ignored for a manifest. |
-| Does the `kind` value or the content select a presentation? | The content, for a Markdown extension. |
+| Does the `kind` value or the content select a presentation? | The content, for a Markdown extension. A `.txt` file with a `presentation` kind is a presentation; without a kind it is code. |
 | Does `...` close front matter, as in YAML? | No. The validator then reports `frontmatter-unclosed`. `deckmark check` accepts it. |
 | Is front matter that is not a mapping an error? | No. It stays, but it gives no title and no tags. |
 | Is a backtick fence with a backtick in its information text a fence? | Yes, for the framing scan. CommonMark does not agree. |

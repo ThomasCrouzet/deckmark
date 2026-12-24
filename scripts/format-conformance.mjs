@@ -24,7 +24,8 @@ const END = marker(`mdsh-end-element:(${ID}) gap=([01])(?: fence=([bt])([0-9]+))
 const METADATA = /^[ \t]*<!-- mdsh-presentation[ \t]*\r?$/;
 const TERMINATOR = /^[ \t]*--!?>[ \t]*\r?$/;
 const FRONT_MATTER = /^---\s*\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/;
-const MARKDOWN_PATH = /\.(?:md|markdown|mdx|txt)$/i;
+const MARKDOWN_PATH = /\.(?:md|markdown|mdx)$/i;
+const TEXT_PATH = /\.(?:md|markdown|mdx|txt)$/i;
 
 const schemas = new Map(
 	['presentation-v1', 'project-manifest-v1', 'project-manifest-v2'].map((name) => [
@@ -491,7 +492,7 @@ function readManifest(text, warnings) {
 				? IMAGE_TYPES[extension] === mime
 				: kind === 'pdf'
 					? extension === 'pdf'
-					: kind === 'code' || MARKDOWN_PATH.test(path);
+					: kind === 'code' || TEXT_PATH.test(path);
 		if (!matches) at('manifest-type-mismatch', `The type of ${path} does not match its name.`);
 	}
 	if (unknown) warnings.push({ code: 'manifest-field-unknown', severity: 'warning' });
@@ -509,15 +510,21 @@ function decode(bytes, path) {
 	return text;
 }
 
-/** Reads one Markdown document. YAML content is outside this dependency-free reader. */
-export function readDocument(bytes, path = 'document.md') {
+/** Reads one text document. A `.txt` file is code unless a manifest declares a kind. */
+export function readDocument(bytes, path = 'document.md', kind) {
 	const text = decode(bytes, path);
-	if (isPresentation(text))
+	if (kind === 'code') return { kind: 'code', text, issues: [] };
+	const markdown = MARKDOWN_PATH.test(path);
+	const declared = markdown ? undefined : kind;
+	if (declared === 'presentation' || (declared === undefined && markdown && isPresentation(text)))
 		return { kind: 'presentation', deck: readPresentation(text), issues: [] };
-	const opened = /^\uFEFF?---[ \t]*\r?\n/.test(text);
-	const open = opened && splitFrontMatter(text).frontMatter.length <= 1;
-	const issues = open ? [{ code: 'frontmatter-unclosed', severity: 'warning' }] : [];
-	return { kind: 'note', text, issues };
+	if (markdown || declared === 'note') {
+		const opened = /^\uFEFF?---[ \t]*\r?\n/.test(text);
+		const open = opened && splitFrontMatter(text).frontMatter.length <= 1;
+		const issues = open ? [{ code: 'frontmatter-unclosed', severity: 'warning' }] : [];
+		return { kind: 'note', text, issues };
+	}
+	return { kind: 'code', text, issues: [] };
 }
 
 /** Reads one project from a map of path to bytes. */
@@ -538,10 +545,9 @@ export function readProject(files) {
 	for (const [key, path] of present) {
 		if (key.startsWith('.mdsh/')) continue;
 		const kind = manifest.get(key)?.kind;
-		if (kind === 'code') documents.push({ path, kind, text: decode(files.get(path), path) });
-		else if (kind === 'image' || kind === 'pdf') documents.push({ path, kind });
-		else if (MARKDOWN_PATH.test(path)) {
-			const document = readDocument(files.get(path), path);
+		if (kind === 'image' || kind === 'pdf') documents.push({ path, kind });
+		else if (kind || TEXT_PATH.test(path)) {
+			const document = readDocument(files.get(path), path, kind);
 			issues.push(...document.issues);
 			documents.push({ path, ...document });
 		}

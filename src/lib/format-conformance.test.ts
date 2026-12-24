@@ -12,9 +12,11 @@ import { describe, expect, it } from 'vitest';
 import {
 	checkCorpus,
 	FormatError,
+	readDocument,
 	readPresentation,
 	schemaErrors
 } from '../../scripts/format-conformance.mjs';
+import { documentKindForFile } from './document-kind';
 import { isPresentation } from './presentation/detect';
 import {
 	createDeck,
@@ -40,7 +42,7 @@ import { installBlobReader } from './test-archive'; // Adds the missing Blob met
 
 interface Case {
 	id: string;
-	type: 'note' | 'presentation' | 'project' | 'archive';
+	type: 'note' | 'presentation' | 'project' | 'archive' | 'code';
 	path: string;
 	version: number | null;
 	valid: boolean;
@@ -130,6 +132,20 @@ describe('conformance corpus', () => {
 			if (entry.type === 'note' && entry.valid)
 				expect(isPresentation(text(entry.path)), entry.id).toBe(false);
 	});
+
+	it.each(corpus.cases.filter((entry) => entry.type === 'code'))(
+		'reads $id as a code text document',
+		(entry) => {
+			const source = text(entry.path);
+			expect(documentKindForFile({ name: entry.path, content: source })).toBe('code');
+			const independentDocument = readDocument(
+				readFileSync(join(corpusRoot, entry.path)),
+				entry.path
+			);
+			expect(independentDocument.kind).toBe('code');
+			expect(independentDocument.issues).toEqual(entry.issues);
+		}
+	);
 
 	it.each(corpus.cases.filter((entry) => entry.type === 'project'))(
 		'reads the manifest of $id as the corpus states',

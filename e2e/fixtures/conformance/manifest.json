@@ -1729,6 +1729,48 @@
 					"sha256": "f883503d1dbc3c22393f04de8e7bbf5ad24643a5bc66d2cf4b6be32460e978b6"
 				}
 			]
+		},
+		{
+			"id": "text/presentation-text",
+			"type": "code",
+			"path": "text/slides.txt",
+			"version": null,
+			"features": [
+				"txt",
+				"presentation-text"
+			],
+			"valid": true,
+			"issues": [],
+			"roundTrip": "bytes",
+			"note": "A text document contains presentation text. The application reads it as code.",
+			"files": [
+				{
+					"path": "text/slides.txt",
+					"bytes": 187,
+					"sha256": "009f7daa3af4387395e41acb581156cf276a343f07e235637544276ff42eb742"
+				}
+			]
+		},
+		{
+			"id": "text/front-matter-open",
+			"type": "code",
+			"path": "text/front-matter-open.txt",
+			"version": null,
+			"features": [
+				"txt",
+				"front-matter"
+			],
+			"valid": true,
+			"issues": [],
+			"roundTrip": "bytes",
+			"note": "A text document contains an unclosed front matter block. The application reads it as code.",
+			"files": [
+				{
+					"path": "text/front-matter-open.txt",
+					"bytes": 27,
+					"sha256": "4447164bd39d0b418ff439333c7d375be5113d98f85a9088a85db77babef8df4"
+				}
+			]
 		}
 	]
 }

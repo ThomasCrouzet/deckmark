@@ -357,6 +357,7 @@ not change a file. `check` examines links and document structure, and `validate`
 | Input | Scope |
 | --- | --- |
 | A Markdown file | Encoding, front matter, and presentation format. |
+| A `.txt` file | Encoding, as a `code` document. |
 | A `.json` file | The project manifest format. |
 | A `.zip` file | The archive, its manifest, and each document. |
 | A directory | The paths, `.mdsh/project.json`, and each document. |

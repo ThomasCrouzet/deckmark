@@ -79,6 +79,8 @@ describe('deckmark validate', () => {
 		expect(result.status).toBe(entry.valid ? 0 : 5);
 		if (entry.type === 'presentation' && entry.valid)
 			expect(result.documents).toEqual([{ path: entry.path, kind: 'presentation', version: 1 }]);
+		if (entry.type === 'code' && entry.valid)
+			expect(result.documents).toEqual([{ path: entry.path, kind: 'code', version: null }]);
 		if ((entry.type === 'project' || entry.type === 'archive') && entry.valid)
 			expect(result.manifest?.version ?? null).toBe(entry.version);
 	});
@@ -164,6 +166,19 @@ describe('deckmark validate', () => {
 		const empty = run(temporary, 'validate', 'empty', '--json');
 		expect(empty.status).toBe(3);
 		expect(JSON.parse(empty.stderr).code).toBe('no-documents');
+	});
+
+	it('validates a .txt file as code without presentation or front matter checks', () => {
+		const slides = join(temporary, 'broken-slides.txt');
+		cpSync(join(corpusRoot, 'presentations/broken-json.md'), slides);
+		writeFileSync(join(temporary, 'open.txt'), '---\ntitle: Open\n');
+		for (const name of ['broken-slides.txt', 'open.txt']) {
+			const result = report(temporary, name);
+			expect(result.status).toBe(0);
+			expect(result.valid).toBe(true);
+			expect(result.issues).toEqual([]);
+			expect(result.documents).toEqual([{ path: name, kind: 'code', version: null }]);
+		}
 	});
 
 	it('fails on a warning only with --strict and does not change a file', () => {
