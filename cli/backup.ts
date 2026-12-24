@@ -57,7 +57,8 @@ function humanReport(path: string, report: BackupVerifyReport): string {
 				`${report.source.encrypted ? 'encrypted' : 'not encrypted'}`,
 			`Contents: ${counts.drafts} documents, ${counts.projects} projects, ` +
 				`${counts.projectAssets} project assets, ${counts.workspaces} workspaces, ` +
-				`${counts.templates} templates, ${counts.snippets} snippets, ${counts.comments} comments`,
+				`${counts.templates} templates, ${counts.snippets} snippets, ` +
+				`${counts.comments} comments, ${counts.namedVersions} named versions`,
 			`Integrity data: ${report.backup.integrity}`
 		);
 	}

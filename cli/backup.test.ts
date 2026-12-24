@@ -321,12 +321,17 @@ describe('deckmark backup verify', () => {
 	});
 
 	it('verifies the named versions of a document', async () => {
-		const { status, report } = await verify(sealed(addNamedVersion));
+		const backup = sealed(addNamedVersion);
+		const { status, report } = await verify(backup);
 		expect(status).toBe(0);
 		expect(report).toMatchObject({
 			status: 'passed',
 			backup: { integrity: 'verified', counts: { namedVersions: 1 } }
 		});
+		await writeFile(join(directory, 'named.json'), JSON.stringify(backup));
+		const text = run(['verify', 'named.json']);
+		expect(text.status, text.stderr).toBe(0);
+		expect(text.stdout).toMatch(/^Contents: .*1 named versions/m);
 	});
 
 	it('warns about references and links that do not resolve', async () => {
