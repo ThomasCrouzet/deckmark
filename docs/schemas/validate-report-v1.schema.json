@@ -1,0 +1,82 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "urn:deckmark:schema:validate-report:1",
+	"title": "Report of deckmark validate --json",
+	"type": "object",
+	"additionalProperties": false,
+	"required": ["schema", "input", "type", "valid", "summary", "manifest", "documents", "issues"],
+	"properties": {
+		"schema": { "const": "deckmark-validate/1" },
+		"input": { "type": "string" },
+		"type": { "enum": ["document", "manifest", "project", "archive"] },
+		"valid": { "type": "boolean" },
+		"summary": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["errors", "warnings"],
+			"properties": {
+				"errors": { "type": "number", "minimum": 0 },
+				"warnings": { "type": "number", "minimum": 0 }
+			}
+		},
+		"manifest": {
+			"type": ["object", "null"],
+			"additionalProperties": false,
+			"required": ["path", "version"],
+			"properties": {
+				"path": { "type": "string" },
+				"version": { "type": ["number", "null"] }
+			}
+		},
+		"documents": {
+			"type": "array",
+			"items": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": ["path", "kind", "version"],
+				"properties": {
+					"path": { "type": "string" },
+					"kind": { "enum": ["note", "presentation", "code", "image", "pdf"] },
+					"version": { "type": ["number", "null"] }
+				}
+			}
+		},
+		"issues": {
+			"type": "array",
+			"items": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": ["code", "severity", "path", "message"],
+				"properties": {
+					"code": {
+						"enum": [
+							"archive-invalid",
+							"encoding-invalid",
+							"frontmatter-invalid",
+							"frontmatter-unclosed",
+							"manifest-document-missing",
+							"manifest-field-unknown",
+							"manifest-format-unknown",
+							"manifest-invalid",
+							"manifest-json-invalid",
+							"manifest-type-mismatch",
+							"manifest-version-unsupported",
+							"path-duplicate",
+							"path-not-portable",
+							"path-reserved",
+							"presentation-field-unknown",
+							"presentation-json-invalid",
+							"presentation-metadata-invalid",
+							"presentation-source-invalid",
+							"presentation-version-unsupported",
+							"text-nul"
+						]
+					},
+					"severity": { "enum": ["error", "warning"] },
+					"path": { "type": "string" },
+					"message": { "type": "string" }
+				}
+			}
+		}
+	}
+}

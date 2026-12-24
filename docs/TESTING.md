@@ -57,6 +57,12 @@ The specs attach the page screenshots and each tested archive. The archive cases
 the server of `e2e/pwa-update-server.ts`: the Vite preview server sends
 `Vary: Origin`, and a cached diagram module then does not match an offline import.
 
+## Portable format checks
+
+`docs/testing/archive-round-trip.md` and `docs/testing/format-conformance.md` list the
+failure modes, the seeds and the commands of the property checks for the ZIP archives
+and the portable formats.
+
 ## Backup download lifetime
 
 The backup and encrypted backup downloads use the shared `triggerDownload`.

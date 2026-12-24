@@ -1,0 +1,13 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "urn:deckmark:schema:project-manifest:1",
+	"title": "DeckMark project manifest, version 1",
+	"description": "The file .mdsh/project.json of a project in which every document is a note. Unknown fields are permitted and ignored.",
+	"type": "object",
+	"required": ["format", "schemaVersion", "name"],
+	"properties": {
+		"format": { "const": "mdsh-project" },
+		"schemaVersion": { "const": 1 },
+		"name": { "type": "string", "maxLength": 200, "pattern": "\\S" }
+	}
+}
