@@ -106,9 +106,6 @@ function loadRoadmap() {
 		requireText(item.en, `#${item.issue} en`);
 		requireText(item.fr, `#${item.issue} fr`);
 	}
-	for (const column of COLUMNS)
-		if (!data.items.some((item) => item.priority === column.priority))
-			throw new Error(`The roadmap column is empty: ${column.key}`);
 	return data;
 }
 
@@ -124,13 +121,14 @@ function roadmapBody(data, lang) {
 				(item) =>
 					`<li>${escapeHtml(item[lang])} <a href="${REPOSITORY}/issues/${item.issue}">#${item.issue}</a></li>`
 			);
+		if (items.length === 0) return '';
 		return `<section data-column="${key}" aria-labelledby="${key}">
 <h2 id="${key}">${escapeHtml(m[key])}</h2>
 <ul>
 ${items.join('\n')}
 </ul>
 </section>`;
-	});
+	}).filter(Boolean);
 	return `<p class="lead">${escapeHtml(m.roadmapLead)}</p>
 <p class="muted">${escapeHtml(m.roadmapRule)}</p>
 <div class="columns">

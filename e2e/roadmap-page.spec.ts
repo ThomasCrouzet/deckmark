@@ -13,6 +13,8 @@ interface RoadmapData {
 
 const data = JSON.parse(readFileSync('site/roadmap.json', 'utf8')) as RoadmapData;
 const COLUMN = { P1: 'now', P2: 'next', none: 'later' } as const;
+const priorityOf = (key: 'now' | 'next' | 'later') =>
+	key === 'now' ? 'P1' : key === 'next' ? 'P2' : null;
 
 const pages = [
 	{ path: './roadmap.html', lang: 'en', columns: ['Now', 'Next', 'Later'], other: 'Français' },
@@ -42,8 +44,17 @@ for (const entry of pages) {
 
 			await expect(page.locator('html')).toHaveAttribute('lang', entry.lang);
 			await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
-			for (const name of entry.columns)
-				await expect(page.getByRole('heading', { level: 2, name, exact: true })).toBeVisible();
+			for (const [index, name] of entry.columns.entries()) {
+				const key = (['now', 'next', 'later'] as const)[index]!;
+				const count = data.items.filter((item) => item.priority === priorityOf(key)).length;
+				if (count > 0) {
+					await expect(page.getByRole('heading', { level: 2, name, exact: true })).toBeVisible();
+					await expect(page.locator(`[data-column="${key}"] li`)).toHaveCount(count);
+				} else {
+					await expect(page.getByRole('heading', { level: 2, name, exact: true })).toHaveCount(0);
+					await expect(page.locator(`[data-column="${key}"]`)).toHaveCount(0);
+				}
+			}
 
 			for (const item of data.items) {
 				const column = page.locator(`[data-column="${COLUMN[item.priority ?? 'none']}"]`);

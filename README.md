@@ -85,13 +85,13 @@ https://github.com/user-attachments/assets/1550e5d7-edff-40ca-8d1b-6028a56e43fe
 | Offline use | ✅ after the first load | Runs locally | Runs locally | Runs locally; declared web fonts load from Google Fonts by default |
 | Edit in a browser, install-free | ✅ Visual and source | VS Code for the Web, without export; Marp Web is inactive | No editor in the project; Slides.com is a separate service | Online, through StackBlitz |
 | Notes and slides in one library | ✅ | No, deck files only | No, deck files only | No, deck files only |
-| Presenter view | Notes in the same window | Separate window | Separate window, timer, next slide | Separate window, phone remote |
+| Presenter view | Presenter console, second display, next slide, notes, timer | Separate window | Separate window, timer, next slide | Separate window, phone remote |
 | Code steps and animations | No | Transitions, step-by-step lists | Code steps, fragments, auto-animate | Code steps, click animations, Vue components, live code |
 | Export | Markdown, HTML, PDF | HTML, PDF, PPTX, images | HTML deck, PDF through print | HTML, PDF, PPTX, PNG |
 
 These tools are better than DeckMark for some decks. Choose Marp to convert Markdown to
-PPTX or images from a script. Choose reveal.js for animated HTML decks with a presenter
-window. Choose Slidev for developer talks with live code and Vue components.
+PPTX or images from a script. Choose reveal.js for animated HTML decks with fragments
+and auto-animate. Choose Slidev for developer talks with live code and Vue components.
 
 <sub>Checked 24 December 2026 against each project's license file and official documentation. "No" means that the documentation does not describe the feature. Verify each project's current state.</sub>
 

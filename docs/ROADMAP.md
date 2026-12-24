@@ -27,7 +27,7 @@ them in the closed register. The GitHub issue state is the source of truth.
 
 ## Product outlook
 
-The public roadmap page shows the product direction in three columns:
+The public roadmap page shows the product direction in priority columns:
 [deckmark.dev/roadmap](https://www.deckmark.dev/roadmap). The Web build makes the
 page from `site/roadmap.json`. That file is the only list of product items, so
 this register does not repeat them.

@@ -10,7 +10,7 @@
 	"skip": "Skip to content",
 	"privacy": "This page has no script and no tracking.",
 	"roadmapTitle": "DeckMark roadmap",
-	"roadmapDescription": "The open DeckMark issues in three columns: Now, Next, and Later. Each item links to its public discussion.",
+	"roadmapDescription": "The open DeckMark issues in order of priority: Now, Next, and Later. Each item links to its public discussion.",
 	"roadmapLead": "Selected open issues, in the order of their priority. Open an item to read the scope, comment, or vote with a reaction.",
 	"roadmapRule": "The column follows the priority label of the issue: P1 is Now, P2 is Next, and no priority label is Later. There are no dates and no promises. An item can change or close without a release.",
 	"roadmapChecked": "Issue states checked on",

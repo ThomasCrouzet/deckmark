@@ -10,7 +10,7 @@
 	"skip": "Aller au contenu",
 	"privacy": "Cette page ne contient ni script ni suivi.",
 	"roadmapTitle": "Feuille de route de DeckMark",
-	"roadmapDescription": "Les tickets ouverts de DeckMark en trois colonnes : Maintenant, Ensuite et Plus tard. Chaque élément mène à sa discussion publique.",
+	"roadmapDescription": "Les tickets ouverts de DeckMark par ordre de priorité : Maintenant, Ensuite et Plus tard. Chaque élément mène à sa discussion publique.",
 	"roadmapLead": "Une sélection de tickets ouverts, par ordre de priorité. Ouvrez un élément pour lire son périmètre, commenter ou voter avec une réaction. Les tickets sont en anglais.",
 	"roadmapRule": "La colonne suit l’étiquette de priorité du ticket : P1 pour Maintenant, P2 pour Ensuite, et Plus tard sans étiquette de priorité. Il n’y a ni date ni promesse. Un élément peut changer ou être fermé sans publication.",
 	"roadmapChecked": "État des tickets vérifié le",
