@@ -86,6 +86,7 @@ pub fn run() {
         .manage(vault::VaultState::default())
         .manage(ai::AiRequestRegistry::default())
         .manage(capture::CaptureStore::default())
+        .manage(audience::AudienceState::default())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
@@ -271,6 +272,18 @@ pub fn run() {
                     if let Err(error) = window_geometry::constrain_window(&window, minimum) {
                         eprintln!("[mdsh-window] could not fit {label}: {error}");
                     }
+                }
+            }
+            tauri::RunEvent::WindowEvent {
+                label,
+                event: tauri::WindowEvent::Destroyed,
+                ..
+            } if label == audience::AUDIENCE_LABEL => {
+                if let Some(session) = app_handle
+                    .state::<audience::AudienceState>()
+                    .take_destroyed()
+                {
+                    let _ = app_handle.emit_to("main", audience::AUDIENCE_CLOSED_EVENT, session);
                 }
             }
             tauri::RunEvent::WindowEvent {

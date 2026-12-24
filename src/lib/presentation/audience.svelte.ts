@@ -1,5 +1,6 @@
 import {
 	hideNativeAudience,
+	listenNativeAudienceClosed,
 	nativeAudienceAvailable,
 	showNativeAudience
 } from '#lib/presentation/audience-native.js';
@@ -105,6 +106,8 @@ export class AudienceWindow {
 	private channel: BroadcastChannel | null = null;
 	private handle: Window | null = null;
 	private native = false;
+	private hideRequest: Promise<void> = Promise.resolve();
+	private stopClosed: (() => void) | null = null;
 	private poll: ReturnType<typeof setInterval> | undefined;
 
 	constructor(
@@ -140,17 +143,24 @@ export class AudienceWindow {
 		if (nativeAudienceAvailable()) {
 			this.native = true;
 			this.listen(channel, Promise.resolve(null));
-			void showNativeAudience(session, automatic).then(
-				(placement) => {
-					if (this.channel !== channel) return;
-					this.placed = this.fullscreen = placement === 'second-display';
-					if (placement === 'none') this.release('closed');
-				},
-				(error: unknown) => {
-					reportError('open audience window', error);
-					if (this.channel === channel) this.release('unavailable');
-				}
-			);
+			this.listenClosed(channel, session);
+			const hide = this.hideRequest;
+			void hide
+				.then(() => {
+					if (this.channel !== channel) return undefined;
+					return showNativeAudience(session, automatic);
+				})
+				.then(
+					(placement) => {
+						if (placement === undefined || this.channel !== channel) return;
+						this.placed = this.fullscreen = placement === 'second-display';
+						if (placement === 'none') this.release('closed');
+					},
+					(error: unknown) => {
+						reportError('open audience window', error);
+						if (this.channel === channel) this.release('unavailable');
+					}
+				);
 			return;
 		}
 		// Start the display request first: a new window uses the user action.
@@ -183,6 +193,22 @@ export class AudienceWindow {
 		};
 	}
 
+	private listenClosed(channel: BroadcastChannel, session: string) {
+		void listenNativeAudienceClosed((closedSession) => {
+			if (this.channel !== channel || closedSession !== session) return;
+			this.release('closed');
+		})
+			.then((stop) => {
+				if (this.channel !== channel) {
+					stop();
+					return;
+				}
+				this.stopClosed?.();
+				this.stopClosed = stop;
+			})
+			.catch((error: unknown) => reportError('listen audience window', error));
+	}
+
 	private async place(channel: BroadcastChannel, display: Promise<DetailedScreen | null>) {
 		const target = await display;
 		const handle = this.handle;
@@ -204,16 +230,19 @@ export class AudienceWindow {
 	close(): void {
 		this.post({ type: 'end' });
 		this.handle?.close();
-		if (this.native)
-			void hideNativeAudience().catch((error: unknown) =>
+		if (this.native) {
+			this.hideRequest = hideNativeAudience().catch((error: unknown) =>
 				reportError('close audience window', error)
 			);
+		}
 		this.release('closed');
 	}
 
 	private release(status: AudienceStatus): void {
 		clearInterval(this.poll);
 		this.poll = undefined;
+		this.stopClosed?.();
+		this.stopClosed = null;
 		this.channel?.close();
 		this.channel = null;
 		this.handle = null;

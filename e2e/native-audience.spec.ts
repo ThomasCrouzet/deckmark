@@ -18,33 +18,175 @@ test.skip(
 );
 test.use({ locale: 'en-US', reducedMotion: 'reduce' });
 
-type Placement = 'second-display' | 'window';
+type Placement = 'second-display' | 'window' | 'none';
+type AudienceTest = {
+	emit: (event: string, payload: unknown) => void;
+	session: () => string;
+	events: () => string[];
+	calls: () => string[];
+	listenerCount: (event: string) => number;
+};
 
-async function mockAudience(page: Page, placement: Placement): Promise<void> {
-	await page.context().addInitScript((placement) => {
-		let audience: Window | null = null;
-		const invoke = async (command: string, args: Record<string, unknown> = {}) => {
-			if (command === 'desktop_audience_show') {
-				// On one display, the automatic request opens nothing.
-				if (placement === 'window' && args.secondDisplayOnly) return 'none';
-				audience = window.open(`/?audience=${String(args.session)}`, '_blank', 'popup');
-				return placement;
-			}
-			if (command === 'desktop_audience_hide') audience?.close();
-			return command === 'plugin:event|listen' ? 1 : null;
-		};
-		Object.defineProperty(window, '__TAURI_INTERNALS__', {
-			value: { transformCallback: () => 1, invoke },
-			configurable: true
-		});
-		Object.defineProperty(window, '__TAURI_EVENT_PLUGIN_INTERNALS__', {
-			value: { unregisterListener: () => {} },
-			configurable: true
-		});
-	}, placement);
+async function mockAudience(
+	page: Page,
+	placement: Placement,
+	options: { hideDelay?: number } = {}
+): Promise<void> {
+	await page.context().addInitScript(
+		({ placement, hideDelay }) => {
+			let audience: Window | null = null;
+			let lastAudienceSession = '';
+			let nextCallback = 1;
+			let nextEventId = 1;
+			const callbacks = new Map<number, (value: unknown) => void>();
+			const eventListeners = new Map<string, Map<number, number>>();
+			const events: string[] = [];
+			const calls: string[] = [];
+			const invoke = async (command: string, args: Record<string, unknown> = {}) => {
+				calls.push(command);
+				if (command === 'desktop_audience_show') {
+					lastAudienceSession = String(args.session);
+					events.push(`show:${lastAudienceSession}`);
+					if (placement === 'none') return 'none';
+					// On one display, the automatic request opens nothing.
+					if (placement === 'window' && args.secondDisplayOnly) return 'none';
+					audience = window.open(`/?audience=${lastAudienceSession}`, '_blank', 'popup');
+					return placement;
+				}
+				if (command === 'desktop_audience_hide') {
+					events.push('hide-start');
+					const closing = audience;
+					audience = null;
+					if (hideDelay > 0) await new Promise((resolve) => setTimeout(resolve, hideDelay));
+					closing?.close();
+					events.push('hide-end');
+					return null;
+				}
+				if (command === 'plugin:event|listen') {
+					const event = String(args.event);
+					const handler = Number(args.handler);
+					const listeners = eventListeners.get(event) ?? new Map<number, number>();
+					const eventId = nextEventId++;
+					listeners.set(eventId, handler);
+					eventListeners.set(event, listeners);
+					return eventId;
+				}
+				if (command === 'plugin:event|unlisten') {
+					eventListeners.get(String(args.event))?.delete(Number(args.eventId));
+					return null;
+				}
+				return null;
+			};
+			const transformCallback = (callback: (value: unknown) => void) => {
+				const id = nextCallback++;
+				callbacks.set(id, callback);
+				return id;
+			};
+			Object.defineProperty(window, '__TAURI_INTERNALS__', {
+				value: { transformCallback, invoke },
+				configurable: true
+			});
+			Object.defineProperty(window, '__TAURI_EVENT_PLUGIN_INTERNALS__', {
+				value: {
+					unregisterListener: (event: string, eventId: number) => {
+						const handlers = eventListeners.get(event);
+						const handler = handlers?.get(eventId);
+						if (handler !== undefined) callbacks.delete(handler);
+						handlers?.delete(eventId);
+					}
+				},
+				configurable: true
+			});
+			Object.defineProperty(window, '__nativeAudienceTest', {
+				value: {
+					emit: (event: string, payload: unknown) => {
+						for (const handler of eventListeners.get(event)?.values() ?? []) {
+							callbacks.get(handler)?.({ event, id: handler, payload });
+						}
+					},
+					session: () => lastAudienceSession,
+					events: () => [...events],
+					calls: () => [...calls],
+					listenerCount: (event: string) => eventListeners.get(event)?.size ?? 0
+				},
+				configurable: true
+			});
+		},
+		{ placement, hideDelay: options.hideDelay ?? 0 }
+	);
 }
 
-async function present(page: Page, locale: 'en' | 'fr') {
+function audienceTest(page: Page) {
+	return {
+		session: () =>
+			page.evaluate(
+				() =>
+					(
+						window as unknown as { __nativeAudienceTest: AudienceTest }
+					).__nativeAudienceTest.session()
+			),
+		emit: (event: string, payload: unknown) =>
+			page.evaluate(
+				([name, value]) =>
+					(
+						window as unknown as { __nativeAudienceTest: AudienceTest }
+					).__nativeAudienceTest.emit(name, value),
+				[event, payload] as const
+			),
+		events: () =>
+			page.evaluate(() =>
+				(window as unknown as { __nativeAudienceTest: AudienceTest }).__nativeAudienceTest.events()
+			),
+		calls: () =>
+			page.evaluate(() =>
+				(window as unknown as { __nativeAudienceTest: AudienceTest }).__nativeAudienceTest.calls()
+			),
+		listenerCount: (event: string) =>
+			page.evaluate(
+				(name) =>
+					(
+						window as unknown as { __nativeAudienceTest: AudienceTest }
+					).__nativeAudienceTest.listenerCount(name),
+				event
+			)
+	};
+}
+
+/** Replaces the browser full-screen state, so the editor keeps its state. */
+async function trackFullscreen(
+	page: Page
+): Promise<() => Promise<{ exits: number; active: boolean }>> {
+	await page.evaluate(() => {
+		const state = { exits: 0, target: null as Element | null };
+		Object.assign(window, { __fullscreenTest: state });
+		Element.prototype.requestFullscreen = function () {
+			state.target = this;
+			return Promise.resolve();
+		};
+		Object.defineProperty(document, 'fullscreenElement', {
+			configurable: true,
+			get: () => state.target
+		});
+		document.exitFullscreen = () => {
+			state.exits += 1;
+			state.target = null;
+			document.dispatchEvent(new Event('fullscreenchange'));
+			return Promise.resolve();
+		};
+	});
+	return () =>
+		page.evaluate(() => {
+			const state = (window as unknown as { __fullscreenTest: { exits: number; target: unknown } })
+				.__fullscreenTest;
+			return { exits: state.exits, active: state.target !== null };
+		});
+}
+
+async function present(
+	page: Page,
+	locale: 'en' | 'fr',
+	prepare?: () => Promise<void>
+) {
 	await resetAppState(page);
 	await page.evaluate(() => localStorage.setItem('mdsh:locale', 'en'));
 	await page.reload();
@@ -58,6 +200,7 @@ async function present(page: Page, locale: 'en' | 'fr') {
 		await page.reload();
 		await waitForPresentation(page);
 	}
+	if (prepare) await prepare();
 	await page.getByTestId('slide-present').click();
 	return editor;
 }
@@ -130,3 +273,78 @@ test('keeps the full-screen controls of a native window on one display', async (
 	await audience.locator('.mdsh-slide').dblclick();
 	await expect.poll(requests).toBe(2);
 });
+
+test('starts no native command in the audience page', async ({ page }) => {
+	await mockAudience(page, 'none');
+	await page.goto('/?audience=probe-session');
+	await page.locator('#main.audience').waitFor();
+	expect(await audienceTest(page).calls()).toEqual([]);
+});
+
+test('closes the console state when the native audience window is destroyed', async ({ page }) => {
+	await mockAudience(page, 'second-display');
+	const editor = await present(page, 'en');
+	const helper = audienceTest(page);
+	const status = editor.getByTestId('slide-console').getByRole('status');
+	const toggle = editor.getByTestId('slide-console-audience');
+	const popup = page.waitForEvent('popup');
+	await editor.getByTestId('slide-present-console').click();
+	const first = await popup;
+	await expect(first.locator('.mdsh-slide')).toHaveText('Opening');
+	await expect(status).toHaveText('The audience window is full screen on the second display.');
+	const firstSession = await helper.session();
+	await expect.poll(() => helper.listenerCount('mdsh://audience-closed')).toBe(1);
+	// An event from another session does not close the current one.
+	await helper.emit('mdsh://audience-closed', 'old-session');
+	await expect(status).toHaveText('The audience window is full screen on the second display.');
+	await helper.emit('mdsh://audience-closed', firstSession);
+	await expect(status).toHaveText(
+		'The audience window is closed. You can also present on one display.'
+	);
+	await expect(toggle).toHaveText('Open audience window');
+	await expect.poll(() => helper.listenerCount('mdsh://audience-closed')).toBe(0);
+	await first.close();
+
+	// A late event from the old window does not close the new session.
+	const secondPopup = page.waitForEvent('popup');
+	await toggle.click();
+	await expect((await secondPopup).locator('.mdsh-slide')).toHaveText('Opening');
+	const secondSession = await helper.session();
+	expect(secondSession).not.toBe(firstSession);
+	await helper.emit('mdsh://audience-closed', firstSession);
+	await expect(status).toHaveText('The audience window is full screen on the second display.');
+	await helper.emit('mdsh://audience-closed', secondSession);
+	await expect(status).toHaveText(
+		'The audience window is closed. You can also present on one display.'
+	);
+	await expect.poll(() => helper.listenerCount('mdsh://audience-closed')).toBe(0);
+});
+
+test('waits for the native hide before the next native show', async ({ page }) => {
+	await mockAudience(page, 'second-display', { hideDelay: 150 });
+	const editor = await present(page, 'en');
+	const helper = audienceTest(page);
+	const toggle = editor.getByTestId('slide-console-audience');
+	const firstPopup = page.waitForEvent('popup');
+	await editor.getByTestId('slide-present-console').click();
+	const first = await firstPopup;
+	await expect(first.locator('.mdsh-slide')).toHaveText('Opening');
+	await expect(toggle).toHaveText('Close audience window');
+	await toggle.click();
+	await expect(toggle).toHaveText('Open audience window');
+	const secondPopup = page.waitForEvent('popup');
+	await toggle.click();
+	await expect((await secondPopup).locator('.mdsh-slide')).toHaveText('Opening');
+	const events = await helper.events();
+	const firstShow = events.findIndex((event) => event.startsWith('show:'));
+	const hideStart = events.indexOf('hide-start');
+	const hideEnd = events.indexOf('hide-end');
+	const secondShow = events.findIndex(
+		(event, index) => index > hideStart && event.startsWith('show:')
+	);
+	expect(firstShow).toBeGreaterThanOrEqual(0);
+	expect(hideStart).toBeGreaterThan(firstShow);
+	expect(hideEnd).toBeGreaterThan(hideStart);
+	expect(secondShow).toBeGreaterThan(hideEnd);
+});
+

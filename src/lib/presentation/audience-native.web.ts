@@ -16,3 +16,10 @@ export async function showNativeAudience(
 }
 
 export async function hideNativeAudience(): Promise<void> {}
+
+export async function listenNativeAudienceClosed(
+	_onClosed: (session: string) => void
+): Promise<() => void> {
+	void _onClosed;
+	return () => {};
+}

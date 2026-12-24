@@ -4,16 +4,53 @@
 //! with a session query and receives slides only. The invoke handler accepts
 //! application commands only from the main and capture windows.
 
+use std::sync::Mutex;
+
 use tauri::{AppHandle, LogicalPosition, Manager, Monitor, Url, WebviewUrl, WebviewWindowBuilder};
 
 use crate::window_geometry::WorkArea;
 
 pub const AUDIENCE_LABEL: &str = "audience";
+pub const AUDIENCE_CLOSED_EVENT: &str = "mdsh://audience-closed";
 const AUDIENCE_TITLE: &str = "DeckMark audience view";
 const AUDIENCE_WIDTH: f64 = 960.0;
 const AUDIENCE_HEIGHT: f64 = 540.0;
 const AUDIENCE_MINIMUM: (f64, f64) = (320.0, 180.0);
 const MAX_SESSION_LENGTH: usize = 64;
+
+#[derive(Default)]
+struct AudienceRuntime {
+    closing: Option<String>,
+    session: Option<String>,
+}
+
+/// Keeps the session of the window that the application is closing.
+#[derive(Default)]
+pub struct AudienceState(Mutex<AudienceRuntime>);
+
+impl AudienceState {
+    fn lock(&self) -> std::sync::MutexGuard<'_, AudienceRuntime> {
+        self.0.lock().unwrap_or_else(|error| error.into_inner())
+    }
+
+    fn begin_close(&self) {
+        let mut runtime = self.lock();
+        runtime.closing = runtime.session.take();
+    }
+
+    fn set_session(&self, session: String) {
+        self.lock().session = Some(session);
+    }
+
+    /// Returns the session for the destroyed window and clears its record.
+    pub fn take_destroyed(&self) -> Option<String> {
+        let mut runtime = self.lock();
+        if let Some(closing) = runtime.closing.take() {
+            return Some(closing);
+        }
+        runtime.session.take()
+    }
+}
 
 /// Permits only the characters that the frontend uses in a session name.
 fn valid_session(session: &str) -> bool {
@@ -86,6 +123,7 @@ pub async fn desktop_audience_show(
             window
         }
     };
+    app.state::<AudienceState>().set_session(session);
     let Some(display) = display else {
         return Ok("window");
     };
@@ -105,6 +143,7 @@ pub async fn desktop_audience_show(
 #[tauri::command]
 pub async fn desktop_audience_hide(app: AppHandle) -> Result<(), String> {
     if let Some(window) = app.get_webview_window(AUDIENCE_LABEL) {
+        app.state::<AudienceState>().begin_close();
         window.destroy().map_err(|error| error.to_string())?;
     }
     Ok(())

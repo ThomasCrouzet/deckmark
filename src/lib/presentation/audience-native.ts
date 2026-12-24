@@ -23,3 +23,11 @@ export async function hideNativeAudience(): Promise<void> {
 	const { invoke } = await import('@tauri-apps/api/core');
 	await invoke('desktop_audience_hide');
 }
+
+/** Calls the callback with the session of the destroyed audience window. */
+export async function listenNativeAudienceClosed(
+	onClosed: (session: string) => void
+): Promise<() => void> {
+	const { listen } = await import('@tauri-apps/api/event');
+	return listen<string>('mdsh://audience-closed', (event) => onClosed(event.payload));
+}
