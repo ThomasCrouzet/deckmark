@@ -105,6 +105,13 @@ The format remains version 1. No step converts a note or requires a database mig
 - A paused or delayed background window can make the presentation timer slow.
 - An invalid duration can load as a default and replace the stored value.
 - The timer can push a control out of a 320 px phone bar.
+- Presenter notes can enter the audience document or a message to that window.
+- The audience window can keep an old slide after navigation or a reload.
+- A window that opens can end full screen and stop the presentation by mistake.
+- A blocked window, a refused display permission or a missing browser API can stop the talk.
+- An audience window can stay open after the presentation or its editor ends.
+- A remote control can send keys to the audience window and have no effect.
+- Long notes can use a remote control key to scroll instead of a slide change.
 - Accessibility names can disappear from icon-only controls.
 - Selection, focus, and status changes can be unavailable to assistive software.
 - New or Present can fail to confine focus or restore it on exit.
@@ -148,6 +155,20 @@ ordinary document.
 The mobile workflow uses Chromium and WebKit device profiles. It verifies one
 touch drag, one touch resize, touch multi-selection, grouping, alignment,
 toolbar access, slide navigation, text editing, and application overflow.
+
+`e2e/presentation-timer.spec.ts` checks the timer, the stored duration and the phone bar.
+`e2e/presentation-console.spec.ts` uses two real browser windows. It records each message
+that the audience window receives and searches the messages and the document for notes.
+It simulates the display list, because a test browser has one display. Run both specs on
+three browsers:
+
+```sh
+E2E_NIGHTLY=1 npx playwright test presentation-timer presentation-console \
+  --project=chromium --project=firefox --project=webkit --retries=0
+```
+
+The specs do not prove window placement on physical displays. They also do not run the
+native audience window of DeckMark Desktop (`src-tauri/src/audience.rs`).
 
 The accessibility workflow checks keyboard operation, focus restoration, live
 selection state, and axe results. Serious and critical violations fail the test.

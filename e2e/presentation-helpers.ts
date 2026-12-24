@@ -95,3 +95,22 @@ export function presentationFixture(contents: string[]): string {
 		slides
 	})}\n-->\n`;
 }
+
+/** Reads the stored text of the open document. */
+export function savedContent(page: Page): Promise<string> {
+	return page.evaluate(
+		() =>
+			new Promise<string>((resolve, reject) => {
+				const request = indexedDB.open('mdsh');
+				request.onerror = () => reject(request.error);
+				request.onsuccess = () => {
+					const rows = request.result.transaction('drafts').objectStore('drafts').getAll();
+					rows.onerror = () => reject(rows.error);
+					rows.onsuccess = () => {
+						request.result.close();
+						resolve(rows.result.find((row) => row.open !== false)?.content ?? '');
+					};
+				};
+			})
+	);
+}

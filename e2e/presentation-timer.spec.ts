@@ -6,6 +6,7 @@ import {
 	importMarkdown,
 	openPresentationSource,
 	presentationFixture,
+	savedContent,
 	waitForPresentation
 } from './presentation-helpers';
 
@@ -24,25 +25,6 @@ async function openDeck(page: Page, content = DECK, name = 'Talk.md') {
 	// A reload before the first save would open the empty library.
 	await expect.poll(() => savedContent(page)).toBe(content);
 	return editor;
-}
-
-/** Reads the stored text of the open document. */
-function savedContent(page: Page): Promise<string> {
-	return page.evaluate(
-		() =>
-			new Promise<string>((resolve, reject) => {
-				const request = indexedDB.open('mdsh');
-				request.onerror = () => reject(request.error);
-				request.onsuccess = () => {
-					const rows = request.result.transaction('drafts').objectStore('drafts').getAll();
-					rows.onerror = () => reject(rows.error);
-					rows.onsuccess = () => {
-						request.result.close();
-						resolve(rows.result.find((row) => row.open !== false)?.content ?? '');
-					};
-				};
-			})
-	);
 }
 
 test('shows an optional elapsed timer and keeps the choice for each document', async ({

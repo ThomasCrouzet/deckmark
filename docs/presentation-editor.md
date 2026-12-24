@@ -43,6 +43,28 @@ Each document keeps its own timer choice on this device. The choice does not cha
 file. DeckMark 4.1.0 and earlier cannot open a file that contains a duration. Clear the
 duration before you share the file with those versions.
 
+## Use the presenter console
+
+1. Select **Present**, then **Presenter console**. The console shows the current slide,
+   the next slide, your notes, the elapsed time, the remaining time and the progress.
+2. Select **Open audience window**. When the browser or DeckMark Desktop reports a second
+   display, the console opens this window directly. The browser can ask for permission
+   to manage windows on your displays.
+3. If the window opens on the wrong display, move it. Double-click it or press Enter for
+   full screen.
+4. Navigate from the console or from the audience window. A remote control works in
+   each window. Use the console buttons to pause, resume or reset the timer.
+5. Press Escape or select **Exit presentation**. The audience window closes and the
+   editor opens.
+
+The audience window receives the current slide only. It does not receive the notes, the
+timer or the slide total. The console continues on one display when the browser blocks
+the window or has no support for it. Select **Presenter console** again to show only the
+slide.
+
+In long notes, the Up, Down, Home, End and Space keys scroll the text. The Left, Right,
+Page Up and Page Down keys always change the slide.
+
 ## Edit the source
 
 1. Select **Advanced > Markdown source**.
@@ -135,6 +157,11 @@ Export can use different fonts, image dimensions, or page breaks from the editor
 Use the same slide geometry and rendered content for preview and export.
 Wait for media and fonts before print.
 Verify actual PDF page counts and dimensions on browser and native paths.
+
+The audience window can show private data or an old slide. Keep the state in the
+presenter window. Send one frame without notes for each change and for each connection.
+A browser can block the window, refuse the display permission or leave full screen when
+the window opens. Continue the presentation in the console in each case.
 
 ## Validation
 

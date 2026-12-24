@@ -58,6 +58,11 @@
 	// The Web Light build never exposes the capture component.
 	const captureRequested = IS_DESKTOP_EDITION && page.url.searchParams.get('capture') === '1';
 
+	// The presenter console opens this page with `?audience=<session>`. That
+	// window shows slides only and does not start the workspace.
+	const audienceSession = page.url.searchParams.get('audience');
+	const separateSurface = captureRequested || audienceSession !== null;
+
 	let mode = $state<EditMode>('wysiwyg');
 	let projectsOpen = $state(false);
 	// A folder chosen from the command palette is imported in the Projects panel.
@@ -364,9 +369,9 @@
 			coarse.addEventListener('change', syncTouch);
 			stopTouchWatch = () => coarse.removeEventListener('change', syncTouch);
 		}
-		// The capture window has its own light surface and must not boot the
-		// workspace, the editor, or the desktop shell.
-		if (captureRequested) return stopTouchWatch;
+		// The capture and audience windows have their own light surface and must
+		// not boot the workspace, the editor, or the desktop shell.
+		if (separateSurface) return stopTouchWatch;
 		let disposeDesktop: (() => void) | undefined;
 		let disposed = false;
 
@@ -970,7 +975,7 @@
 	const phoneDocumentBar = $derived(layout === 'phone' && !!filesStore.active && kind === 'note');
 
 	function handleWindowKeydown(event: KeyboardEvent) {
-		if (captureRequested) return;
+		if (separateSurface) return;
 		if (modals.anyOpen || promptStore.open || projectsOpen || diskConflictStore.pending) return;
 		if (!canInteract) {
 			if (
@@ -1002,7 +1007,7 @@
 	}
 
 	function handleWindowDrag(event: DragEvent, handler: (event: DragEvent) => void | Promise<void>) {
-		if (captureRequested || event.defaultPrevented) return;
+		if (separateSurface || event.defaultPrevented) return;
 		if (
 			!canInteract ||
 			modals.anyOpen ||
@@ -1051,6 +1056,14 @@
 	{:catch _error}
 		<div role="alert" class="fixed inset-0 z-[var(--z-alert)] bg-bg p-6 text-fg">
 			{t('capture.loadFailed')}
+		</div>
+	{/await}
+{:else if audienceSession !== null}
+	{#await import('#lib/presentation/entry.js') then module}
+		<module.AudienceView session={audienceSession} />
+	{:catch _error}
+		<div role="alert" class="fixed inset-0 z-[var(--z-alert)] bg-bg p-6 text-fg">
+			{t('slides.renderFailed')}
 		</div>
 	{/await}
 {:else}

@@ -142,6 +142,27 @@ export const slidesEn = {
 	'slides.showTimer': 'Show timer',
 	'slides.hideTimer': 'Hide timer',
 	'slides.duration': 'Duration (minutes)',
+	'slides.console': 'Presenter console',
+	'slides.pauseTimer': 'Pause timer',
+	'slides.resumeTimer': 'Resume timer',
+	'slides.resetTimer': 'Reset timer',
+	'slides.progress': 'Presentation progress',
+	'slides.lastSlide': 'End of the presentation',
+	'slides.noNotes': 'This slide has no notes.',
+	'slides.openAudience': 'Open audience window',
+	'slides.closeAudience': 'Close audience window',
+	'slides.audienceTitle': 'Audience view',
+	'slides.audienceEnded': 'The presentation is not active. You can close this window.',
+	'slides.audienceClosed': 'The audience window is closed. You can also present on one display.',
+	'slides.audienceOpening': 'The audience window opens...',
+	'slides.audienceMove':
+		'The audience window is open. Move it to the second display, then double-click it or press Enter for full screen.',
+	'slides.audiencePlaced':
+		'The audience window is on the second display. Double-click it or press Enter for full screen.',
+	'slides.audienceBlocked':
+		'The browser blocked the audience window. Permit pop-up windows for this site, or present on one display.',
+	'slides.audienceUnavailable':
+		'This device cannot show an audience window. Present on one display.',
 	'slides.zoom': 'Zoom',
 	'slides.fit': 'Fit',
 	'slides.snap': 'Snap to guides',

@@ -148,6 +148,28 @@ export const slidesFr: Record<SlidesMessageKey, string> = {
 	'slides.showTimer': 'Afficher le minuteur',
 	'slides.hideTimer': 'Masquer le minuteur',
 	'slides.duration': 'Durée (minutes)',
+	'slides.console': 'Console du présentateur',
+	'slides.pauseTimer': 'Suspendre le minuteur',
+	'slides.resumeTimer': 'Reprendre le minuteur',
+	'slides.resetTimer': 'Remettre le minuteur à zéro',
+	'slides.progress': 'Progression',
+	'slides.lastSlide': 'Fin de la présentation',
+	'slides.noNotes': 'Cette diapositive n’a pas de notes.',
+	'slides.openAudience': 'Ouvrir la fenêtre du public',
+	'slides.closeAudience': 'Fermer la fenêtre du public',
+	'slides.audienceTitle': 'Vue du public',
+	'slides.audienceEnded': 'La présentation n’est pas active. Vous pouvez fermer cette fenêtre.',
+	'slides.audienceClosed':
+		'La fenêtre du public est fermée. Vous pouvez aussi présenter sur un seul écran.',
+	'slides.audienceOpening': 'La fenêtre du public s’ouvre...',
+	'slides.audienceMove':
+		'La fenêtre du public est ouverte. Déplacez-la sur le deuxième écran, puis double-cliquez dessus ou appuyez sur Entrée pour le plein écran.',
+	'slides.audiencePlaced':
+		'La fenêtre du public est sur le deuxième écran. Double-cliquez dessus ou appuyez sur Entrée pour le plein écran.',
+	'slides.audienceBlocked':
+		'Le navigateur a bloqué la fenêtre du public. Autorisez les fenêtres pop-up pour ce site ou présentez sur un seul écran.',
+	'slides.audienceUnavailable':
+		'Cet appareil ne peut pas afficher de fenêtre du public. Présentez sur un seul écran.',
 	'slides.zoom': 'Zoom',
 	'slides.fit': 'Ajuster',
 	'slides.snap': 'Alignement magnétique',
