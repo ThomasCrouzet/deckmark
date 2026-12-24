@@ -5290,6 +5290,26 @@ environment. The case does not prove the look of the page. Review the screenshot
 the report for spacing and alignment. Linux WebKit is not Safari on an iPhone or an
 iPad. It does not prove safe areas, the installed web app, or the system fonts.
 
+## First-run samples and shared files
+
+Issue 951 covers the samples of a first run. The retained failure risks are samples for
+an existing user, samples after a deletion or a restore, two pairs of samples from two
+tabs, a start view that waits for the samples, samples that stay out of a backup, and
+sample text that leaves its slide box. `e2e/first-run-welcome.spec.ts` starts without a
+DeckMark preference. `resetAppState` stores an editor mode, which is the mark of an
+earlier session. Thus the other specs keep an empty library.
+
+Issue 950 covers files that the operating system shares with the installed application.
+The retained failure risks are a lost file when the network is off, a file that avoids
+the import limits, an import that occurs two times after a reload, and a request from a
+foreign page. `e2e/share-target.spec.ts` sends a real multipart POST to `share-target`
+through the active service worker. It does not prove the share sheet of Android or
+ChromeOS. Do that check on a device.
+
+Run `npx playwright test e2e/first-run-welcome.spec.ts e2e/share-target.spec.ts
+--project=chromium --workers=1 --retries=0`. Retain the JSON and HTML reports, the
+attached rows and screenshots, source identity, command, and browser environment.
+
 ## Served HTML metadata
 
 Review finding PROD-03 covers the share card tags. `e2e/seo-meta.spec.ts` reads the
