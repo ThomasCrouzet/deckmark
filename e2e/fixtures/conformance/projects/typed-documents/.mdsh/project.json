@@ -1,0 +1,24 @@
+{
+  "format": "mdsh-project",
+  "schemaVersion": 2,
+  "name": "Sample",
+  "documents": [
+    {
+      "path": "index.md",
+      "kind": "note"
+    },
+    {
+      "path": "talks/deck.md",
+      "kind": "presentation"
+    },
+    {
+      "path": "src/example.py",
+      "kind": "code"
+    },
+    {
+      "path": "images/photo.png",
+      "kind": "image",
+      "mime": "image/png"
+    }
+  ]
+}

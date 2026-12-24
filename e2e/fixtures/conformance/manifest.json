@@ -1,0 +1,1678 @@
+{
+	"version": 1,
+	"description": "Conformance corpus of the portable DeckMark formats. docs/FORMAT-COMPATIBILITY.md describes each field. All content is synthetic.",
+	"formats": [
+		{
+			"id": "presentation",
+			"version": 1,
+			"specification": "docs/presentation-format.md",
+			"schema": "docs/schemas/presentation-v1.schema.json",
+			"decisions": [
+				{
+					"date": "2026-12-24",
+					"change": "First published schema of the released version 1. The format does not change.",
+					"schemaSha256": "c181f042f967f2315798d252bac84bdc1c38fc8a24b17ab143713584892a13ac"
+				}
+			]
+		},
+		{
+			"id": "project-manifest",
+			"version": 1,
+			"specification": "docs/FORMAT-COMPATIBILITY.md#project-manifest",
+			"schema": "docs/schemas/project-manifest-v1.schema.json",
+			"decisions": [
+				{
+					"date": "2026-12-24",
+					"change": "First published schema of the released version 1. The format does not change.",
+					"schemaSha256": "2f474d8a1ce817ff4e2f4cced6340c80746abbdf76ac625d59128b545e923a15"
+				}
+			]
+		},
+		{
+			"id": "project-manifest",
+			"version": 2,
+			"specification": "docs/FORMAT-COMPATIBILITY.md#project-manifest",
+			"schema": "docs/schemas/project-manifest-v2.schema.json",
+			"decisions": [
+				{
+					"date": "2026-12-24",
+					"change": "First published schema of the released version 2. The format does not change.",
+					"schemaSha256": "8b414ce439bc1f6a4d5e164ee3feeffdf109f573cd5bf9ef2570fc3c7aba6199"
+				}
+			]
+		}
+	],
+	"cases": [
+		{
+			"id": "note/commonmark",
+			"type": "note",
+			"path": "notes/commonmark.md",
+			"version": null,
+			"features": [
+				"commonmark"
+			],
+			"valid": true,
+			"issues": [],
+			"roundTrip": "bytes",
+			"outline": {
+				"headings": [
+					[
+						1,
+						"ATX heading"
+					],
+					[
+						2,
+						"Setext heading"
+					]
+				],
+				"elements": {
+					"h1": 1,
+					"h2": 1,
+					"em": 1,
+					"strong": 1,
+					"br": 1,
+					"a": 2,
+					"blockquote": 1,
+					"ol": 1,
+					"ul": 1,
+					"pre": 2,
+					"hr": 1,
+					"img": 1
+				},
+				"wikiLinks": 0
+			},
+			"note": "Core CommonMark blocks and inline elements.",
+			"files": [
+				{
+					"path": "notes/commonmark.md",
+					"bytes": 413,
+					"sha256": "0baa8647eba6e476c6b27fd876c91ac6622e9b5c18b60d37b44bdad4d5b67c1b"
+				}
+			]
+		},
+		{
+			"id": "note/gfm",
+			"type": "note",
+			"path": "notes/gfm.md",
+			"version": null,
+			"features": [
+				"gfm"
+			],
+			"valid": true,
+			"issues": [],
+			"roundTrip": "bytes",
+			"outline": {
+				"headings": [],
+				"elements": {
+					"table": 1,
+					"th": 2,
+					"td": 4,
+					"del": 2,
+					"input": 2,
+					"a": 1
+				},
+				"wikiLinks": 0
+			},
+			"note": "Tables, task lists, strikethrough, and an extended autolink.",
+			"files": [
+				{
+					"path": "notes/gfm.md",
+					"bytes": 149,
+					"sha256": "b5ddfcb78d130c054ce990a13eed81218cd18bd297fa37fbf37b643c4100fc5d"
+				}
+			]
+		},
+		{
+			"id": "note/front-matter",
+			"type": "note",
+			"path": "notes/front-matter.md",
+			"version": null,
+			"features": [
+				"front-matter"
+			],
+			"valid": true,
+			"issues": [],
+			"roundTrip": "bytes",
+			"outline": {
+				"headings": [
+					[
+						1,
+						"Body heading"
+					]
+				],
+				"elements": {
+					"h1": 1
+				},
+				"wikiLinks": 0,
+				"title": "Quoted: title"
+			},
+			"note": "Unknown keys, comments, and spacing stay in the source.",
+			"files": [
+				{
+					"path": "notes/front-matter.md",
+					"bytes": 115,
+					"sha256": "6c990a1f749346914993469ad5a03024a090143c9b398e9fb3f714f17823e7f1"
+				}
+			]
+		},
+		{
+			"id": "note/front-matter-bom-crlf",
+			"type": "note",
+			"path": "notes/front-matter-bom-crlf.md",
+			"version": null,
+			"features": [
+				"front-matter",
+				"bom",
+				"crlf"
+			],
+			"valid": true,
+			"issues": [],
+			"roundTrip": "bytes",
+			"outline": {
+				"headings": [
+					[
+						1,
+						"Heading"
+					]
+				],
+				"elements": {
+					"h1": 1
+				},
+				"wikiLinks": 0,
+				"title": "Windows"
+			},
+			"note": "A byte order mark and CRLF line endings stay in the source.",
+			"files": [
+				{
+					"path": "notes/front-matter-bom-crlf.md",
+					"bytes": 42,
+					"sha256": "b70063dfb204c1523f68b103b5b04dfcb9bfea4f5967966681505a9f2cbca5ae"
+				}
+			]
+		},
+		{
+			"id": "note/front-matter-unclosed",
+			"type": "note",
+			"path": "notes/front-matter-unclosed.md",
+			"version": null,
+			"features": [
+				"front-matter",
+				"malformed"
+			],
+			"valid": true,
+			"issues": [
+				{
+					"code": "frontmatter-unclosed",
+					"severity": "warning"
+				}
+			],
+			"roundTrip": "bytes",
+			"note": "The block is body text. The bytes stay.",
+			"files": [
+				{
+					"path": "notes/front-matter-unclosed.md",
+					"bytes": 27,
+					"sha256": "4447164bd39d0b418ff439333c7d375be5113d98f85a9088a85db77babef8df4"
+				}
+			]
+		},
+		{
+			"id": "note/front-matter-invalid",
+			"type": "note",
+			"path": "notes/front-matter-invalid.md",
+			"version": null,
+			"features": [
+				"front-matter",
+				"malformed"
+			],
+			"valid": true,
+			"issues": [
+				{
+					"code": "frontmatter-invalid",
+					"severity": "warning"
+				}
+			],
+			"roundTrip": "bytes",
+			"note": "The YAML does not parse. The block is body text. The bytes stay.",
+			"files": [
+				{
+					"path": "notes/front-matter-invalid.md",
+					"bytes": 32,
+					"sha256": "07635c372c5ca05f6791881ec362c24db51cff16b97911f24654807cd4814be8"
+				}
+			]
+		},
+		{
+			"id": "note/wiki-links",
+			"type": "note",
+			"path": "notes/wiki-links.md",
+			"version": null,
+			"features": [
+				"wiki-links"
+			],
+			"valid": true,
+			"issues": [],
+			"roundTrip": "bytes",
+			"outline": {
+				"headings": [],
+				"elements": {
+					"pre": 1
+				},
+				"wikiLinks": 3
+			},
+			"note": "A wiki link inside code is literal text.",
+			"files": [
+				{
+					"path": "notes/wiki-links.md",
+					"bytes": 115,
+					"sha256": "b51be39e4691dd9f56c017313a271702181b8776d0856029927f731128c40af0"
+				}
+			]
+		},
+		{
+			"id": "note/literal-markers",
+			"type": "note",
+			"path": "notes/literal-markers.md",
+			"version": null,
+			"features": [
+				"markers"
+			],
+			"valid": true,
+			"issues": [],
+			"roundTrip": "bytes",
+			"note": "A fenced metadata marker and lone identity markers do not select a presentation.",
+			"files": [
+				{
+					"path": "notes/literal-markers.md",
+					"bytes": 149,
+					"sha256": "3d31b5cb27887f0e84039721dba1766b1718de5fbc6a7a8f4fbb7f08207cf4ec"
+				}
+			]
+		},
+		{
+			"id": "note/empty",
+			"type": "note",
+			"path": "notes/empty.md",
+			"version": null,
+			"features": [
+				"commonmark"
+			],
+			"valid": true,
+			"issues": [],
+			"roundTrip": "bytes",
+			"note": "An empty file is a valid note.",
+			"files": [
+				{
+					"path": "notes/empty.md",
+					"bytes": 0,
+					"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+				}
+			]
+		},
+		{
+			"id": "presentation/minimal",
+			"type": "presentation",
+			"path": "presentations/minimal.md",
+			"version": 1,
+			"features": [
+				"metadata"
+			],
+			"valid": true,
+			"issues": [],
+			"roundTrip": "bytes",
+			"expected": "presentations/minimal.deck.json",
+			"note": "One blank slide.",
+			"files": [
+				{
+					"path": "presentations/minimal.md",
+					"bytes": 187,
+					"sha256": "009f7daa3af4387395e41acb581156cf276a343f07e235637544276ff42eb742"
+				},
+				{
+					"path": "presentations/minimal.deck.json",
+					"bytes": 176,
+					"sha256": "e16d8de9abf46f5f5d1af7b5f26b2fed6812f50e5b6b959f500c71a592e22b75"
+				}
+			]
+		},
+		{
+			"id": "presentation/all-elements",
+			"type": "presentation",
+			"path": "presentations/all-elements.md",
+			"version": 1,
+			"features": [
+				"front-matter",
+				"shapes",
+				"connectors",
+				"groups",
+				"presenter-notes",
+				"images"
+			],
+			"valid": true,
+			"issues": [],
+			"roundTrip": "bytes",
+			"expected": "presentations/all-elements.deck.json",
+			"note": "Each element type, connectors, a group, front matter, and presenter notes.",
+			"files": [
+				{
+					"path": "presentations/all-elements.md",
+					"bytes": 2514,
+					"sha256": "cfa4e63040473e919ddd616e2aecaf8d38975c88ce7be04e8f2629d28d7084cd"
+				},
+				{
+					"path": "presentations/all-elements.deck.json",
+					"bytes": 3174,
+					"sha256": "4de269767ed7942f821b1e7d6030158750ccdd3d30de964747cbb9a287b61f23"
+				}
+			]
+		},
+		{
+			"id": "presentation/literal-markers",
+			"type": "presentation",
+			"path": "presentations/literal-markers.md",
+			"version": 1,
+			"features": [
+				"markers",
+				"fences"
+			],
+			"valid": true,
+			"issues": [],
+			"roundTrip": "bytes",
+			"expected": "presentations/literal-markers.deck.json",
+			"note": "Marker text inside an element has a literal prefix, except inside a closed fence.",
+			"files": [
+				{
+					"path": "presentations/literal-markers.md",
+					"bytes": 1338,
+					"sha256": "ec41731e1e4de2a124d44337b307884ab71f4cddd378420c3233c3853437392e"
+				},
+				{
+					"path": "presentations/literal-markers.deck.json",
+					"bytes": 1360,
+					"sha256": "d457e188f0ff4660b1e9606378d9c513e1c37b3a38bd282cf99cd20afd1fcbc2"
+				}
+			]
+		},
+		{
+			"id": "presentation/quoted-end-marker",
+			"type": "presentation",
+			"path": "presentations/quoted-end-marker.md",
+			"version": 1,
+			"features": [
+				"markers",
+				"counterexample"
+			],
+			"valid": true,
+			"issues": [],
+			"roundTrip": "bytes",
+			"expected": "presentations/quoted-end-marker.deck.json",
+			"note": "Counterexample. An element that quotes the end marker of an earlier element made the deck unreadable.",
+			"files": [
+				{
+					"path": "presentations/quoted-end-marker.md",
+					"bytes": 856,
+					"sha256": "bb657e6c2c150738f1664a437f5b1151e29396ed8bff98a26b3cf482c7439300"
+				},
+				{
+					"path": "presentations/quoted-end-marker.deck.json",
+					"bytes": 909,
+					"sha256": "4ad2a7d917c63334d9f84d133d6b6c700a13e2afdabf462b74bec3de051adbe9"
+				}
+			]
+		},
+		{
+			"id": "presentation/open-fence",
+			"type": "presentation",
+			"path": "presentations/open-fence.md",
+			"version": 1,
+			"features": [
+				"fences"
+			],
+			"valid": true,
+			"issues": [],
+			"roundTrip": "bytes",
+			"expected": "presentations/open-fence.deck.json",
+			"note": "An unclosed fence has a synthetic closer that the end marker records.",
+			"files": [
+				{
+					"path": "presentations/open-fence.md",
+					"bytes": 1075,
+					"sha256": "9f222a70cdc5a99411ed130430245404c00ed6d7a020e3036853108618d77ee3"
+				},
+				{
+					"path": "presentations/open-fence.deck.json",
+					"bytes": 1195,
+					"sha256": "cb397d0271d4111f14d788a89ac59b8ca4c9969c8b0529fb66efc493dd61828c"
+				}
+			]
+		},
+		{
+			"id": "presentation/line-endings",
+			"type": "presentation",
+			"path": "presentations/line-endings.md",
+			"version": 1,
+			"features": [
+				"crlf"
+			],
+			"valid": true,
+			"issues": [],
+			"roundTrip": "bytes",
+			"expected": "presentations/line-endings.deck.json",
+			"note": "The gap value keeps the trailing line breaks.",
+			"files": [
+				{
+					"path": "presentations/line-endings.md",
+					"bytes": 962,
+					"sha256": "82ce43480d8412185d4ee5c4fa9741838451d4db6fdfc457de89798d50cd407b"
+				},
+				{
+					"path": "presentations/line-endings.deck.json",
+					"bytes": 1112,
+					"sha256": "98a36f998e7115626b18ce4980bc9cba83b25cb9adba7db695fdc3eeaf371ec7"
+				}
+			]
+		},
+		{
+			"id": "presentation/display-math",
+			"type": "presentation",
+			"path": "presentations/display-math.md",
+			"version": 1,
+			"features": [
+				"math",
+				"separators"
+			],
+			"valid": true,
+			"issues": [],
+			"roundTrip": "bytes",
+			"expected": "presentations/display-math.deck.json",
+			"note": "Display math and a setext underline inside elements.",
+			"files": [
+				{
+					"path": "presentations/display-math.md",
+					"bytes": 810,
+					"sha256": "e26d0060c0c333c11ad9a2d6fc29df247e3f9b8583206fc7dfb68eaeaa92efee"
+				},
+				{
+					"path": "presentations/display-math.deck.json",
+					"bytes": 886,
+					"sha256": "ae781c6c8a0758e54c8b33e0c7548ce49c3e9fa942034372d9a46cbda5f50ef6"
+				}
+			]
+		},
+		{
+			"id": "presentation/body-wins",
+			"type": "presentation",
+			"path": "presentations/body-wins.md",
+			"version": 1,
+			"features": [
+				"hand-edited",
+				"presenter-notes"
+			],
+			"valid": true,
+			"issues": [],
+			"roundTrip": "semantic",
+			"expected": "presentations/body-wins.deck.json",
+			"note": "The body sets the slide order and the text. Each slide keeps its notes and shapes.",
+			"files": [
+				{
+					"path": "presentations/body-wins.md",
+					"bytes": 1029,
+					"sha256": "53fb1efe1987fb6e238669248c6d5c2f00768de987adf135ce56b78e1a6f1239"
+				},
+				{
+					"path": "presentations/body-wins.deck.json",
+					"bytes": 1215,
+					"sha256": "19f2b14999a7d570a0f2ea9dedaaf3c63531001c130577e6725ae30f1be7f464"
+				}
+			]
+		},
+		{
+			"id": "presentation/unmarked-body",
+			"type": "presentation",
+			"path": "presentations/unmarked-body.md",
+			"version": 1,
+			"features": [
+				"hand-edited",
+				"separators"
+			],
+			"valid": true,
+			"issues": [],
+			"roundTrip": "semantic",
+			"expected": "presentations/unmarked-body.deck.json",
+			"note": "Unmarked text fills the only text element of its slide. Only hyphen rules separate slides.",
+			"files": [
+				{
+					"path": "presentations/unmarked-body.md",
+					"bytes": 661,
+					"sha256": "4f52166351b43e65cd2aebb8b84bef384668a49c3aa4204483094140fe1eea47"
+				},
+				{
+					"path": "presentations/unmarked-body.deck.json",
+					"bytes": 946,
+					"sha256": "24d8d877ccd316efe308fad966904e6726af1cf265018a71ca6f04f8ff004a34"
+				}
+			]
+		},
+		{
+			"id": "presentation/alternate-terminator",
+			"type": "presentation",
+			"path": "presentations/alternate-terminator.md",
+			"version": 1,
+			"features": [
+				"hand-edited"
+			],
+			"valid": true,
+			"issues": [],
+			"roundTrip": "semantic",
+			"expected": "presentations/alternate-terminator.deck.json",
+			"note": "The parser accepts the --!> terminator and trailing white space. The writer does not create them.",
+			"files": [
+				{
+					"path": "presentations/alternate-terminator.md",
+					"bytes": 182,
+					"sha256": "0ea6620d0f056a904027b9de35ee0a296c682001f45917d30f6014903db5dad7"
+				},
+				{
+					"path": "presentations/alternate-terminator.deck.json",
+					"bytes": 172,
+					"sha256": "f7f8f7bc5199b37e72f311431e4441102091856111779eca3dda37b0d73e8a44"
+				}
+			]
+		},
+		{
+			"id": "presentation/future-version",
+			"type": "presentation",
+			"path": "presentations/future-version.md",
+			"version": 2,
+			"features": [
+				"malformed"
+			],
+			"valid": false,
+			"issues": [
+				{
+					"code": "presentation-version-unsupported",
+					"severity": "error"
+				}
+			],
+			"roundTrip": "refused",
+			"note": "A later version is refused before the other fields are read.",
+			"files": [
+				{
+					"path": "presentations/future-version.md",
+					"bytes": 180,
+					"sha256": "84bfb791828bdf3c879ac8c48aa4177694778ba89b6dd73021fdabb82f913013"
+				}
+			]
+		},
+		{
+			"id": "presentation/future-version-new-field",
+			"type": "presentation",
+			"path": "presentations/future-version-new-field.md",
+			"version": 2,
+			"features": [
+				"malformed"
+			],
+			"valid": false,
+			"issues": [
+				{
+					"code": "presentation-version-unsupported",
+					"severity": "error"
+				}
+			],
+			"roundTrip": "refused",
+			"note": "A new field in a later version is a version error, not an unknown field.",
+			"files": [
+				{
+					"path": "presentations/future-version-new-field.md",
+					"bytes": 197,
+					"sha256": "b5ec2596fb803e3f8387533caef4f7695991847664240b69e2a03879967aeb20"
+				}
+			]
+		},
+		{
+			"id": "presentation/missing-version",
+			"type": "presentation",
+			"path": "presentations/missing-version.md",
+			"version": null,
+			"features": [
+				"malformed"
+			],
+			"valid": false,
+			"issues": [
+				{
+					"code": "presentation-version-unsupported",
+					"severity": "error"
+				}
+			],
+			"roundTrip": "refused",
+			"note": "Metadata without a version is refused.",
+			"files": [
+				{
+					"path": "presentations/missing-version.md",
+					"bytes": 168,
+					"sha256": "e38d760c0264b55551f4ff0d6e6f6f0d8ddaadd22397445c6b882dae295ebc89"
+				}
+			]
+		},
+		{
+			"id": "presentation/unknown-deck-field",
+			"type": "presentation",
+			"path": "presentations/unknown-deck-field.md",
+			"version": 1,
+			"features": [
+				"malformed"
+			],
+			"valid": false,
+			"issues": [
+				{
+					"code": "presentation-field-unknown",
+					"severity": "error"
+				}
+			],
+			"roundTrip": "refused",
+			"note": "Version 1 refuses an unknown field, because a save would drop it.",
+			"files": [
+				{
+					"path": "presentations/unknown-deck-field.md",
+					"bytes": 200,
+					"sha256": "778bd1ac388a7359de694b36f898ea98a2bd34a75d7a96e1c98e48a27517f28d"
+				}
+			]
+		},
+		{
+			"id": "presentation/unknown-element-field",
+			"type": "presentation",
+			"path": "presentations/unknown-element-field.md",
+			"version": 1,
+			"features": [
+				"malformed"
+			],
+			"valid": false,
+			"issues": [
+				{
+					"code": "presentation-field-unknown",
+					"severity": "error"
+				}
+			],
+			"roundTrip": "refused",
+			"note": "The rule applies to each object level.",
+			"files": [
+				{
+					"path": "presentations/unknown-element-field.md",
+					"bytes": 389,
+					"sha256": "4344b5e33474770ecc4f76013ecd7bc23ae9b865ee62a6a401f846a30fa194bf"
+				}
+			]
+		},
+		{
+			"id": "presentation/broken-json",
+			"type": "presentation",
+			"path": "presentations/broken-json.md",
+			"version": 1,
+			"features": [
+				"malformed"
+			],
+			"valid": false,
+			"issues": [
+				{
+					"code": "presentation-json-invalid",
+					"severity": "error"
+				}
+			],
+			"roundTrip": "refused",
+			"note": "The metadata is not JSON.",
+			"files": [
+				{
+					"path": "presentations/broken-json.md",
+					"bytes": 50,
+					"sha256": "9745b320ef200ef7364eec0817f3d52c2888e34c8b2208b760c59a0e059b5f45"
+				}
+			]
+		},
+		{
+			"id": "presentation/unclosed-block",
+			"type": "presentation",
+			"path": "presentations/unclosed-block.md",
+			"version": 1,
+			"features": [
+				"malformed"
+			],
+			"valid": false,
+			"issues": [
+				{
+					"code": "presentation-json-invalid",
+					"severity": "error"
+				}
+			],
+			"roundTrip": "refused",
+			"note": "The metadata comment has no terminator.",
+			"files": [
+				{
+					"path": "presentations/unclosed-block.md",
+					"bytes": 46,
+					"sha256": "887d950f0205e24adf22ae1e27e8a6e98595105dbf67631ac5038b4cbb1eb745"
+				}
+			]
+		},
+		{
+			"id": "presentation/metadata-not-last",
+			"type": "presentation",
+			"path": "presentations/metadata-not-last.md",
+			"version": 1,
+			"features": [
+				"malformed"
+			],
+			"valid": false,
+			"issues": [
+				{
+					"code": "presentation-source-invalid",
+					"severity": "error"
+				}
+			],
+			"roundTrip": "refused",
+			"note": "The metadata block must be the last content.",
+			"files": [
+				{
+					"path": "presentations/metadata-not-last.md",
+					"bytes": 203,
+					"sha256": "8ef02474dc93a01487849e2d304e050ddedf7a20744b74722168b2a41cd5e416"
+				}
+			]
+		},
+		{
+			"id": "presentation/two-blocks",
+			"type": "presentation",
+			"path": "presentations/two-blocks.md",
+			"version": 1,
+			"features": [
+				"malformed"
+			],
+			"valid": false,
+			"issues": [
+				{
+					"code": "presentation-source-invalid",
+					"severity": "error"
+				}
+			],
+			"roundTrip": "refused",
+			"note": "A file has one metadata block.",
+			"files": [
+				{
+					"path": "presentations/two-blocks.md",
+					"bytes": 336,
+					"sha256": "634c824f0c6f4e37c2f12ee7bf39f1c4ae993abb8545c5270dc2f9a4ec2e9ced"
+				}
+			]
+		},
+		{
+			"id": "presentation/out-of-range",
+			"type": "presentation",
+			"path": "presentations/out-of-range.md",
+			"version": 1,
+			"features": [
+				"malformed"
+			],
+			"valid": false,
+			"issues": [
+				{
+					"code": "presentation-metadata-invalid",
+					"severity": "error"
+				}
+			],
+			"roundTrip": "refused",
+			"note": "The element extends outside the slide.",
+			"files": [
+				{
+					"path": "presentations/out-of-range.md",
+					"bytes": 377,
+					"sha256": "d09a4bbb7e43dc3cb298bc7af5fe4e4ef74836b3302edf5fde0c2536fc165fe1"
+				}
+			]
+		},
+		{
+			"id": "presentation/wrong-type",
+			"type": "presentation",
+			"path": "presentations/wrong-type.md",
+			"version": 1,
+			"features": [
+				"malformed"
+			],
+			"valid": false,
+			"issues": [
+				{
+					"code": "presentation-metadata-invalid",
+					"severity": "error"
+				}
+			],
+			"roundTrip": "refused",
+			"note": "Presenter notes must be a string.",
+			"files": [
+				{
+					"path": "presentations/wrong-type.md",
+					"bytes": 182,
+					"sha256": "5fe929861f7988a5952de53dc0fa83f3fce59f8e19e555982b4e165365e6ca85"
+				}
+			]
+		},
+		{
+			"id": "presentation/no-slides",
+			"type": "presentation",
+			"path": "presentations/no-slides.md",
+			"version": 1,
+			"features": [
+				"malformed"
+			],
+			"valid": false,
+			"issues": [
+				{
+					"code": "presentation-metadata-invalid",
+					"severity": "error"
+				}
+			],
+			"roundTrip": "refused",
+			"note": "A deck needs one slide.",
+			"files": [
+				{
+					"path": "presentations/no-slides.md",
+					"bytes": 120,
+					"sha256": "fa91ae21b2a9a6f37ed5fb88edde230a5d46554dd5486d3a9928e3e2cff21db5"
+				}
+			]
+		},
+		{
+			"id": "presentation/duplicate-element-id",
+			"type": "presentation",
+			"path": "presentations/duplicate-element-id.md",
+			"version": 1,
+			"features": [
+				"malformed"
+			],
+			"valid": false,
+			"issues": [
+				{
+					"code": "presentation-metadata-invalid",
+					"severity": "error"
+				}
+			],
+			"roundTrip": "refused",
+			"note": "Element identifiers are unique in the deck.",
+			"files": [
+				{
+					"path": "presentations/duplicate-element-id.md",
+					"bytes": 661,
+					"sha256": "49ede7bab6d75eeb05afe1e15d14468366ad78ce649393d6ed5986c52a515c17"
+				}
+			]
+		},
+		{
+			"id": "presentation/dangling-connector",
+			"type": "presentation",
+			"path": "presentations/dangling-connector.md",
+			"version": 1,
+			"features": [
+				"malformed"
+			],
+			"valid": false,
+			"issues": [
+				{
+					"code": "presentation-metadata-invalid",
+					"severity": "error"
+				}
+			],
+			"roundTrip": "refused",
+			"note": "A connector refers to an element of its slide.",
+			"files": [
+				{
+					"path": "presentations/dangling-connector.md",
+					"bytes": 395,
+					"sha256": "2d8afb8698b0a6ee36e08796ca3dcfa8dad315d6d594940540da3c1b90dfa7bf"
+				}
+			]
+		},
+		{
+			"id": "presentation/missing-end-marker",
+			"type": "presentation",
+			"path": "presentations/missing-end-marker.md",
+			"version": 1,
+			"features": [
+				"malformed"
+			],
+			"valid": false,
+			"issues": [
+				{
+					"code": "presentation-source-invalid",
+					"severity": "error"
+				}
+			],
+			"roundTrip": "refused",
+			"note": "An element has no end marker.",
+			"files": [
+				{
+					"path": "presentations/missing-end-marker.md",
+					"bytes": 655,
+					"sha256": "507e9e260a3debc27c58b50469de4fe41c9651ccbcd24d220eb5471dbb80cf1b"
+				}
+			]
+		},
+		{
+			"id": "presentation/early-framing",
+			"type": "presentation",
+			"path": "presentations/early-framing.md",
+			"version": 1,
+			"features": [
+				"hand-edited"
+			],
+			"valid": true,
+			"issues": [],
+			"roundTrip": "semantic",
+			"expected": "presentations/early-framing.deck.json",
+			"note": "A slide without end markers uses the early framing. The next save adds the end markers.",
+			"files": [
+				{
+					"path": "presentations/early-framing.md",
+					"bytes": 947,
+					"sha256": "dde1e8b2a375494250e1815adcfcacc84f207e9f6b0ebcaf75b22f48c1feb52a"
+				},
+				{
+					"path": "presentations/early-framing.deck.json",
+					"bytes": 1189,
+					"sha256": "2adaa4f535b3d2114e0d2a2eba18f119ddf6a32e2bf838f4733ed9ea90b413aa"
+				}
+			]
+		},
+		{
+			"id": "presentation/added-and-removed",
+			"type": "presentation",
+			"path": "presentations/added-and-removed.md",
+			"version": 1,
+			"features": [
+				"hand-edited"
+			],
+			"valid": true,
+			"issues": [],
+			"roundTrip": "semantic",
+			"expected": "presentations/added-and-removed.deck.json",
+			"note": "The body adds a slide with default values, and removes one text element.",
+			"files": [
+				{
+					"path": "presentations/added-and-removed.md",
+					"bytes": 948,
+					"sha256": "b968ea54acd03d760a11334462fb9ad210c1b3e1611647859bf0fb6ad6314799"
+				},
+				{
+					"path": "presentations/added-and-removed.deck.json",
+					"bytes": 959,
+					"sha256": "f0b8d20b6e7e40351246aa56124cd4a349ad275c915b7017fd541bff0c087f87"
+				}
+			]
+		},
+		{
+			"id": "presentation/body-removes-connected-element",
+			"type": "presentation",
+			"path": "presentations/body-removes-connected-element.md",
+			"version": 1,
+			"features": [
+				"malformed"
+			],
+			"valid": false,
+			"issues": [
+				{
+					"code": "presentation-metadata-invalid",
+					"severity": "error"
+				}
+			],
+			"roundTrip": "refused",
+			"note": "The body has no text element, but a connector is attached to it.",
+			"files": [
+				{
+					"path": "presentations/body-removes-connected-element.md",
+					"bytes": 585,
+					"sha256": "3376f6b8002438a1975a5ef343392f17c8d4d9f00f13926bfb2802e721e9fffd"
+				}
+			]
+		},
+		{
+			"id": "presentation/removed-slide",
+			"type": "presentation",
+			"path": "presentations/removed-slide.md",
+			"version": 1,
+			"features": [
+				"hand-edited"
+			],
+			"valid": true,
+			"issues": [],
+			"roundTrip": "semantic",
+			"expected": "presentations/removed-slide.deck.json",
+			"note": "A slide that is not in the body is removed.",
+			"files": [
+				{
+					"path": "presentations/removed-slide.md",
+					"bytes": 241,
+					"sha256": "b660e734e43721dad0fee783424a6d9e4b87ded12316e65581c91d6ab4de6753"
+				},
+				{
+					"path": "presentations/removed-slide.deck.json",
+					"bytes": 172,
+					"sha256": "dbdc50a8c2649744b4496f354e77edbc3577d2d515b09b64862fee6ca1852d27"
+				}
+			]
+		},
+		{
+			"id": "presentation/unknown-source-element",
+			"type": "presentation",
+			"path": "presentations/unknown-source-element.md",
+			"version": 1,
+			"features": [
+				"malformed"
+			],
+			"valid": false,
+			"issues": [
+				{
+					"code": "presentation-source-invalid",
+					"severity": "error"
+				}
+			],
+			"roundTrip": "refused",
+			"note": "A source marker refers to an element that the metadata does not contain.",
+			"files": [
+				{
+					"path": "presentations/unknown-source-element.md",
+					"bytes": 442,
+					"sha256": "eb17e3f64ecde554b72301efc668a05afc80042deb6b1b4bf0accd5ab09e2b37"
+				}
+			]
+		},
+		{
+			"id": "presentation/ambiguous-text",
+			"type": "presentation",
+			"path": "presentations/ambiguous-text.md",
+			"version": 1,
+			"features": [
+				"malformed"
+			],
+			"valid": false,
+			"issues": [
+				{
+					"code": "presentation-source-invalid",
+					"severity": "error"
+				}
+			],
+			"roundTrip": "refused",
+			"note": "Unmarked text can belong to two text elements.",
+			"files": [
+				{
+					"path": "presentations/ambiguous-text.md",
+					"bytes": 558,
+					"sha256": "403b1fe66486f13e51fea0afffbc9bb78258e63f1bb4b2f8c5553fcfb20b4cd1"
+				}
+			]
+		},
+		{
+			"id": "project/typed-documents",
+			"type": "project",
+			"path": "projects/typed-documents",
+			"version": 2,
+			"features": [
+				"assets",
+				"links",
+				"wiki-links",
+				"presenter-notes",
+				"front-matter"
+			],
+			"valid": true,
+			"issues": [],
+			"roundTrip": "semantic",
+			"note": "Each document type, an asset, relative links, and wiki links.",
+			"files": [
+				{
+					"path": "projects/typed-documents/.mdsh/project.json",
+					"bytes": 388,
+					"sha256": "0fa44648421ba0e0f521bff08808920a732de0eca742cf68129fc93e7693d2c1"
+				},
+				{
+					"path": "projects/typed-documents/index.md",
+					"bytes": 153,
+					"sha256": "145b17b77a15bab575eaa0ff246c79d3303c620d22c89fcf36799fbb88116596"
+				},
+				{
+					"path": "projects/typed-documents/notes/A guide.md",
+					"bytes": 43,
+					"sha256": "d001278339bda0002d6081da27f5fd0244103259a33bad3ae4d590eecc1ed35e"
+				},
+				{
+					"path": "projects/typed-documents/talks/deck.md",
+					"bytes": 737,
+					"sha256": "97977d61e72887b8bf64fb629bf956a5b6a1eb7f5136c386310e45f4e02afd46"
+				},
+				{
+					"path": "projects/typed-documents/src/example.py",
+					"bytes": 13,
+					"sha256": "070d34a1d74cd953d5d9f6402edcac00058c76e4c26783319d21e57c95ef0beb"
+				},
+				{
+					"path": "projects/typed-documents/images/photo.png",
+					"bytes": 70,
+					"sha256": "6b7fa434f92a8b80aab02d9bf1a12e49ffcae424e4013a1c4f68b67e3d2bbcd0"
+				},
+				{
+					"path": "projects/typed-documents/assets/pixel.png",
+					"bytes": 70,
+					"sha256": "6b7fa434f92a8b80aab02d9bf1a12e49ffcae424e4013a1c4f68b67e3d2bbcd0"
+				},
+				{
+					"path": "projects/typed-documents/assets/data.bin",
+					"bytes": 4,
+					"sha256": "3d1f57c984978ef98a18378c8166c1cb8ede02c03eeb6aee7e2f121dfeee3e56"
+				}
+			]
+		},
+		{
+			"id": "project/notes-only",
+			"type": "project",
+			"path": "projects/notes-only",
+			"version": 1,
+			"features": [
+				"links"
+			],
+			"valid": true,
+			"issues": [],
+			"roundTrip": "semantic",
+			"note": "Version 1 has no document list.",
+			"files": [
+				{
+					"path": "projects/notes-only/.mdsh/project.json",
+					"bytes": 76,
+					"sha256": "bc61f0b2e6e59cb803ae42a7f0cc87cd18c3700653569dbb3d27d637f8b2c0d4"
+				},
+				{
+					"path": "projects/notes-only/a.md",
+					"bytes": 10,
+					"sha256": "ac727d8a8bb1fc60d9187891f010f485fcb1b1d0d950e15f55c673a8e09a38bf"
+				},
+				{
+					"path": "projects/notes-only/b.md",
+					"bytes": 6,
+					"sha256": "24ea68c99af6a0ff2b3940f4824ac2c58288d430f97ff3238ddbed8f40a9f919"
+				}
+			]
+		},
+		{
+			"id": "project/no-manifest",
+			"type": "project",
+			"path": "projects/no-manifest",
+			"version": null,
+			"features": [
+				"links"
+			],
+			"valid": true,
+			"issues": [],
+			"roundTrip": "semantic",
+			"note": "A directory without a manifest is a valid project.",
+			"files": [
+				{
+					"path": "projects/no-manifest/a.md",
+					"bytes": 4,
+					"sha256": "aa1237b773c38dbddef583c4868aaea7a44c5237ea7923aecca5513764b42d80"
+				}
+			]
+		},
+		{
+			"id": "project/unknown-fields",
+			"type": "project",
+			"path": "projects/unknown-fields",
+			"version": 2,
+			"features": [
+				"forward-compatibility"
+			],
+			"valid": true,
+			"issues": [
+				{
+					"code": "manifest-field-unknown",
+					"severity": "warning"
+				}
+			],
+			"roundTrip": "semantic",
+			"note": "The reader ignores unknown fields. A later export does not contain them.",
+			"files": [
+				{
+					"path": "projects/unknown-fields/.mdsh/project.json",
+					"bytes": 198,
+					"sha256": "a44dfb3dd7d99ea2192ad55e2110e14fd028fa761d722c49263d9cb05a9a9fd4"
+				},
+				{
+					"path": "projects/unknown-fields/a.md",
+					"bytes": 2,
+					"sha256": "06f961b802bc46ee168555f066d28f4f0e9afdf3f88174c1ee6f9de004fc30a0"
+				}
+			]
+		},
+		{
+			"id": "project/future-version",
+			"type": "project",
+			"path": "projects/future-version",
+			"version": 3,
+			"features": [
+				"malformed"
+			],
+			"valid": false,
+			"issues": [
+				{
+					"code": "manifest-version-unsupported",
+					"severity": "error"
+				}
+			],
+			"roundTrip": "refused",
+			"note": "A later version is refused.",
+			"files": [
+				{
+					"path": "projects/future-version/.mdsh/project.json",
+					"bytes": 107,
+					"sha256": "e0f5d739ed5781c0b393c49e18dcfa45aecbc50aca0b63769e43e1f19ef5c1fe"
+				},
+				{
+					"path": "projects/future-version/a.md",
+					"bytes": 2,
+					"sha256": "06f961b802bc46ee168555f066d28f4f0e9afdf3f88174c1ee6f9de004fc30a0"
+				}
+			]
+		},
+		{
+			"id": "project/wrong-format",
+			"type": "project",
+			"path": "projects/wrong-format",
+			"version": null,
+			"features": [
+				"malformed"
+			],
+			"valid": false,
+			"issues": [
+				{
+					"code": "manifest-format-unknown",
+					"severity": "error"
+				}
+			],
+			"roundTrip": "refused",
+			"note": "The format name does not match.",
+			"files": [
+				{
+					"path": "projects/wrong-format/.mdsh/project.json",
+					"bytes": 84,
+					"sha256": "edf6f82da6356cbcbc2bc3c4ea7697ca7fc54455b5bc9be69e34976b152c665c"
+				},
+				{
+					"path": "projects/wrong-format/a.md",
+					"bytes": 2,
+					"sha256": "06f961b802bc46ee168555f066d28f4f0e9afdf3f88174c1ee6f9de004fc30a0"
+				}
+			]
+		},
+		{
+			"id": "project/broken-json",
+			"type": "project",
+			"path": "projects/broken-json",
+			"version": null,
+			"features": [
+				"malformed"
+			],
+			"valid": false,
+			"issues": [
+				{
+					"code": "manifest-json-invalid",
+					"severity": "error"
+				}
+			],
+			"roundTrip": "refused",
+			"note": "The manifest is not JSON.",
+			"files": [
+				{
+					"path": "projects/broken-json/.mdsh/project.json",
+					"bytes": 10,
+					"sha256": "a4e54678ffcc21fb5b8e89f26ad975d3e07e9b282b211fdcf057f4ff49623e83"
+				},
+				{
+					"path": "projects/broken-json/a.md",
+					"bytes": 2,
+					"sha256": "06f961b802bc46ee168555f066d28f4f0e9afdf3f88174c1ee6f9de004fc30a0"
+				}
+			]
+		},
+		{
+			"id": "project/missing-name",
+			"type": "project",
+			"path": "projects/missing-name",
+			"version": 2,
+			"features": [
+				"malformed"
+			],
+			"valid": false,
+			"issues": [
+				{
+					"code": "manifest-invalid",
+					"severity": "error"
+				}
+			],
+			"roundTrip": "refused",
+			"note": "The name is empty.",
+			"files": [
+				{
+					"path": "projects/missing-name/.mdsh/project.json",
+					"bytes": 86,
+					"sha256": "5a4925c8644fa923c7b32f874dd936f6e5b96acc4a5c1fd60d356216cd4339b7"
+				},
+				{
+					"path": "projects/missing-name/a.md",
+					"bytes": 2,
+					"sha256": "06f961b802bc46ee168555f066d28f4f0e9afdf3f88174c1ee6f9de004fc30a0"
+				}
+			]
+		},
+		{
+			"id": "project/unknown-kind",
+			"type": "project",
+			"path": "projects/unknown-kind",
+			"version": 2,
+			"features": [
+				"malformed"
+			],
+			"valid": false,
+			"issues": [
+				{
+					"code": "manifest-invalid",
+					"severity": "error"
+				}
+			],
+			"roundTrip": "refused",
+			"note": "The document kind is not in version 2.",
+			"files": [
+				{
+					"path": "projects/unknown-kind/.mdsh/project.json",
+					"bytes": 150,
+					"sha256": "0edee9d2b5d0aad78623b56bf895194628edd11ee131fecda3f28e58b6ec155f"
+				},
+				{
+					"path": "projects/unknown-kind/a.md",
+					"bytes": 2,
+					"sha256": "06f961b802bc46ee168555f066d28f4f0e9afdf3f88174c1ee6f9de004fc30a0"
+				}
+			]
+		},
+		{
+			"id": "project/missing-document",
+			"type": "project",
+			"path": "projects/missing-document",
+			"version": 2,
+			"features": [
+				"malformed"
+			],
+			"valid": false,
+			"issues": [
+				{
+					"code": "manifest-document-missing",
+					"severity": "error"
+				}
+			],
+			"roundTrip": "refused",
+			"note": "A listed document is not in the project.",
+			"files": [
+				{
+					"path": "projects/missing-document/.mdsh/project.json",
+					"bytes": 152,
+					"sha256": "3cc9c770ae63a03ea7d3b3472878db9eea0c8a812fc8baa45128fea0028b6458"
+				},
+				{
+					"path": "projects/missing-document/a.md",
+					"bytes": 2,
+					"sha256": "06f961b802bc46ee168555f066d28f4f0e9afdf3f88174c1ee6f9de004fc30a0"
+				}
+			]
+		},
+		{
+			"id": "project/duplicate-path",
+			"type": "project",
+			"path": "projects/duplicate-path",
+			"version": 2,
+			"features": [
+				"malformed"
+			],
+			"valid": false,
+			"issues": [
+				{
+					"code": "path-duplicate",
+					"severity": "error"
+				}
+			],
+			"roundTrip": "refused",
+			"note": "Two paths differ only by letter case.",
+			"files": [
+				{
+					"path": "projects/duplicate-path/.mdsh/project.json",
+					"bytes": 205,
+					"sha256": "589577a840ee4586c2b9b901ac4987e690d9bd352ca856fe45fef0c6935dfe3a"
+				},
+				{
+					"path": "projects/duplicate-path/a.md",
+					"bytes": 2,
+					"sha256": "06f961b802bc46ee168555f066d28f4f0e9afdf3f88174c1ee6f9de004fc30a0"
+				}
+			]
+		},
+		{
+			"id": "project/unsafe-path",
+			"type": "project",
+			"path": "projects/unsafe-path",
+			"version": 2,
+			"features": [
+				"malformed"
+			],
+			"valid": false,
+			"issues": [
+				{
+					"code": "path-not-portable",
+					"severity": "error"
+				}
+			],
+			"roundTrip": "refused",
+			"note": "A path leaves the project.",
+			"files": [
+				{
+					"path": "projects/unsafe-path/.mdsh/project.json",
+					"bytes": 152,
+					"sha256": "a34323c020de23360bd12f24039e1dc9b6bef9464885802eecb8f740ed27503a"
+				},
+				{
+					"path": "projects/unsafe-path/a.md",
+					"bytes": 2,
+					"sha256": "06f961b802bc46ee168555f066d28f4f0e9afdf3f88174c1ee6f9de004fc30a0"
+				}
+			]
+		},
+		{
+			"id": "project/reserved-path",
+			"type": "project",
+			"path": "projects/reserved-path",
+			"version": 2,
+			"features": [
+				"malformed"
+			],
+			"valid": false,
+			"issues": [
+				{
+					"code": "path-reserved",
+					"severity": "error"
+				}
+			],
+			"roundTrip": "refused",
+			"note": "The .mdsh folder contains format data only.",
+			"files": [
+				{
+					"path": "projects/reserved-path/.mdsh/project.json",
+					"bytes": 155,
+					"sha256": "50957cc19c370140e9811339297624a2476955a0613e8f0e0cab1880a4777421"
+				},
+				{
+					"path": "projects/reserved-path/a.md",
+					"bytes": 2,
+					"sha256": "06f961b802bc46ee168555f066d28f4f0e9afdf3f88174c1ee6f9de004fc30a0"
+				}
+			]
+		},
+		{
+			"id": "project/type-mismatch",
+			"type": "project",
+			"path": "projects/type-mismatch",
+			"version": 2,
+			"features": [
+				"malformed"
+			],
+			"valid": false,
+			"issues": [
+				{
+					"code": "manifest-type-mismatch",
+					"severity": "error"
+				}
+			],
+			"roundTrip": "refused",
+			"note": "The document type does not match the file extension.",
+			"files": [
+				{
+					"path": "projects/type-mismatch/.mdsh/project.json",
+					"bytes": 181,
+					"sha256": "39328d247eb3bd6fa0c33a30e28b8c01685b8bf82bbdf33f9056ce8447fe02e8"
+				},
+				{
+					"path": "projects/type-mismatch/a.md",
+					"bytes": 2,
+					"sha256": "06f961b802bc46ee168555f066d28f4f0e9afdf3f88174c1ee6f9de004fc30a0"
+				}
+			]
+		},
+		{
+			"id": "project/damaged-deck",
+			"type": "project",
+			"path": "projects/damaged-deck",
+			"version": null,
+			"features": [
+				"malformed"
+			],
+			"valid": false,
+			"issues": [
+				{
+					"code": "presentation-version-unsupported",
+					"severity": "error"
+				}
+			],
+			"roundTrip": "refused",
+			"note": "One damaged document makes the project invalid.",
+			"files": [
+				{
+					"path": "projects/damaged-deck/a.md",
+					"bytes": 4,
+					"sha256": "aa1237b773c38dbddef583c4868aaea7a44c5237ea7923aecca5513764b42d80"
+				},
+				{
+					"path": "projects/damaged-deck/deck.md",
+					"bytes": 29,
+					"sha256": "5056513dbb236239ba8edb8ca19cafb47c69084910dc5670be7a2f214a715b30"
+				}
+			]
+		},
+		{
+			"id": "archive/typed-documents",
+			"type": "archive",
+			"path": "archives/typed-documents.zip",
+			"version": 2,
+			"features": [
+				"assets",
+				"links",
+				"wiki-links"
+			],
+			"valid": true,
+			"issues": [],
+			"roundTrip": "semantic",
+			"expected": "projects/typed-documents",
+			"note": "The same project as a ZIP archive.",
+			"files": [
+				{
+					"path": "archives/typed-documents.zip",
+					"bytes": 2365,
+					"sha256": "bcda460d560df29aa23178c09d29bcaba8a8062d4544021781233a88f9b02d72"
+				}
+			]
+		},
+		{
+			"id": "archive/truncated",
+			"type": "archive",
+			"path": "archives/truncated.zip",
+			"version": null,
+			"features": [
+				"malformed"
+			],
+			"valid": false,
+			"issues": [
+				{
+					"code": "archive-invalid",
+					"severity": "error"
+				}
+			],
+			"roundTrip": "refused",
+			"note": "The archive has no central directory.",
+			"files": [
+				{
+					"path": "archives/truncated.zip",
+					"bytes": 400,
+					"sha256": "7024c02588995f90ceda7c46784f6db3eb3c3279c94c054bb2a0f0f63f062d1e"
+				}
+			]
+		},
+		{
+			"id": "archive/not-utf8",
+			"type": "archive",
+			"path": "archives/not-utf8.zip",
+			"version": null,
+			"features": [
+				"malformed"
+			],
+			"valid": false,
+			"issues": [
+				{
+					"code": "encoding-invalid",
+					"severity": "error"
+				}
+			],
+			"roundTrip": "refused",
+			"note": "The document contains Latin-1 bytes.",
+			"files": [
+				{
+					"path": "archives/not-utf8.zip",
+					"bytes": 113,
+					"sha256": "8e8a1fd60995b97e98bcf103a6d0aa87c09f8ed30a41f99c2cd53efb1dbbfed2"
+				}
+			]
+		},
+		{
+			"id": "archive/nul-character",
+			"type": "archive",
+			"path": "archives/nul-character.zip",
+			"version": null,
+			"features": [
+				"malformed"
+			],
+			"valid": false,
+			"issues": [
+				{
+					"code": "text-nul",
+					"severity": "error"
+				}
+			],
+			"roundTrip": "refused",
+			"note": "A NUL character marks binary data.",
+			"files": [
+				{
+					"path": "archives/nul-character.zip",
+					"bytes": 117,
+					"sha256": "f883503d1dbc3c22393f04de8e7bbf5ad24643a5bc66d2cf4b6be32460e978b6"
+				}
+			]
+		}
+	]
+}
