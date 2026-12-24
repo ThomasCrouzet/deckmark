@@ -329,8 +329,15 @@ async function historyRows(page: Page) {
 }
 
 async function activeDraftRow(page: Page): Promise<Draft> {
-	const drafts = (await inventory(page)).drafts;
-	return drafts.find((row) => row.open !== false) ?? drafts[0]!;
+	let active: Draft | undefined;
+	// The open state reaches IndexedDB after the click that opens a document.
+	await expect
+		.poll(async () => {
+			active = (await inventory(page)).drafts.find((row) => row.open !== false);
+			return active !== undefined;
+		})
+		.toBe(true);
+	return active!;
 }
 
 async function seedVersion(
