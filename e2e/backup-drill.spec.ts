@@ -199,6 +199,9 @@ test('restores an encrypted backup into a fresh profile with the same hashes', a
 		const editor = await waitForPresentation(page);
 		await expect(editor.getByTestId('slide-thumbnail')).toHaveCount(2);
 		await expect(editor.getByTestId('slide-source-error')).toHaveCount(0);
+		await expect(
+			editor.getByTestId('slide-canvas').getByText('Released v2.4.0 title').first()
+		).toBeVisible();
 		await info.attach('restored-deck.png', {
 			body: await page.screenshot(),
 			contentType: 'image/png'
