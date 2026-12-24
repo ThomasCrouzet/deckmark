@@ -58,7 +58,10 @@ function query(source: Entry | undefined, target: string): string[] {
 	if (source && !source.note) return [];
 	if (!source?.project) {
 		const value = target.trim();
-		return value ? [key('', 'id', value), key('', 'name', value.toLowerCase())] : [];
+		// A note has priority. A standalone presentation is the last candidate, so
+		// it cannot make a link to a note ambiguous.
+		const name = value.toLowerCase();
+		return value ? [key('', 'id', value), key('', 'name', name), key('', 'deck', name)] : [];
 	}
 	const project = source.project;
 	const value = target.trim().split('#', 1)[0]!;
@@ -91,6 +94,8 @@ function entry(file: FileItem, note: boolean): Entry {
 				)
 			);
 		}
+	} else if (!project && documentKindForFile(file) === 'presentation') {
+		keys.push(key('', 'deck', stripMdExtension(file.name).toLowerCase()));
 	}
 	return { file, project, path, note, keys };
 }
