@@ -210,7 +210,7 @@ jobs:
         # job restore the other's entry and rebuild 100 or more crates. Only
         # main and the weekly run save, so pull request entries cannot evict
         # the main entries.
-        uses: swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
+        uses: swatinem/rust-cache@770a4141d216c808f6a0edd5ce7e70f2a7731e2f # v2
         with:
           workspaces: src-tauri -> target
           shared-key: desktop-validate-${{ runner.os }}-${{ runner.arch }}
@@ -420,7 +420,7 @@ jobs:
       - name: Rust cache
         # The smoke job owns the native cache entry. The benchmark job and
         # the release build only restore it.
-        uses: swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
+        uses: swatinem/rust-cache@770a4141d216c808f6a0edd5ce7e70f2a7731e2f # v2
         with:
           workspaces: src-tauri -> target
           shared-key: desktop-native-${{ runner.os }}-${{ runner.arch }}
@@ -508,7 +508,7 @@ jobs:
       - name: Rust cache
         # The smoke job owns the native cache entry. The benchmark job and
         # the release build only restore it.
-        uses: swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
+        uses: swatinem/rust-cache@770a4141d216c808f6a0edd5ce7e70f2a7731e2f # v2
         with:
           workspaces: src-tauri -> target
           shared-key: desktop-native-${{ runner.os }}-${{ runner.arch }}
@@ -630,7 +630,7 @@ jobs:
           toolchain: 1.97.1
           components: clippy
       - name: Rust cache
-        uses: swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
+        uses: swatinem/rust-cache@770a4141d216c808f6a0edd5ce7e70f2a7731e2f # v2
         with:
           workspaces: src-tauri -> target
           shared-key: desktop-${{ matrix.kind }}-${{ runner.os }}-${{ runner.arch }}
@@ -688,7 +688,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5
+      - uses: googleapis/release-please-action@551209b7dd10cb61b2fbcdce28aa097d1e689759 # v5
         id: release
         with:
           # Keep configuration in a separate file to change it without editing this workflow.
@@ -813,7 +813,7 @@ jobs:
       - name: Rust cache
         # Restore the registry and the native dependencies only. A release
         # build never writes a cache entry.
-        uses: swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
+        uses: swatinem/rust-cache@770a4141d216c808f6a0edd5ce7e70f2a7731e2f # v2
         with:
           workspaces: src-tauri -> target
           shared-key: desktop-native-${{ runner.os }}-${{ runner.arch }}
@@ -829,7 +829,7 @@ jobs:
         run: npm ci --legacy-peer-deps
       - name: Build workflow artifacts
         id: build
-        uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1
+        uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # v1
         env:
           BASE_PATH: ''
         with:
