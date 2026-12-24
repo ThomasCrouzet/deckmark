@@ -232,18 +232,18 @@ the duration of the two test steps to the run summary. It reads the jobs API wit
 
 | Field | Value |
 | --- | --- |
-| `playwrightVersion` | `1.65.1` |
+| `playwrightVersion` | `1.66.0` |
 | `image` | `mcr.microsoft.com/playwright` |
-| `tag` | `v1.65.1-noble` |
-| `digest` | `sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579` |
+| `tag` | `v1.66.0-noble` |
+| `digest` | `sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe` |
 | `platform` | `linux/amd64` |
 
-The digest matches the `v1.65.1-noble` manifest in the Microsoft registry. The
-manifest was verified on 2026-11-26. The JSON file is authoritative; this table
+The digest matches the `v1.66.0-noble` manifest in the Microsoft registry. The
+manifest was verified on 2026-12-24. The JSON file is authoritative; this table
 describes that pin. Workflows resolve it through the script.
 
 `node scripts/ci-playwright-image.mjs` prints the full reference
-`mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507...`. It fails with no
+`mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd...`. It fails with no
 standard output when the manifest, `package.json` or `package-lock.json`
 disagree. It checks the exact version format, the tag derived from the version,
 the 64 character digest, the image repository, the platform, the declared

@@ -1,9 +1,9 @@
 {
-	"playwrightVersion": "1.65.1",
+	"playwrightVersion": "1.66.0",
 	"image": "mcr.microsoft.com/playwright",
-	"tag": "v1.65.1-noble",
-	"digest": "sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579",
+	"tag": "v1.66.0-noble",
+	"digest": "sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe",
 	"platform": "linux/amd64",
-	"verifiedAt": "2026-11-26",
-	"source": "https://mcr.microsoft.com/v2/playwright/manifests/v1.65.1-noble"
+	"verifiedAt": "2026-12-24",
+	"source": "https://mcr.microsoft.com/v2/playwright/manifests/v1.66.0-noble"
 }
