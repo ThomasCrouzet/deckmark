@@ -205,6 +205,20 @@ async function run() {
 	await screenshot('audience.png');
 	passed('the audience window shows the slide without notes or controls');
 
+	const command = await request(`/session/${session}/execute/async`, {
+		script: `const done = arguments[arguments.length - 1];
+			window.__TAURI__.core.invoke('desktop_window_geometry', { label: 'main' })
+				.then((value) => done({ value }), (error) => done({ rejection: String(error) }));`,
+		args: []
+	});
+	assert.equal(command.value, undefined, 'The audience window ran an application command');
+	assert.match(
+		command.rejection ?? '',
+		/This window cannot call native commands\./,
+		'The audience window did not receive the command rejection'
+	);
+	passed('the audience window cannot call application commands');
+
 	await switchWindow('main');
 	await screenshot('console.png');
 	await click('slide-present-next');

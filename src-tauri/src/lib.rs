@@ -20,6 +20,13 @@ mod window_geometry;
 use disk::{collect_argv_paths, collect_paths_from_directory, CapabilityStore, PendingOpenPaths};
 use tauri::{Emitter, Manager};
 
+const WINDOW_COMMAND_DENIED: &str = "This window cannot call native commands.";
+
+/// Returns true when a window label owns the application commands.
+fn command_allowed_for_window(label: &str) -> bool {
+    label == "main" || label == capture::CAPTURE_LABEL
+}
+
 #[cfg(feature = "native-smoke")]
 fn smoke_startup_phase(started: std::time::Instant, phase: &str) {
     eprintln!(
@@ -100,74 +107,85 @@ pub fn run() {
                 shell::request_quit(app);
             }
         })
-        .invoke_handler(tauri::generate_handler![
-            backup::desktop_backup_pick_root,
-            backup::desktop_backup_write,
-            backup::desktop_backup_cleanup,
-            backup::desktop_backup_list,
-            backup::desktop_backup_read,
-            disk::disk_read,
-            disk::disk_write,
-            disk::disk_write_bytes,
-            disk::disk_stat,
-            disk::disk_open_dialog,
-            disk::disk_open_directory,
-            disk::disk_save_dialog,
-            disk::disk_restore_grants,
-            disk::disk_forget_grant,
-            disk::disk_rename,
-            disk::take_pending_open_paths,
-            disk::ack_pending_open_paths,
-            projects::project_pick_root,
-            projects::project_open_root,
-            projects::project_refresh,
-            projects::project_manifest,
-            projects::project_read,
-            #[cfg(feature = "native-smoke")]
-            projects::project_smoke_calls,
-            projects::project_write_text,
-            projects::project_write_asset,
-            projects::project_rename,
-            projects::project_revoke,
-            git::git_status,
-            git::git_diff,
-            git::git_log,
-            git::git_stage,
-            git::git_unstage,
-            git::git_commit,
-            shell::desktop_open_external,
-            shell::desktop_arm_close_guard,
-            shell::desktop_ack_close_request,
-            shell::desktop_complete_close,
-            shell::desktop_refuse_close,
-            shell::desktop_request_quit,
-            shell::desktop_smoke_request_close,
-            printing::desktop_print,
-            shell::desktop_smoke_key,
-            shell::desktop_smoke_cancel_dialog,
-            #[cfg(feature = "updater")]
-            update::update_status,
-            #[cfg(feature = "updater")]
-            update::update_check,
-            #[cfg(feature = "updater")]
-            update::update_verify_manifest,
-            #[cfg(feature = "updater")]
-            update::update_install,
-            vault::vault_set,
-            vault::vault_status,
-            vault::vault_delete,
-            ai::ai_chat,
-            ai::ai_cancel,
-            audience::desktop_audience_show,
-            audience::desktop_audience_hide,
-            capture::desktop_capture_show,
-            capture::desktop_capture_hide,
-            capture::desktop_capture_register,
-            capture::desktop_capture_unregister,
-            capture::desktop_capture_status,
-            #[cfg(feature = "native-smoke")]
-            window_geometry::desktop_window_geometry,
-        ])
+        .invoke_handler({
+            let command_handler: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool =
+                tauri::generate_handler![
+                backup::desktop_backup_pick_root,
+                backup::desktop_backup_write,
+                backup::desktop_backup_cleanup,
+                backup::desktop_backup_list,
+                backup::desktop_backup_read,
+                disk::disk_read,
+                disk::disk_write,
+                disk::disk_write_bytes,
+                disk::disk_stat,
+                disk::disk_open_dialog,
+                disk::disk_open_directory,
+                disk::disk_save_dialog,
+                disk::disk_restore_grants,
+                disk::disk_forget_grant,
+                disk::disk_rename,
+                disk::take_pending_open_paths,
+                disk::ack_pending_open_paths,
+                projects::project_pick_root,
+                projects::project_open_root,
+                projects::project_refresh,
+                projects::project_manifest,
+                projects::project_read,
+                #[cfg(feature = "native-smoke")]
+                projects::project_smoke_calls,
+                projects::project_write_text,
+                projects::project_write_asset,
+                projects::project_rename,
+                projects::project_revoke,
+                git::git_status,
+                git::git_diff,
+                git::git_log,
+                git::git_stage,
+                git::git_unstage,
+                git::git_commit,
+                shell::desktop_open_external,
+                shell::desktop_arm_close_guard,
+                shell::desktop_ack_close_request,
+                shell::desktop_complete_close,
+                shell::desktop_refuse_close,
+                shell::desktop_request_quit,
+                shell::desktop_smoke_request_close,
+                printing::desktop_print,
+                shell::desktop_smoke_key,
+                shell::desktop_smoke_cancel_dialog,
+                #[cfg(feature = "updater")]
+                update::update_status,
+                #[cfg(feature = "updater")]
+                update::update_check,
+                #[cfg(feature = "updater")]
+                update::update_verify_manifest,
+                #[cfg(feature = "updater")]
+                update::update_install,
+                vault::vault_set,
+                vault::vault_status,
+                vault::vault_delete,
+                ai::ai_chat,
+                ai::ai_cancel,
+                audience::desktop_audience_show,
+                audience::desktop_audience_hide,
+                capture::desktop_capture_show,
+                capture::desktop_capture_hide,
+                capture::desktop_capture_register,
+                capture::desktop_capture_unregister,
+                capture::desktop_capture_status,
+                #[cfg(feature = "native-smoke")]
+                window_geometry::desktop_window_geometry,
+            ];
+            move |invoke: tauri::ipc::Invoke<tauri::Wry>| {
+                if command_allowed_for_window(invoke.message.webview().label()) {
+                    command_handler(invoke)
+                } else {
+                    invoke.resolver.reject(WINDOW_COMMAND_DENIED);
+                    true
+                }
+            }
+        })
         .setup(move |app| {
             app.state::<CapabilityStore>()
                 .set_registry(app.path().app_data_dir()?.join("disk-access.json"))?;
@@ -284,4 +302,18 @@ pub fn run() {
             queue_open_paths(app_handle, paths);
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn command_label_rule_allows_only_main_and_capture() {
+        assert!(command_allowed_for_window("main"));
+        assert!(command_allowed_for_window(capture::CAPTURE_LABEL));
+        assert!(!command_allowed_for_window(audience::AUDIENCE_LABEL));
+        assert!(!command_allowed_for_window(""));
+        assert!(!command_allowed_for_window("unknown"));
+    }
 }

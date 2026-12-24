@@ -1,8 +1,8 @@
 //! Audience window for a two-display presentation.
 //!
 //! The main window keeps the presenter console. This window loads the same page
-//! with a session query and receives slides only. It has no entry in the
-//! capability file, so it has no permission for the native plugins.
+//! with a session query and receives slides only. The invoke handler accepts
+//! application commands only from the main and capture windows.
 
 use tauri::{AppHandle, LogicalPosition, Manager, Monitor, Url, WebviewUrl, WebviewWindowBuilder};
 
