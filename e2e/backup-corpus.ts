@@ -245,6 +245,10 @@ export async function downloadBytes(download: Download): Promise<Buffer> {
 }
 
 export async function openBackupSettings(page: Page): Promise<void> {
+	// Playwright turns the chooser interception on with the first listener and off
+	// with the last one. In Firefox, the click can come before that change, so one
+	// listener stays for the page.
+	page.on('filechooser', () => {});
 	await page.keyboard.press('ControlOrMeta+,');
 	await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
 	await page.locator('[data-settings-section="data"]').click();
