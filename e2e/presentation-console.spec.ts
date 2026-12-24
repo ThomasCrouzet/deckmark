@@ -3,6 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { resetAppState } from './helpers';
 import {
+	collectPageErrors,
 	exportPresentation,
 	importMarkdown,
 	presentationFixture,
@@ -252,8 +253,7 @@ test('uses the default window when the display permission is refused', async ({ 
 			getScreenDetails: () => Promise.reject(new DOMException('refused', 'NotAllowedError'))
 		});
 	});
-	const errors: string[] = [];
-	page.on('pageerror', (error) => errors.push(error.message));
+	const errors = collectPageErrors(page);
 	const editor = await openTalk(page);
 	await page.getByTestId('slide-present').click();
 	const popup = page.waitForEvent('popup');
