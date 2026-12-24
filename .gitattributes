@@ -8,3 +8,4 @@ patches/milkdown/schema-lookup-cache.patch -text
 patches/milkdown/table-icon-cache.patch -text
 scripts/benchmark-fixtures/** -text
 scripts/search-evaluation/corpus/** -text
+e2e/fixtures/conformance/** -text

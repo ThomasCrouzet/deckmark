@@ -113,3 +113,34 @@ test('keeps metadata that is not at the end as a presentation for safe refusal',
 	await expect(page.getByTestId('presentation-editor')).toBeVisible({ timeout: 20_000 });
 	await expect(page.getByTestId('slide-source-error')).toBeVisible();
 });
+
+test('opens a deck whose text quotes the end marker of an earlier element', async ({
+	page
+}, info: TestInfo) => {
+	await openEnglish(page);
+	const path = new URL(
+		'./fixtures/conformance/presentations/quoted-end-marker.md',
+		import.meta.url
+	);
+	const fixture = await readFile(path, 'utf8');
+	await importFile(page, 'quoted-end-marker.md', Buffer.from(fixture));
+	const editor = await waitForPresentation(page);
+	await expect(editor.getByTestId('slide-thumbnail')).toHaveCount(2);
+	await expect(editor.getByTestId('slide-source-error')).toHaveCount(0);
+	await expectBytesAfterReload(page, fixture);
+	await info.attach('quoted-end-marker.md', { body: fixture, contentType: 'text/markdown' });
+});
+
+test('refuses a deck without an end marker and keeps its source', async ({ page }) => {
+	await openEnglish(page);
+	const path = new URL(
+		'./fixtures/conformance/presentations/missing-end-marker.md',
+		import.meta.url
+	);
+	const fixture = await readFile(path, 'utf8');
+	await importFile(page, 'missing-end-marker.md', Buffer.from(fixture));
+	const editor = await waitForPresentation(page);
+	await expect(editor.getByTestId('slide-source-error')).toBeVisible();
+	await expect(editor.getByTestId('slide-source-editor')).toHaveValue(fixture);
+	await expect.poll(() => savedContent(page)).toBe(fixture);
+});

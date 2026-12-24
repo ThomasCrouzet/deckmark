@@ -109,9 +109,15 @@ export function isPresentation(markdown: string): boolean {
 		} else if (!fence && !escapedLine && PRESENTATION_SOURCE_ESCAPE_MARKER.test(line)) {
 			escapedLine = true;
 		} else {
-			if (!fence && !escapedLine && ends && !framedElementId) {
-				framedElementId = PRESENTATION_ELEMENT_MARKER.exec(line)?.[1] ?? '';
-				if (framedElementId) framedEnd = next === -1 ? -1 : ends.find(framedElementId, next + 1);
+			const id =
+				!fence && !escapedLine && ends && !framedElementId && next !== -1
+					? PRESENTATION_ELEMENT_MARKER.exec(line)?.[1]
+					: undefined;
+			if (id && ends) {
+				// An element without an end does not hide the metadata block. The
+				// parser then reports the damaged element.
+				framedEnd = ends.find(id, next + 1);
+				if (framedEnd !== -1) framedElementId = id;
 			}
 			if (!fence && !escapedLine && !framedElementId && PRESENTATION_METADATA_MARKER.test(line))
 				return true;

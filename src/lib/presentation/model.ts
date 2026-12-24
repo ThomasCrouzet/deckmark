@@ -58,7 +58,7 @@ export interface PresentationDeck {
 }
 
 export type PresentationFormatErrorCode =
-	'INVALID_JSON' | 'INVALID_METADATA' | 'INVALID_SOURCE' | 'UNSUPPORTED_VERSION';
+	'INVALID_JSON' | 'INVALID_METADATA' | 'INVALID_SOURCE' | 'UNKNOWN_FIELD' | 'UNSUPPORTED_VERSION';
 
 export class PresentationFormatError extends Error {
 	readonly code: PresentationFormatErrorCode;
@@ -131,7 +131,7 @@ function assertKnownKeys(
 ): void {
 	const known = new Set(keys);
 	for (const key of Object.keys(value)) {
-		if (!known.has(key)) fail(`${path}.${key} is not supported.`);
+		if (!known.has(key)) fail(`${path}.${key} is not supported.`, 'UNKNOWN_FIELD');
 	}
 }
 
@@ -286,12 +286,14 @@ function validateDeck(
 	dirty?: ReadonlySet<string>
 ): PresentationDeck {
 	if (!isRecord(value)) fail('Presentation metadata must be an object.');
-	const keys = ['version', 'width', 'height', 'theme', 'slides'];
-	if (allowFrontmatter) keys.push('frontmatter');
-	assertKnownKeys(value, keys, 'presentation');
+	// A later version can have new fields. Refuse the version before the fields, so
+	// that the message names the cause.
 	if (value.version !== PRESENTATION_VERSION) {
 		fail(`Presentation version ${String(value.version)} is not supported.`, 'UNSUPPORTED_VERSION');
 	}
+	const keys = ['version', 'width', 'height', 'theme', 'slides'];
+	if (allowFrontmatter) keys.push('frontmatter');
+	assertKnownKeys(value, keys, 'presentation');
 	const width = readNumber(value.width, 'presentation.width', MIN_DECK_SIZE, MAX_DECK_SIZE);
 	const height = readNumber(value.height, 'presentation.height', MIN_DECK_SIZE, MAX_DECK_SIZE);
 	const theme = readString(value.theme, 'presentation.theme', 64, THEME_PATTERN);
@@ -461,8 +463,9 @@ function findMetadataRange(markdown: string): MetadataRange | undefined {
 			escapedLine = true;
 		} else {
 			if (!fence && !escapedLine && ends && !framedElementId) {
-				framedElementId = ELEMENT_MARKER.exec(line.text)?.[1] ?? '';
-				if (framedElementId) framedEnd = ends.find(framedElementId, line.next);
+				const id = ELEMENT_MARKER.exec(line.text)?.[1];
+				framedEnd = id ? ends.find(id, line.next) : -1;
+				if (id && framedEnd !== -1) framedElementId = id;
 			}
 			if (!fence && !escapedLine && !framedElementId && METADATA_MARKER.test(line.text)) {
 				starts.push({
@@ -531,8 +534,13 @@ function splitMarkdownSlides(body: string): string[] {
 			continue;
 		}
 		if (!fence && !escapedLine && ends && !framedElementId) {
-			framedElementId = ELEMENT_MARKER.exec(line.text)?.[1] ?? '';
-			if (framedElementId) framedEnd = ends.find(framedElementId, line.next);
+			const id = ELEMENT_MARKER.exec(line.text)?.[1];
+			framedEnd = id ? ends.find(id, line.next) : -1;
+			if (id && framedEnd !== -1) {
+				framedElementId = id;
+				// Element text cannot close or continue the math of unmarked text.
+				displayMath = false;
+			}
 		}
 		const isolatedDashRule =
 			(index === 0 || lines[index - 1]!.text.trim() === '') && SLIDE_SEPARATOR.test(line.text);
@@ -546,16 +554,15 @@ function splitMarkdownSlides(body: string): string[] {
 		}
 		const wasEscaped = escapedLine;
 		escapedLine = false;
-		if (fence) {
-			fence = nextFence(line.text, fence);
-		} else if (displayMath) {
+		if (!fence && displayMath) {
 			if (line.text.includes('$$')) displayMath = false;
-		} else if (!wasEscaped && !framedElementId && /^ {0,3}\$\$/.test(line.text)) {
+		} else if (!fence && !wasEscaped && !framedElementId && /^ {0,3}\$\$/.test(line.text)) {
 			const opener = line.text.replace(/^ {0,3}/, '');
 			displayMath = !opener.slice(2).includes('$$');
-		} else {
-			fence = nextFence(line.text, fence);
 		}
+		// Each scan of the body uses the same fence rule, also inside math. The
+		// marker scans have no math state, so a different rule moves a boundary.
+		fence = nextFence(line.text, fence);
 	}
 	let finalSlide = body.slice(start);
 	if (removeLeadingGap) finalSlide = removeStartingLineBreak(finalSlide);
