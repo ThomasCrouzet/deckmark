@@ -10,11 +10,10 @@ async function openProjects(page: Page) {
 async function importArchive(page: Page, data: Buffer, name: string, info: TestInfo) {
 	await info.attach(name, { body: data, contentType: 'application/zip' });
 	const panel = await openProjects(page);
-	await panel.locator('input[type=file][accept=".zip"]').setInputFiles({
-		name,
-		mimeType: 'application/zip',
-		buffer: data
-	});
+	const input = panel.locator('input[type=file][accept=".zip"]');
+	await input.setInputFiles({ name, mimeType: 'application/zip', buffer: data });
+	// The app clears the input when the import ends.
+	await expect(input).toHaveValue('');
 	return panel;
 }
 
