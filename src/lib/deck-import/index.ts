@@ -69,6 +69,15 @@ function originalPath(path: string, used: ReadonlySet<string>): string {
 }
 
 /**
+ * Returns the path of the deck that a kept source belongs to, or null. It reads
+ * the names that `originalPath` gives.
+ */
+function convertedPath(path: string): string | null {
+	const match = /^(.+)\.original(?:-\d+)?(\.[^./]+)$/i.exec(path);
+	return match ? match[1]! + match[2]! : null;
+}
+
+/**
  * Converts the slide decks of a project input. The deck takes the path of its
  * source, so links to it stay valid. The unchanged source stays beside it. A
  * deck that cannot convert, or that has no room for both files, stays a note.
@@ -77,11 +86,21 @@ export async function convertProjectDecks(
 	input: ProjectInput,
 	options: DeckImportOptions = {}
 ): Promise<{ input: ProjectInput; report: DeckImportReport | null }> {
+	const contents = new Map(
+		input.documents.map((document) => [pathKey(document.relativePath), document.content])
+	);
+	// Safari does not list the hidden manifest of an extracted export. The
+	// presentation beside a kept source shows that the source is converted.
+	const isKeptSource = (path: string): boolean => {
+		const converted = convertedPath(path);
+		return converted !== null && isPresentation(contents.get(pathKey(converted)) ?? '');
+	};
 	const candidates: Array<{ index: number; source: string }> = [];
 	input.documents.forEach((document, index) => {
 		if (document.data || !/\.(?:md|markdown|mdx)$/i.test(document.relativePath)) return;
 		const source = document.content.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
-		if (options.selected || mayBeDeck(source)) candidates.push({ index, source });
+		if (options.selected || (mayBeDeck(source) && !isKeptSource(document.relativePath)))
+			candidates.push({ index, source });
 	});
 	if (!candidates.length) return { input, report: null };
 	await prepareSettings();
