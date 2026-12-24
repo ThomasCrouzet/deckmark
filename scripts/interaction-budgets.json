@@ -1,0 +1,27 @@
+{
+	"schema": "deckmark-interaction-budgets/1",
+	"description": "User-centered budgets of issue 993. Each limit is a p95 in milliseconds from the user event to one frame after the target content. A limit is a product target, not an observed value, and it has no tolerance.",
+	"metric": "frameMs",
+	"statistic": "p95",
+	"minimumRuns": 20,
+	"corpus": { "id": "library-900", "version": 1 },
+	"machineClasses": {
+		"desktop-browser-4core": {
+			"environmentClass": "desktop-browser",
+			"browser": "chromium",
+			"minimumLogicalProcessors": 4,
+			"minimumMemoryGb": 8,
+			"description": "Headless Chromium, production static build, x64 host or virtual machine with no other load."
+		}
+	},
+	"budgets": {
+		"documentSwitch": 100,
+		"documentFirstOpen": 100,
+		"largeDocumentOpen": 100,
+		"search": 300,
+		"modeSwitchRead": 300,
+		"modeSwitchEdit": 300,
+		"modeSwitchReadLarge": 1000,
+		"modeSwitchEditLarge": 1000
+	}
+}

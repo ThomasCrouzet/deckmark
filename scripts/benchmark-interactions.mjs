@@ -317,6 +317,47 @@ async function measure(page, session, names, runs) {
 	return samples;
 }
 
+/**
+ * Fail closed: a missing class, a different corpus version, a missing
+ * interaction or too few samples never gives the status `ok`.
+ */
+function evaluate(report, budgets, checked) {
+	const machine = budgets.machineClasses[report.machineClass];
+	const problems = [];
+	if (budgets.schema !== 'deckmark-interaction-budgets/1') problems.push('budget-schema');
+	if (!machine) problems.push('machine-class-without-budget');
+	else {
+		if (machine.environmentClass !== report.environmentClass) problems.push('environment-class');
+		if (machine.browser !== report.browser.name) problems.push('browser');
+		if (report.environment.cpu.logicalProcessors < machine.minimumLogicalProcessors)
+			problems.push('logical-processors');
+		if (report.environment.totalMemoryBytes < machine.minimumMemoryGb * 1024 ** 3)
+			problems.push('memory');
+	}
+	if (report.corpus.id !== budgets.corpus.id || report.corpus.version !== budgets.corpus.version)
+		problems.push('corpus');
+	const interactions = {};
+	for (const [name, limit] of Object.entries(budgets.budgets)) {
+		const measured = report.summary[name]?.[budgets.metric];
+		const value = measured?.[budgets.statistic] ?? null;
+		let status = 'ok';
+		if (!measured?.measured) status = checked.includes(name) ? 'missing' : 'not-selected';
+		else if (!measured.complete || measured.runs < budgets.minimumRuns)
+			status = 'insufficient-samples';
+		else if (value > limit) status = 'over-budget';
+		interactions[name] = { limit, value, status };
+	}
+	const statuses = Object.values(interactions).map((entry) => entry.status);
+	const status = problems.length
+		? 'invalid'
+		: statuses.includes('over-budget')
+			? 'over-budget'
+			: statuses.every((entry) => entry === 'ok')
+				? 'ok'
+				: 'incomplete';
+	return { status, problems, metric: budgets.metric, statistic: budgets.statistic, interactions };
+}
+
 const options = parseArguments(process.argv.slice(2));
 const corpus = await interactionCorpus(options.corpus);
 const build = await buildIdentity(options.build);
@@ -383,6 +424,8 @@ try {
 		summary,
 		samples
 	};
+	const budgets = JSON.parse(await readFile(options.budgets, 'utf8'));
+	report.budget = evaluate(report, budgets, options.interactions);
 	console.table(
 		Object.fromEntries(
 			Object.entries(summary).map(([name, value]) => [
@@ -391,6 +434,8 @@ try {
 					runs: value.frameMs.runs,
 					'frame p50': value.frameMs.p50,
 					'frame p95': value.frameMs.p95,
+					'budget p95': report.budget.interactions[name]?.limit ?? null,
+					status: report.budget.interactions[name]?.status ?? null,
 					'sync p50': value.syncMs.p50,
 					'main thread p50': value.mainThreadMs.p50 ?? null,
 					'main thread p95': value.mainThreadMs.p95 ?? null
@@ -398,6 +443,8 @@ try {
 			])
 		)
 	);
+	console.log(`Budget status: ${report.budget.status} ${report.budget.problems.join(', ')}`);
+	if (options.enforce && report.budget.status !== 'ok') process.exitCode = 1;
 	if (options.output)
 		await writeFile(options.output, `${JSON.stringify(report, null, '\t')}\n`, 'utf8');
 } finally {
