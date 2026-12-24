@@ -9,6 +9,7 @@ import {
 	chooseBackupFile,
 	downloadBytes,
 	exportFromSettings,
+	exportWithGuide,
 	openBackupSettings,
 	PIXEL,
 	readLibrary,
@@ -239,7 +240,7 @@ test('shows the backup age and the restore check in Settings, then saves a repor
 	});
 	await openBackupSettings(page);
 	await expect(status(page)).toContainText('No successful restore check recorded on this device.');
-	const backup = await exportFromSettings(page, PASSPHRASE);
+	const backup = await exportWithGuide(page, PASSPHRASE);
 	await expect(status(page)).toContainText('Backup age: 0 day(s)');
 	await expect(status(page)).toContainText('The latest backup is not checked yet.');
 

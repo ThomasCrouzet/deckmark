@@ -261,6 +261,17 @@ export async function exportFromSettings(page: Page, passphrase?: string): Promi
 	return downloadBytes(await download);
 }
 
+/** Follows the guided export and encrypts the file. */
+export async function exportWithGuide(page: Page, passphrase: string): Promise<Buffer> {
+	const download = page.waitForEvent('download');
+	await page.getByRole('button', { name: 'Start the guided export...', exact: true }).click();
+	const choice = page.getByRole('dialog', { name: 'Encrypt this backup?' });
+	await choice.getByRole('button', { name: 'Encrypt', exact: true }).click();
+	await answerPassphrase(page, 'Encrypt the backup', passphrase);
+	await answerPassphrase(page, 'Confirm the passphrase', passphrase);
+	return downloadBytes(await download);
+}
+
 /** Selects a file for a check or a restore and answers the passphrase prompt. */
 export async function chooseBackupFile(
 	page: Page,
