@@ -76,6 +76,9 @@
 
 	function toggleFullscreen() {
 		if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+		// The native window is full screen already. A second full-screen state in the
+		// page changes nothing on the display and would use the first Escape.
+		else if (frame?.fullscreen) return;
 		else void document.documentElement.requestFullscreen?.().catch(() => {});
 	}
 

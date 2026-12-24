@@ -162,7 +162,9 @@
 	// leaves the notes out, so they never enter the audience document.
 	$effect(() => {
 		if (audience.status !== 'open' || !audience.connection) return;
-		audience.publish(audienceFrame(fileId, editor.index, editor.deck, editor.slide));
+		audience.publish(
+			audienceFrame(fileId, editor.index, editor.deck, editor.slide, audience.fullscreen)
+		);
 	});
 	function openAudience(automatic = false) {
 		// A browser leaves full screen when a page opens a window. Leave it

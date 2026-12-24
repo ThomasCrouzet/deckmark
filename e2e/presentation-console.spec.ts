@@ -238,6 +238,10 @@ test('places the audience window on the second display', async ({ page }) => {
 			[1280, 40],
 			[1920, 1040]
 		]);
+	// The placement fills the display but does not give full screen.
+	await expect(editor.getByRole('status').filter({ hasText: 'second display' })).toHaveText(
+		'The audience window is on the second display. Double-click it or press Enter for full screen.'
+	);
 	await expect(editor).toHaveAttribute('role', 'dialog');
 });
 

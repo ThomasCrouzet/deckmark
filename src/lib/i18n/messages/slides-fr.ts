@@ -166,6 +166,7 @@ export const slidesFr: Record<SlidesMessageKey, string> = {
 		'La fenêtre du public est ouverte. Déplacez-la sur le deuxième écran, puis double-cliquez dessus ou appuyez sur Entrée pour le plein écran.',
 	'slides.audiencePlaced':
 		'La fenêtre du public est sur le deuxième écran. Double-cliquez dessus ou appuyez sur Entrée pour le plein écran.',
+	'slides.audienceFullscreen': 'La fenêtre du public est en plein écran sur le deuxième écran.',
 	'slides.audienceBlocked':
 		'Le navigateur a bloqué la fenêtre du public. Autorisez les fenêtres pop-up pour ce site ou présentez sur un seul écran.',
 	'slides.audienceUnavailable':

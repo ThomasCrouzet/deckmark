@@ -25,6 +25,7 @@
 	const next = $derived(editor.deck.slides[editor.index + 1]);
 	const audienceMessage = $derived.by(() => {
 		if (audience.status === 'opening') return t('slides.audienceOpening');
+		if (audience.status === 'open' && audience.fullscreen) return t('slides.audienceFullscreen');
 		if (audience.status === 'open')
 			return t(audience.placed ? 'slides.audiencePlaced' : 'slides.audienceMove');
 		if (audience.status === 'blocked') return t('slides.audienceBlocked');

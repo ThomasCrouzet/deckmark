@@ -249,11 +249,21 @@ NATIVE_TEST_OUTPUT=native-audience node scripts/native-audience.mjs
 ```
 
 The script opens a deck with notes and starts the console. It checks that the audience
-window is on the second display, follows navigation, contains no notes or controls, and
-closes at exit. It writes `native-audience.json` and two screenshots. On one display the
+window fills the second display without a menu bar, follows navigation, contains no notes
+or controls, and closes at exit. It also checks the console text, and that Enter and a
+double-click do not add a second full-screen state. It writes `native-audience.json` and two screenshots. On one display the
 script fails, because the console opens no window. A virtual X server needs two RandR
 outputs, for example two outputs of the Xorg `dummy` driver. GTK ignores a virtual
 monitor that has no output.
+
+`e2e/native-audience.spec.ts` checks the console text and the full-screen input for each
+native placement. It mocks the native commands. The Web suite skips it. Serve a Desktop
+build with the configuration of `docs/TESTING.md` for native project moves, then run:
+
+```bash
+NATIVE_AUDIENCE_DESKTOP=1 npx playwright test --config=review-reports/native-moves.config.ts \
+  e2e/native-audience.spec.ts --project=chromium --retries=0
+```
 
 Run the focused desktop workflows with:
 

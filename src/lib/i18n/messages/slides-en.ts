@@ -159,6 +159,7 @@ export const slidesEn = {
 		'The audience window is open. Move it to the second display, then double-click it or press Enter for full screen.',
 	'slides.audiencePlaced':
 		'The audience window is on the second display. Double-click it or press Enter for full screen.',
+	'slides.audienceFullscreen': 'The audience window is full screen on the second display.',
 	'slides.audienceBlocked':
 		'The browser blocked the audience window. Permit pop-up windows for this site, or present on one display.',
 	'slides.audienceUnavailable':

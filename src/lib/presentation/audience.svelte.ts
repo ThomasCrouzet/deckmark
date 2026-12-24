@@ -17,6 +17,8 @@ export interface AudienceFrame {
 	index: number;
 	deck: Pick<PresentationDeck, 'version' | 'width' | 'height' | 'theme'>;
 	slide: Omit<PresentationSlide, 'notes'>;
+	/** True when the application made the window itself full screen. */
+	fullscreen: boolean;
 }
 
 export type AudienceMessage = { type: 'frame'; frame: AudienceFrame } | { type: 'end' };
@@ -28,7 +30,8 @@ export function audienceFrame(
 	fileId: string,
 	index: number,
 	deck: PresentationDeck,
-	slide: PresentationSlide
+	slide: PresentationSlide,
+	fullscreen: boolean
 ): AudienceFrame {
 	const { version, width, height, theme } = deck;
 	const { id, background, elements } = slide;
@@ -36,7 +39,8 @@ export function audienceFrame(
 		fileId,
 		index,
 		deck: { version, width, height, theme },
-		slide: { id, background, elements: elements.map((element) => ({ ...element })) }
+		slide: { id, background, elements: elements.map((element) => ({ ...element })) },
+		fullscreen
 	};
 }
 
@@ -94,6 +98,8 @@ export class AudienceWindow {
 	status = $state<AudienceStatus>('closed');
 	/** True when the application put the window on the second display. */
 	placed = $state(false);
+	/** True when the native command made the window full screen. Web placement never does. */
+	fullscreen = $state(false);
 	/** Changes at each connection, so a reloaded window gets the current frame. */
 	connection = $state(0);
 	private channel: BroadcastChannel | null = null;
@@ -137,7 +143,7 @@ export class AudienceWindow {
 			void showNativeAudience(session, automatic).then(
 				(placement) => {
 					if (this.channel !== channel) return;
-					this.placed = placement === 'second-display';
+					this.placed = this.fullscreen = placement === 'second-display';
 					if (placement === 'none') this.release('closed');
 				},
 				(error: unknown) => {
@@ -213,6 +219,7 @@ export class AudienceWindow {
 		this.handle = null;
 		this.native = false;
 		this.placed = false;
+		this.fullscreen = false;
 		this.connection = 0;
 		this.status = status;
 	}

@@ -50,7 +50,8 @@ duration before you share the file with those versions.
 2. Select **Open audience window**. When the browser or DeckMark Desktop reports a second
    display, the console opens this window directly. The browser can ask for permission
    to manage windows on your displays.
-3. If the window opens on the wrong display, move it. Double-click it or press Enter for
+3. DeckMark Desktop opens the window full screen on the second display. In a browser, or
+   on one display, move the window if necessary. Then double-click it or press Enter for
    full screen.
 4. Navigate from the console or from the audience window. A remote control works in
    each window. Use the console buttons to pause, resume or reset the timer.
