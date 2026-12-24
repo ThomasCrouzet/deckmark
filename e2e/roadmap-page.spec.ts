@@ -33,7 +33,11 @@ for (const entry of pages) {
 			const context = await browser.newContext({ javaScriptEnabled: false, baseURL: baseURL! });
 			const page = await context.newPage();
 			const requests: string[] = [];
-			page.on('request', (request) => requests.push(request.url()));
+			// Firefox reports the icon of the page as a request. Chromium and WebKit do not.
+			const icon = new URL('favicon.svg', baseURL!).href;
+			page.on('request', (request) => {
+				if (request.url() !== icon) requests.push(request.url());
+			});
 			await page.goto(entry.path);
 
 			await expect(page.locator('html')).toHaveAttribute('lang', entry.lang);
