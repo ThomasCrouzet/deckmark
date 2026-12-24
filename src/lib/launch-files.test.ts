@@ -27,7 +27,9 @@ describe('file launches', () => {
 				throw new Error('Cannot read');
 			}
 		} as unknown as FileSystemFileHandle;
-		await expect(consumer?.({ files: handles })).resolves.toBeUndefined();
+		await expect(
+			consumer?.({ files: handles, targetURL: 'http://localhost:5173/' })
+		).resolves.toBeUndefined();
 		expect(read).toHaveBeenCalledTimes(IMPORT_LIMITS.maxFiles - 1);
 		expect(importFiles).toHaveBeenCalledOnce();
 		await consumer?.({ files: [] });

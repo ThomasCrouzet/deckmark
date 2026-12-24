@@ -137,6 +137,14 @@ test('the manifest declares a Markdown file share', async ({ page }, info) => {
 	await attach(info, 'share-target.json', manifest.share_target);
 });
 
+test('a launch with a POST share target does not keep the old window focused', async ({ page }) => {
+	await page.goto('/');
+	const manifest = await page.evaluate(async () => (await fetch('manifest.webmanifest')).json());
+	expect(manifest.share_target.method).toBe('POST');
+	expect(manifest.launch_handler?.client_mode).not.toBe('focus-existing');
+	expect(manifest.launch_handler?.client_mode).toBe('navigate-existing');
+});
+
 test('an offline share imports exact Markdown files once', async ({ page }, info) => {
 	await install(page);
 	const action = await shareAction(page);

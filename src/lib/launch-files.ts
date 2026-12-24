@@ -4,7 +4,12 @@ import { notify } from './notify.svelte';
 import { reportError } from './report';
 
 export interface FileLaunchQueue {
-	setConsumer: (consumer: (params: { files: FileSystemFileHandle[] }) => Promise<void>) => void;
+	// The manifest uses launch_handler.client_mode "navigate-existing". A launch
+	// opens a new document, which registers this consumer before the browser
+	// delivers the handles. A POST share cannot reach an existing window.
+	setConsumer: (
+		consumer: (params: { files: FileSystemFileHandle[]; targetURL?: string }) => Promise<void>
+	) => void;
 }
 
 /** Register once after hydration. The normal importer enforces content and batch limits. */
