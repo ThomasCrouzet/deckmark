@@ -447,7 +447,13 @@ resume visual editing.
 
 Use **Export** to select **Markdown**, **HTML**, or **PDF / Print**. HTML works
 offline. PDF and print produce one slide per page at the stored canvas size.
-HTML and PDF omit presenter notes. Markdown keeps them in the presentation data.
+PDF always omits presenter notes. HTML omits them by default. To add them, select
+**Include presenter notes** below **HTML** in the **Export** menu, then select
+**HTML**. The exported file then has a **Presenter notes** panel that shows the
+notes of the current slide. The panel is closed when the file opens, and print
+omits it. A person who receives the file can read all the notes. The option goes
+back to off when you open the document again. Markdown always keeps the notes in
+the presentation data.
 Notes keep their A4 print settings.
 
 A presentation is one Markdown file with optional front matter, slide content, and

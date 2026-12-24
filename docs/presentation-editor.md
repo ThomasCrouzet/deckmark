@@ -65,7 +65,8 @@ Enter or Space selects a focused object. F2 starts text editing.
 
 PDF pages use the slide dimensions. Printing uses one slide per logical page.
 Printer settings still control paper, margins, and pages per sheet.
-Presenter notes stay outside PDF pages and HTML exports.
+Presenter notes stay outside PDF pages. HTML exports omit them by default.
+Select **Include presenter notes** in the **Export** menu to add a notes panel to the HTML file.
 Use the labeled **Export** menu for **Markdown**, **HTML**, or **PDF / Print**.
 Markdown keeps presenter notes in the presentation data.
 

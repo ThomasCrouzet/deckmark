@@ -22,6 +22,10 @@ Presentation export has the following observable failure risks:
 - A second export can reuse stale slides from the first export.
 - A mobile browser can scale the presentation outside the viewport.
 - Large decks can block interaction while Markdown and diagrams render.
+- An HTML export can contain presenter notes that the user did not select.
+- The notes option can change the bytes of the default HTML export.
+- Hostile notes can inject active content or close their section early.
+- The notes panel can take a navigation key, or a navigation key can take a panel key.
 
 ## Browser verification
 
@@ -31,6 +35,14 @@ a project image, shapes, an arrow, Mermaid, and math. Verify the downloaded HTML
 Print the same deck from Chromium, Firefox, and WebKit. Save each result as PDF when the
 browser supports automated PDF output. Inspect the page count, page dimensions, pixel
 bounds, and text for every slide.
+
+`e2e/presentation-export-notes.spec.ts` checks the notes option. It compares the default
+export with `e2e/fixtures/presentation-export-default.html.txt`. The build before the option
+wrote that file. Replace it only when a change to the default export is intended.
+
+```sh
+npx playwright test e2e/presentation-export-notes.spec.ts --project=chromium --workers=1 --retries=0
+```
 
 The retained artifact must contain:
 

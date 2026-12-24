@@ -168,7 +168,8 @@ conversion path. The slide editor accepts presentation files only.
 The serializer writes text and image content into the standard Markdown section.
 Shapes and connectors remain in the metadata because standard Markdown cannot describe them.
 Presenter notes remain in `slide.notes` in the metadata. Markdown export retains
-them. They do not appear on rendered slides or in HTML and PDF exports.
+them. They do not appear on rendered slides or in PDF exports. An HTML export
+contains them only when the user selects **Include presenter notes**.
 
 ## Validation
 
