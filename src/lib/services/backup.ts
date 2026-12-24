@@ -11,7 +11,8 @@ import { validateMarkdownContent } from '../import-limits';
 //
 // Backup scope:
 //   - INCLUDED : open and closed `drafts`, `workspaces`, `templates`.
-//   - EXCLUDED : the retained trash and local version history. Concurrent
+//                Named versions of these drafts are included.
+//   - EXCLUDED : the retained trash and regular version history. Concurrent
 //                branches are preserved as closed drafts and are included.
 //
 // Design: pure functions + direct Dexie access (testable via
@@ -28,8 +29,11 @@ import {
 	type SnippetRow,
 	type WorkspaceRow,
 	type TemplateRow,
-	type CommentRow
+	type CommentRow,
+	type VersionRow
 } from '../db';
+import { normalizeVersionLabel } from '../named-versions';
+import { namedVersionIds } from '../version-history';
 import { encryptString, decryptString, isEncryptedEnvelope } from '../crypto';
 import { t, type MessageKey } from '#lib/i18n/index.js';
 import { rewriteWikiLinkTargets } from '../wiki-links';
@@ -289,6 +293,11 @@ export interface BackupFile {
 	projectAssets?: BackupProjectAsset[];
 	/** Editorial comments. Older backups omit this collection. */
 	comments?: CommentRow[];
+	/**
+	 * Named versions of the drafts in this file. The writer omits an empty
+	 * collection. An older build ignores the collection and restores the rest.
+	 */
+	namedVersions?: VersionRow[];
 }
 
 export type BackupProject = Omit<ProjectRow, 'nativeRootId'>;
@@ -403,6 +412,7 @@ export interface RestoreCounts {
 	projects: number;
 	projectAssets: number;
 	comments?: number;
+	namedVersions?: number;
 	unchanged: {
 		drafts: number;
 		workspaces: number;
@@ -428,6 +438,7 @@ export interface BackupSkipped {
 	projects: number;
 	projectAssets: number;
 	comments?: number;
+	namedVersions?: number;
 }
 
 /** Result of `parseBackup`: the valid backup + the count of rejected rows. */
@@ -511,16 +522,26 @@ export async function collectBackup(
 	run.beginPhase('collect');
 	// Capture the key order once per store. Pages then read exact rows by key,
 	// so a concurrent insert or delete cannot shift a later page.
-	const [draftIds, workspaceIds, templateIds, snippetIds, projectIds, assetIds, commentIds] =
-		await Promise.all([
-			db.drafts.orderBy('order').primaryKeys(),
-			db.workspaces.orderBy('updatedAt').primaryKeys(),
-			db.templates.orderBy('updatedAt').primaryKeys(),
-			db.snippets.orderBy('updatedAt').primaryKeys(),
-			db.projects.orderBy('updatedAt').primaryKeys(),
-			db.projectAssets.toCollection().primaryKeys(),
-			db.comments.orderBy('createdAt').primaryKeys()
-		]);
+	const [
+		draftIds,
+		workspaceIds,
+		templateIds,
+		snippetIds,
+		projectIds,
+		assetIds,
+		commentIds,
+		namedIds
+	] = await Promise.all([
+		db.drafts.orderBy('order').primaryKeys(),
+		db.workspaces.orderBy('updatedAt').primaryKeys(),
+		db.templates.orderBy('updatedAt').primaryKeys(),
+		db.snippets.orderBy('updatedAt').primaryKeys(),
+		db.projects.orderBy('updatedAt').primaryKeys(),
+		db.projectAssets.toCollection().primaryKeys(),
+		db.comments.orderBy('createdAt').primaryKeys(),
+		// The index holds named rows only.
+		db.versions.orderBy('[draftId+createdAt+label]').primaryKeys()
+	]);
 	const totalRows =
 		draftIds.length +
 		workspaceIds.length +
@@ -528,7 +549,8 @@ export async function collectBackup(
 		snippetIds.length +
 		projectIds.length +
 		assetIds.length +
-		commentIds.length;
+		commentIds.length +
+		namedIds.length;
 	let processed = 0;
 	let contentBytes = 0;
 	let assetBytesTotal = 0;
@@ -700,6 +722,24 @@ export async function collectBackup(
 		}
 	});
 
+	// A version of a trashed document stays out with its document.
+	const collectedDrafts = new Set(drafts.map((draft) => draft.id));
+	const namedVersions: VersionRow[] = [];
+	await readKeyBatches(namedIds, (keys) => db.versions.bulkGet(keys), {
+		...page,
+		onBatch: (rows, requested) => {
+			for (const row of rows) {
+				// Another tab can remove the name between the key read and this read.
+				if (row.label === undefined || !collectedDrafts.has(row.draftId)) continue;
+				if (!validNamedVersion(row)) throw invalidRow(row);
+				checkText(row.content, namedVersionTitle(row));
+				namedVersions.push(normalizeNamedVersion(row));
+			}
+			processed += requested;
+			report();
+		}
+	});
+
 	const backup: BackupFile = {
 		format: BACKUP_FORMAT,
 		schemaVersion: BACKUP_SCHEMA_VERSION,
@@ -710,7 +750,8 @@ export async function collectBackup(
 		snippets,
 		projects,
 		projectAssets,
-		comments
+		comments,
+		...(namedVersions.length ? { namedVersions } : {})
 	};
 	validateGeneratedBackup(backup, assetBytes, draftLocations);
 	run.endPhase();
@@ -856,6 +897,7 @@ function estimateBackupChars(backup: BackupFile): number {
 	for (const row of backup.projects ?? []) total += row.name.length + 256;
 	for (const row of backup.projectAssets ?? []) total += row.data.length + row.path.length + 256;
 	for (const row of backup.comments ?? []) total += row.body.length + row.quote.length + 256;
+	for (const row of backup.namedVersions ?? []) total += row.content.length + 256;
 	return total;
 }
 
@@ -876,7 +918,8 @@ function* backupJsonChunks(backup: BackupFile): Generator<string> {
 		['snippets', backup.snippets],
 		['projects', backup.projects],
 		['projectAssets', backup.projectAssets],
-		['comments', backup.comments]
+		['comments', backup.comments],
+		['namedVersions', backup.namedVersions]
 	];
 	const present = collections.filter((entry) => entry[1] !== undefined);
 	for (let index = 0; index < present.length; index++) {
@@ -1017,6 +1060,37 @@ function validComment(v: unknown): v is CommentRow {
 	);
 }
 
+function validNamedVersion(v: unknown): v is VersionRow & { label: string } {
+	if (!isObject(v)) return false;
+	return (
+		typeof v.id === 'string' &&
+		v.id.length > 0 &&
+		typeof v.draftId === 'string' &&
+		v.draftId.length > 0 &&
+		typeof v.name === 'string' &&
+		typeof v.content === 'string' &&
+		typeof v.label === 'string' &&
+		normalizeVersionLabel(v.label) === v.label &&
+		validTimestamp(v.createdAt)
+	);
+}
+
+function normalizeNamedVersion(row: VersionRow & { label: string }): VersionRow {
+	return {
+		id: row.id,
+		draftId: row.draftId,
+		name: row.name,
+		content: row.content,
+		createdAt: row.createdAt,
+		label: row.label
+	};
+}
+
+/** Names the document and the version, so a limit message identifies the row. */
+function namedVersionTitle(row: VersionRow): string {
+	return `${row.name} (${row.label})`;
+}
+
 function validProject(v: unknown): v is BackupProject {
 	if (!isObject(v)) return false;
 	return (
@@ -1151,6 +1225,10 @@ export function validateBackupValue(raw: unknown, trusted?: BackupValidationOpti
 				? raw.comments.filter(validComment)
 				: null;
 	if (commentRows === null) throw new BackupParseError(t('backup.notMdshBackup'));
+	if (raw.namedVersions !== undefined && !Array.isArray(raw.namedVersions))
+		throw new BackupParseError(t('backup.notMdshBackup'));
+	const rawNamed: unknown[] = raw.namedVersions ?? [];
+	const namedVersions = rawNamed.filter(validNamedVersion).map(normalizeNamedVersion);
 	const skipped = {
 		drafts: raw.drafts.length - draftRows.length,
 		workspaces: raw.workspaces.length - workspaceRows.length,
@@ -1160,7 +1238,8 @@ export function validateBackupValue(raw: unknown, trusted?: BackupValidationOpti
 		projectAssets:
 			schemaVersion >= 2 ? (raw.projectAssets as unknown[]).length - assetRows.length : 0,
 		comments:
-			raw.comments === undefined ? 0 : (raw.comments as unknown[]).length - commentRows.length
+			raw.comments === undefined ? 0 : (raw.comments as unknown[]).length - commentRows.length,
+		namedVersions: rawNamed.length - namedVersions.length
 	};
 	const invalidCount =
 		skipped.drafts +
@@ -1169,7 +1248,8 @@ export function validateBackupValue(raw: unknown, trusted?: BackupValidationOpti
 		skipped.snippets +
 		skipped.projects +
 		skipped.projectAssets +
-		(skipped.comments ?? 0);
+		(skipped.comments ?? 0) +
+		skipped.namedVersions;
 	if (invalidCount > 0) {
 		// Name the count and the first invalid entry. The file is a backup with
 		// damaged rows, not a file of an other type.
@@ -1182,7 +1262,8 @@ export function validateBackupValue(raw: unknown, trusted?: BackupValidationOpti
 			['backup.itemSnippet', raw.snippets, validSnippetRow],
 			['backup.itemProject', schemaVersion >= 2 ? raw.projects : [], validProject],
 			['backup.itemProjectAsset', schemaVersion >= 2 ? raw.projectAssets : [], validProjectAsset],
-			['backup.itemComment', raw.comments, validComment]
+			['backup.itemComment', raw.comments, validComment],
+			['backup.itemNamedVersion', rawNamed, validNamedVersion]
 		];
 		let entry = '';
 		for (const [section, rows, valid] of sections) {
@@ -1231,7 +1312,12 @@ export function validateBackupValue(raw: unknown, trusted?: BackupValidationOpti
 	)
 		throw new BackupParseError(t('backup.tooLarge'));
 	let contentBytes = 0;
-	for (const row of [...drafts, ...templates]) {
+	const texts = [
+		...drafts,
+		...templates,
+		...namedVersions.map((row) => ({ name: namedVersionTitle(row), content: row.content }))
+	];
+	for (const row of texts) {
 		const size = new TextEncoder().encode(row.content).byteLength;
 		contentBytes += size;
 		if (size > IMPORT_LIMITS.maxFileBytes)
@@ -1254,11 +1340,14 @@ export function validateBackupValue(raw: unknown, trusted?: BackupValidationOpti
 		if (size > IMPORT_LIMITS.maxFileBytes || contentBytes > IMPORT_LIMITS.maxBatchBytes)
 			throw new BackupParseError(t('backup.tooLarge'));
 	}
-	for (const rows of [drafts, workspaces, templates, snippets, commentRows]) {
+	for (const rows of [drafts, workspaces, templates, snippets, commentRows, namedVersions]) {
 		if (new Set(rows.map((row) => row.id)).size !== rows.length) {
 			throw new BackupParseError(t('backup.notMdshBackup'));
 		}
 	}
+	const draftIds = new Set(drafts.map((draft) => draft.id));
+	if (namedVersions.some((row) => !draftIds.has(row.draftId)))
+		throw new BackupParseError(t('backup.notMdshBackup'));
 	if (
 		new Set(projects.map((project) => project.id)).size !== projects.length ||
 		new Set(projectAssets.map((asset) => asset.id)).size !== projectAssets.length
@@ -1316,7 +1405,8 @@ export function validateBackupValue(raw: unknown, trusted?: BackupValidationOpti
 		...(raw.snippets === undefined ? {} : { snippets }),
 		projects,
 		projectAssets,
-		comments: commentRows
+		comments: commentRows,
+		...(namedVersions.length ? { namedVersions } : {})
 	};
 	validatedBackups.add(backup);
 	return { backup, skipped };
@@ -1357,6 +1447,33 @@ function sameDraftSource(left: DraftRow, right: DraftRow): boolean {
 async function moveVersionHistory(sourceId: string, targetId: string): Promise<void> {
 	if (sourceId === targetId) return;
 	await db.versions.where('draftId').equals(sourceId).modify({ draftId: targetId });
+}
+
+/**
+ * Adds the named versions of a backup to drafts that this transaction wrote or
+ * kept. An identical named version is not added twice. An id that another row
+ * holds, such as the history of a recovery copy, gets a new id.
+ */
+async function putNamedVersions(incoming: readonly VersionRow[]): Promise<number> {
+	if (incoming.length === 0) return 0;
+	const identity = (row: VersionRow) =>
+		JSON.stringify([row.draftId, row.label, row.name, row.content, row.createdAt]);
+	const known = new Set<string>();
+	for (const draftId of new Set(incoming.map((row) => row.draftId))) {
+		for (const row of await db.versions.bulkGet(await namedVersionIds(draftId)))
+			if (row) known.add(identity(row));
+	}
+	const usedIds = new Set(
+		await db.versions
+			.where('id')
+			.anyOf(incoming.map((row) => row.id))
+			.primaryKeys()
+	);
+	const rows = incoming
+		.filter((row) => !known.has(identity(row)))
+		.map((row) => (usedIds.has(row.id) ? { ...row, id: newId() } : row));
+	await db.versions.bulkPut(rows);
+	return rows.length;
 }
 
 /** Exact editorial-comment identity, including the mapped draft and anchor. */
@@ -1708,6 +1825,7 @@ export async function applyBackup(
 				counts.projects = projects.length;
 				counts.projectAssets = projectAssets.length;
 				counts.comments = incomingComments.length + recoveryComments.length;
+				counts.namedVersions = await putNamedVersions(backup.namedVersions ?? []);
 				if (backup.snippets !== undefined) counts.unchanged.snippets = 0;
 				return;
 			}
@@ -1870,6 +1988,14 @@ export async function applyBackup(
 			counts.projects = projectPlan.projectsToPut.length;
 			counts.projectAssets = projectPlan.assetsToPut.length;
 			counts.comments = commentsToPut.length;
+			// ID links follow the imported documents, as in the document bodies.
+			counts.namedVersions = await putNamedVersions(
+				(backup.namedVersions ?? []).map((row) => ({
+					...row,
+					draftId: importedIdMap.get(row.draftId)!,
+					content: rewriteDraftLinks(row.content, importedIdMap)
+				}))
+			);
 			counts.unchanged = {
 				drafts: backup.drafts.length - counts.drafts,
 				workspaces: backup.workspaces.length - counts.workspaces,
