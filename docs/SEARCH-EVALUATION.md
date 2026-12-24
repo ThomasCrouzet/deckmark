@@ -245,3 +245,23 @@ Report: `scripts/search-evaluation/reports/3-rare-words.json`, compared with `12
 | 2,000 | feature-hash-v1 | fr | 0.75 > 0.833 | 0.299 > 0.333 | 0.823 > 0.875 | 0.776 > 0.846 | 38.872 > 30.946 |
 | 2,000 | cooccurrence-v1 | en | 0.417 > 0.729 | 0.208 > 0.34 | 0.573 > 0.771 | 0.478 > 0.75 | 21.132 > 16.656 |
 | 2,000 | cooccurrence-v1 | fr | 0.375 > 0.729 | 0.201 > 0.313 | 0.583 > 0.771 | 0.457 > 0.75 | 21.132 > 16.656 |
+
+## Rejected candidates
+
+These candidates were measured against change 3 at 62 and 500 documents. The
+change rule rejected them, so the code does not contain them.
+
+- Use an empty vector for a query without a word of the co-occurrence
+  vocabulary. At 62 documents the Recall@10 decreased from 0.833 to 0.771 in
+  English and from 0.833 to 0.792 in French.
+- Compare the query tokens with the file path also. No relevance figure
+  changed, and the p95 latency increased at 62 documents.
+
+## Open limits
+
+- No engine finds a synonym that the corpus does not hold beside the query word.
+- The local index does not hold speaker notes.
+- Exact search needs the accents of the source, because replacement uses the
+  same literal rule. The filter of the table and board views also needs them.
+- The latency figures come from Node on one machine. They do not describe a
+  browser on a phone.
