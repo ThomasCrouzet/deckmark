@@ -7,12 +7,21 @@
 import type { FileItem } from '#lib/types.js';
 import type { ProjectAssetRow } from './db';
 import { IMPORT_LIMITS } from './config';
-import { isBinaryDocument } from './document-kind';
+import { documentKindForFile, isBinaryDocument } from './document-kind';
+import { detectVaultKind } from './import-vault';
 import { checkAborted } from './abort';
 import { binaryPayload, sanitizeFilename, triggerDownload } from './services/export';
-import { buildProjectZip } from './project-archive';
+import {
+	archiveDocumentRole,
+	buildProjectZip,
+	PROJECT_MANIFEST_PATH,
+	projectManifest
+} from './project-archive';
 import { PROJECT_SCALE_LIMITS } from './project-limits';
 import type { ZipProgressReporter } from './project-archive';
+
+/** A longer entry name exceeds the portable path limit of the reader. */
+const MAX_ENTRY_NAME = 1000;
 
 /** Test-only pause that makes the entry yield points observable. */
 async function profilePause(): Promise<void> {
@@ -61,7 +70,7 @@ export async function exportZip(
 	const planEnd = profilePhase('library-zip', 'plan');
 	const encoder = new TextEncoder();
 	const encoded = new Map<string, Uint8Array>();
-	const binaryBytes = new Map<string, Uint8Array>();
+	const binaryBytes = new Map<string, { bytes: Uint8Array; mime: string }>();
 	let inputBytes = 0;
 	let entries = files.length;
 	for (const file of files) {
@@ -70,8 +79,8 @@ export async function exportZip(
 		if (isBinaryDocument(file)) {
 			// Decode once. The ZIP entry reuses these exact bytes instead of
 			// decoding the same data URL a second time after the size preflight.
-			const { bytes } = await binaryPayload(file);
-			binaryBytes.set(file.id, bytes);
+			const { bytes, mime } = await binaryPayload(file);
+			binaryBytes.set(file.id, { bytes, mime });
 			inputBytes += bytes.byteLength;
 			if (
 				bytes.byteLength > IMPORT_LIMITS.maxFileBytes ||
@@ -114,31 +123,61 @@ export async function exportZip(
 	// Nested project ZIPs exist as a Blob and as its transferred buffer while
 	// the outer archive is assembled. Keep that transient peak bounded.
 	let transientArchiveBytes = 0;
-	const used = new Set<string>();
+	// The reader folds letter case and Unicode form, so the writer uses the same
+	// key. The metadata directory name is not available for a document.
+	const foldName = (name: string) => name.normalize('NFC').toLowerCase();
+	const used = new Set<string>(['.mdsh']);
 	function archiveName(requested: string): string {
-		let name = sanitizeFilename(requested);
-		if (used.has(name.toLowerCase())) {
-			const ext = name.match(/\.[^.]+$/)?.[0] ?? '';
-			const base = ext ? name.slice(0, -ext.length) : name;
+		// The project path rules also refuse U+007F. An unpaired surrogate has no
+		// valid UTF-8 form.
+		let name = sanitizeFilename(requested.replace(/\u007f|\p{Surrogate}/gu, '_'));
+		const ext = name.match(/\.[^.]+$/)?.[0] ?? '';
+		let base = ext ? name.slice(0, -ext.length) : name;
+		if (name.length > MAX_ENTRY_NAME) {
+			base = base.slice(0, MAX_ENTRY_NAME - ext.length).replace(/\p{Surrogate}$/u, '');
+			name = `${base}${ext}`;
+		}
+		if (used.has(foldName(name))) {
 			let i = 2;
-			while (used.has(`${base}-${i}${ext}`.toLowerCase())) i++;
+			while (used.has(foldName(`${base}-${i}${ext}`))) i++;
 			name = `${base}-${i}${ext}`;
 		}
-		used.add(name.toLowerCase());
+		used.add(foldName(name));
 		return name;
+	}
+	const looseNames: string[] = [];
+	const roles: Parameters<typeof projectManifest>[1][number][] = [];
+	/** Records a type that the entry name alone does not give back. */
+	function recordRole(path: string, file: FileItem, mime: string | undefined): void {
+		looseNames.push(path);
+		const kind = documentKindForFile(file);
+		const derived = /\.(?:md|markdown|mdx|txt)$/i.test(path)
+			? documentKindForFile({ name: path, content: file.content })
+			: null;
+		if (kind === derived && !mime) return;
+		const role = archiveDocumentRole(path, kind, mime);
+		if (role) roles.push({ path, ...role });
 	}
 	for (const file of files.filter((file) => !file.projectId)) {
 		checkAborted(options.signal);
 		if (isBinaryDocument(file)) {
-			const buffer = binaryBytes.get(file.id)!;
-			archiveBytes += buffer.byteLength;
-			zip.file(archiveName(file.name), buffer);
+			const { bytes, mime } = binaryBytes.get(file.id)!;
+			archiveBytes += bytes.byteLength;
+			const name = archiveName(file.name);
+			recordRole(name, file, mime);
+			zip.file(name, bytes);
 		} else {
 			const data = encoded.get(file.id) ?? encoder.encode(file.content);
 			archiveBytes += data.byteLength;
-			zip.file(archiveName(file.name), data);
+			const name = archiveName(file.name);
+			recordRole(name, file, file.mime);
+			zip.file(name, data);
 		}
 	}
+	// A library of plain notes needs no metadata. Other libraries carry the
+	// project manifest, so an import returns the same names and types.
+	if (roles.length || detectVaultKind(looseNames) !== 'generic')
+		zip.file(PROJECT_MANIFEST_PATH, projectManifest(filename.replace(/\.zip$/i, ''), roles));
 	if (projectIds.size) {
 		const { db } = await import('./db');
 		for (const projectId of projectIds) {
