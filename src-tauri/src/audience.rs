@@ -71,13 +71,20 @@ pub async fn desktop_audience_show(
             window
         }
         // The console keeps the focus, so the keyboard controls stay active.
-        None => WebviewWindowBuilder::new(&app, AUDIENCE_LABEL, WebviewUrl::External(url))
-            .title(AUDIENCE_TITLE)
-            .inner_size(AUDIENCE_WIDTH, AUDIENCE_HEIGHT)
-            .min_inner_size(AUDIENCE_MINIMUM.0, AUDIENCE_MINIMUM.1)
-            .focused(false)
-            .build()
-            .map_err(|error| error.to_string())?,
+        None => {
+            let window = WebviewWindowBuilder::new(&app, AUDIENCE_LABEL, WebviewUrl::External(url))
+                .title(AUDIENCE_TITLE)
+                .inner_size(AUDIENCE_WIDTH, AUDIENCE_HEIGHT)
+                .min_inner_size(AUDIENCE_MINIMUM.0, AUDIENCE_MINIMUM.1)
+                .focused(false)
+                .build()
+                .map_err(|error| error.to_string())?;
+            // Linux and Windows put the application menu in each window. The
+            // macOS menu belongs to the application, not to a window.
+            #[cfg(not(target_os = "macos"))]
+            window.remove_menu().map_err(|error| error.to_string())?;
+            window
+        }
     };
     let Some(display) = display else {
         return Ok("window");
