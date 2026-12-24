@@ -294,6 +294,15 @@ closes.
 
 Remove the patch after Milkdown subscribes only while the handle is visible.
 
+### Milkdown table icon cache patch
+
+Milkdown 7.24.0 calls DOMPurify for each icon of each table that it mounts. A
+note with many tables cleans the same constant strings many times.
+`patches/milkdown/table-icon-cache.patch` keeps the clean result for each exact
+string. Each different icon is still sanitized before its first use.
+
+Remove the patch after Milkdown keeps the sanitized icons.
+
 ### Bundle budgets
 
 `npm run size` checks public chunks, transitive mode graphs, and the PWA precache.
