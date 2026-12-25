@@ -3384,9 +3384,11 @@ repository, and a missing or malformed manifest must fail with no image referenc
 
 `.github/workflows/desktop.yml` runs these jobs for a Desktop change:
 
-- `web-benchmark` on Ubuntu for Chromium, Firefox and WebKit. It downloads the
-  single `web-build` artifact and verifies its provenance before it measures.
-  Local report: `$RUNNER_TEMP/web-benchmark-<browser>.json`.
+- `web-benchmark` on Ubuntu for Chromium (main and mixed-source groups), Firefox
+  and WebKit (all group). Each job downloads the single `web-build` artifact and
+  verifies its provenance before it measures. Each Chromium group enforces only
+  its own budget metrics; their union covers the full Chromium budget. Local
+  report: `$RUNNER_TEMP/web-benchmark-<browser>-<group>.json`.
 - `native-smoke` on Ubuntu, Windows and macOS. Each job builds one isolated debug
   test application, records the native source before and after the build, and
   runs `scripts/native-smoke.mjs` on the real WebView. Local results:
@@ -3399,7 +3401,7 @@ repository, and a missing or malformed manifest must fail with no image referenc
   push it also accepts a proven identical pull request tree: the pull request run
   must contain one successful `validate-desktop`, `native-smoke` and
   `native-benchmark` job for each platform, one successful `web-benchmark` job for
-  each browser, and one successful gate (`scripts/ci-tree-proof.mjs`).
+  each browser and group, and one successful gate (`scripts/ci-tree-proof.mjs`).
 
 The native jobs keep these risks. A smoke failure must stay visible as its own
 failed job and must not be hidden by a benchmark result. The benchmark must not
@@ -3413,7 +3415,7 @@ result. A harness failure, missing result or functional native check failure
 also fails the job. Shared-runner variance does not turn a failed budget into
 a passing result. See [PERFORMANCE.md](PERFORMANCE.md) for the metric contract.
 
-A failed job uploads its report for 3 days: `web-benchmark-failure-<browser>-attempt-<n>`
+A failed job uploads its report for 3 days: `web-benchmark-failure-<browser>-<group>-attempt-<n>`
 holds the benchmark JSON, `native-smoke-failure-<platform>-attempt-<n>` holds
 `native-test-results/`, and `native-benchmark-failure-<platform>-attempt-<n>` holds
 the benchmark JSON and `native-test-results/`. A successful job uploads no report.
@@ -3890,7 +3892,7 @@ The Desktop reuse validator must reject missing, repeated, failed, skipped, or
 incomplete platform jobs. It must reject a different source SHA, workflow, or run
 event. A valid run has one `validate-desktop`, one `native-smoke` and one
 `native-benchmark` job for each of Ubuntu, Windows, and macOS, one `web-benchmark`
-job for each of Chromium, Firefox, and WebKit, plus one successful aggregate gate. The workflow
+job for each Chromium group and for Firefox and WebKit, plus one successful aggregate gate. The workflow
 trigger must reach the same path classifier for frontend and native changes.
 
 The packaging matrix builds exactly four installers: macOS ARM64 DMG, Windows x64
@@ -5242,7 +5244,7 @@ Keep these risks and evidence boundaries for #628:
 - A first burst at the clamped top can record no centre, which makes the same-head assertion vacuous. The retained first case requires at least one centre in addition to the existing upper bound, same-head check and `maxPending <= 2`. Before capture, PageDown moves the caret off the top, `ready()` drains the caret measure, a 40 px scroll offset queues the scroll measure, one frame lets it enter the queue, and a second `ready()` drains it. The original 30-key burst and 20-frame settle stay unchanged. A later centered collapse can legitimately need no centre. The zero-centre RED and external zero/duplicate controls are coverage and assertion controls, not product regressions.
 - The inactive-editor history selection poll can fail without retaining its DOM boundary. On failure only, `editor-state.spec.ts` prints `[selection-boundary]` and attaches the same JSON: focus, active element, range endpoints/text, mounted content count, active file, cached position and available EditorView selection/viewport/measure state. Missing fields stay null. Capture is bounded to two seconds and rethrows the original error. The 35-file sequence, selection assertion and timeout stay unchanged.
 - A TOC visibility failure can lack evidence of headings, mode and resource loading. On failure only, `editor-width.spec.ts` prints `[toc-boundary]` and attaches heading presence, bounded text, aside connectivity/inert/display/visibility, nav/items, active/stored mode and at most 20 same-origin script timings. It retains the exact 5000 ms visibility assertion, adds no pre-assertion wait and rethrows the original error after bounded capture.
-- The native test application must never reach a public installer. `scripts/desktop-release-policy.test.mjs` checks that `native-smoke` and `native-benchmark` each have one debug build step per operating system, that the build uses `--no-bundle` with the `native-smoke` feature, that the jobs upload only failure diagnostics and never the application, and that `build-desktop` never selects the smoke feature or the smoke configuration. The collector also refuses a binary that has no accepted installer extension. This is a static guard. A real installer still needs the release run and the checksum check.
+- The native test application must never reach a public installer. `scripts/desktop-release-policy.test.mjs` checks that `native-smoke` and `native-benchmark` each have one debug build step per operating system, that the build uses `--no-bundle` with the `native-smoke` feature, that the jobs upload only failure diagnostics and never the application, and that `build-desktop` and `build-macos` never select the smoke feature or the smoke configuration. The collector also refuses a binary that has no accepted installer extension. This is a static guard. A real installer still needs the release run and the checksum check.
 
 ### Navigation test import boundary
 

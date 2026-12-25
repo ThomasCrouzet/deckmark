@@ -307,7 +307,15 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
-        browser: [chromium, firefox, webkit]
+        include:
+          - browser: chromium
+            group: main
+          - browser: chromium
+            group: mixed-source
+          - browser: firefox
+            group: all
+          - browser: webkit
+            group: all
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -355,13 +363,13 @@ jobs:
           name: web-build-${{ needs.changes.outputs.sha }}
           path: build/
       - name: Measure web benchmark
-        run: node scripts/benchmark-local.mjs --browser ${{ matrix.browser }} --runs 5 --build-mode production-static --prebuilt --enforce-budgets --output "$RUNNER_TEMP/web-benchmark-${{ matrix.browser }}.json"
+        run: node scripts/benchmark-local.mjs --browser ${{ matrix.browser }} --group ${{ matrix.group }} --runs 5 --build-mode production-static --prebuilt --enforce-budgets --output "$RUNNER_TEMP/web-benchmark-${{ matrix.browser }}-${{ matrix.group }}.json"
       - name: Print benchmark failure state
         # The benchmark writes the page state of a failure to its output file.
         # Print that state to the log, because the job does not upload it.
         if: failure()
         env:
-          REPORT: ${{ runner.temp }}/web-benchmark-${{ matrix.browser }}.json
+          REPORT: ${{ runner.temp }}/web-benchmark-${{ matrix.browser }}-${{ matrix.group }}.json
         run: |
           test -f "$REPORT" || { echo "No benchmark report at $REPORT."; exit 0; }
           node -e 'const r = JSON.parse(require("fs").readFileSync(process.env.REPORT, "utf8")); console.log(JSON.stringify(r.failures ?? r, null, 2).slice(0, 60000));'
@@ -371,8 +379,8 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: web-benchmark-failure-${{ matrix.browser }}-attempt-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/web-benchmark-${{ matrix.browser }}.json
+          name: web-benchmark-failure-${{ matrix.browser }}-${{ matrix.group }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/web-benchmark-${{ matrix.browser }}-${{ matrix.group }}.json
           if-no-files-found: ignore
           retention-days: 3
 
@@ -658,6 +666,71 @@ jobs:
         env:
           BASE_PATH: ''
 
+  playwright-cache-warm:
+    # A proven merge skips web-benchmark on main, so no main Playwright cache
+    # entry saves. When the Playwright version changes, this job installs and
+    # saves the three browser caches for the next pull requests. It gates
+    # nothing.
+    needs: [changes]
+    if: >-
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/main' &&
+      needs.changes.outputs.reuse == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Detect a Playwright version change
+        id: version
+        shell: bash
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          if [[ ! "$BEFORE_SHA" =~ ^[0-9a-f]{40}$ ]] || [[ "$BEFORE_SHA" =~ ^0+$ ]] || ! git cat-file -e "$BEFORE_SHA^{commit}" 2>/dev/null; then
+            echo 'changed=true' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          before=$(git show "$BEFORE_SHA:package.json" | node -e "let s='';process.stdin.on('data',(d)=>s+=d).on('end',()=>console.log(JSON.parse(s).devDependencies['@playwright/test'] ?? ''))")
+          after=$(node -p "JSON.parse(require('node:fs').readFileSync('package.json','utf8')).devDependencies['@playwright/test'] ?? ''")
+          if [ "$before" = "$after" ] && [ -n "$after" ]; then
+            echo 'changed=false' >> "$GITHUB_OUTPUT"
+          else
+            echo 'changed=true' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Setup Node
+        if: steps.version.outputs.changed == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .node-version
+      - name: Install frontend dependencies
+        if: steps.version.outputs.changed == 'true'
+        run: npm ci --legacy-peer-deps
+      - name: Read the Playwright version
+        id: playwright
+        if: steps.version.outputs.changed == 'true'
+        run: echo "version=$(node -p "require('./package.json').devDependencies['@playwright/test']")" >> "$GITHUB_OUTPUT"
+      - name: Cache the Playwright browser
+        if: steps.version.outputs.changed == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: pw-${{ runner.os }}-${{ matrix.browser }}-${{ steps.playwright.outputs.version }}
+      - name: Configure Ubuntu APT
+        if: steps.version.outputs.changed == 'true'
+        run: bash .github/scripts/configure-ubuntu-apt.sh
+      - name: Install Playwright browser
+        if: steps.version.outputs.changed == 'true'
+        timeout-minutes: 20
+        run: npx playwright install --with-deps ${{ matrix.browser }}
+
   release-please:
     # Release creation runs here, after the Desktop validation gate for this
     # exact pushed commit. The previous separate workflow spent a runner that
@@ -757,11 +830,10 @@ jobs:
             --output "$GITHUB_OUTPUT"
 
   build-desktop:
-    # Three operating-system builds produce the four accepted installers.
+    # The Linux and Windows builds produce three of the four accepted installers.
     # The bundle selection is explicit for each runner. scripts/collect-desktop-assets.mjs
     # reads the same policy and refuses a missing, extra, misplaced or foreign artifact.
-    # macOS produces the unsigned application only. This job runs a large
-    # third-party dependency tree, so it never receives a signing secret.
+    # Neither job receives a signing secret.
     # The explicit status function is required: a skipped release-please job is
     # in this job's dependency chain, and the implicit success() check would
     # skip the build on every manual packaging run.
@@ -771,10 +843,6 @@ jobs:
       fail-fast: true
       matrix:
         include:
-          - platform: macos-15
-            bundles: 'app'
-            args: '--bundles app --target aarch64-apple-darwin'
-            artifact: 'desktop-unsigned-app-macos-15'
           - platform: ubuntu-24.04
             bundles: 'deb,appimage'
             args: '--bundles deb,appimage'
@@ -932,15 +1000,179 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  build-macos:
+    # The macOS leg runs separately so the signing job starts when the Apple
+    # application is ready, without waiting for the Linux and Windows builds.
+    # macOS produces the unsigned application only. This job runs a large
+    # third-party dependency tree, so it never receives a signing secret.
+    needs: [plan-release]
+    if: ${{ !cancelled() && needs.plan-release.result == 'success' && needs.plan-release.outputs.build == 'true' }}
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - platform: macos-15
+            bundles: 'app'
+            args: '--bundles app --target aarch64-apple-darwin'
+            artifact: 'desktop-unsigned-app-macos-15'
+    runs-on: ${{ matrix.platform }}
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan-release.outputs.sha }}
+          persist-credentials: false
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - name: Configure Ubuntu APT
+        if: runner.os == 'Linux'
+        run: bash .github/scripts/configure-ubuntu-apt.sh
+      - name: Install Linux packaging dependencies
+        if: runner.os == 'Linux'
+        timeout-minutes: 20
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4
+        with:
+          toolchain: 1.97.1
+          targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin' || '' }}
+      - name: Rust cache
+        # Restore the registry and the native dependencies only. A release
+        # build never writes a cache entry.
+        uses: swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
+        with:
+          workspaces: src-tauri -> target
+          shared-key: desktop-native-${{ runner.os }}-${{ runner.arch }}
+          save-if: false
+      - name: Cache node_modules
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: cache-nm
+        with:
+          path: node_modules
+          key: nm-${{ runner.os }}-${{ hashFiles('.node-version') }}-${{ hashFiles('package-lock.json') }}
+      - name: Install frontend dependencies
+        if: steps.cache-nm.outputs.cache-hit != 'true'
+        run: npm ci --legacy-peer-deps
+      - name: Build workflow artifacts
+        id: build
+        uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1
+        env:
+          BASE_PATH: ''
+        with:
+          projectPath: .
+          tauriScript: npm run tauri
+          args: ${{ matrix.args }}
+          uploadWorkflowArtifacts: false
+
+      - name: Archive the unsigned application
+        # ditto keeps symlinks, permissions and extended attributes, so the
+        # signing job receives the same bundle the build produced.
+        if: runner.os == 'macOS'
+        shell: bash
+        env:
+          ARTIFACT_PATHS: ${{ steps.build.outputs.artifactPaths }}
+        run: |
+          set -euo pipefail
+          app=$(jq -r '[.[] | select(endswith(".app"))][0] // empty' <<< "$ARTIFACT_PATHS")
+          test -n "$app"
+          test -d "$app"
+          ditto -c -k --keepParent "$app" DeckMark-unsigned.app.zip
+          test -f DeckMark-unsigned.app.zip
+
+      - name: Select desktop installers
+        id: installers
+        if: runner.os != 'macOS'
+        shell: bash
+        env:
+          ARTIFACT_PATHS: ${{ steps.build.outputs.artifactPaths }}
+          MATRIX_PLATFORM: ${{ matrix.platform }}
+        run: |
+          {
+            echo 'paths<<EOF'
+            node --input-type=module <<'JS'
+          import { basename } from 'node:path';
+          import {
+            DESKTOP_PLATFORM_BUNDLES,
+            formatForFile,
+            isInstallerName
+          } from './scripts/desktop-release-policy.mjs';
+          const platform = process.env.MATRIX_PLATFORM;
+          const paths = JSON.parse(process.env.ARTIFACT_PATHS);
+          const installers = paths.filter((path) => isInstallerName(basename(path)));
+          if (installers.length === 0) throw new Error('No desktop installer was produced.');
+          const produced = installers.map((path) => {
+            const name = basename(path);
+            const format = formatForFile(name);
+            if (format.platform !== platform) {
+              throw new Error(`${name} belongs to ${format.platform}, not ${platform}`);
+            }
+            return format.bundle;
+          });
+          if (new Set(produced).size !== produced.length) {
+            throw new Error(`Duplicate installer bundle on ${platform}: ${produced.join(', ')}`);
+          }
+          const expected = DESKTOP_PLATFORM_BUNDLES[platform];
+          const missing = expected.filter((bundle) => !produced.includes(bundle));
+          if (missing.length) {
+            throw new Error(`Missing bundle for ${platform}: ${missing.join(', ')}`);
+          }
+          process.stdout.write(`${installers.join('\n')}\n`);
+          JS
+            echo 'EOF'
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Record installer source identity
+        shell: bash
+        env:
+          SOURCE_SHA: ${{ needs.plan-release.outputs.sha }}
+          SOURCE_TAG: ${{ needs.plan-release.outputs.tag }}
+        run: |
+          node --input-type=module <<'JS'
+          import { readFileSync, writeFileSync } from 'node:fs';
+          const version = JSON.parse(readFileSync('package.json', 'utf8')).version;
+          // A packaging-only run has no source tag yet. It records the tag the
+          // release would use, so the collector applies the same policy.
+          const tag = process.env.SOURCE_TAG || `v${version}`;
+          writeFileSync('desktop-source.json', JSON.stringify({ sha: process.env.SOURCE_SHA, tag, version }, null, 2));
+          JS
+
+      - name: Upload the unsigned macOS application
+        if: runner.os == 'macOS'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.artifact }}
+          path: |
+            DeckMark-unsigned.app.zip
+            desktop-source.json
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Upload desktop installers
+        if: runner.os != 'macOS'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.artifact }}
+          path: |
+            ${{ steps.installers.outputs.paths }}
+            desktop-source.json
+          if-no-files-found: error
+          retention-days: 1
+
   sign-macos:
     # This is the only job that holds the Apple signing keys. GitHub-hosted macOS
     # only. It runs no npm command, no cargo command, no cache action and no
     # script from this repository, so a compromised dependency cannot read the
     # certificate, the key or the notarization key. The unsigned application
-    # arrives as an artifact from build-desktop.
+    # arrives as an artifact from build-macos.
     name: sign-macos
-    needs: [plan-release, build-desktop]
-    if: ${{ !cancelled() && needs.plan-release.result == 'success' && needs.plan-release.outputs.build == 'true' && needs.build-desktop.result == 'success' }}
+    needs: [plan-release, build-macos]
+    if: ${{ !cancelled() && needs.plan-release.result == 'success' && needs.plan-release.outputs.build == 'true' && needs.build-macos.result == 'success' }}
     runs-on: macos-15
     timeout-minutes: 45
     environment: release
@@ -1242,8 +1474,8 @@ jobs:
     # no tag, no release and no attestation.
     # It needs a successful plan, a successful build and a successful signing
     # job. A stored true output alone cannot start it.
-    needs: [plan-release, build-desktop, sign-macos]
-    if: ${{ !cancelled() && needs.plan-release.result == 'success' && needs.plan-release.outputs.packaging == 'true' && needs.build-desktop.result == 'success' && needs.sign-macos.result == 'success' }}
+    needs: [plan-release, build-desktop, build-macos, sign-macos]
+    if: ${{ !cancelled() && needs.plan-release.result == 'success' && needs.plan-release.outputs.packaging == 'true' && needs.build-desktop.result == 'success' && needs.build-macos.result == 'success' && needs.sign-macos.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -1294,8 +1526,8 @@ jobs:
     # build, signing job and CLI chain. The macOS installer in the artifacts is
     # the signed DMG.
     name: publish-desktop
-    needs: [plan-release, build-desktop, sign-macos, cli-package, cli-verify]
-    if: ${{ !cancelled() && needs.plan-release.result == 'success' && needs.plan-release.outputs.publish == 'true' && needs.build-desktop.result == 'success' && needs.sign-macos.result == 'success' && needs.cli-package.result == 'success' && needs.cli-verify.result == 'success' }}
+    needs: [plan-release, build-desktop, build-macos, sign-macos, cli-package, cli-verify]
+    if: ${{ !cancelled() && needs.plan-release.result == 'success' && needs.plan-release.outputs.publish == 'true' && needs.build-desktop.result == 'success' && needs.build-macos.result == 'success' && needs.sign-macos.result == 'success' && needs.cli-package.result == 'success' && needs.cli-verify.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     permissions:

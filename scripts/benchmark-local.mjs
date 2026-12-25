@@ -8,7 +8,9 @@ import { readFile, stat, writeFile } from 'node:fs/promises';
 import { extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { chromium, firefox, webkit } from '@playwright/test';
 import {
+	BENCHMARK_GROUPS,
 	budgetGateFailed,
+	budgetsForGroup,
 	budgetReport,
 	environmentIdentity,
 	gitRevision,
@@ -47,6 +49,7 @@ function parseArguments(args) {
 	const options = {
 		target: 'web',
 		browser: 'chromium',
+		group: 'all',
 		runs: 9,
 		output: null,
 		url: null,
@@ -61,6 +64,7 @@ function parseArguments(args) {
 		const arg = args[index];
 		if (arg === '--target') options.target = args[++index];
 		else if (arg === '--browser') options.browser = args[++index];
+		else if (arg === '--group') options.group = args[++index];
 		else if (arg === '--runs') options.runs = Number(args[++index]);
 		else if (arg === '--output') options.output = args[++index] ?? null;
 		else if (arg === '--url') options.url = args[++index] ?? null;
@@ -80,6 +84,15 @@ function parseArguments(args) {
 	}
 	if (!browserTypes[options.browser]) {
 		throw new Error('--browser must be chromium, firefox, or webkit.');
+	}
+	if (!BENCHMARK_GROUPS.includes(options.group)) {
+		throw new Error('--group must be all, main, or mixed-source.');
+	}
+	if (options.group !== 'all' && options.browser !== 'chromium') {
+		throw new Error('--group main and mixed-source need --browser chromium.');
+	}
+	if (options.group !== 'all' && options.target !== 'web') {
+		throw new Error('--group applies to the web target only.');
 	}
 	if (!Number.isInteger(options.runs) || options.runs < 3 || options.runs > 50) {
 		throw new Error('--runs must be an integer from 3 through 50.');
@@ -1056,8 +1069,8 @@ async function measureMixedScenario(page, scenario) {
  * engines run one diagnostic probe per listed position; their budget entries
  * are optional and the job keeps its time limit.
  */
-async function runMixedSuite(browser, url, fixtures, full) {
-	const editPlan = full ? mixedEditPlan : mixedDiagnosticPlan;
+async function runMixedSuite(browser, url, fixtures, full, parts = { edit: true, source: full }) {
+	const editPlan = parts.edit ? (full ? mixedEditPlan : mixedDiagnosticPlan) : [];
 	const passes = full ? mixedPasses : 1;
 	const keysPerPass = full ? mixedKeysPerPass : 5;
 	const scenarios = [];
@@ -1138,7 +1151,7 @@ async function runMixedSuite(browser, url, fixtures, full) {
 	}
 
 	// Source mode: one page, three documents, one caret at the middle.
-	if (full && mixedSourcePlan.length > 0) {
+	if (full && parts.source && mixedSourcePlan.length > 0) {
 		const context = await browser.newContext({ locale: 'en-US' });
 		await context.addInitScript(() => {
 			window.__MDSH_EDITOR_PERF__ = true;
@@ -1201,11 +1214,16 @@ async function runMixedSuite(browser, url, fixtures, full) {
 				metrics.summaries[blockMetric] = summarizePasses(scenario.publishBlock);
 				scenario.metrics = { inputToFrame: inputMetric, publishBlock: blockMetric };
 			}
+			metrics.longTaskSupport = await page.evaluate(
+				() => window.__benchmark.longTaskSupport ?? 'unavailable'
+			);
 		} finally {
 			await context.close();
 		}
+	}
 
-		// Tables-removed diagnostic: the same note and caret with no table line.
+	// Tables-removed diagnostic: the same note and caret with no table line.
+	if (full && parts.edit) {
 		{
 			const base = fixtureTextById['note-600k-mixed'];
 			if (!base) throw new Error('Missing mixed fixture content: note-600k-mixed');
@@ -1558,139 +1576,193 @@ async function runWebBenchmark(options, fixtures) {
 	// Startup and cached restart also need enough samples for a meaningful p95.
 	const startupRuns = standardRuns;
 	try {
-		// A local typing profile skips the cold and cached navigation samples. The
-		// runner-specific FCP and cold-start limits then do not decide a typing
-		// change. Use a local budget file that omits those metrics.
-		const startup = options.skipNavigation ? null : await measureStartup(browser, url, startupRuns);
-		const context = await browser.newContext({ locale: 'en-US', acceptDownloads: true });
-		page = await context.newPage();
-		const downloadBurst = trackDownloadBurst(page);
-		page.on('pageerror', (error) => pageErrors.push(error.stack ?? error.message));
-		page.on('console', (message) => {
-			if (message.type() === 'error') consoleErrors.push(message.text());
-		});
-		// Issue 780: a failed export wait needs the request state. Chromium can
-		// drop a download request without a download event or a console message,
-		// and a stuck worker request shows here.
-		page.on('request', (request) => pendingRequests.set(request, request.url()));
-		page.on('requestfinished', (request) => pendingRequests.delete(request));
-		page.on('requestfailed', (request) => {
-			pendingRequests.delete(request);
-			if (failedRequests.length >= requestFailureLimit) return;
-			failedRequests.push({
-				url: request.url(),
-				method: request.method(),
-				failure: request.failure()?.errorText ?? 'unknown'
-			});
-		});
-		page.on('response', (response) => {
-			if (response.status() < 400 || failedRequests.length >= requestFailureLimit) return;
-			failedRequests.push({ url: response.url(), status: response.status() });
-		});
-		await page.goto(url);
-		await waitForShell(page);
-		await seedDatabase(page);
-		const libraryReload = [];
-		for (let run = 0; !options.skipNavigation && run < Math.min(options.runs, 3); run += 1) {
-			const libraryReloadAt = performance.now();
-			await page.reload();
-			await waitForShell(page);
-			await page.locator('.cm-content').first().waitFor({ state: 'visible', timeout: 30_000 });
-			libraryReload.push(performance.now() - libraryReloadAt);
-		}
+		// The mixed-source group runs its own contexts and skips the standard
+		// measurements.
+		const standard =
+			options.group === 'mixed-source'
+				? null
+				: await (async () => {
+						// A local typing profile skips the cold and cached navigation samples. The
+						// runner-specific FCP and cold-start limits then do not decide a typing
+						// change. Use a local budget file that omits those metrics.
+						const startup = options.skipNavigation
+							? null
+							: await measureStartup(browser, url, startupRuns);
+						const context = await browser.newContext({ locale: 'en-US', acceptDownloads: true });
+						page = await context.newPage();
+						const downloadBurst = trackDownloadBurst(page);
+						page.on('pageerror', (error) => pageErrors.push(error.stack ?? error.message));
+						page.on('console', (message) => {
+							if (message.type() === 'error') consoleErrors.push(message.text());
+						});
+						// Issue 780: a failed export wait needs the request state. Chromium can
+						// drop a download request without a download event or a console message,
+						// and a stuck worker request shows here.
+						page.on('request', (request) => pendingRequests.set(request, request.url()));
+						page.on('requestfinished', (request) => pendingRequests.delete(request));
+						page.on('requestfailed', (request) => {
+							pendingRequests.delete(request);
+							if (failedRequests.length >= requestFailureLimit) return;
+							failedRequests.push({
+								url: request.url(),
+								method: request.method(),
+								failure: request.failure()?.errorText ?? 'unknown'
+							});
+						});
+						page.on('response', (response) => {
+							if (response.status() < 400 || failedRequests.length >= requestFailureLimit) return;
+							failedRequests.push({ url: response.url(), status: response.status() });
+						});
+						await page.goto(url);
+						await waitForShell(page);
+						await seedDatabase(page);
+						const libraryReload = [];
+						for (
+							let run = 0;
+							!options.skipNavigation && run < Math.min(options.runs, 3);
+							run += 1
+						) {
+							const libraryReloadAt = performance.now();
+							await page.reload();
+							await waitForShell(page);
+							await page
+								.locator('.cm-content')
+								.first()
+								.waitFor({ state: 'visible', timeout: 30_000 });
+							libraryReload.push(performance.now() - libraryReloadAt);
+						}
 
-		await waitForIdle(page);
-		await installInputProbe(page);
-		// Five samples make p95 the maximum, so one browser stall fails a 200 ms
-		// budget while the median stays near 20 ms. Twenty samples make p95 the
-		// second-worst value, which keeps a systematic slowdown failing and drops
-		// a single scheduler hiccup. Same rule as the visual typing metrics below.
-		const inputRuns = Math.max(options.runs, 20);
-		const typingSource = await measureInput(page, '.cm-content', inputRuns, 'source');
-		const typingSourceDriver = await measureDriverTyping(page, standardRuns, 'driver');
-		const documentSwitch = await measureDocumentSwitch(page, standardRuns);
-		const largeDocumentOpen = await measureLargeDocumentOpen(page, standardRuns);
-		await waitForIdle(page);
-		const typingLarge = await measureInput(page, '.cm-content', inputRuns, 'large');
-		// Twenty samples make p95 the second-worst value instead of the maximum of five.
-		const readMode = await measureReadMode(page, standardRuns);
-		await domClick(page, 'button[data-mode="read"]');
-		await page.locator('.mdsh-read .mdsh-preview').waitFor({ state: 'visible', timeout: 60_000 });
-		await page.waitForFunction(
-			() => {
-				const preview = document.querySelector('.mdsh-preview');
-				return (
-					!!preview &&
-					preview.getAttribute('aria-busy') === 'false' &&
-					(preview.textContent?.length ?? 0) > 100_000
-				);
-			},
-			undefined,
-			{ timeout: 60_000 }
-		);
-		// The read preview can still be laying out and painting after its text is
-		// present. Let that work settle before the two-frame scroll sample, or a
-		// single first-paint stall becomes the p95 of five samples.
-		await waitForIdle(page);
-		const scroll = await measureScroll(page, standardRuns);
-		await domClick(page, 'button[data-mode="source"]');
-		await page.locator('.cm-content').first().waitFor({ state: 'visible', timeout: 30_000 });
-		// Twenty samples make p95 the second-worst value for the visual typing
-		// metrics, which have a noisy tail on shared runners.
-		const modeSwitch = await measureModeSwitch(page, standardRuns);
-		const heapSamples = [await measureHeap(page, options.browser)];
-		await domClick(page, 'button[data-mode="source"]');
-		await page.locator('.cm-content').first().waitFor({ state: 'visible', timeout: 30_000 });
-		await page.locator('button[data-file-id="bench-000"]').click();
-		await page.waitForFunction(() => document.querySelector('header input')?.value === 'bench-000');
-		const exportHtml = await measureExport(page, standardRuns, downloadBurst);
-		heapSamples.push(await measureHeap(page, options.browser));
-		const projectTree = await measureProjectTree(page, projectTreeRuns);
-		heapSamples.push(await measureHeap(page, options.browser));
-		const presentation = await measurePresentation(page, standardRuns, 20);
-		heapSamples.push(await measureHeap(page, options.browser));
-		const identityContext = await browser.newContext();
-		const identityPage = await identityContext.newPage();
-		const userAgent = await identityPage.evaluate(() => navigator.userAgent);
-		await identityContext.close();
-		await context.close();
+						await waitForIdle(page);
+						await installInputProbe(page);
+						// Five samples make p95 the maximum, so one browser stall fails a 200 ms
+						// budget while the median stays near 20 ms. Twenty samples make p95 the
+						// second-worst value, which keeps a systematic slowdown failing and drops
+						// a single scheduler hiccup. Same rule as the visual typing metrics below.
+						const inputRuns = Math.max(options.runs, 20);
+						const typingSource = await measureInput(page, '.cm-content', inputRuns, 'source');
+						const typingSourceDriver = await measureDriverTyping(page, standardRuns, 'driver');
+						const documentSwitch = await measureDocumentSwitch(page, standardRuns);
+						const largeDocumentOpen = await measureLargeDocumentOpen(page, standardRuns);
+						await waitForIdle(page);
+						const typingLarge = await measureInput(page, '.cm-content', inputRuns, 'large');
+						// Twenty samples make p95 the second-worst value instead of the maximum of five.
+						const readMode = await measureReadMode(page, standardRuns);
+						await domClick(page, 'button[data-mode="read"]');
+						await page
+							.locator('.mdsh-read .mdsh-preview')
+							.waitFor({ state: 'visible', timeout: 60_000 });
+						await page.waitForFunction(
+							() => {
+								const preview = document.querySelector('.mdsh-preview');
+								return (
+									!!preview &&
+									preview.getAttribute('aria-busy') === 'false' &&
+									(preview.textContent?.length ?? 0) > 100_000
+								);
+							},
+							undefined,
+							{ timeout: 60_000 }
+						);
+						// The read preview can still be laying out and painting after its text is
+						// present. Let that work settle before the two-frame scroll sample, or a
+						// single first-paint stall becomes the p95 of five samples.
+						await waitForIdle(page);
+						const scroll = await measureScroll(page, standardRuns);
+						await domClick(page, 'button[data-mode="source"]');
+						await page
+							.locator('.cm-content')
+							.first()
+							.waitFor({ state: 'visible', timeout: 30_000 });
+						// Twenty samples make p95 the second-worst value for the visual typing
+						// metrics, which have a noisy tail on shared runners.
+						const modeSwitch = await measureModeSwitch(page, standardRuns);
+						const heapSamples = [await measureHeap(page, options.browser)];
+						await domClick(page, 'button[data-mode="source"]');
+						await page
+							.locator('.cm-content')
+							.first()
+							.waitFor({ state: 'visible', timeout: 30_000 });
+						await page.locator('button[data-file-id="bench-000"]').click();
+						await page.waitForFunction(
+							() => document.querySelector('header input')?.value === 'bench-000'
+						);
+						const exportHtml = await measureExport(page, standardRuns, downloadBurst);
+						heapSamples.push(await measureHeap(page, options.browser));
+						const projectTree = await measureProjectTree(page, projectTreeRuns);
+						heapSamples.push(await measureHeap(page, options.browser));
+						const presentation = await measurePresentation(page, standardRuns, 20);
+						heapSamples.push(await measureHeap(page, options.browser));
+						const identityContext = await browser.newContext();
+						const identityPage = await identityContext.newPage();
+						const userAgent = await identityPage.evaluate(() => navigator.userAgent);
+						await identityContext.close();
+						await context.close();
+						return {
+							startup,
+							libraryReload,
+							typingSource,
+							typingSourceDriver,
+							documentSwitch,
+							largeDocumentOpen,
+							typingLarge,
+							readMode,
+							scroll,
+							modeSwitch,
+							heapSamples,
+							exportHtml,
+							projectTree,
+							presentation,
+							userAgent
+						};
+					})();
+		const std = standard ?? {};
 
 		// Mixed fixtures run last. They use their own contexts so the library and
 		// project corpus above cannot change a typing sample.
-		const mixed = await runMixedSuite(browser, url, fixtures, options.browser === 'chromium');
+		const mixed = await runMixedSuite(browser, url, fixtures, options.browser === 'chromium', {
+			edit: options.group !== 'mixed-source',
+			source: options.browser === 'chromium' && options.group !== 'main'
+		});
 
+		const userAgent = std.userAgent ?? (await browser.userAgent());
 		const samples = {
-			...(startup
+			...(standard
 				? {
-						coldStart: startup.coldStart,
-						cachedRestart: startup.cachedRestart,
-						firstContentfulPaint: startup.firstContentfulPaint,
-						domInteractive: startup.domInteractive,
-						domContentLoaded: startup.domContentLoaded
+						...(std.startup
+							? {
+									coldStart: std.startup.coldStart,
+									cachedRestart: std.startup.cachedRestart,
+									firstContentfulPaint: std.startup.firstContentfulPaint,
+									domInteractive: std.startup.domInteractive,
+									domContentLoaded: std.startup.domContentLoaded
+								}
+							: {}),
+						...(options.skipNavigation ? {} : { libraryReload: std.libraryReload }),
+						documentSwitch: std.documentSwitch,
+						largeDocumentOpen: std.largeDocumentOpen,
+						typingSource: std.typingSource.values,
+						typingSourceSync: std.typingSource.sync,
+						typingSourceDriver: std.typingSourceDriver,
+						typingLarge: std.typingLarge.values,
+						typingLargeSync: std.typingLarge.sync,
+						readModeSwitch: std.readMode,
+						scrollFrame: std.scroll.values,
+						wysiwygLoad: std.modeSwitch.wysiwygLoad,
+						typingWysiwyg: std.modeSwitch.typing,
+						typingWysiwygSync: std.modeSwitch.typingSync,
+						projectTreeRender: std.projectTree,
+						presentationLoad: std.presentation.load,
+						presentationSlideSwitch: std.presentation.slideSwitch,
+						presentationPresent: std.presentation.present,
+						exportHtml: std.exportHtml.values,
+						heapUsedMb: std.heapSamples
 					}
 				: {}),
-			...(options.skipNavigation ? {} : { libraryReload }),
-			documentSwitch,
-			largeDocumentOpen,
-			typingSource: typingSource.values,
-			typingSourceSync: typingSource.sync,
-			typingSourceDriver,
-			typingLarge: typingLarge.values,
-			typingLargeSync: typingLarge.sync,
-			readModeSwitch: readMode,
-			scrollFrame: scroll.values,
-			wysiwygLoad: modeSwitch.wysiwygLoad,
-			typingWysiwyg: modeSwitch.typing,
-			typingWysiwygSync: modeSwitch.typingSync,
-			projectTreeRender: projectTree,
-			presentationLoad: presentation.load,
-			presentationSlideSwitch: presentation.slideSwitch,
-			presentationPresent: presentation.present,
-			exportHtml: exportHtml.values,
-			heapUsedMb: heapSamples,
 			...mixed.metrics.samples
 		};
-		const startupDiagnostics = startup ? { firstContentfulPaintSource: startup.fcpSources } : null;
+		const startupDiagnostics = std.startup
+			? { firstContentfulPaintSource: std.startup.fcpSources }
+			: null;
 		const summary = {
 			...Object.fromEntries(
 				Object.entries(samples)
@@ -1701,11 +1773,16 @@ async function runWebBenchmark(options, fixtures) {
 		};
 		const budgets = await loadBudgets(options.budgets);
 		const platformKey = platformKeyForWeb(options.browser);
-		const budget = budgetReport({ platformKey, summary, budgets });
+		const budget = budgetReport({
+			platformKey,
+			summary,
+			budgets: budgetsForGroup(budgets, platformKey, options.group)
+		});
 		return {
 			schemaVersion: 2,
 			generatedAt: new Date().toISOString(),
 			target: 'web',
+			group: options.group,
 			browser: {
 				name: options.browser,
 				version: browser.version(),
@@ -1764,15 +1841,15 @@ async function runWebBenchmark(options, fixtures) {
 			summary,
 			samples,
 			scrollDiagnostics: {
-				support: scroll.longTaskSupport,
-				runs: scroll.diagnostics,
-				longTasks: scroll.longTasks
+				support: std.scroll?.longTaskSupport ?? null,
+				runs: std.scroll?.diagnostics ?? [],
+				longTasks: std.scroll?.longTasks ?? []
 			},
 			startupDiagnostics,
 			diagnostics: {
-				typingSource: typingSource.diagnostics,
-				typingLarge: typingLarge.diagnostics,
-				typingWysiwyg: modeSwitch.diagnostics
+				typingSource: std.typingSource?.diagnostics ?? null,
+				typingLarge: std.typingLarge?.diagnostics ?? null,
+				typingWysiwyg: std.modeSwitch?.diagnostics ?? null
 			},
 			mixed: {
 				passes: mixedPasses,
@@ -1782,7 +1859,7 @@ async function runWebBenchmark(options, fixtures) {
 				longTaskSupport: mixed.metrics.longTaskSupport ?? null,
 				scenarios: mixed.scenarios
 			},
-			exportDownloads: exportHtml.downloads,
+			exportDownloads: std.exportHtml?.downloads ?? [],
 			failures
 		};
 	} catch (error) {

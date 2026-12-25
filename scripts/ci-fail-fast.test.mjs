@@ -208,7 +208,7 @@ test('a run that is publishing is never cancelled', () => {
 			[SELF]: [job('fail-fast'), job('deploy', 'in_progress')],
 			200: [
 				job('release-please', 'completed', 'success'),
-				job('build-desktop (macos-15, dmg, --bundles dmg)')
+				job('build-macos (macos-15, dmg, --bundles dmg)')
 			],
 			300: [
 				job('dependency-audit', 'completed', 'failure', at(4)),
@@ -228,7 +228,7 @@ test('a run that is signing or updating the tap is never cancelled', () => {
 		jobs: {
 			[SELF]: [job('fail-fast'), job('deploy', 'in_progress')],
 			200: [
-				job('build-desktop (macos-15, app, --bundles app)', 'completed', 'success'),
+				job('build-macos (macos-15, app, --bundles app)', 'completed', 'success'),
 				job('sign-macos', 'completed', 'success'),
 				job('publish-desktop', 'completed', 'success'),
 				job('update-homebrew-tap')

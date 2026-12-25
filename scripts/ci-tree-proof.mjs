@@ -50,7 +50,7 @@ export const REQUIREMENTS = Object.freeze({
 		{ name: 'desktop-validation' },
 		{ name: 'web-build' },
 		{ prefix: 'validate-desktop (', count: 3 },
-		{ prefix: 'web-benchmark (', count: 3 },
+		{ prefix: 'web-benchmark (', count: 4 },
 		{ prefix: 'native-smoke (', count: 3 },
 		{ prefix: 'native-benchmark (', count: 3 }
 	]

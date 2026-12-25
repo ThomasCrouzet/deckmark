@@ -3,13 +3,33 @@
 // weights must be medians per run so one slow runner cannot set a weight.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { FALLBACK_SECONDS, buildWeights, parseShardLog } from './e2e-shard-weights.mjs';
 
 const script = resolve(import.meta.dirname, 'e2e-shard-weights.mjs');
+
+// The web shards never report a duration for these specs.
+const unmeasuredSpecs = new Set([
+	// They need the Desktop edition or a native host and skip in the web shards.
+	'capture-snippets-review.spec.ts',
+	'capture-template-aba.spec.ts',
+	'capture-template-race.spec.ts',
+	'desktop-start.spec.ts',
+	'git-diff.spec.ts',
+	'native-audience.spec.ts',
+	'native-project-moves.spec.ts',
+	// The shards exclude the benchmark specs and the visual snapshots.
+	'document-memory-plateau.spec.ts',
+	'editor-input-latency.spec.ts',
+	'editor-publish-stall.spec.ts',
+	'image-input-latency.spec.ts',
+	'presentation-performance.spec.ts',
+	'representative-editor-report.spec.ts',
+	'visual.spec.ts'
+]);
 
 function line(project, file, title, duration, retry = '') {
 	return `2026-11-26T10:00:00.0000000Z   \u001b[32m✓\u001b[39m  1 [${project}] › e2e/${file}:10:3 › ${title}${retry} (${duration})`;
@@ -93,6 +113,20 @@ test('the committed weights cover measured groups with a conservative fallback',
 	);
 	assert.equal(weights.version, 1);
 	assert.ok(weights.fallbackSeconds >= 2.8, 'the fallback is not below the median test');
-	assert.ok(weights.groups.length >= 300);
+	// A group count goes down when specs merge and does not name the gap. Compare
+	// the table with the spec files instead. A few new or deleted specs can wait
+	// for the next refresh: the planner gives them the fallback weight.
+	const specs = readdirSync(new URL('../e2e', import.meta.url), { recursive: true }).filter(
+		(file) => file.endsWith('.spec.ts')
+	);
+	const measured = new Set(weights.groups.map((group) => group.file));
+	const drift = [
+		...specs.filter((file) => !measured.has(file) && !unmeasuredSpecs.has(file)),
+		...[...measured].filter((file) => !specs.includes(file))
+	];
+	assert.ok(
+		drift.length <= specs.length * 0.05,
+		`refresh the weights, they do not match these specs: ${drift.join(', ')}`
+	);
 	assert.doesNotMatch(weights.source, /\/srv\/|\/home\//, 'no local path in the source text');
 });

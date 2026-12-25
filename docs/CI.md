@@ -290,11 +290,12 @@ the reason for the pin, not a claim about current duration.
 | `changes` | Checkout | Path filter, tier, coordinator tests, Cargo audit scope, same-tree proof, source SHA and tag identity |
 | `validate-desktop` (Linux, Windows, macOS) | `changes` | Rust format, Clippy, tests, GLib check and, when in scope, cargo audit |
 | `web-build` | `changes` | One production Web build with provenance |
-| `web-benchmark` (Chromium, Firefox, WebKit) | `web-build` | Measures the verified build |
+| `web-benchmark` (Chromium main, Chromium mixed-source, Firefox, WebKit) | `web-build` | Measures the verified build; the two Chromium groups each enforce their own budget metrics |
 | `native-smoke` (Linux, Windows, macOS) | `changes` | Builds one debug test app and runs the smoke suite |
 | `native-benchmark` (Linux, Windows, macOS) | `changes` | Builds one debug test app and measures the benchmark |
 | `desktop-validation` | All of the above | Final aggregate gate |
 | `desktop-cache-warm` (3 OS, 2 kinds) | `changes` | Only a proven main merge that changes `Cargo.lock`, `Cargo.toml`, `rust-toolchain.toml` or `desktop.yml`: rebuilds the Rust caches; gates nothing |
+| `playwright-cache-warm` (Chromium, Firefox, WebKit) | `changes` | Only a proven main merge that changes the Playwright version: installs and saves the three Linux browser caches under the `web-benchmark` keys; gates nothing |
 
 `native-smoke` and `native-benchmark` each build the isolated debug test
 application per operating system. Both record the native source before and after
@@ -339,10 +340,10 @@ main entry. A shared key made the macOS native job restore the Rust check entry
 and still compile more than 100 crates. Check the usage with
 `gh api repos/ThomasCrouzet/deckmark/actions/cache/usage`.
 
-The release jobs `build-desktop`, `verify-packaging` and `publish-desktop`
-do not run for a normal pull request. The first runs for a release tag or a
-packaging-only dispatch, the second only for a packaging-only dispatch, and the
-third only for a release tag. See
+The release jobs `build-desktop`, `build-macos`, `verify-packaging` and `publish-desktop`
+do not run for a normal pull request. The two build jobs run for a release tag or a
+packaging-only dispatch, `verify-packaging` only for a packaging-only dispatch, and
+`publish-desktop` only for a release tag. See
 [Release orchestration and installers](#release-orchestration-and-installers).
 
 ## Draft and ready tiers
@@ -589,7 +590,7 @@ and the network log. The uploads are:
 | --- | --- | --- |
 | `e2e-shard` | `e2e-failure-<shard>-attempt-<n>` | `trace.zip`, screenshots, `error-context.md`, `playwright.log`, `test-results/results.json`, the expected shard list |
 | `e2e` of `e2e-nightly.yml` | `e2e-nightly-<slice>-attempt-<n>` | The same content for the full Firefox and WebKit selections and the benchmark specs |
-| `web-benchmark` | `web-benchmark-failure-<browser>-attempt-<n>` | The benchmark JSON report with the page state of the failure, the failed and pending requests, and the state of the failed export sample |
+| `web-benchmark` | `web-benchmark-failure-<browser>-<group>-attempt-<n>` | The benchmark JSON report with the page state of the failure, the failed and pending requests, and the state of the failed export sample |
 | `native-smoke` | `native-smoke-failure-<platform>-attempt-<n>` | `native-test-results/` (page dumps and smoke results, never the application) |
 | `native-benchmark` | `native-benchmark-failure-<platform>-attempt-<n>` | The benchmark JSON report and `native-test-results/` |
 | `sign-macos` | `sign-macos-failure-attempt-<n>` | `hdiutil.log`, the output of each disk image attempt. Never the signing material |
@@ -762,7 +763,7 @@ cancels every open run, its own run last. These rules apply:
 - `pr-body` is not a cause and is never cancelled: it checks the body text.
 - A run is never cancelled once a publication job is queued, in progress or
   succeeded: `deploy`, `deploy-cloudflare`, `verify-public`, `release-please`,
-  `plan-release`, `build-desktop`, `sign-macos`, `verify-packaging`,
+  `plan-release`, `build-desktop`, `build-macos`, `sign-macos`, `verify-packaging`,
   `publish-desktop`, `update-homebrew-tap`, `cli-package` and `cli-verify`.
 - A run created more than 5 minutes before the sentinel run belongs to an earlier
   event on the same commit, such as a draft run. It is ignored.
@@ -832,7 +833,8 @@ native and Web validation
   -> desktop-validation
   -> release-please
   -> plan-release
-  -> build-desktop -> sign-macos -> publish-desktop -> update-homebrew-tap
+  -> build-macos -> sign-macos -> publish-desktop -> update-homebrew-tap
+  -> build-desktop
   -> cli-package -> cli-verify
 ```
 
@@ -851,9 +853,10 @@ existing `release_tag`, or use `packaging_only` to build and verify without
 publication. Run it from the intended source revision. Tag pushes alone do not
 start packaging.
 
-`build-desktop` produces four installers from three operating systems. The macOS
-runner builds the unsigned application only. `sign-macos` builds the signed and
-notarized disk image from that application:
+`build-desktop` builds the Linux and Windows installers, and `build-macos` builds
+the macOS unsigned application. `sign-macos` builds the signed and notarized
+disk image from that application, without waiting for the Linux and Windows
+builds:
 
 | Runner | Build bundles | Output of the build job |
 | --- | --- | --- |
@@ -915,11 +918,11 @@ environment `release` only, and two jobs declare that environment:
 | `sign-macos` | `macos-15`, GitHub-hosted | Signs and notarizes the macOS disk image, then replaces the macOS installer artifact |
 | `update-homebrew-tap` | `ubuntu-24.04` | Renders and pushes the cask after publication |
 
-`build-desktop` installs the npm dependency tree, runs the Tauri build and holds
-no secret and no environment. On macOS it produces `DeckMark.app` with
-`--bundles app` and uploads it as `desktop-unsigned-app-macos-15` with
-`ditto -c -k --keepParent`, which keeps symlinks, permissions and extended
-attributes.
+`build-desktop` and `build-macos` run the same reviewed steps: install the npm
+dependency tree, run the Tauri build, and hold no secret and no environment.
+`build-macos` produces `DeckMark.app` with `--bundles app` and uploads it as
+`desktop-unsigned-app-macos-15` with `ditto -c -k --keepParent`, which keeps
+symlinks, permissions and extended attributes.
 
 `sign-macos` downloads that artifact, checks its recorded source SHA and tag,
 and runs these steps. It runs no npm command, no cargo command, no cache action
