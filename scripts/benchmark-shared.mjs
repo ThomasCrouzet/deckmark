@@ -419,6 +419,41 @@ export function platformKeyForWeb(name) {
 	return `web-${name}`;
 }
 
+/** The Chromium web benchmark groups. Firefox and WebKit run the all group. */
+export const BENCHMARK_GROUPS = Object.freeze(['all', 'main', 'mixed-source']);
+
+const SOURCE_METRIC = /^source\d+(?:InputToFrame|PublishBlock)$/;
+
+/** @param {string} metric @param {string} group */
+export function metricInGroup(metric, group) {
+	if (group === 'all') return true;
+	if (group === 'mixed-source') return SOURCE_METRIC.test(metric);
+	if (group === 'main') return !SOURCE_METRIC.test(metric);
+	throw new Error(`Unknown benchmark group: ${group}`);
+}
+
+/**
+ * Restrict one platform budget to the metrics of one benchmark group. Each
+ * group knows its own metrics; the union of the main and mixed-source groups
+ * equals the full budget of the platform.
+ * @param {Awaited<ReturnType<typeof loadBudgets>>} budgets
+ * @param {string} platformKey
+ * @param {string} group
+ */
+export function budgetsForGroup(budgets, platformKey, group) {
+	if (!BENCHMARK_GROUPS.includes(group)) throw new Error(`Unknown benchmark group: ${group}`);
+	const platform = budgets.platforms?.[platformKey];
+	if (!platform) return budgets;
+	const metrics = {};
+	for (const [metric, definition] of Object.entries(platform.metrics ?? {})) {
+		if (metricInGroup(metric, group)) metrics[metric] = definition;
+	}
+	return {
+		...budgets,
+		platforms: { ...budgets.platforms, [platformKey]: { ...platform, metrics } }
+	};
+}
+
 /** @param {NodeJS.Platform} name */
 export function platformKeyForNative(name = process.platform) {
 	if (name === 'win32') return 'native-windows-webview2';

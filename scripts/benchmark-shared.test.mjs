@@ -9,6 +9,7 @@ import { describe, it } from 'node:test';
 import {
 	assertMixedDescriptor,
 	budgetGateFailed,
+	budgetsForGroup,
 	budgetReport,
 	loadBudgets,
 	loadFixtures,
@@ -713,5 +714,31 @@ describe('pass-based summaries', () => {
 		});
 		assert.equal(report.status, 'invalid');
 		assert.match(report.failures.join(','), /switchMs:missing-measurement/);
+	});
+});
+
+describe('web benchmark groups', () => {
+	it('gives each group its own budget metrics and covers every budget', () => {
+		const webPlatforms = Object.keys(reviewedBudgets.platforms).filter((key) =>
+			key.startsWith('web-')
+		);
+		assert.ok(webPlatforms.length >= 3);
+		for (const platformKey of webPlatforms) {
+			const all = Object.keys(reviewedBudgets.platforms[platformKey].metrics).sort();
+			const main = Object.keys(
+				budgetsForGroup(reviewedBudgets, platformKey, 'main').platforms[platformKey].metrics
+			);
+			const mixed = Object.keys(
+				budgetsForGroup(reviewedBudgets, platformKey, 'mixed-source').platforms[platformKey].metrics
+			);
+			assert.deepEqual([...main, ...mixed].sort(), all, platformKey);
+			assert.equal(main.filter((metric) => mixed.includes(metric)).length, 0, platformKey);
+			assert.ok(
+				mixed.every((metric) => metric.startsWith('source')),
+				platformKey
+			);
+			assert.ok(main.length > 0, platformKey);
+		}
+		assert.throws(() => budgetsForGroup(reviewedBudgets, 'web-chromium', 'other'), /Unknown/);
 	});
 });

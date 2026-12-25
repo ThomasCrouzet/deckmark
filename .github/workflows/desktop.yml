@@ -307,7 +307,15 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
-        browser: [chromium, firefox, webkit]
+        include:
+          - browser: chromium
+            group: main
+          - browser: chromium
+            group: mixed-source
+          - browser: firefox
+            group: all
+          - browser: webkit
+            group: all
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -355,13 +363,13 @@ jobs:
           name: web-build-${{ needs.changes.outputs.sha }}
           path: build/
       - name: Measure web benchmark
-        run: node scripts/benchmark-local.mjs --browser ${{ matrix.browser }} --runs 5 --build-mode production-static --prebuilt --enforce-budgets --output "$RUNNER_TEMP/web-benchmark-${{ matrix.browser }}.json"
+        run: node scripts/benchmark-local.mjs --browser ${{ matrix.browser }} --group ${{ matrix.group }} --runs 5 --build-mode production-static --prebuilt --enforce-budgets --output "$RUNNER_TEMP/web-benchmark-${{ matrix.browser }}-${{ matrix.group }}.json"
       - name: Print benchmark failure state
         # The benchmark writes the page state of a failure to its output file.
         # Print that state to the log, because the job does not upload it.
         if: failure()
         env:
-          REPORT: ${{ runner.temp }}/web-benchmark-${{ matrix.browser }}.json
+          REPORT: ${{ runner.temp }}/web-benchmark-${{ matrix.browser }}-${{ matrix.group }}.json
         run: |
           test -f "$REPORT" || { echo "No benchmark report at $REPORT."; exit 0; }
           node -e 'const r = JSON.parse(require("fs").readFileSync(process.env.REPORT, "utf8")); console.log(JSON.stringify(r.failures ?? r, null, 2).slice(0, 60000));'
@@ -371,8 +379,8 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: web-benchmark-failure-${{ matrix.browser }}-attempt-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/web-benchmark-${{ matrix.browser }}.json
+          name: web-benchmark-failure-${{ matrix.browser }}-${{ matrix.group }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/web-benchmark-${{ matrix.browser }}-${{ matrix.group }}.json
           if-no-files-found: ignore
           retention-days: 3
 

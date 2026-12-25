@@ -290,7 +290,7 @@ the reason for the pin, not a claim about current duration.
 | `changes` | Checkout | Path filter, tier, coordinator tests, Cargo audit scope, same-tree proof, source SHA and tag identity |
 | `validate-desktop` (Linux, Windows, macOS) | `changes` | Rust format, Clippy, tests, GLib check and, when in scope, cargo audit |
 | `web-build` | `changes` | One production Web build with provenance |
-| `web-benchmark` (Chromium, Firefox, WebKit) | `web-build` | Measures the verified build |
+| `web-benchmark` (Chromium main, Chromium mixed-source, Firefox, WebKit) | `web-build` | Measures the verified build; the two Chromium groups each enforce their own budget metrics |
 | `native-smoke` (Linux, Windows, macOS) | `changes` | Builds one debug test app and runs the smoke suite |
 | `native-benchmark` (Linux, Windows, macOS) | `changes` | Builds one debug test app and measures the benchmark |
 | `desktop-validation` | All of the above | Final aggregate gate |
@@ -589,7 +589,7 @@ and the network log. The uploads are:
 | --- | --- | --- |
 | `e2e-shard` | `e2e-failure-<shard>-attempt-<n>` | `trace.zip`, screenshots, `error-context.md`, `playwright.log`, `test-results/results.json`, the expected shard list |
 | `e2e` of `e2e-nightly.yml` | `e2e-nightly-<slice>-attempt-<n>` | The same content for the full Firefox and WebKit selections and the benchmark specs |
-| `web-benchmark` | `web-benchmark-failure-<browser>-attempt-<n>` | The benchmark JSON report with the page state of the failure, the failed and pending requests, and the state of the failed export sample |
+| `web-benchmark` | `web-benchmark-failure-<browser>-<group>-attempt-<n>` | The benchmark JSON report with the page state of the failure, the failed and pending requests, and the state of the failed export sample |
 | `native-smoke` | `native-smoke-failure-<platform>-attempt-<n>` | `native-test-results/` (page dumps and smoke results, never the application) |
 | `native-benchmark` | `native-benchmark-failure-<platform>-attempt-<n>` | The benchmark JSON report and `native-test-results/` |
 | `sign-macos` | `sign-macos-failure-attempt-<n>` | `hdiutil.log`, the output of each disk image attempt. Never the signing material |

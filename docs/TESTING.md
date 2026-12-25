@@ -3384,9 +3384,11 @@ repository, and a missing or malformed manifest must fail with no image referenc
 
 `.github/workflows/desktop.yml` runs these jobs for a Desktop change:
 
-- `web-benchmark` on Ubuntu for Chromium, Firefox and WebKit. It downloads the
-  single `web-build` artifact and verifies its provenance before it measures.
-  Local report: `$RUNNER_TEMP/web-benchmark-<browser>.json`.
+- `web-benchmark` on Ubuntu for Chromium (main and mixed-source groups), Firefox
+  and WebKit (all group). Each job downloads the single `web-build` artifact and
+  verifies its provenance before it measures. Each Chromium group enforces only
+  its own budget metrics; their union covers the full Chromium budget. Local
+  report: `$RUNNER_TEMP/web-benchmark-<browser>-<group>.json`.
 - `native-smoke` on Ubuntu, Windows and macOS. Each job builds one isolated debug
   test application, records the native source before and after the build, and
   runs `scripts/native-smoke.mjs` on the real WebView. Local results:
@@ -3399,7 +3401,7 @@ repository, and a missing or malformed manifest must fail with no image referenc
   push it also accepts a proven identical pull request tree: the pull request run
   must contain one successful `validate-desktop`, `native-smoke` and
   `native-benchmark` job for each platform, one successful `web-benchmark` job for
-  each browser, and one successful gate (`scripts/ci-tree-proof.mjs`).
+  each browser and group, and one successful gate (`scripts/ci-tree-proof.mjs`).
 
 The native jobs keep these risks. A smoke failure must stay visible as its own
 failed job and must not be hidden by a benchmark result. The benchmark must not
@@ -3413,7 +3415,7 @@ result. A harness failure, missing result or functional native check failure
 also fails the job. Shared-runner variance does not turn a failed budget into
 a passing result. See [PERFORMANCE.md](PERFORMANCE.md) for the metric contract.
 
-A failed job uploads its report for 3 days: `web-benchmark-failure-<browser>-attempt-<n>`
+A failed job uploads its report for 3 days: `web-benchmark-failure-<browser>-<group>-attempt-<n>`
 holds the benchmark JSON, `native-smoke-failure-<platform>-attempt-<n>` holds
 `native-test-results/`, and `native-benchmark-failure-<platform>-attempt-<n>` holds
 the benchmark JSON and `native-test-results/`. A successful job uploads no report.
@@ -3890,7 +3892,7 @@ The Desktop reuse validator must reject missing, repeated, failed, skipped, or
 incomplete platform jobs. It must reject a different source SHA, workflow, or run
 event. A valid run has one `validate-desktop`, one `native-smoke` and one
 `native-benchmark` job for each of Ubuntu, Windows, and macOS, one `web-benchmark`
-job for each of Chromium, Firefox, and WebKit, plus one successful aggregate gate. The workflow
+job for each Chromium group and for Firefox and WebKit, plus one successful aggregate gate. The workflow
 trigger must reach the same path classifier for frontend and native changes.
 
 The packaging matrix builds exactly four installers: macOS ARM64 DMG, Windows x64
