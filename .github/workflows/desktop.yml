@@ -765,11 +765,10 @@ jobs:
             --output "$GITHUB_OUTPUT"
 
   build-desktop:
-    # Three operating-system builds produce the four accepted installers.
+    # The Linux and Windows builds produce three of the four accepted installers.
     # The bundle selection is explicit for each runner. scripts/collect-desktop-assets.mjs
     # reads the same policy and refuses a missing, extra, misplaced or foreign artifact.
-    # macOS produces the unsigned application only. This job runs a large
-    # third-party dependency tree, so it never receives a signing secret.
+    # Neither job receives a signing secret.
     # The explicit status function is required: a skipped release-please job is
     # in this job's dependency chain, and the implicit success() check would
     # skip the build on every manual packaging run.
@@ -779,10 +778,6 @@ jobs:
       fail-fast: true
       matrix:
         include:
-          - platform: macos-15
-            bundles: 'app'
-            args: '--bundles app --target aarch64-apple-darwin'
-            artifact: 'desktop-unsigned-app-macos-15'
           - platform: ubuntu-24.04
             bundles: 'deb,appimage'
             args: '--bundles deb,appimage'
@@ -940,15 +935,179 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  build-macos:
+    # The macOS leg runs separately so the signing job starts when the Apple
+    # application is ready, without waiting for the Linux and Windows builds.
+    # macOS produces the unsigned application only. This job runs a large
+    # third-party dependency tree, so it never receives a signing secret.
+    needs: [plan-release]
+    if: ${{ !cancelled() && needs.plan-release.result == 'success' && needs.plan-release.outputs.build == 'true' }}
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - platform: macos-15
+            bundles: 'app'
+            args: '--bundles app --target aarch64-apple-darwin'
+            artifact: 'desktop-unsigned-app-macos-15'
+    runs-on: ${{ matrix.platform }}
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan-release.outputs.sha }}
+          persist-credentials: false
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - name: Configure Ubuntu APT
+        if: runner.os == 'Linux'
+        run: bash .github/scripts/configure-ubuntu-apt.sh
+      - name: Install Linux packaging dependencies
+        if: runner.os == 'Linux'
+        timeout-minutes: 20
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4
+        with:
+          toolchain: 1.97.1
+          targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin' || '' }}
+      - name: Rust cache
+        # Restore the registry and the native dependencies only. A release
+        # build never writes a cache entry.
+        uses: swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
+        with:
+          workspaces: src-tauri -> target
+          shared-key: desktop-native-${{ runner.os }}-${{ runner.arch }}
+          save-if: false
+      - name: Cache node_modules
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: cache-nm
+        with:
+          path: node_modules
+          key: nm-${{ runner.os }}-${{ hashFiles('.node-version') }}-${{ hashFiles('package-lock.json') }}
+      - name: Install frontend dependencies
+        if: steps.cache-nm.outputs.cache-hit != 'true'
+        run: npm ci --legacy-peer-deps
+      - name: Build workflow artifacts
+        id: build
+        uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1
+        env:
+          BASE_PATH: ''
+        with:
+          projectPath: .
+          tauriScript: npm run tauri
+          args: ${{ matrix.args }}
+          uploadWorkflowArtifacts: false
+
+      - name: Archive the unsigned application
+        # ditto keeps symlinks, permissions and extended attributes, so the
+        # signing job receives the same bundle the build produced.
+        if: runner.os == 'macOS'
+        shell: bash
+        env:
+          ARTIFACT_PATHS: ${{ steps.build.outputs.artifactPaths }}
+        run: |
+          set -euo pipefail
+          app=$(jq -r '[.[] | select(endswith(".app"))][0] // empty' <<< "$ARTIFACT_PATHS")
+          test -n "$app"
+          test -d "$app"
+          ditto -c -k --keepParent "$app" DeckMark-unsigned.app.zip
+          test -f DeckMark-unsigned.app.zip
+
+      - name: Select desktop installers
+        id: installers
+        if: runner.os != 'macOS'
+        shell: bash
+        env:
+          ARTIFACT_PATHS: ${{ steps.build.outputs.artifactPaths }}
+          MATRIX_PLATFORM: ${{ matrix.platform }}
+        run: |
+          {
+            echo 'paths<<EOF'
+            node --input-type=module <<'JS'
+          import { basename } from 'node:path';
+          import {
+            DESKTOP_PLATFORM_BUNDLES,
+            formatForFile,
+            isInstallerName
+          } from './scripts/desktop-release-policy.mjs';
+          const platform = process.env.MATRIX_PLATFORM;
+          const paths = JSON.parse(process.env.ARTIFACT_PATHS);
+          const installers = paths.filter((path) => isInstallerName(basename(path)));
+          if (installers.length === 0) throw new Error('No desktop installer was produced.');
+          const produced = installers.map((path) => {
+            const name = basename(path);
+            const format = formatForFile(name);
+            if (format.platform !== platform) {
+              throw new Error(`${name} belongs to ${format.platform}, not ${platform}`);
+            }
+            return format.bundle;
+          });
+          if (new Set(produced).size !== produced.length) {
+            throw new Error(`Duplicate installer bundle on ${platform}: ${produced.join(', ')}`);
+          }
+          const expected = DESKTOP_PLATFORM_BUNDLES[platform];
+          const missing = expected.filter((bundle) => !produced.includes(bundle));
+          if (missing.length) {
+            throw new Error(`Missing bundle for ${platform}: ${missing.join(', ')}`);
+          }
+          process.stdout.write(`${installers.join('\n')}\n`);
+          JS
+            echo 'EOF'
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Record installer source identity
+        shell: bash
+        env:
+          SOURCE_SHA: ${{ needs.plan-release.outputs.sha }}
+          SOURCE_TAG: ${{ needs.plan-release.outputs.tag }}
+        run: |
+          node --input-type=module <<'JS'
+          import { readFileSync, writeFileSync } from 'node:fs';
+          const version = JSON.parse(readFileSync('package.json', 'utf8')).version;
+          // A packaging-only run has no source tag yet. It records the tag the
+          // release would use, so the collector applies the same policy.
+          const tag = process.env.SOURCE_TAG || `v${version}`;
+          writeFileSync('desktop-source.json', JSON.stringify({ sha: process.env.SOURCE_SHA, tag, version }, null, 2));
+          JS
+
+      - name: Upload the unsigned macOS application
+        if: runner.os == 'macOS'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.artifact }}
+          path: |
+            DeckMark-unsigned.app.zip
+            desktop-source.json
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Upload desktop installers
+        if: runner.os != 'macOS'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.artifact }}
+          path: |
+            ${{ steps.installers.outputs.paths }}
+            desktop-source.json
+          if-no-files-found: error
+          retention-days: 1
+
   sign-macos:
     # This is the only job that holds the Apple signing keys. GitHub-hosted macOS
     # only. It runs no npm command, no cargo command, no cache action and no
     # script from this repository, so a compromised dependency cannot read the
     # certificate, the key or the notarization key. The unsigned application
-    # arrives as an artifact from build-desktop.
+    # arrives as an artifact from build-macos.
     name: sign-macos
-    needs: [plan-release, build-desktop]
-    if: ${{ !cancelled() && needs.plan-release.result == 'success' && needs.plan-release.outputs.build == 'true' && needs.build-desktop.result == 'success' }}
+    needs: [plan-release, build-macos]
+    if: ${{ !cancelled() && needs.plan-release.result == 'success' && needs.plan-release.outputs.build == 'true' && needs.build-macos.result == 'success' }}
     runs-on: macos-15
     timeout-minutes: 45
     environment: release
@@ -1250,8 +1409,8 @@ jobs:
     # no tag, no release and no attestation.
     # It needs a successful plan, a successful build and a successful signing
     # job. A stored true output alone cannot start it.
-    needs: [plan-release, build-desktop, sign-macos]
-    if: ${{ !cancelled() && needs.plan-release.result == 'success' && needs.plan-release.outputs.packaging == 'true' && needs.build-desktop.result == 'success' && needs.sign-macos.result == 'success' }}
+    needs: [plan-release, build-desktop, build-macos, sign-macos]
+    if: ${{ !cancelled() && needs.plan-release.result == 'success' && needs.plan-release.outputs.packaging == 'true' && needs.build-desktop.result == 'success' && needs.build-macos.result == 'success' && needs.sign-macos.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -1302,8 +1461,8 @@ jobs:
     # build, signing job and CLI chain. The macOS installer in the artifacts is
     # the signed DMG.
     name: publish-desktop
-    needs: [plan-release, build-desktop, sign-macos, cli-package, cli-verify]
-    if: ${{ !cancelled() && needs.plan-release.result == 'success' && needs.plan-release.outputs.publish == 'true' && needs.build-desktop.result == 'success' && needs.sign-macos.result == 'success' && needs.cli-package.result == 'success' && needs.cli-verify.result == 'success' }}
+    needs: [plan-release, build-desktop, build-macos, sign-macos, cli-package, cli-verify]
+    if: ${{ !cancelled() && needs.plan-release.result == 'success' && needs.plan-release.outputs.publish == 'true' && needs.build-desktop.result == 'success' && needs.build-macos.result == 'success' && needs.sign-macos.result == 'success' && needs.cli-package.result == 'success' && needs.cli-verify.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     permissions:
