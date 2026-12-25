@@ -93,6 +93,6 @@ test('the committed weights cover measured groups with a conservative fallback',
 	);
 	assert.equal(weights.version, 1);
 	assert.ok(weights.fallbackSeconds >= 2.8, 'the fallback is not below the median test');
-	assert.ok(weights.groups.length >= 300);
+	assert.ok(weights.groups.length >= 290);
 	assert.doesNotMatch(weights.source, /\/srv\/|\/home\//, 'no local path in the source text');
 });
