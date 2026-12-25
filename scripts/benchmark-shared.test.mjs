@@ -733,8 +733,16 @@ describe('web benchmark groups', () => {
 			);
 			assert.deepEqual([...main, ...mixed].sort(), all, platformKey);
 			assert.equal(main.filter((metric) => mixed.includes(metric)).length, 0, platformKey);
-			assert.ok(
-				mixed.every((metric) => metric.startsWith('source')),
+			assert.deepEqual(
+				mixed.sort(),
+				[
+					'source1mbInputToFrame',
+					'source1mbPublishBlock',
+					'source200kInputToFrame',
+					'source200kPublishBlock',
+					'source600kInputToFrame',
+					'source600kPublishBlock'
+				],
 				platformKey
 			);
 			assert.ok(main.length > 0, platformKey);

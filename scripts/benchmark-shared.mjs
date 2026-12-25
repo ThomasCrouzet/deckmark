@@ -422,7 +422,7 @@ export function platformKeyForWeb(name) {
 /** The Chromium web benchmark groups. Firefox and WebKit run the all group. */
 export const BENCHMARK_GROUPS = Object.freeze(['all', 'main', 'mixed-source']);
 
-const SOURCE_METRIC = /^source\d+(?:InputToFrame|PublishBlock)$/;
+const SOURCE_METRIC = /^source\d+(?:k|mb)(?:InputToFrame|PublishBlock)$/;
 
 /** @param {string} metric @param {string} group */
 export function metricInGroup(metric, group) {

@@ -341,9 +341,9 @@ and still compile more than 100 crates. Check the usage with
 `gh api repos/ThomasCrouzet/deckmark/actions/cache/usage`.
 
 The release jobs `build-desktop`, `build-macos`, `verify-packaging` and `publish-desktop`
-do not run for a normal pull request. The first runs for a release tag or a
-packaging-only dispatch, the second only for a packaging-only dispatch, and the
-third only for a release tag. See
+do not run for a normal pull request. The two build jobs run for a release tag or a
+packaging-only dispatch, `verify-packaging` only for a packaging-only dispatch, and
+`publish-desktop` only for a release tag. See
 [Release orchestration and installers](#release-orchestration-and-installers).
 
 ## Draft and ready tiers
