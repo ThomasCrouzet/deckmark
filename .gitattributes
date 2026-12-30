@@ -9,3 +9,6 @@ patches/milkdown/icon-sanitize-cache.patch -text
 scripts/benchmark-fixtures/** -text
 scripts/search-evaluation/corpus/** -text
 e2e/fixtures/conformance/** -text
+# The published skill bytes are hashed against the index the binary embeds;
+# keep them LF on every platform so a Windows checkout cannot change the hash.
+static/.well-known/skills/** text eol=lf
