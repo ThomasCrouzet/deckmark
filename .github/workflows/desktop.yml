@@ -451,6 +451,12 @@ jobs:
       - name: Exercise actual native WebView
         if: runner.os != 'Linux'
         run: node scripts/native-smoke.mjs
+      - name: Exercise the one-display audience window check
+        if: runner.os == 'macOS'
+        run: node scripts/native-audience-one-display.mjs
+        env:
+          NATIVE_BINARY: src-tauri/target/debug/deckmark
+          NATIVE_TEST_OUTPUT: native-test-results/one-display
       - name: Upload smoke failure diagnostics
         # native-test-results holds the page dumps and the smoke results. It
         # never holds the debug application.

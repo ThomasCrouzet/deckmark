@@ -3389,8 +3389,9 @@ repository, and a missing or malformed manifest must fail with no image referenc
   Local report: `$RUNNER_TEMP/web-benchmark-<browser>.json`.
 - `native-smoke` on Ubuntu, Windows and macOS. Each job builds one isolated debug
   test application, records the native source before and after the build, and
-  runs `scripts/native-smoke.mjs` on the real WebView. Local results:
-  `native-test-results/`.
+  runs `scripts/native-smoke.mjs` on the real WebView. The macOS leg also runs
+  `scripts/native-audience-one-display.mjs`, the one-display audience check of
+  `docs/testing/presentations.md`. Local results: `native-test-results/`.
 - `native-benchmark` on Ubuntu, Windows and macOS. Each job builds its own debug
   test application and measures the benchmark. No smoke process runs on that
   runner. Local report: `$RUNNER_TEMP/native-benchmark.json`, with screenshots and
