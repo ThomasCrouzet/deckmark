@@ -4,7 +4,7 @@ import { writeFile, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, type Locator, type Page, type TestInfo } from '@playwright/test';
-import { openPalette } from './helpers';
+import { exportFromToolbar, openPalette } from './helpers';
 import type { SourceFidelityCounts } from '../src/lib/source-fidelity-diagnostics';
 
 const counterKey = 'deckmark:source-fidelity-paths';
@@ -131,6 +131,24 @@ export async function exportSource(
 	return file.async('string');
 }
 
+/**
+ * Download the active document from the toolbar and return its exact text. The
+ * download name must equal `name`, so the export cannot silently switch to
+ * another document. This path skips the all-files ZIP of exportSource, which a
+ * test that checks one document does not need (#977).
+ */
+export async function exportActiveSource(page: Page, name: string): Promise<string> {
+	const downloadPromise = page.waitForEvent('download');
+	await exportFromToolbar(page);
+	const download = await downloadPromise;
+	expect(download.suggestedFilename(), 'The toolbar export must download the active document').toBe(
+		name
+	);
+	const chunks: Buffer[] = [];
+	for await (const chunk of (await download.createReadStream())!) chunks.push(chunk);
+	return Buffer.concat(chunks).toString('utf8');
+}
+
 export async function recordFidelity(
 	info: TestInfo,
 	page: Page,
@@ -210,11 +228,23 @@ export async function recordFidelity(
 }
 
 export async function importSource(page: Page, source: string, name = 'fidelity') {
-	await page.locator('input[type=file][accept*="text/markdown"]').setInputFiles({
-		name: `${name}.md`,
-		mimeType: 'text/markdown',
-		buffer: Buffer.from(source)
-	});
+	await importSources(page, [{ name, content: source }]);
+}
+
+/**
+ * Import several Markdown files in one file-input change, then close the single
+ * import report. One report cycle costs one wait and one click, so a test that
+ * needs two documents pays it once instead of twice (#977). The last imported
+ * file stays active.
+ */
+export async function importSources(page: Page, files: { name: string; content: string }[]) {
+	await page.locator('input[type=file][accept*="text/markdown"]').setInputFiles(
+		files.map(({ name, content }) => ({
+			name: `${name}.md`,
+			mimeType: 'text/markdown',
+			buffer: Buffer.from(content)
+		}))
+	);
 	const closeReport = page.getByRole('button', { name: 'Fermer le bilan d’import', exact: true });
 	await expect(closeReport).toBeVisible();
 	// The report dismisses itself after six seconds. Activate the visible button
