@@ -2,43 +2,42 @@
 	// Per-row menu of the sidebar (decision D6, op/screens/shell/row-menu.jsx).
 	// It holds the commands of the former "Document actions" disclosure for
 	// one document: rename, move up, move down, edit a copy, edit the
-	// original, close the tab and move to the trash.
+	// original, close the tab and move to the trash. Every entry dispatches
+	// through the single action dispatcher (issue #975), the same path as the
+	// palette, the More menu, the native menu, the shortcuts and the agent
+	// bridge. The parity test in src/lib/agent/registry.test.ts scans this
+	// file and fails on an action id without a registry entry.
 	import { ArrowDown, ArrowUp, Copy, Ellipsis, Link2, Pencil, Trash2, X } from '@lucide/svelte';
 	import type { FileItem } from '#lib/types.js';
 	import { filesStore } from '#lib/files.svelte.js';
 	import { isDiskLinkingAvailable } from '#lib/disk-linking.js';
 	import { keyboardStore } from '#lib/ui/keyboard.svelte.js';
-	import { promptStore } from '#lib/prompt.svelte.js';
+	import { actionNameForId, dispatchAction } from '#lib/ui/dispatcher.js';
 	import { t } from '#lib/i18n/index.js';
 	import Menu, { menuTriggerKey, type MenuEntry } from './Menu.svelte';
 
 	interface Props {
 		file: FileItem;
 		active: boolean;
-		/** The row has a visible row above or below it. */
-		canMoveUp: boolean;
-		canMoveDown: boolean;
-		onMove: (id: string, direction: number) => void;
-		onDelete: (id: string) => void;
+		/** The row above this one in the visible list, when there is one. */
+		moveUpTarget?: string | undefined;
+		/** The row below this one in the visible list, when there is one. */
+		moveDownTarget?: string | undefined;
 	}
 
-	let { file, active, canMoveUp, canMoveDown, onMove, onDelete }: Props = $props();
+	let { file, active, moveUpTarget, moveDownTarget }: Props = $props();
 
 	let open = $state(false);
 	let trigger = $state<HTMLButtonElement | null>(null);
 	let initialFocus = $state<'first' | 'last'>('first');
 	const menuId = $derived(`row-menu-${file.id}`);
 
-	function stripExt(name: string) {
-		return name.replace(/\.[a-z0-9]{1,10}$/i, '');
-	}
-
-	function rename() {
-		void promptStore
-			.prompt({ title: t('palette.renameFilePrompt'), defaultValue: stripExt(file.name) })
-			.then(async (name) => {
-				if (name !== null) await filesStore.rename(file.id, name);
-			});
+	/** Dispatches one row action through the single dispatcher. */
+	function run(id: string, target?: string) {
+		void dispatchAction(actionNameForId(id), {
+			id: file.id,
+			...(target ? { target } : {})
+		}).catch(() => {});
 	}
 
 	const items = $derived.by((): MenuEntry[] => {
@@ -46,28 +45,28 @@
 		const close = keyboardStore.label('close-file');
 		return [
 			{ kind: 'group', id: 'group-document', label: t('sidebar.fileActions') },
-			{ id: 'rename', label: t('palette.renameFile'), icon: Pencil, onSelect: rename },
+			{ id: 'rename', label: t('palette.renameFile'), icon: Pencil, onSelect: () => run('rename') },
 			{
 				id: 'move-up',
 				label: t('sidebar.moveUp'),
 				icon: ArrowUp,
 				shortcut: 'Alt+↑',
-				disabled: !canMoveUp,
-				onSelect: () => onMove(file.id, -1)
+				disabled: !moveUpTarget,
+				onSelect: () => run('move-up', moveUpTarget)
 			},
 			{
 				id: 'move-down',
 				label: t('sidebar.moveDown'),
 				icon: ArrowDown,
 				shortcut: 'Alt+↓',
-				disabled: !canMoveDown,
-				onSelect: () => onMove(file.id, 1)
+				disabled: !moveDownTarget,
+				onSelect: () => run('move-down', moveDownTarget)
 			},
 			{
 				id: 'edit-copy',
 				label: t('palette.editCopy'),
 				icon: Copy,
-				onSelect: () => filesStore.editCopy(file.id)
+				onSelect: () => run('edit-copy')
 			},
 			...(isDiskLinkingAvailable() || file.sourceFileId
 				? [
@@ -75,7 +74,7 @@
 							id: 'edit-original',
 							label: t('palette.editOriginal'),
 							icon: Link2,
-							onSelect: () => void filesStore.editOriginal(file.id)
+							onSelect: () => run('edit-original')
 						}
 					]
 				: []),
@@ -85,14 +84,14 @@
 				label: t('sidebar.closeFile', { label: filesStore.displayTitle(file.id) }),
 				icon: X,
 				...(close ? { shortcut: close } : {}),
-				onSelect: () => filesStore.close(file.id)
+				onSelect: () => run('close')
 			},
 			{
 				id: 'delete',
 				label: t('palette.deleteFile'),
 				icon: Trash2,
 				danger: true,
-				onSelect: () => onDelete(file.id)
+				onSelect: () => run('delete')
 			}
 		];
 	});

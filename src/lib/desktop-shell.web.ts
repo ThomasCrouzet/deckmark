@@ -36,3 +36,11 @@ export async function initDesktopShell(_handlers: DesktopShellHandlers): Promise
 	void _handlers;
 	return () => {};
 }
+
+/**
+ * Closes the current native window. No native window exists in this edition;
+ * the native menu that would call it is not built either.
+ */
+export async function closeAppWindow(): Promise<void> {
+	throw new Error('The native Tauri bridge is not available in the Web edition.');
+}

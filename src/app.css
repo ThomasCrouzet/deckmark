@@ -2883,3 +2883,15 @@ textarea.ui-field.set-mono {
 		padding-bottom: 0;
 	}
 }
+
+/* ==========================================================================
+   Live collaboration link (issue #976): the attribution of an agent change.
+   The applied range stays selected (the native selection highlight) and the
+   editor surface flashes this class for a few seconds. The outline uses the
+   accent token so the mark is visible in both themes.
+   ========================================================================== */
+.mdsh-agent-flash {
+	outline: 2px solid var(--mds-accent, #89b4fa);
+	outline-offset: -2px;
+	transition: outline-color 0.6s ease-out;
+}

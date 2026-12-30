@@ -15,6 +15,7 @@
 	import type { DocumentKind } from '#lib/document-kind.js';
 	import type { LayoutClass } from '#lib/ui/breakpoints.js';
 	import { keyboardStore } from '#lib/ui/keyboard.svelte.js';
+	import { dispatchAction } from '#lib/ui/dispatcher.js';
 	import { isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import { t } from '#lib/i18n/index.js';
 	import { withShortcut } from '#lib/shortcut-title.js';
@@ -271,7 +272,7 @@
 		{#if touch && !phone && kind === 'note' && filesStore.active}
 			<button
 				class="mdsh-icon-button ui-icon-btn find-action"
-				onclick={commands.onOpenInFileSearch}
+				onclick={() => void dispatchAction('search-in-file').catch(() => {})}
 				aria-label={t('navigation.find')}
 				title={t('navigation.find')}
 				aria-keyshortcuts={keyboardStore.aria('search-in-file')}

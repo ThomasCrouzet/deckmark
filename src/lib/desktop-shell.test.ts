@@ -45,6 +45,8 @@ import {
 	type DesktopMenuAction,
 	type DesktopMenuLabels
 } from './desktop-shell';
+import { actionNameForId, clearActionHandlers, dispatchAction } from './ui/dispatcher';
+import { registerNativeMenuActionHandlers } from './ui/app-action-handlers';
 import type { NativeDiskGrant } from './disk-tauri';
 
 const disposers: Array<() => void> = [];
@@ -186,7 +188,15 @@ describe('initDesktopShell', () => {
 
 	it('routes the native quit item through the close guard command', async () => {
 		mocks.isDesktop.mockReturnValue(true);
-		await initDesktopShell({ onMenuAction: vi.fn(), onOpenPaths: vi.fn(), labels });
+		// The single execution path (issue #975): the menu item dispatches
+		// through onMenuAction, and the registered handler keeps the native
+		// behavior. The test wires both halves like +page.svelte does.
+		clearActionHandlers();
+		registerNativeMenuActionHandlers();
+		const onMenuAction = vi.fn((action: DesktopMenuAction) => {
+			void dispatchAction(actionNameForId(action));
+		});
+		await initDesktopShell({ onMenuAction, onOpenPaths: vi.fn(), labels });
 		const menuCalls = mocks.menuItemNew.mock.calls as unknown as Array<[MenuItemOptions]>;
 		const quit = menuCalls
 			.map(([options]) => options)
@@ -199,6 +209,7 @@ describe('initDesktopShell', () => {
 		mocks.invoke.mockResolvedValue(pendingDelivery());
 		quit?.action?.();
 		await vi.waitFor(() => expect(mocks.invoke).toHaveBeenCalledWith('desktop_request_quit'));
+		expect(onMenuAction).toHaveBeenCalledWith('quit');
 	});
 
 	it('uses custom Linux edit and window items that work without libxdo', async () => {
@@ -208,7 +219,12 @@ describe('initDesktopShell', () => {
 		);
 		const exec = vi.fn(() => true);
 		document.execCommand = exec;
-		await initDesktopShell({ onMenuAction: vi.fn(), onOpenPaths: vi.fn(), labels });
+		clearActionHandlers();
+		registerNativeMenuActionHandlers();
+		const onMenuAction = vi.fn((action: DesktopMenuAction) => {
+			void dispatchAction(actionNameForId(action));
+		});
+		await initDesktopShell({ onMenuAction, onOpenPaths: vi.fn(), labels });
 		const menuCalls = mocks.menuItemNew.mock.calls as unknown as Array<[MenuItemOptions]>;
 		const ids = menuCalls.map(([options]) => options.id);
 		for (const id of ['cut', 'copy', 'paste', 'selectAll', 'close-window']) {
@@ -224,7 +240,8 @@ describe('initDesktopShell', () => {
 			.map(([options]) => options)
 			.find((options) => (options.id as string | undefined) === 'copy')
 			?.action?.();
-		expect(exec).toHaveBeenCalledWith('copy');
+		await vi.waitFor(() => expect(exec).toHaveBeenCalledWith('copy'));
+		expect(onMenuAction).toHaveBeenCalledWith('copy');
 	});
 
 	it('keeps the native window open after a persistence failure', async () => {

@@ -503,7 +503,7 @@
 		min-width: 112px;
 	}
 	/* The window is 560 wide, under the global 768 px rule that hides key
-	   hints. Show the Esc hint on a fine pointer only (D15). */
+	   hints. Show the Esc hint on a fine pointer only. */
 	@media not (any-pointer: coarse) {
 		.capture-kbd {
 			display: inline;

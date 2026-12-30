@@ -23,7 +23,15 @@ export type DesktopMenuAction =
 	| 'export-html'
 	| 'export-zip'
 	| 'close-file'
-	| 'settings';
+	| 'settings'
+	| 'quit'
+	| 'close-window'
+	| 'undo'
+	| 'redo'
+	| 'cut'
+	| 'copy'
+	| 'paste'
+	| 'selectAll';
 
 export interface DesktopMenuLabels {
 	file: string;
@@ -218,9 +226,12 @@ async function installAppMenu(
 			id: 'quit',
 			text: t('desktopMenu.quit'),
 			...(mac && !capturingShortcut ? { accelerator: 'Cmd+Q' } : {}),
+			// The single execution path (issue #975): the window control
+			// dispatches through onMenuAction like every other menu item. The
+			// registered handler keeps the exact native behavior.
 			action: () => {
-				void import('@tauri-apps/api/core')
-					.then(({ invoke }) => invoke<void>('desktop_request_quit'))
+				void Promise.resolve()
+					.then(() => onAction('quit'))
 					.catch((err: unknown) => {
 						reportError('desktop quit', err, { notifyUser: t('desktop.closeFailed') });
 					});
@@ -233,10 +244,12 @@ async function installAppMenu(
 					id: 'close-window',
 					text: t('desktopMenu.closeWindow'),
 					action: () => {
-						void import('@tauri-apps/api/window')
-							.then(({ getCurrentWindow }) => getCurrentWindow().close())
+						void Promise.resolve()
+							.then(() => onAction('close-window'))
 							.catch((err: unknown) => {
-								reportError('desktop close window', err, { notifyUser: t('desktop.closeFailed') });
+								reportError('desktop close window', err, {
+									notifyUser: t('desktop.closeFailed')
+								});
 							});
 					}
 				})
@@ -247,9 +260,11 @@ async function installAppMenu(
 			id,
 			text: t(`desktopMenu.${id}`),
 			action: () => {
-				if (!document.execCommand(id)) {
-					reportWarning(`desktop menu action "${id}"`, new Error('Edit command was rejected'));
-				}
+				void Promise.resolve()
+					.then(() => onAction(id))
+					.catch((err: unknown) => {
+						reportError(`desktop menu action "${id}"`, err);
+					});
 			}
 		});
 
@@ -283,14 +298,11 @@ async function installAppMenu(
 			text: t(redo ? 'desktopMenu.redo' : 'desktopMenu.undo'),
 			...(mac && !capturingShortcut ? { accelerator: redo ? 'Cmd+Shift+Z' : 'Cmd+Z' } : {}),
 			action: () => {
-				const target = document.activeElement;
-				if (!target) return;
-				const event = new InputEvent('beforeinput', {
-					inputType: redo ? 'historyRedo' : 'historyUndo',
-					bubbles: true,
-					cancelable: true
-				});
-				if (target.dispatchEvent(event)) document.execCommand(redo ? 'redo' : 'undo');
+				void Promise.resolve()
+					.then(() => onAction(redo ? 'redo' : 'undo'))
+					.catch((err: unknown) => {
+						reportError(`desktop menu action "${redo ? 'redo' : 'undo'}"`, err);
+					});
 			}
 		});
 	const editMenu = await Submenu.new({
@@ -440,4 +452,15 @@ function installExternalLinkHandler(): () => void {
 	};
 	document.addEventListener('click', onClick, true);
 	return () => document.removeEventListener('click', onClick, true);
+}
+
+/**
+ * Closes the current native window (native menu Close item). Kept in this
+ * module because the web edition aliases it to desktop-shell.web.ts: the
+ * `@tauri-apps/api/window` import must never reach a web artifact
+ * (scripts/check-edition-boundaries.mjs).
+ */
+export async function closeAppWindow(): Promise<void> {
+	const { getCurrentWindow } = await import('@tauri-apps/api/window');
+	await getCurrentWindow().close();
 }
