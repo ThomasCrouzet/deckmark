@@ -27,12 +27,27 @@ fn write_pin(dir: &std::path::Path, folder: &std::path::Path) {
     use std::os::unix::fs::MetadataExt;
     let canonical = fs::canonicalize(folder).unwrap();
     let metadata = fs::metadata(&canonical).unwrap();
-    let pin = json!({
+    let mut pin = json!({
         "folder": folder.to_string_lossy(),
         "path": canonical.to_string_lossy(),
         "device": metadata.dev(),
         "inode": metadata.ino(),
     });
+    // The generation mirrors the Rust pin store: a recreated directory can
+    // reuse the inode number.
+    #[cfg(target_os = "linux")]
+    {
+        use std::os::unix::io::AsRawFd;
+        let file = fs::File::open(&canonical).unwrap();
+        let mut generation: u32 = 0;
+        let result =
+            unsafe { libc::ioctl(file.as_raw_fd(), libc::FS_IOC_GETVERSION, &mut generation) };
+        if result == 0 {
+            pin.as_object_mut()
+                .unwrap()
+                .insert("generation".to_string(), json!(generation));
+        }
+    }
     let roots = json!({ "roots": [pin] });
     fs::write(
         dir.join("agent-roots.json"),

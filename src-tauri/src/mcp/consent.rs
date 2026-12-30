@@ -1360,6 +1360,14 @@ pub(crate) mod tests {
             {
                 assert!(pin["device"].is_u64(), "device field: {raw}");
                 assert!(pin["inode"].is_u64(), "inode field: {raw}");
+                // The generation rides along only when the platform answers
+                // it; the fixtures mirror the same rule.
+                let identity = crate::mcp::paths::identity_of_path(&directory).unwrap();
+                assert_eq!(
+                    pin["generation"].is_u64(),
+                    identity.generation.is_some(),
+                    "generation field: {raw}"
+                );
             }
             #[cfg(windows)]
             {

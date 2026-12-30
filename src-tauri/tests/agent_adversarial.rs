@@ -70,7 +70,28 @@ impl Fixture {
         let identity = {
             use std::os::unix::fs::MetadataExt;
             let metadata = fs::metadata(&canonical).unwrap();
-            json!({ "device": metadata.dev(), "inode": metadata.ino() })
+            let mut identity = json!({
+                "device": metadata.dev(),
+                "inode": metadata.ino(),
+            });
+            // The generation mirrors the Rust pin store: a recreated
+            // directory can reuse the inode number.
+            #[cfg(target_os = "linux")]
+            {
+                use std::os::unix::io::AsRawFd;
+                let file = fs::File::open(&canonical).unwrap();
+                let mut generation: u32 = 0;
+                let result = unsafe {
+                    libc::ioctl(file.as_raw_fd(), libc::FS_IOC_GETVERSION, &mut generation)
+                };
+                if result == 0 {
+                    identity
+                        .as_object_mut()
+                        .unwrap()
+                        .insert("generation".to_string(), json!(generation));
+                }
+            }
+            identity
         };
         #[cfg(windows)]
         let identity = {

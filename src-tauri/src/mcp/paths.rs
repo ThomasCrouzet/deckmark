@@ -179,12 +179,12 @@ impl PinnedRoot {
             ));
         }
         #[cfg(unix)]
-        let identity = {
-            let metadata = fs::metadata(&real).map_err(|error| {
-                PathError::new("usage", format!("Cannot stat the root: {error}"))
-            })?;
-            identity_of(&metadata)
-        };
+        let identity = identity_of_path(&real).map_err(|error| {
+            PathError::new(
+                "usage",
+                format!("Cannot read the identity of the root: {error}"),
+            )
+        })?;
         #[cfg(windows)]
         let identity = identity_of_path(&real)
             .ok_or_else(|| PathError::new("usage", "Cannot read the identity of the root"))?;
@@ -211,16 +211,12 @@ impl PinnedRoot {
             ));
         }
         #[cfg(unix)]
-        let current_identity = {
-            let metadata = fs::metadata(&real).map_err(|_| {
-                PathError::new("root-changed", "The approved root cannot be stat-ed")
-            })?;
-            identity_of(&metadata)
-        };
+        let current_identity = identity_of_path(&real)
+            .map_err(|_| PathError::new("root-changed", "The approved root cannot be read"))?;
         #[cfg(windows)]
         let current_identity = identity_of_path(&real)
             .ok_or_else(|| PathError::new("root-changed", "The approved root cannot be stat-ed"))?;
-        if current_identity != self.identity {
+        if !self.identity.matches(&current_identity) {
             return Err(PathError::new(
                 "root-changed",
                 "The approved root was replaced by a different directory",
@@ -351,27 +347,88 @@ fn descriptor_path(_file: &File) -> Option<PathBuf> {
     None
 }
 
-/// The identity of an open file: device and inode on Unix, the file index on
-/// Windows. A path that was valid before a concurrent rename cannot authorize
-/// later bytes.
+/// The identity of an open file: device, inode and generation on Unix, the
+/// file index on Windows. A path that was valid before a concurrent rename
+/// cannot authorize later bytes. A recreated directory can reuse the inode
+/// number and even the birth time (the kernel clock is coarse), but the
+/// filesystem answers a new generation, so the replacement is told apart.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct FileIdentity {
     #[cfg(unix)]
     pub device: u64,
     #[cfg(unix)]
     pub inode: u64,
+    #[cfg(unix)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub generation: Option<u32>,
     #[cfg(windows)]
     pub volume_serial: u32,
     #[cfg(windows)]
     pub file_index: u64,
 }
 
+impl FileIdentity {
+    /// True when the current identity is the stored one. The generation
+    /// decides only when both sides carry it: a pin written before the
+    /// generation existed keeps the device and inode rule alone.
+    #[cfg(unix)]
+    pub fn matches(&self, current: &FileIdentity) -> bool {
+        if self.device != current.device || self.inode != current.inode {
+            return false;
+        }
+        match (self.generation, current.generation) {
+            (Some(stored), Some(now)) => stored == now,
+            _ => true,
+        }
+    }
+
+    #[cfg(windows)]
+    pub fn matches(&self, current: &FileIdentity) -> bool {
+        self == current
+    }
+}
+
+/// The identity of the directory at the path. The generation needs an open
+/// handle on Linux, so the capture opens the directory; a directory that
+/// cannot be opened has no verifiable identity.
 #[cfg(unix)]
-pub fn identity_of(metadata: &fs::Metadata) -> FileIdentity {
+pub(crate) fn identity_of_path(path: &Path) -> std::io::Result<FileIdentity> {
+    use std::os::unix::fs::MetadataExt;
+    let file = fs::File::open(path)?;
+    let metadata = file.metadata()?;
+    Ok(FileIdentity {
+        device: metadata.dev(),
+        inode: metadata.ino(),
+        generation: inode_generation(&file),
+    })
+}
+
+/// The inode generation, the field the filesystem changes when it reuses an
+/// inode number. Linux answers it with the `FS_IOC_GETVERSION` ioctl; the
+/// other Unix targets keep the device and the inode alone.
+#[cfg(target_os = "linux")]
+fn inode_generation(file: &fs::File) -> Option<u32> {
+    use std::os::unix::io::AsRawFd;
+    let mut generation: u32 = 0;
+    let result = unsafe { libc::ioctl(file.as_raw_fd(), libc::FS_IOC_GETVERSION, &mut generation) };
+    (result == 0).then_some(generation)
+}
+
+#[cfg(all(unix, not(target_os = "linux")))]
+fn inode_generation(_file: &fs::File) -> Option<u32> {
+    None
+}
+
+/// The identity of an open file from its metadata: the device and the inode.
+/// The file-level check holds the file open, so its inode cannot be reused
+/// while the comparison runs; the generation is not needed here.
+#[cfg(unix)]
+fn identity_of(metadata: &fs::Metadata) -> FileIdentity {
     use std::os::unix::fs::MetadataExt;
     FileIdentity {
         device: metadata.dev(),
         inode: metadata.ino(),
+        generation: None,
     }
 }
 
