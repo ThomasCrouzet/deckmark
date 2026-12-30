@@ -5,6 +5,7 @@ import {
 	actionNameForSurfaceId,
 	actionRegistry,
 	actionsForSurface,
+	agentLevelRules,
 	getAction,
 	mcpToolDescriptors,
 	pendingActions,
@@ -470,6 +471,20 @@ describe('agent action registry', () => {
 	});
 
 
+	it('classifies the notes panel toggle like its local view siblings', () => {
+		// A review finding: the toggle shows or hides a panel, a local view
+		// state and not a document change, so it carries the risk class of
+		// the actions that open a local view and return its data (library,
+		// history, snippets), not the write class of a document edit. The
+		// level rule follows the class, like every other action.
+		const toggle = getAction('slide-notes-toggle');
+		expect(toggle?.risk).toBe('read');
+		expect(agentLevelRules['slide-notes-toggle']).toBe('read');
+		for (const sibling of ['library', 'history', 'snippets', 'backup', 'graph']) {
+			expect(getAction(sibling)?.risk, sibling).toBe(toggle?.risk);
+			expect(agentLevelRules[sibling], sibling).toBe(agentLevelRules['slide-notes-toggle']);
+		}
+	});
 	it('never resolves a presentation id by name collision', () => {
 		// A toolbar id that equals an unrelated registry action name must not
 		// borrow that action's decision: without a map entry it is a finding.

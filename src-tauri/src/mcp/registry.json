@@ -2547,7 +2547,7 @@
     "name": "slide-notes-toggle",
     "description": "Show or hide the presenter notes panel of the slide editor.",
     "category": "slides",
-    "risk": "write",
+    "risk": "read",
     "params": {
       "type": "object",
       "properties": {},

@@ -1250,7 +1250,7 @@ export const actionRegistry: RegistryAction[] = [
 		name: 'slide-notes-toggle',
 		description: 'Show or hide the presenter notes panel of the slide editor.',
 		category: 'slides',
-		risk: 'write',
+		risk: 'read',
 		params: NO_PARAMS,
 		result: OK_RESULT,
 		agent: excluded(
@@ -1825,7 +1825,7 @@ export const agentLevelRules: Record<string, AgentLevelRule> = {
 	'slide-align': 'refuse',
 	'slide-distribute': 'refuse',
 	'slide-text-format': 'refuse',
-	'slide-notes-toggle': 'refuse',
+	'slide-notes-toggle': 'read',
 	'slide-background': 'refuse',
 	'slide-aspect': 'refuse',
 	'slide-theme': 'refuse',
