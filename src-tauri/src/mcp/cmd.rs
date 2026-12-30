@@ -475,7 +475,11 @@ pub fn doctor_report(client: Option<&str>) -> Value {
             continue;
         }
         let token_path = consent::client_token_file(name);
-        if token_path.exists() {
+        // The reader decides what counts as a working channel: a file the
+        // reader refuses (group-readable, a symlink, another owner) is not
+        // one, and announcing it would send the user to a client that
+        // cannot start.
+        if consent::read_client_token_file(&token_path).is_some() {
             session_hint = Some(format!(
                 "The client {name} has an active session. Present its token with the {} environment variable or the token file {}.",
                 consent::CLIENT_TOKEN_ENV,
@@ -725,10 +729,11 @@ fn server_command_for_setup(client: &str, ssh: Option<&str>) -> Vec<String> {
 
 /// The token file reference of a client with an active session, for the
 /// generated client configuration. None when the client has no session, is
-/// revoked, the session expired, or the token file does not exist: a
-/// configuration that references an absent file produces a client that
-/// cannot start, so the reference is omitted and the repair is named
-/// instead. The value never appears: the record stores only its hash.
+/// revoked, the session expired, or the token file does not exist or the
+/// reader refuses it: a configuration that references an unusable file
+/// produces a client that cannot start, so the reference is omitted and the
+/// repair is named instead. The value never appears: the record stores only
+/// its hash.
 fn session_token_file(client: &str) -> Option<String> {
     let file = consent::load();
     let record = file.clients.get(client)?;
@@ -737,15 +742,14 @@ fn session_token_file(client: &str) -> Option<String> {
         return None;
     }
     let path = consent::client_token_file(client);
-    if !path.exists() {
-        return None;
-    }
+    consent::read_client_token_file(&path)?;
     Some(path.to_string_lossy().into_owned())
 }
 
-/// True when the client has an active session but its token file is missing
-/// (the upgrade case: a session recorded by a build that wrote no file). The
-/// setup output and the doctor name the repair instead of a dead reference.
+/// True when the client has an active session but no token file the reader
+/// accepts (the upgrade case: a session recorded by a build that wrote no
+/// file, or a hand-written file with the wrong mode or owner). The setup
+/// output and the doctor name the repair instead of a dead reference.
 pub fn session_lacks_token_file(client: &str) -> bool {
     let file = consent::load();
     let Some(record) = file.clients.get(client) else {
@@ -757,7 +761,7 @@ pub fn session_lacks_token_file(client: &str) -> bool {
     if record.revoked || session.expires_at <= consent::now_seconds() {
         return false;
     }
-    !consent::client_token_file(client).exists()
+    consent::read_client_token_file(&consent::client_token_file(client)).is_none()
 }
 
 fn shell_join(parts: &[String]) -> String {
@@ -1370,6 +1374,110 @@ mod tests {
             assert!(
                 hint.contains("missing"),
                 "the hint names the missing file: {hint}"
+            );
+        });
+    }
+
+    #[test]
+    fn doctor_refuses_a_token_file_the_reader_refuses_as_a_channel() {
+        // The report tools tested path.exists(), so a
+        // group-readable token file was announced as a working channel
+        // while the reader refuses it and the client cannot start. The
+        // doctor must name the repair instead of the dead channel.
+        with_temp_dir(|_| {
+            let mut file = consent::ConsentFile {
+                allow_agents: true,
+                ..consent::ConsentFile::default()
+            };
+            file.clients.insert(
+                "hermes".to_string(),
+                consent::ClientConsent {
+                    level: Level::Suggest,
+                    consented_at: 1,
+                    revoked: false,
+                    scopes: Vec::new(),
+                    session: Some(consent::Session {
+                        token_hash: "abc".to_string(),
+                        expires_at: consent::now_seconds() + 3600,
+                    }),
+                },
+            );
+            consent::save(&file).unwrap();
+            let token_file = consent::client_token_file("hermes");
+            fs::create_dir_all(token_file.parent().unwrap()).unwrap();
+            fs::write(&token_file, "tok-abc").unwrap();
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                fs::set_permissions(&token_file, fs::Permissions::from_mode(0o644)).unwrap();
+            }
+            let report = doctor_report(Some("hermes"));
+            let problems = report
+                .get("problems")
+                .and_then(Value::as_array)
+                .expect("the report carries problems");
+            assert!(
+                problems.iter().any(|problem| {
+                    problem.get("code").and_then(Value::as_str) == Some("session-token-missing")
+                }),
+                "a refused token file is a problem, not a channel: {report}"
+            );
+            let hint = report
+                .get("sessionTokenHint")
+                .and_then(Value::as_str)
+                .unwrap_or("");
+            assert!(
+                !hint.contains("Present its token"),
+                "the hint must not present the refused file as a working channel: {hint}"
+            );
+        });
+    }
+
+    #[test]
+    fn setup_omits_a_token_file_the_reader_refuses() {
+        // The generated configuration must not reference
+        // a token file the reader refuses, here a symlink to an owner-only
+        // file. The setup names the repair instead of the dead reference.
+        with_temp_dir(|directory| {
+            let mut file = consent::ConsentFile {
+                allow_agents: true,
+                ..consent::ConsentFile::default()
+            };
+            file.clients.insert(
+                "hermes".to_string(),
+                consent::ClientConsent {
+                    level: Level::Suggest,
+                    consented_at: 1,
+                    revoked: false,
+                    scopes: Vec::new(),
+                    session: Some(consent::Session {
+                        token_hash: "abc".to_string(),
+                        expires_at: consent::now_seconds() + 3600,
+                    }),
+                },
+            );
+            consent::save(&file).unwrap();
+            let real = directory.join("real.token");
+            fs::write(&real, "tok-abc").unwrap();
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                fs::set_permissions(&real, fs::Permissions::from_mode(0o600)).unwrap();
+            }
+            let token_file = consent::client_token_file("hermes");
+            fs::create_dir_all(token_file.parent().unwrap()).unwrap();
+            #[cfg(unix)]
+            std::os::unix::fs::symlink(&real, &token_file).unwrap();
+            #[cfg(not(unix))]
+            fs::write(&token_file, "tok-abc").unwrap();
+            assert_eq!(
+                session_token_file("hermes"),
+                None,
+                "the setup omits a token file the reader refuses"
+            );
+            assert!(
+                session_lacks_token_file("hermes"),
+                "the setup names the repair for a refused token file"
             );
         });
     }

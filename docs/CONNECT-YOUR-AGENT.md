@@ -44,9 +44,13 @@ The client name appears under **Connected clients**. For each client you can:
   command references the token file, so the client works without pasting the
   token. A hand-written configuration sets the `DECKMARK_CLIENT_TOKEN`
   environment variable to the token, or `DECKMARK_CLIENT_TOKEN_FILE` to the
-  token file path. The token never travels in the process arguments. The
-  panel shows when the session expires. A call with an expired token is
-  refused. The server and the app each check the token on every call.
+  token file path. A hand-written token file must be a regular file owned by
+  you with mode 0600 (`chmod 600 <file>`); the reader refuses a group- or
+  world-readable file and a symlink, and the client exits with
+  `Cannot read the token file`. The token never travels in the process
+  arguments. The panel shows when the session expires. A call with an
+  expired token is refused. The server and the app each check the token on
+  every call.
 
 A process of the same user that reads the 0600 files stays outside this
 protection.

@@ -117,7 +117,10 @@ DeckMark mcp link [--print]
   (`--client-token-file <path>`, or the `DECKMARK_CLIENT_TOKEN_FILE`
   environment entry for Hermes), so the client presents its token without
   the value ever appearing in the process arguments. A hand-written
-  configuration sets `DECKMARK_CLIENT_TOKEN` to the token instead. Claude Desktop shows the diff and keeps a `.bak` backup;
+  configuration sets `DECKMARK_CLIENT_TOKEN` to the token instead. A
+  hand-written token file must be a regular file owned by the user with mode
+  0600; the reader refuses a group- or world-readable file and a symlink.
+  Claude Desktop shows the diff and keeps a `.bak` backup;
   the first backup is never overwritten. `--ssh <host>` produces the
   `ssh <host> <path> --mcp` form. Hermes takes the single-argument form
   `--mcp=<client>`: the generated command is
