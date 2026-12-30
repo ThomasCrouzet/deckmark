@@ -91,7 +91,7 @@ function controlTestIds(source: string): string[] {
 		/<(?!button\b)([a-zA-Z][a-zA-Z0-9]*)\b((?:[^>"']|"[^"]*"|'[^']*'|\{(?:[^{}]|\{[^{}]*\})*\})*)>/g
 	)) {
 		const attributes = match[2];
-		if (!/\son[a-zA-Z]+=/.test(attributes)) continue;
+		if (!attributes || !/\son[a-zA-Z]+=/.test(attributes)) continue;
 		const id = /data-testid="([^"]+)"/.exec(attributes)?.[1];
 		if (id) ids.push(id);
 	}
