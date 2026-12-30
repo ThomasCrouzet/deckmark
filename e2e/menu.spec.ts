@@ -253,7 +253,7 @@ test.describe('on a phone with a coarse pointer', () => {
 			.first()
 			.evaluate((element) => (element as HTMLElement).offsetHeight);
 		expect(rowHeight).toBe(48);
-		// The key hints stay hidden on a coarse pointer (D15).
+		// The key hints stay hidden on a coarse pointer.
 		await expect(menu.locator('kbd:visible')).toHaveCount(0);
 		// The scrim closes the sheet.
 		await page.locator('.ui-menu-scrim').click({ position: { x: 195, y: 100 } });

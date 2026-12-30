@@ -1,0 +1,35 @@
+import { defineConfig, devices } from '@playwright/test';
+import base from './playwright.config.ts';
+
+// The agent specs of the Desktop edition (issue #976). The native-smoke job
+// builds the Desktop edition into build/ before this config serves those
+// exact bytes, so the specs exercise the same tree as the native checks.
+// Local run: npm run build:desktop, then
+// AGENT_DESKTOP=1 npx playwright test --config=playwright.agent.config.ts
+const { webServer: _webServer, projects: _projects, ...rest } = base;
+
+const port = Number(process.env.AGENT_E2E_PORT ?? 4431);
+
+export default defineConfig({
+	...rest,
+	testMatch: ['**/agent-*.spec.ts'],
+	webServer: {
+		command: `node scripts/preview-build.mjs --host 127.0.0.1 --port ${port}`,
+		url: `http://127.0.0.1:${port}/manifest.webmanifest`,
+		reuseExistingServer: false,
+		timeout: 120_000,
+		stdout: 'ignore',
+		stderr: 'pipe'
+	},
+	use: {
+		...rest.use,
+		baseURL: `http://127.0.0.1:${port}/`,
+		// The base storage state names the default port origin; the agent
+		// specs reset the app state themselves.
+		storageState: undefined
+	},
+	projects: [
+		{ name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+		{ name: 'webkit', use: { ...devices['Desktop Safari'] } }
+	]
+});

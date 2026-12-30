@@ -481,7 +481,7 @@ function artifact(info: TestInfo, payload: Record<string, unknown>): Record<stri
 
 async function attach(info: TestInfo, name: string, payload: Record<string, unknown>) {
 	const body = JSON.stringify(artifact(info, payload), null, 2);
-	const directory = join('/srv/dev/cache/tmp/opencode/i327-evidence', info.project.name);
+	const directory = info.outputPath(info.project.name);
 	mkdirSync(directory, { recursive: true });
 	writeFileSync(
 		join(directory, `${info.title.replaceAll(/[^a-z0-9]+/gi, '-').slice(0, 60)}-${name}`),
