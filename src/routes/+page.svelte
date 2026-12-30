@@ -1137,6 +1137,7 @@
 	registerAppActionHandlers({
 		handleNew,
 		handleNewPresentation,
+		handleCreate,
 		handleImport,
 		handleSave,
 		handleSaveAs,

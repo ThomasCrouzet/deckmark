@@ -45,6 +45,7 @@ function mockAppHandlers() {
 	return {
 		handleNew: fn(),
 		handleNewPresentation: fn(),
+		handleCreate: fn(),
 		handleImport: fn(),
 		handleSave: fn(),
 		handleSaveAs: fn(),

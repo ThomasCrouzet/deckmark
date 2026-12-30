@@ -11,6 +11,7 @@
 // answered by the Rust MCP server directly.
 
 import { EDITOR } from '#lib/config.js';
+import type { DocumentKind } from '#lib/document-kind.js';
 import { reportWarning } from '#lib/report.js';
 import type { SnippetCapture } from '#lib/snippets.js';
 import type { EditMode } from '#lib/types.js';
@@ -21,6 +22,8 @@ import { registerActionHandler } from '#lib/ui/dispatcher.js';
 export interface AppActionHandlers {
 	handleNew: () => void;
 	handleNewPresentation: () => void;
+	/** Creates one document of the kind directly, like the palette items. */
+	handleCreate: (kind: DocumentKind) => Promise<void> | void;
 	handleImport: () => Promise<void> | void;
 	handleSave: () => Promise<void> | void;
 	handleSaveAs: () => Promise<void> | void;
@@ -76,8 +79,10 @@ export interface AppActionHandlers {
  */
 export function registerAppActionHandlers(h: AppActionHandlers): void {
 	registerActionHandler('new', () => h.handleNew());
-	registerActionHandler('new-note', () => h.handleNew());
-	registerActionHandler('new-presentation', () => h.handleNewPresentation());
+	// The palette items create the document directly; the handlers keep that
+	// behavior instead of opening the type dialog that handleNew opens.
+	registerActionHandler('new-note', () => void h.handleCreate('note'));
+	registerActionHandler('new-presentation', () => void h.handleCreate('presentation'));
 	registerActionHandler('import', () => void h.handleImport());
 	registerActionHandler('open-local', () => void h.handleImport());
 	registerActionHandler('save', () => void h.handleSave());
@@ -155,7 +160,10 @@ export function registerAppActionHandlers(h: AppActionHandlers): void {
 	registerActionHandler('workspaces-open', () => h.modals.openWorkspaces());
 	registerActionHandler('toc', () => h.prefs.toggleToc());
 	registerActionHandler('report-problem', () => {
-		window.dispatchEvent(new CustomEvent('mdsh:report-problem'));
+		// The palette item opened Settings before it emitted the event, with a
+		// delay that lets the dialog mount; the handler keeps that exact order.
+		h.modals.openSettings();
+		setTimeout(() => window.dispatchEvent(new CustomEvent('mdsh:report-problem')), 500);
 	});
 	registerActionHandler('open-wiki-link', () => {
 		window.dispatchEvent(new CustomEvent('mdsh:open-wiki-link'));
