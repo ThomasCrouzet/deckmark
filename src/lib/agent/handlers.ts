@@ -339,7 +339,10 @@ registerActionHandler('theme', async () => {
 
 registerActionHandler('theme-toggle', async () => {
 	const { themeStore } = await import('#lib/ui/theme.svelte.js');
-	themeStore.cycle();
+	// The menu item this action serves switches between the dark and the
+	// light theme, as its label and the registry description state. The
+	// System preference stays a Settings choice, not a step of this toggle.
+	themeStore.set(themeStore.effective === 'dark' ? 'light' : 'dark');
 	return { toggled: true, theme: themeStore.pref };
 });
 
