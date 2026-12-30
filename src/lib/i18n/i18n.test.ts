@@ -54,6 +54,16 @@ describe('message dictionaries', () => {
 		expect(agentEn['agent.sessionTokenMissingHint']).toBeTruthy();
 		expect(agentFr['agent.sessionTokenMissingHint']).toBeTruthy();
 	});
+
+	it('carries the unreadable copy repair in both locales', () => {
+		// A copy that is not a readable regular file stays refused after
+		// every new consent, so the panel text names the repair that works
+		// and not a new consent.
+		expect(agentEn['agent.skillCopyUnreadable']).toContain('regular file');
+		expect(agentEn['agent.skillCopyUnreadable']).not.toContain('allow the client again');
+		expect(agentFr['agent.skillCopyUnreadable']).toContain('fichier');
+		expect(agentFr['agent.skillCopyUnreadable']).not.toContain('autorisez à nouveau');
+	});
 });
 
 it('reports a language change to the native menu', () => {

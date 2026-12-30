@@ -41,7 +41,7 @@ export const agentFr: Record<AgentMessageKey, string> = {
 		'Copie installée à {path} : version {version}, sha256 {hash}. État : modifiée. La copie ne correspond pas à l’index publié. Réinstallez le skill publié ou autorisez à nouveau le client.',
 	'agent.skillCopyMissing': 'Aucune copie installée à {path}. État : absente.',
 	'agent.skillCopyUnreadable':
-		'La copie installée à {path} n’est pas lisible par DeckMark. État : illisible. Vérifiez-la avec : {check}.',
+		'La copie installée à {path} n’est pas lisible par DeckMark. État : illisible. Vérifiez-la avec : {check}. Remplacez la copie par un fichier lisible, ou réinstallez le skill publié.',
 	'agent.testConnection': 'Tester la connexion',
 	'agent.testing': 'Test de la connexion.',
 	'agent.testOk': 'La connexion fonctionne. {n} outils sont disponibles.',

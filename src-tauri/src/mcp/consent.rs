@@ -803,6 +803,7 @@ pub enum Denial {
     LevelBlocked,
     SessionExpired,
     SkillChanged,
+    SkillNotReadable,
 }
 
 impl Denial {
@@ -816,6 +817,7 @@ impl Denial {
             Denial::LevelBlocked => "level-blocked",
             Denial::SessionExpired => "session-expired",
             Denial::SkillChanged => "skill-changed",
+            Denial::SkillNotReadable => "skill-changed",
         }
     }
 
@@ -842,6 +844,9 @@ impl Denial {
             }
             Denial::SkillChanged => {
                 "The installed skill copy is not the copy the consent recorded. Reinstall the published skill, or allow the client again in Settings, Agents."
+            }
+            Denial::SkillNotReadable => {
+                "The installed skill copy is not a readable regular file. Replace the copy with a regular file, or install the skill again."
             }
         }
     }
@@ -901,8 +906,8 @@ pub fn authorize(
     // at a known path is checked.
     if skill::client_installs_skill(client) {
         if let Some(copy) = skill::installed_copy() {
-            if skill_copy_refused(&file, client, &copy) {
-                return Err(Denial::SkillChanged);
+            if let Some(denial) = skill_copy_denial(&file, client, &copy) {
+                return Err(denial);
             }
         }
     }
@@ -976,8 +981,8 @@ pub fn authorize_app_side(
     // server does, on every live-link request.
     if skill::client_installs_skill(client) {
         if let Some(copy) = skill::installed_copy() {
-            if skill_copy_refused(&file, client, &copy) {
-                return Err(Denial::SkillChanged);
+            if let Some(denial) = skill_copy_denial(&file, client, &copy) {
+                return Err(denial);
             }
         }
     }
@@ -991,32 +996,38 @@ pub fn authorize_app_side(
     }
 }
 
-/// The refusal condition of the installed-copy check (issue #994), shared by
-/// the call authorization and the doctor, so a problem is raised only when a
-/// call would be refused. The baseline is the hash the consent recorded: a
+/// The refusal of the installed-copy check (issue #994), shared by the call
+/// authorization and the doctor, so a problem is raised only when a call
+/// would be refused. The baseline is the hash the consent recorded: a
 /// readable copy is refused when its hash differs from the recorded one, a
 /// vanished copy is refused when a hash was recorded, and a copy DeckMark
 /// cannot read as a regular file at the exact known path is always refused,
 /// because the client loads whatever the path resolves to. Without a
 /// recorded hash there is no baseline: a readable copy is reported by the
 /// setup, the doctor and the panel, not refused.
-pub(crate) fn skill_copy_refused(
+///
+/// The returned denial names the repair of the state. A new consent records
+/// the hash of a readable copy again, so it repairs a changed or vanished
+/// copy; it cannot repair a copy that is not a readable regular file,
+/// because no hash is recorded for it, so that denial names the true repair
+/// instead.
+pub(crate) fn skill_copy_denial(
     file: &ConsentFile,
     client: &str,
     copy: &skill::InstalledCopy,
-) -> bool {
+) -> Option<Denial> {
     if !skill::client_installs_skill(client) {
-        return false;
+        return None;
     }
     let recorded = file.skill_hashes.get(client).map(String::as_str);
     match copy.state {
-        skill::CopyState::NotReadable => true,
-        skill::CopyState::Missing => recorded.is_some(),
+        skill::CopyState::NotReadable => Some(Denial::SkillNotReadable),
+        skill::CopyState::Missing => recorded.is_some().then_some(Denial::SkillChanged),
         skill::CopyState::Changed => match recorded {
-            Some(hash) => copy.sha256.as_deref() != Some(hash),
-            None => false,
+            Some(hash) if copy.sha256.as_deref() != Some(hash) => Some(Denial::SkillChanged),
+            _ => None,
         },
-        skill::CopyState::Verified => false,
+        skill::CopyState::Verified => None,
     }
 }
 
@@ -1855,6 +1866,43 @@ pub(crate) mod tests {
             std::env::set_var("HERMES_HOME", &home);
             let denial = authorize("hermes", RiskClass::Read, 2, None).unwrap_err();
             assert_eq!(denial.code(), "skill-changed");
+            std::env::remove_var("HERMES_HOME");
+            let _ = fs::remove_dir_all(&home);
+        });
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_unreadable_installed_copy_names_the_true_repair() {
+        // Issue #994: a copy that is not a readable regular file stays
+        // refused after every new consent, because the consent records no
+        // hash for it. The denial keeps the skill-changed code but names
+        // the repair that works: replace the copy with a regular file, or
+        // install the skill again. It must not offer a new consent, which
+        // cannot clear the state.
+        with_temp_dir(|| {
+            save(&consent_file(Level::Suggest)).unwrap();
+            let home = unique_temp_dir("skill-home");
+            let copy = home.join("skills").join("deckmark").join("SKILL.md");
+            fs::create_dir_all(copy.parent().unwrap()).unwrap();
+            std::os::unix::fs::symlink(
+                PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                    .join("../static/.well-known/skills/deckmark/SKILL.md"),
+                &copy,
+            )
+            .unwrap();
+            std::env::set_var("HERMES_HOME", &home);
+            let denial = authorize("hermes", RiskClass::Read, 2, None).unwrap_err();
+            assert_eq!(denial.code(), "skill-changed");
+            let message = denial.message();
+            assert!(
+                message.contains("regular file"),
+                "the denial names the true repair: {message}"
+            );
+            assert!(
+                !message.contains("allow the client again"),
+                "a new consent cannot repair an unreadable copy: {message}"
+            );
             std::env::remove_var("HERMES_HOME");
             let _ = fs::remove_dir_all(&home);
         });

@@ -148,7 +148,9 @@ DeckMark mcp link [--print]
   calls of the client that loads it with the typed error `skill-changed`
   until the user reinstalls the published skill or allows the client again
   in Settings, Agents. An unreadable copy (a symlink, a non-regular file,
-  an oversized file) is always refused. A missing copy is refused only when
+  an oversized file) is always refused, and its error names the repair that
+  works: replace the copy with a regular file, or install the skill again;
+  a new consent cannot clear that state. A missing copy is refused only when
   a hash was recorded; without one the skill is optional. A readable copy
   without a recorded hash is reported, not refused: there is no baseline to
   compare. A new consent records the baseline as it is now, so allowing the

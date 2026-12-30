@@ -498,9 +498,9 @@ pub fn doctor_report(client: Option<&str>) -> Value {
     let skill_report = skill::skill_report();
     if let Some(copy) = skill::installed_copy() {
         for name in file.clients.keys() {
-            if !consent::skill_copy_refused(&file, name, &copy) {
+            let Some(denial) = consent::skill_copy_denial(&file, name, &copy) else {
                 continue;
-            }
+            };
             let message = match copy.state {
                 skill::CopyState::NotReadable => format!(
                     "The installed skill copy of {name} is not a regular file DeckMark can read."
@@ -512,11 +512,21 @@ pub fn doctor_report(client: Option<&str>) -> Value {
                     format!("The installed skill copy of {name} changed on disk since the consent.")
                 }
             };
+            // The repair names the state: a new consent records a readable
+            // copy again, but it cannot repair a copy that is not a readable
+            // regular file.
+            let action = match denial {
+                consent::Denial::SkillNotReadable => {
+                    "Replace the copy with a regular file, or install the skill again."
+                }
+                _ => {
+                    "Reinstall the published skill, or allow the client again in Settings, Agents."
+                }
+            };
             problems.push(Problem {
-                code: "skill-changed",
+                code: denial.code(),
                 message,
-                action:
-                    "Reinstall the published skill, or allow the client again in Settings, Agents.",
+                action,
             });
         }
     }
@@ -2145,6 +2155,24 @@ mod tests {
                 assert!(
                     check.contains(&quoted),
                     "the check command quotes the path: {check}"
+                );
+                // The repair names the state: a new consent cannot clear a
+                // copy that is not a readable regular file, so the action
+                // names the repair that works.
+                let action = report["problems"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .find(|problem| problem["code"].as_str() == Some("skill-changed"))
+                    .map(|problem| problem["action"].as_str().unwrap_or(""))
+                    .unwrap_or_default();
+                assert!(
+                    action.contains("regular file"),
+                    "the doctor names the true repair of an unreadable copy: {action}"
+                );
+                assert!(
+                    !action.contains("allow the client again"),
+                    "a new consent cannot repair an unreadable copy: {action}"
                 );
             }
             std::env::remove_var("HERMES_HOME");

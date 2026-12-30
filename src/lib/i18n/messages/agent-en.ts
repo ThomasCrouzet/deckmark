@@ -38,7 +38,7 @@ export const agentEn = {
 		'Installed copy at {path}: version {version}, sha256 {hash}. State: changed. The copy does not match the published index. Reinstall the published skill, or allow the client again.',
 	'agent.skillCopyMissing': 'No installed copy at {path}. State: missing.',
 	'agent.skillCopyUnreadable':
-		'The installed copy at {path} is not readable by DeckMark. State: not readable. Check it with: {check}.',
+		'The installed copy at {path} is not readable by DeckMark. State: not readable. Check it with: {check}. Replace the copy with a regular file, or install the skill again.',
 	'agent.testConnection': 'Test connection',
 	'agent.testing': 'Testing the connection.',
 	'agent.testOk': 'The connection works. {n} tools are available.',
