@@ -1388,8 +1388,13 @@ pub(crate) mod tests {
         let _guard = ENV_LOCK.lock().unwrap_or_else(|error| error.into_inner());
         let directory = unique_temp_dir("consent-test");
         std::env::set_var(DATA_DIR_ENV, &directory);
+        // The installed skill copy check reads HERMES_HOME; point it at an
+        // empty directory of the temporary tree so no test reads the real
+        // client configuration of the host.
+        std::env::set_var("HERMES_HOME", directory.join("client-home"));
         test();
         std::env::remove_var(DATA_DIR_ENV);
+        std::env::remove_var("HERMES_HOME");
         let _ = fs::remove_dir_all(&directory);
     }
 

@@ -155,9 +155,13 @@ impl Fixture {
             .arg("--client")
             .arg(client)
             .env("MDSH_AGENT_DATA_DIR", &self.dir);
-        if let Some(home) = home {
-            command.env("HERMES_HOME", home);
-        }
+        // The installed skill copy check reads HERMES_HOME; point it at an
+        // empty directory of the fixture unless the test names its own, so
+        // no test reads the real client configuration of the host.
+        let home = home
+            .cloned()
+            .unwrap_or_else(|| self.dir.join("client-home"));
+        command.env("HERMES_HOME", home);
         let mut child = command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -562,6 +566,7 @@ fn the_server_binds_no_network_port() {
         .arg("--client")
         .arg("hermes")
         .env("MDSH_AGENT_DATA_DIR", &fixture.dir)
+        .env("HERMES_HOME", fixture.dir.join("client-home"))
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
@@ -777,6 +782,7 @@ fn setup_prints_the_skill_version_and_hash() {
     let output = Command::new(env!("CARGO_BIN_EXE_deckmark"))
         .args(["mcp", "setup", "--client", "hermes", "--print"])
         .env("MDSH_AGENT_DATA_DIR", &directory)
+        .env("HERMES_HOME", directory.join("client-home"))
         .output()
         .expect("the binary runs");
     let _ = fs::remove_dir_all(&directory);
@@ -858,7 +864,8 @@ fn call_with_env(
         .arg("--mcp")
         .arg("--client")
         .arg("hermes")
-        .env("MDSH_AGENT_DATA_DIR", &fixture.dir);
+        .env("MDSH_AGENT_DATA_DIR", &fixture.dir)
+        .env("HERMES_HOME", fixture.dir.join("client-home"));
     for (key, value) in extra_env {
         command.env(key, value);
     }
@@ -958,6 +965,7 @@ fn the_token_file_reader_refuses_a_group_readable_file() {
     let output = Command::new(env!("CARGO_BIN_EXE_deckmark"))
         .args(["--mcp", "--client", "hermes"])
         .env("MDSH_AGENT_DATA_DIR", &fixture.dir)
+        .env("HERMES_HOME", fixture.dir.join("client-home"))
         .env("DECKMARK_CLIENT_TOKEN_FILE", &token_file)
         .stdin(Stdio::null())
         .output()
@@ -993,6 +1001,7 @@ fn the_token_file_reader_refuses_a_symlink() {
     let output = Command::new(env!("CARGO_BIN_EXE_deckmark"))
         .args(["--mcp", "--client", "hermes"])
         .env("MDSH_AGENT_DATA_DIR", &fixture.dir)
+        .env("HERMES_HOME", fixture.dir.join("client-home"))
         .env("DECKMARK_CLIENT_TOKEN_FILE", &link)
         .stdin(Stdio::null())
         .output()
@@ -1025,6 +1034,7 @@ fn setup_with_a_missing_token_file_names_the_new_session_fix() {
     let output = Command::new(env!("CARGO_BIN_EXE_deckmark"))
         .args(["mcp", "setup", "--client", "hermes", "--print"])
         .env("MDSH_AGENT_DATA_DIR", &fixture.dir)
+        .env("HERMES_HOME", fixture.dir.join("client-home"))
         .output()
         .expect("the binary runs");
     let stdout = String::from_utf8_lossy(&output.stdout);
@@ -1067,6 +1077,7 @@ fn setup_generates_the_token_channel_when_a_session_exists() {
     let output = Command::new(env!("CARGO_BIN_EXE_deckmark"))
         .args(["mcp", "setup", "--client", "hermes", "--print"])
         .env("MDSH_AGENT_DATA_DIR", &fixture.dir)
+        .env("HERMES_HOME", fixture.dir.join("client-home"))
         .output()
         .expect("the binary runs");
     let stdout = String::from_utf8_lossy(&output.stdout);
@@ -1085,6 +1096,7 @@ fn setup_generates_the_token_channel_when_a_session_exists() {
     let json = Command::new(env!("CARGO_BIN_EXE_deckmark"))
         .args(["mcp", "setup", "--client", "json"])
         .env("MDSH_AGENT_DATA_DIR", &json_fixture.dir)
+        .env("HERMES_HOME", json_fixture.dir.join("client-home"))
         .output()
         .expect("the binary runs");
     let json_stdout = String::from_utf8_lossy(&json.stdout);
