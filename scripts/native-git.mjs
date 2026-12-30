@@ -295,6 +295,7 @@ export async function nativeGit({
 		let keyboardActivated = false;
 		let pointerFallback = false;
 		let nativeKey = null;
+		let keyActionError = false;
 		if (request && session) {
 			keyboardFocused = await execute(
 				`const element = document.querySelector('[data-testid=git-diff-last]');
@@ -353,10 +354,15 @@ export async function nativeGit({
 						},
 						'POST'
 					);
-					await delay(500);
-					const afterKey = await readDiff(first, last);
-					keyboardActivated = afterKey.state === 'complete' && afterKey.rows === expectedRows;
+					// Poll the result: a slow runner can need more than one fixed wait
+					// to render the section after the key press.
+					for (let attempt = 0; attempt < 40 && !keyboardActivated; attempt += 1) {
+						await delay(250);
+						const afterKey = await readDiff(first, last);
+						keyboardActivated = afterKey.state === 'complete' && afterKey.rows === expectedRows;
+					}
 				} catch (error) {
+					keyActionError = true;
 					record('keyboard action error', String(error));
 				}
 			}
@@ -376,7 +382,25 @@ export async function nativeGit({
 			`${label} last diff section is reachable`,
 			45_000
 		);
-		return { keyboardFocused, keyboardActivated, pointerFallback, nativeKey };
+		return { keyboardFocused, keyboardActivated, pointerFallback, nativeKey, keyActionError };
+	};
+
+	// tauri-plugin-wdio-webdriver 2.0.0 performs the Enter default action in
+	// the page script it injects on every desktop platform, so a WebDriver key
+	// press activates a focused button. The keyboard activation is required
+	// whenever the key press reached the focused control and the driver did
+	// not refuse it. The pointer fallback stays accepted only when the run can
+	// show that the key press did not work: no WebDriver session, a focus that
+	// never reached the control, or a key action the driver refused.
+	const assertActivationMethod = (page) => {
+		const keyPressCouldActivate =
+			Boolean(request && session) && page.keyboardFocused && !page.keyActionError;
+		if (keyPressCouldActivate) {
+			assert.equal(page.keyboardActivated, true, JSON.stringify(page));
+			assert.equal(page.pointerFallback, false, JSON.stringify(page));
+		} else {
+			assert.equal(page.keyboardActivated || page.pointerFallback, true, JSON.stringify(page));
+		}
 	};
 
 	await clickGitFile(worktreePath);
@@ -411,7 +435,7 @@ export async function nativeGit({
 	assert.equal(worktreeLastPage.first, false);
 	assert.equal(worktreeLastPage.visibleLast, true);
 	assert.equal(worktreeLastPage.visibleFirst, false);
-	assert.equal(worktreeLastPage.nativeKey === 'xdotool' || worktreeLastPage.pointerFallback, true);
+	assertActivationMethod(worktreeLastPage);
 	await click('[data-testid=git-diff-first]');
 	await until(
 		async () => {
@@ -453,7 +477,7 @@ export async function nativeGit({
 	assert.equal(stagedLastPage.first, false);
 	assert.equal(stagedLastPage.visibleLast, true);
 	assert.equal(stagedLastPage.visibleFirst, false);
-	assert.equal(stagedLastPage.nativeKey === 'xdotool' || stagedLastPage.pointerFallback, true);
+	assertActivationMethod(stagedLastPage);
 	await click('[data-testid=git-diff-first]');
 	await until(
 		async () => {
