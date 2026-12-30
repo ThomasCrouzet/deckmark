@@ -237,8 +237,12 @@
 		// move the focus capture of the dialog that opens next. The parity test
 		// fails on an exposed registry action without a handler. A rejected
 		// handler runs no inline fallback, so a command that throws after a
-		// partial effect never runs twice.
-		if (hasActionHandler(name)) void dispatchAction(name).catch(() => {});
+		// partial effect never runs twice, and it shows the error through the
+		// central report, which toasts the translated text.
+		if (hasActionHandler(name))
+			void dispatchAction(name).catch((error: unknown) => {
+				reportError('command palette', error, { notifyUser: t('palette.commandFailed') });
+			});
 		else command.run();
 	}
 

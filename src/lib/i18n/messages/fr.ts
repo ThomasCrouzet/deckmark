@@ -471,6 +471,7 @@ export const fr: Record<MessageKey, string> = {
 	'settings.passphraseMismatch':
 		"Les phrases secrètes ne correspondent pas. Aucune sauvegarde n'a été créée.",
 	'page.exitFocusMode': 'Quitter le mode focus',
+	'palette.commandFailed': 'La commande n’a pas pu aboutir.',
 	'palette.showMore': 'Afficher {n} commandes de plus',
 	'palette.moreShown': '{shown} commandes affichées sur {total}.',
 	'palette.commandIndex': 'Commandes',
