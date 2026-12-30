@@ -4974,8 +4974,8 @@ Run them from the repository root.
      cannot run. The `validate-desktop` job runs it on macOS.
 
 The registry parity test is `src/lib/agent/registry.test.ts` (Vitest). It maps
-every exposed action id and every literal `data-testid` on a `<button>` in
-`src/lib/presentation/` to a registry entry. Run
+every exposed action id and every literal `data-testid` on an element with an
+event handler in `src/lib/presentation/` to a registry entry. Run
 `node scripts/export-agent-registry.mjs --check` after a registry change; use
 `--write` to regenerate `src-tauri/src/mcp/registry.json` and
 `src/lib/agent/shortcuts.generated.ts`. After a `SKILL.md` change, run
@@ -4985,19 +4985,20 @@ tree, and the skill version must move with the content.
 
 Retained failure risks:
 
-- The parity scan reads literal `data-testid` values on `<button>` elements in
-  `src/lib/presentation/` only. Buttons in other component trees route their
-  actions through `dispatchAction` and are not scanned. A new button in the
-  presentation tree with an unmapped id fails the test.
+- The parity scan reads literal `data-testid` values on the elements with an
+  event handler in `src/lib/presentation/` only. Controls in other component
+  trees route their actions through `dispatchAction` and are not scanned. A
+  new control in the presentation tree with an unmapped id fails the test.
 - On a gate without `DECKMARK_MCP_BIN` the MCP protocol has no coverage, only
   the skips. The Desktop legs set the variable and fail when it is empty.
 - The Linux no-window leg needs `xdotool` or `xwininfo`. The ubuntu-24.04
   runners have neither, so no workflow step runs it there. When a Linux leg
   has one of the tools, the command is
   `dbus-run-session -- xvfb-run -a node scripts/mcp-no-window.mjs`.
-- A pending request file that cannot be parsed is removed at the next store
-  read instead of counting against the cap. An expired session clears at the
-  next store write and its token file goes with it. The Rust tests of
+- A pending request file that cannot be parsed is removed at the next consent
+  request instead of counting against the cap. An expired session clears at
+  the next store write or read (the authorize calls and the panel load) and
+  its token file goes with it. The Rust tests of
   `src-tauri/src/mcp/consent.rs` assert both.
 - The token file mode 0600 and the owner check are asserted in the Rust unit
   tests. A run of the settings panel itself is not part of the gate.

@@ -31,7 +31,7 @@ export const agentEn = {
 	'agent.connect': 'Connect',
 	'agent.connectHint': 'Show the command or the config block for this client.',
 	'agent.skillInfo':
-		'Agent skill: {name} version {version}, sha256 {hash}. This app verifies a downloaded skill against this index.',
+		'Agent skill: {name} version {version}, sha256 {hash}. The app reads this index only; verify a downloaded copy with deckmark mcp skill verify.',
 	'agent.testConnection': 'Test connection',
 	'agent.testing': 'Testing the connection.',
 	'agent.testOk': 'The connection works. {n} tools are available.',

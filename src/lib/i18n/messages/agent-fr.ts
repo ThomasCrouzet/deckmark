@@ -34,7 +34,7 @@ export const agentFr: Record<AgentMessageKey, string> = {
 	'agent.connect': 'Connecter',
 	'agent.connectHint': 'Afficher la commande ou le bloc de configuration de ce client.',
 	'agent.skillInfo':
-		'Skill agent : {name} version {version}, sha256 {hash}. Cette application vérifie un skill téléchargé avec cet index.',
+		'Skill agent : {name} version {version}, sha256 {hash}. Cette application lit seulement cet index ; vérifiez une copie téléchargée avec deckmark mcp skill verify.',
 	'agent.testConnection': 'Tester la connexion',
 	'agent.testing': 'Test de la connexion.',
 	'agent.testOk': 'La connexion fonctionne. {n} outils sont disponibles.',
