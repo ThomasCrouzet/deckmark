@@ -41,6 +41,33 @@ pub(crate) const PIPE_PROBE_TIMEOUT_MS: u32 = 250;
 #[cfg(windows)]
 const PIPE_INSTANCE_CAP: u32 = 16;
 
+/// The pause between two instance creations when every instance is busy.
+/// The listener waits and tries again instead of stopping; the pause keeps
+/// the retry from becoming a busy loop.
+#[cfg(windows)]
+const INSTANCE_RETRY_DELAY: Duration = Duration::from_millis(50);
+
+/// The bound on the wait for the first complete request of a connection. A
+/// client that connects and stays silent holds one of the PIPE_INSTANCE_CAP
+/// instances only until this elapses; the listener then drops the connection
+/// and takes the instance back, so held connections cannot stop the listener
+/// for the life of the app. The client of the live link sends its request
+/// immediately after the connect, so the bound cuts no real call.
+#[cfg(windows)]
+const FIRST_REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// The bound on the wait after a refusal, before the server disconnects. The
+/// refusal line is in the pipe buffer once the write completes; the wait
+/// gives the client time to read it and close, and a client that never reads
+/// holds its thread and instance only until this elapses.
+#[cfg(windows)]
+const REFUSAL_LINGER: Duration = Duration::from_secs(5);
+
+/// The bound on one pipe write. A client that does not read cannot hold the
+/// connection thread in a write beyond this.
+#[cfg(windows)]
+const PIPE_WRITE_TIMEOUT: Duration = Duration::from_secs(10);
+
 /// Generates and writes the per-run secret of the running app, with
 /// owner-only permissions on Unix. The secret changes on every run, so a
 /// client of a previous run cannot talk to a new one.
@@ -838,6 +865,277 @@ fn pipe_server_check(handle: windows_sys::Win32::Foundation::HANDLE) -> Result<(
     }
 }
 
+/// One overlapped I/O operation on a pipe instance, with the event the
+/// completion signals. Each guard serves one operation and drops only after
+/// that operation completed or was cancelled and drained, so the OVERLAPPED
+/// never moves while the system holds a pointer to it.
+#[cfg(windows)]
+struct PipeIo {
+    overlapped: windows_sys::Win32::System::IO::OVERLAPPED,
+    event: windows_sys::Win32::Foundation::HANDLE,
+}
+
+#[cfg(windows)]
+impl PipeIo {
+    fn new() -> Option<Self> {
+        use windows_sys::Win32::System::Threading::CreateEventW;
+        let event = unsafe { CreateEventW(std::ptr::null(), 1, 0, std::ptr::null()) };
+        if event.is_null() {
+            return None;
+        }
+        let overlapped = windows_sys::Win32::System::IO::OVERLAPPED {
+            hEvent: event,
+            ..Default::default()
+        };
+        Some(Self { overlapped, event })
+    }
+}
+
+#[cfg(windows)]
+impl Drop for PipeIo {
+    fn drop(&mut self) {
+        unsafe {
+            windows_sys::Win32::Foundation::CloseHandle(self.event);
+        }
+    }
+}
+
+/// Waits for the operation of `io` on `handle`, up to `timeout` (None waits
+/// without a bound). On a bound elapse or a wait failure the operation is
+/// cancelled and drained before the guard drops. Returns the wait result.
+#[cfg(windows)]
+unsafe fn wait_pipe_io(
+    handle: windows_sys::Win32::Foundation::HANDLE,
+    io: &PipeIo,
+    timeout: Option<Duration>,
+) -> u32 {
+    use windows_sys::Win32::Foundation::WAIT_OBJECT_0;
+    use windows_sys::Win32::System::Threading::WaitForSingleObject;
+    use windows_sys::Win32::System::IO::{CancelIoEx, GetOverlappedResult};
+    let millis = timeout
+        .map(|limit| limit.as_millis() as u32)
+        .unwrap_or(u32::MAX);
+    let wait = WaitForSingleObject(io.event, millis);
+    if wait == WAIT_OBJECT_0 {
+        return wait;
+    }
+    // The bound elapsed or the wait failed: cancel and drain the operation
+    // so the OVERLAPPED can drop safely.
+    CancelIoEx(handle, &io.overlapped);
+    let mut transferred = 0u32;
+    GetOverlappedResult(handle, &io.overlapped, &mut transferred, 1);
+    wait
+}
+
+/// The outcome of one accept on a pipe instance.
+#[cfg(windows)]
+enum PipeConnect {
+    /// A client is connected.
+    Connected,
+    /// The client connected and closed before the accept completed.
+    NoData,
+    /// The accept failed.
+    Failed,
+}
+
+/// Accepts one client on the instance with an overlapped connect. The accept
+/// wait is the normal block point of the listener, like the incoming loop of
+/// the Unix socket; the per-connection waits are bounded in
+/// serve_pipe_connection.
+#[cfg(windows)]
+fn pipe_connect(handle: windows_sys::Win32::Foundation::HANDLE) -> PipeConnect {
+    use windows_sys::Win32::Foundation::{
+        GetLastError, ERROR_IO_PENDING, ERROR_NO_DATA, ERROR_PIPE_CONNECTED, WAIT_OBJECT_0,
+    };
+    use windows_sys::Win32::System::Pipes::ConnectNamedPipe;
+    use windows_sys::Win32::System::IO::GetOverlappedResult;
+    let Some(mut io) = PipeIo::new() else {
+        return PipeConnect::Failed;
+    };
+    unsafe {
+        if ConnectNamedPipe(handle, &mut io.overlapped) != 0 {
+            return PipeConnect::Connected;
+        }
+        let code = GetLastError();
+        if code == ERROR_PIPE_CONNECTED {
+            return PipeConnect::Connected;
+        }
+        if code == ERROR_NO_DATA {
+            return PipeConnect::NoData;
+        }
+        if code != ERROR_IO_PENDING {
+            return PipeConnect::Failed;
+        }
+        if wait_pipe_io(handle, &io, None) != WAIT_OBJECT_0 {
+            return PipeConnect::Failed;
+        }
+        let mut transferred = 0u32;
+        if GetOverlappedResult(handle, &io.overlapped, &mut transferred, 0) != 0 {
+            return PipeConnect::Connected;
+        }
+        match GetLastError() {
+            ERROR_NO_DATA => PipeConnect::NoData,
+            ERROR_PIPE_CONNECTED => PipeConnect::Connected,
+            _ => PipeConnect::Failed,
+        }
+    }
+}
+
+/// Reads once from the pipe instance with an overlapped operation. A bounded
+/// wait returns Err when it elapses, after the operation is cancelled and
+/// drained; Err also returns when the peer is gone or the call fails. None
+/// waits without a bound, the steady state of a served connection, like the
+/// Unix read.
+#[cfg(windows)]
+fn pipe_read(
+    handle: windows_sys::Win32::Foundation::HANDLE,
+    buffer: &mut [u8],
+    timeout: Option<Duration>,
+) -> Result<usize, ()> {
+    use windows_sys::Win32::Foundation::{GetLastError, ERROR_IO_PENDING, WAIT_OBJECT_0};
+    use windows_sys::Win32::Storage::FileSystem::ReadFile;
+    use windows_sys::Win32::System::IO::GetOverlappedResult;
+    let Some(mut io) = PipeIo::new() else {
+        return Err(());
+    };
+    unsafe {
+        let mut bytes = 0u32;
+        if ReadFile(
+            handle,
+            buffer.as_mut_ptr(),
+            buffer.len() as u32,
+            &mut bytes,
+            &mut io.overlapped,
+        ) != 0
+        {
+            let mut transferred = 0u32;
+            if GetOverlappedResult(handle, &io.overlapped, &mut transferred, 0) == 0 {
+                return Err(());
+            }
+            return Ok(transferred as usize);
+        }
+        if GetLastError() != ERROR_IO_PENDING {
+            return Err(());
+        }
+        if wait_pipe_io(handle, &io, timeout) != WAIT_OBJECT_0 {
+            return Err(());
+        }
+        let mut transferred = 0u32;
+        if GetOverlappedResult(handle, &io.overlapped, &mut transferred, 0) == 0 {
+            return Err(());
+        }
+        Ok(transferred as usize)
+    }
+}
+
+/// Writes once to the pipe instance with an overlapped operation, with the
+/// same wait rules as pipe_read. The write must transfer every byte.
+#[cfg(windows)]
+fn pipe_write(
+    handle: windows_sys::Win32::Foundation::HANDLE,
+    bytes: &[u8],
+    timeout: Option<Duration>,
+) -> Result<(), ()> {
+    use windows_sys::Win32::Foundation::{GetLastError, ERROR_IO_PENDING, WAIT_OBJECT_0};
+    use windows_sys::Win32::Storage::FileSystem::WriteFile;
+    use windows_sys::Win32::System::IO::GetOverlappedResult;
+    let Some(mut io) = PipeIo::new() else {
+        return Err(());
+    };
+    unsafe {
+        let mut written = 0u32;
+        if WriteFile(
+            handle,
+            bytes.as_ptr(),
+            bytes.len() as u32,
+            &mut written,
+            &mut io.overlapped,
+        ) != 0
+        {
+            let mut transferred = 0u32;
+            if GetOverlappedResult(handle, &io.overlapped, &mut transferred, 0) == 0
+                || transferred as usize != bytes.len()
+            {
+                return Err(());
+            }
+            return Ok(());
+        }
+        if GetLastError() != ERROR_IO_PENDING {
+            return Err(());
+        }
+        if wait_pipe_io(handle, &io, timeout) != WAIT_OBJECT_0 {
+            return Err(());
+        }
+        let mut transferred = 0u32;
+        if GetOverlappedResult(handle, &io.overlapped, &mut transferred, 0) == 0
+            || transferred as usize != bytes.len()
+        {
+            return Err(());
+        }
+        Ok(())
+    }
+}
+
+/// The failure of one instance creation.
+#[cfg(windows)]
+enum InstanceCreateError {
+    /// Every instance of the name is busy; the caller waits and tries again.
+    Busy,
+    /// The security descriptor failed to build; the caller stops (fail
+    /// closed), because an instance without it would fall back to the
+    /// default security of the process.
+    NoDescriptor,
+    /// Any other failure, with the GetLastError code.
+    Failed(u32),
+}
+
+/// Creates one pipe instance of the name. The first instance of the run
+/// carries the first-instance flag; every instance is overlapped, so the
+/// connection waits can be bounded.
+#[cfg(windows)]
+fn create_pipe_instance(
+    wide_name: &[u16],
+    first: bool,
+) -> Result<windows_sys::Win32::Foundation::HANDLE, InstanceCreateError> {
+    use windows_sys::Win32::Foundation::{GetLastError, ERROR_PIPE_BUSY, INVALID_HANDLE_VALUE};
+    use windows_sys::Win32::Storage::FileSystem::{
+        FILE_FLAG_FIRST_PIPE_INSTANCE, FILE_FLAG_OVERLAPPED, PIPE_ACCESS_DUPLEX,
+    };
+    use windows_sys::Win32::System::Pipes::{
+        CreateNamedPipeW, PIPE_READMODE_BYTE, PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE, PIPE_WAIT,
+    };
+    let Some(mut security) = pipe_security_attributes() else {
+        return Err(InstanceCreateError::NoDescriptor);
+    };
+    let security_ptr =
+        &mut security.attributes as *mut windows_sys::Win32::Security::SECURITY_ATTRIBUTES;
+    let mut open_mode = PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED;
+    if first {
+        open_mode |= FILE_FLAG_FIRST_PIPE_INSTANCE;
+    }
+    unsafe {
+        let handle = CreateNamedPipeW(
+            wide_name.as_ptr(),
+            open_mode,
+            PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
+            PIPE_INSTANCE_CAP,
+            65536,
+            65536,
+            0,
+            security_ptr,
+        );
+        if handle == INVALID_HANDLE_VALUE {
+            let code = GetLastError();
+            return Err(if code == ERROR_PIPE_BUSY {
+                InstanceCreateError::Busy
+            } else {
+                InstanceCreateError::Failed(code)
+            });
+        }
+        Ok(handle)
+    }
+}
+
 /// The app-side listener on Windows: a named pipe limited to the current
 /// user. Binds the pipe with a security descriptor that grants access to the
 /// current user SID only and a pipe mode that refuses remote clients; no
@@ -867,37 +1165,18 @@ impl AppListener {
     pub fn bind() -> Result<Self, String> {
         let name = pipe_name();
         let wide_name: Vec<u16> = name.encode_utf16().chain(std::iter::once(0)).collect();
-        let mut security = pipe_security_attributes()
-            .ok_or_else(|| "the pipe security descriptor failed to build".to_string())?;
-        let security_ptr =
-            &mut security.attributes as *mut windows_sys::Win32::Security::SECURITY_ATTRIBUTES;
-        use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
-        use windows_sys::Win32::Storage::FileSystem::{
-            FILE_FLAG_FIRST_PIPE_INSTANCE, PIPE_ACCESS_DUPLEX,
-        };
-        use windows_sys::Win32::System::Pipes::{
-            CreateNamedPipeW, PIPE_READMODE_BYTE, PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE,
-            PIPE_WAIT,
-        };
-        unsafe {
-            let handle = CreateNamedPipeW(
-                wide_name.as_ptr(),
-                PIPE_ACCESS_DUPLEX | FILE_FLAG_FIRST_PIPE_INSTANCE,
-                PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
-                1,
-                65536,
-                65536,
-                0,
-                security_ptr,
-            );
-            if handle == INVALID_HANDLE_VALUE {
-                return Err(format!(
-                    "the named pipe failed: {}",
-                    std::io::Error::last_os_error()
-                ));
+        let handle = match create_pipe_instance(&wide_name, true) {
+            Ok(handle) => handle,
+            Err(InstanceCreateError::NoDescriptor) => {
+                return Err("the pipe security descriptor failed to build".to_string());
             }
-            CloseHandle(handle);
-        }
+            Err(InstanceCreateError::Busy) => {
+                return Err("the named pipe failed (GetLastError 231)".to_string());
+            }
+            Err(InstanceCreateError::Failed(code)) => {
+                return Err(format!("the named pipe failed (GetLastError {code})"));
+            }
+        };
         // A secret file of a previous run is stale once this instance binds:
         // remove it before the new secret is written.
         remove_app_secret();
@@ -914,7 +1193,12 @@ impl AppListener {
     }
 
     /// Serves the connections until the listener is dropped. Each connection
-    /// runs on its own thread with the shared responder.
+    /// runs on its own thread with the shared responder. The bind instance
+    /// is the first instance of the loop, so the name is never free between
+    /// the bind and the first accept. A busy instance creation waits and
+    /// tries again instead of stopping the listener, and an early client
+    /// close recycles its instance: no connection failure stops the listener
+    /// for the life of the app.
     pub fn run<R: Responder + 'static>(
         self,
         responder: std::sync::Arc<R>,
@@ -959,76 +1243,79 @@ impl AppListener {
                         }
                         continue;
                     }
-                    if ConnectNamedPipe(handle, std::ptr::null_mut()) == 0
-                        && GetLastError() != ERROR_PIPE_CONNECTED
-                    {
-                        CloseHandle(handle);
+                    // Any other accept failure stops the listener (fail
+                    // closed).
+                    PipeConnect::Failed => {
+                        unsafe {
+                            CloseHandle(handle);
+                        }
                         break;
                     }
-                    // The pipe client token check: a
-                    // different user never reaches the responder.
-                    if !pipe_client_is_same_user(handle) {
+                }
+                // The pipe client token check: a different user never
+                // reaches the responder.
+                if !pipe_client_is_same_user(handle) {
+                    unsafe {
                         DisconnectNamedPipe(handle);
                         CloseHandle(handle);
-                        continue;
                     }
-                    let responder = std::sync::Arc::clone(&responder);
-                    let handle = SendHandle(handle);
-                    std::thread::spawn(move || serve_pipe_thread(handle, responder));
+                    continue;
                 }
+                let responder = std::sync::Arc::clone(&responder);
+                let handle = SendHandle(handle);
+                std::thread::spawn(move || serve_pipe_thread(handle, responder));
             }
             remove_app_secret();
         })
     }
 }
 
-/// Writes one response line to the pipe. Returns false when the write fails.
+/// Writes one response line to the pipe. Returns false when the write fails
+/// or the bounded wait elapses.
 #[cfg(windows)]
 fn write_pipe_line(handle: windows_sys::Win32::Foundation::HANDLE, bytes: &[u8]) -> bool {
-    use windows_sys::Win32::Storage::FileSystem::WriteFile;
-    let mut written: u32 = 0;
-    let ok = unsafe {
-        WriteFile(
-            handle,
-            bytes.as_ptr(),
-            bytes.len() as u32,
-            &mut written,
-            std::ptr::null_mut(),
-        )
-    };
-    ok != 0 && written as usize == bytes.len()
+    pipe_write(handle, bytes, Some(PIPE_WRITE_TIMEOUT)).is_ok()
 }
 
 /// Serves one Windows pipe connection until the peer closes it. The protocol
 /// is the same newline-delimited JSON as the Unix socket, with the same line
-/// cap.
+/// cap. The wait for the first complete request is bounded
+/// (FIRST_REQUEST_TIMEOUT): a client that connects and stays silent holds its
+/// thread and instance only until the bound elapses. After the first complete
+/// request the reads wait without a bound, like the Unix side.
 #[cfg(windows)]
 fn serve_pipe_connection<R: Responder>(
     handle: windows_sys::Win32::Foundation::HANDLE,
     responder: &R,
 ) {
-    use windows_sys::Win32::Storage::FileSystem::{FlushFileBuffers, ReadFile};
     let expected_secret = app_secret();
     let mut pending: Vec<u8> = Vec::new();
+    let first_deadline = std::time::Instant::now() + FIRST_REQUEST_TIMEOUT;
+    let mut first_complete = false;
     loop {
-        let mut buffer = [0u8; 65536];
-        let mut read: u32 = 0;
-        let ok = unsafe {
-            ReadFile(
-                handle,
-                buffer.as_mut_ptr(),
-                buffer.len() as u32,
-                &mut read,
-                std::ptr::null_mut(),
-            )
+        let timeout = if first_complete {
+            None
+        } else {
+            let remaining = first_deadline.saturating_duration_since(std::time::Instant::now());
+            if remaining.is_zero() {
+                // The bound elapsed before the first complete request.
+                return;
+            }
+            Some(remaining)
         };
-        if ok == 0 || read == 0 {
+        let mut buffer = [0u8; 65536];
+        let read = match pipe_read(handle, &mut buffer, timeout) {
+            Ok(read) => read,
+            Err(()) => return,
+        };
+        if read == 0 {
             return;
         }
-        pending.extend_from_slice(&buffer[..read as usize]);
+        pending.extend_from_slice(&buffer[..read]);
         // Answer every complete line, in order.
         while let Some(newline) = pending.iter().position(|byte| *byte == b'\n') {
             let line: Vec<u8> = pending.drain(..=newline).collect();
+            first_complete = true;
             if line.len() > crate::mcp::paths::MAX_REQUEST_BYTES {
                 if !write_pipe_line(handle, b"{\"id\":null,\"error\":\"too-large\"}\n") {
                     return;
@@ -1629,6 +1916,83 @@ mod pipe_tests {
             )
             .expect("the listener survives the early closes");
             assert_eq!(result["content"].as_str(), Some("# Mock document"));
+        });
+    }
+
+    #[test]
+    fn silent_clients_do_not_stop_the_listener() {
+        with_pipe(|| {
+            let listener = AppListener::bind().expect("the pipe binds");
+            let _handle = listener.run(Arc::new(Mock));
+            // Twenty clients connect and stay silent. The instance cap lets
+            // only PIPE_INSTANCE_CAP of them hold an instance at once.
+            let mut held = Vec::new();
+            for _ in 0..20 {
+                let handle = connect_client_handle(200);
+                if handle != windows_sys::Win32::Foundation::INVALID_HANDLE_VALUE {
+                    held.push(handle);
+                }
+            }
+            assert_eq!(
+                held.len(),
+                PIPE_INSTANCE_CAP as usize,
+                "the cap lets {PIPE_INSTANCE_CAP} silent clients hold the pipe"
+            );
+            // The silent clients leave; a correct client then gets its
+            // answer.
+            for handle in held.drain(..) {
+                unsafe {
+                    windows_sys::Win32::Foundation::CloseHandle(handle);
+                }
+            }
+            let result = query_app(
+                "observation",
+                &json!({ "tool": "current_document" }),
+                Duration::from_secs(10),
+            )
+            .expect("the app answers after the silent clients leave");
+            assert_eq!(result["content"].as_str(), Some("# Mock document"));
+        });
+    }
+
+    #[test]
+    fn a_silent_client_is_dropped_after_the_first_request_bound() {
+        with_pipe(|| {
+            let listener = AppListener::bind().expect("the pipe binds");
+            let _handle = listener.run(Arc::new(Mock));
+            // Hold every instance with a client that connects and stays
+            // silent, and never let them leave.
+            let mut held = Vec::new();
+            for _ in 0..PIPE_INSTANCE_CAP {
+                let handle = connect_client_handle(200);
+                assert_ne!(
+                    handle,
+                    windows_sys::Win32::Foundation::INVALID_HANDLE_VALUE,
+                    "a silent client connects"
+                );
+                held.push(handle);
+            }
+            // The listener must take the instances back after
+            // FIRST_REQUEST_TIMEOUT, so a correct client gets its answer
+            // while the silent clients still hold their handles.
+            let (tx, rx) = std::sync::mpsc::channel();
+            std::thread::spawn(move || {
+                let _ = tx.send(query_app(
+                    "observation",
+                    &json!({ "tool": "current_document" }),
+                    Duration::from_secs(60),
+                ));
+            });
+            let result = rx
+                .recv_timeout(Duration::from_secs(45))
+                .expect("the answer arrives after the first-request bound")
+                .expect("the app answers after the silent clients time out");
+            assert_eq!(result["content"].as_str(), Some("# Mock document"));
+            for handle in held.drain(..) {
+                unsafe {
+                    windows_sys::Win32::Foundation::CloseHandle(handle);
+                }
+            }
         });
     }
 
