@@ -5,6 +5,27 @@ All notable changes to **DeckMark** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.3.0](https://github.com/ThomasCrouzet/deckmark/compare/v4.2.0...v4.3.0) (2026-12-30)
+
+
+### Features
+
+* **settings:** add a local-only performance dashboard ([#945](https://github.com/ThomasCrouzet/deckmark/issues/945)) ([66187d0](https://github.com/ThomasCrouzet/deckmark/commit/66187d0bb3c0cbb1c26435e315b57acb8c320ea1))
+
+
+### Bug Fixes
+
+* **desktop:** grant the window close permission for the Linux menu item ([66187d0](https://github.com/ThomasCrouzet/deckmark/commit/66187d0bb3c0cbb1c26435e315b57acb8c320ea1))
+* **desktop:** keep auxiliary windows out of full-screen tab groups on macOS ([#1005](https://github.com/ThomasCrouzet/deckmark/issues/1005)) ([66187d0](https://github.com/ThomasCrouzet/deckmark/commit/66187d0bb3c0cbb1c26435e315b57acb8c320ea1))
+* **editor:** keep the source viewport at the document head after a mode switch ([66187d0](https://github.com/ThomasCrouzet/deckmark/commit/66187d0bb3c0cbb1c26435e315b57acb8c320ea1))
+* **security:** skip the glib annotation when the dev-dependency is absent ([66187d0](https://github.com/ThomasCrouzet/deckmark/commit/66187d0bb3c0cbb1c26435e315b57acb8c320ea1))
+* **security:** update zbus and use dbus-secret-service for the Linux vault ([66187d0](https://github.com/ThomasCrouzet/deckmark/commit/66187d0bb3c0cbb1c26435e315b57acb8c320ea1))
+
+
+### Performance Improvements
+
+* **ci:** split the benchmark groups and speed up the desktop jobs ([#1004](https://github.com/ThomasCrouzet/deckmark/issues/1004)) ([66187d0](https://github.com/ThomasCrouzet/deckmark/commit/66187d0bb3c0cbb1c26435e315b57acb8c320ea1))
+
 ## [4.2.0](https://github.com/ThomasCrouzet/deckmark/compare/v4.1.0...v4.2.0) (2026-12-24)
 
 
