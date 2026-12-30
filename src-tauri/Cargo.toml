@@ -19,6 +19,10 @@ tauri-build = { version = "2.8.1", features = [] }
 [features]
 native-smoke = ["dep:tauri-plugin-wdio-webdriver"]
 updater = []
+# Opens the Collaborate level gate in test builds only. No release build and
+# no default debug build enables it; the native smoke build and the CI native
+# job enable it explicitly for the Collaborate proof.
+agent-collaborate-test = []
 
 [dependencies]
 serde = { version = "1.0", features = ["derive"] }
@@ -36,13 +40,26 @@ uuid = { version = "1", features = ["v4"] }
 tauri-plugin-wdio-webdriver = { version = "=2.0.0", optional = true }
 cap-std = "4.0.3"
 cap-fs-ext = "4.0.3"
+# The MCP server mode. regex matches the sensitive path denylist, dirs finds
+# the app data directory like the Tauri path API, libc gives the open flags.
+regex = "1"
+dirs = "7"
+libc = "0.2"
 # Native AI request boundary. The crypto provider is installed by ai.rs.
 reqwest = { version = "0.13.4", default-features = false, features = ["blocking", "json", "rustls-no-provider"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 url = "2"
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.101", features = ["Win32_Storage_FileSystem"] }
+windows-sys = { version = "0.101", features = [
+	"Win32_Storage_FileSystem",
+	"Win32_System_Pipes",
+	"Win32_System_IO",
+	"Win32_Security",
+	"Win32_Security_Authorization",
+	"Win32_System_Threading",
+	"Win32_Foundation"
+] }
 keyring = { version = "3", features = ["windows-native"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]

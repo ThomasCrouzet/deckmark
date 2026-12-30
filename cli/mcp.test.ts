@@ -1,5 +1,6 @@
 import { spawn, spawnSync, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import {
+	existsSync,
 	mkdtempSync,
 	readFileSync,
 	renameSync,
@@ -10,7 +11,7 @@ import {
 	unlinkSync
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 let root = '';
@@ -23,12 +24,55 @@ function nextId() {
 	return Math.floor(Math.random() * 1_000_000);
 }
 
+let announcedServer = '';
+
+/**
+ * The server under test, named in every test title of this file. The contract
+ * runs only against the Rust binary of `DeckMark --mcp`: issue #975 retires
+ * the Node server of bin/deckmark-mcp.mjs (deprecated for one release, then
+ * removed). Without DECKMARK_MCP_BIN every suite of this file skips with a
+ * clear title instead of passing on the wrong server;
+ * cli/mcp-node-entry.test.ts covers the Node entry point while the package
+ * still ships it.
+ */
+const binary = process.env.DECKMARK_MCP_BIN;
+const serverUnderTest = binary
+	? `Rust binary ${binary}`
+	: 'SKIPPED: DECKMARK_MCP_BIN is not set (this contract tests only the Rust binary of DeckMark --mcp, never the retired Node server)';
+
+/**
+ * The server command under test. DECKMARK_MCP_BIN points the contract at the
+ * Rust binary of the desktop app, which serves the protocol with `--mcp`.
+ * The retired Node server is never a fallback: without the variable the
+ * suites skip, and a call here fails instead of testing the wrong server.
+ *
+ * A set but misspelled DECKMARK_MCP_BIN fails instead of
+ * falling back to another server, and the output names the server under test.
+ */
+function serverCommand(roots: string[]): { command: string; args: string[] } {
+	const rootArgs = roots.flatMap((entry) => ['--root', entry]);
+	if (!binary) {
+		throw new Error(
+			'DECKMARK_MCP_BIN is not set; the contract runs only against the Rust binary of DeckMark --mcp'
+		);
+	}
+	if (!existsSync(binary)) {
+		throw new Error(`DECKMARK_MCP_BIN does not resolve to a file: ${binary}`);
+	}
+	if (announcedServer !== binary) {
+		announcedServer = binary;
+		console.log(`deckmark-mcp contract: testing the Rust binary ${binary}`);
+	}
+	return { command: binary, args: ['--mcp', ...rootArgs] };
+}
+
 function exchange(lines: string[]) {
-	const result = spawnSync(
-		process.execPath,
-		[resolve('bin/deckmark-mcp.mjs'), '--root', root, '--root', secondRoot],
-		{ input: `${lines.join('\n')}\n`, encoding: 'utf8', timeout: 5000 }
-	);
+	const { command, args } = serverCommand([root, secondRoot]);
+	const result = spawnSync(command, args, {
+		input: `${lines.join('\n')}\n`,
+		encoding: 'utf8',
+		timeout: 5000
+	});
 	expect(result.error).toBeUndefined();
 	expect(result.stderr).toBe('');
 	expect(result.status).toBe(0);
@@ -56,7 +100,7 @@ beforeEach(() => {
 	mkdirSync(join(root, 'notes'));
 	writeFileSync(join(root, 'notes', 'guide.md'), '# Guide\n\nSee [[Missing]].\n');
 	writeFileSync(join(root, '.env'), 'SECRET=1');
-	server = spawn(process.execPath, [resolve('bin/deckmark-mcp.mjs'), '--root', root], {
+	server = spawn(serverCommand([root]).command, serverCommand([root]).args, {
 		stdio: ['pipe', 'pipe', 'pipe']
 	});
 	server.stdout.on('data', (chunk: Buffer) => {
@@ -80,7 +124,7 @@ afterEach(() => {
 	rmSync(secondRoot, { recursive: true, force: true });
 });
 
-describe('deckmark MCP server', () => {
+describe.skipIf(!binary)(`deckmark MCP server: ${serverUnderTest}`, () => {
 	it.each(['read_file', 'search', 'check', 'propose_patch'])(
 		'rejects excluded canonical files and directories for %s',
 		async (name) => {
@@ -273,7 +317,7 @@ describe('deckmark MCP server', () => {
 // for an outside symlink during a scan; a leaf replaced by a symlink; and a
 // secret file reached through an in-root alias. The checks below repeat the
 // real protocol and compare returned bytes with the approved fixture only.
-describe('MCP authorization races', () => {
+describe.skipIf(!binary)(`MCP authorization races: ${serverUnderTest}`, () => {
 	it('rejects a leaf replaced by a symbolic link after an authorized read', async () => {
 		const outside = mkdtempSync(join(tmpdir(), 'deckmark-mcp-outside-'));
 		try {
@@ -433,7 +477,7 @@ describe('MCP authorization races', () => {
 	}, 20_000);
 });
 
-describe('MCP credential exclusions', () => {
+describe.skipIf(!binary)(`MCP credential exclusions: ${serverUnderTest}`, () => {
 	const stores: Array<[string, string]> = [
 		['.docker/config.json', 'docker-token'],
 		['.pypirc', 'pypi-token'],
@@ -500,20 +544,17 @@ describe('MCP credential exclusions', () => {
 		const credentialRoot = join(root, '.docker');
 		mkdirSync(credentialRoot);
 		writeFileSync(join(credentialRoot, 'config.json'), 'docker-root-token');
-		const result = spawnSync(
-			process.execPath,
-			[resolve('bin/deckmark-mcp.mjs'), '--root', credentialRoot],
-			{
-				input: `${JSON.stringify({
-					jsonrpc: '2.0',
-					id: 1,
-					method: 'tools/call',
-					params: { name: 'read_file', arguments: { path: 'config.json' } }
-				})}\n`,
-				encoding: 'utf8',
-				timeout: 5000
-			}
-		);
+		const { command, args } = serverCommand([credentialRoot]);
+		const result = spawnSync(command, args, {
+			input: `${JSON.stringify({
+				jsonrpc: '2.0',
+				id: 1,
+				method: 'tools/call',
+				params: { name: 'read_file', arguments: { path: 'config.json' } }
+			})}\n`,
+			encoding: 'utf8',
+			timeout: 5000
+		});
 		expect(result.status).toBe(0);
 		expect(result.stdout).toContain('sensitive');
 		expect(result.stdout).not.toContain('docker-root-token');
@@ -539,7 +580,7 @@ describe('MCP credential exclusions', () => {
 	});
 });
 
-describe('bounded MCP work', () => {
+describe.skipIf(!binary)(`bounded MCP work: ${serverUnderTest}`, () => {
 	it('indexes wiki diagnostic lines in linear time', async () => {
 		const body = `${'line\n'.repeat(5000)}[[Missing]]\n`;
 		writeFileSync(join(root, 'notes', 'long.md'), body);
