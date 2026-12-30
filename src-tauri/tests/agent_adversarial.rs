@@ -70,7 +70,7 @@ impl Fixture {
         let identity = {
             use std::os::unix::fs::MetadataExt;
             let metadata = fs::metadata(&canonical).unwrap();
-            let mut identity = json!({
+            let identity = json!({
                 "device": metadata.dev(),
                 "inode": metadata.ino(),
             });
@@ -78,13 +78,14 @@ impl Fixture {
             // directory can reuse the inode number. The ioctl encodes a C
             // long payload, so the buffer matches that size.
             #[cfg(target_os = "linux")]
-            {
+            let identity = {
                 use std::os::unix::io::AsRawFd;
                 let file = fs::File::open(&canonical).unwrap();
                 let mut generation: libc::c_long = 0;
                 let result = unsafe {
                     libc::ioctl(file.as_raw_fd(), libc::FS_IOC_GETVERSION, &mut generation)
                 };
+                let mut identity = identity;
                 if result == 0 {
                     if let Ok(generation) = u32::try_from(generation) {
                         identity
@@ -93,7 +94,8 @@ impl Fixture {
                             .insert("generation".to_string(), json!(generation));
                     }
                 }
-            }
+                identity
+            };
             identity
         };
         #[cfg(windows)]
