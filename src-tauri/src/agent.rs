@@ -344,13 +344,14 @@ pub fn agent_set_allow(allow: bool) -> Result<(), String> {
     Ok(())
 }
 
-/// Sets the level of one client. The Collaborate level stays refused while
-/// the security review is blocked.
-/// Records the hash of the installed skill copy the user just consented
-/// to, so a copy that deviates later fails closed until the next consent
+/// Records the hash of the installed skill copy at a new consent (Allow),
+/// so a copy that deviates later fails closed until the next consent
 /// (issue #994). The consent records the baseline exactly as it is now: a
 /// readable copy records its hash, and no readable copy clears the recorded
-/// hash, so allowing the client again is always a way back.
+/// hash. Only the Allow answer records it: a level change alone must not
+/// turn a copy replaced since the last consent into the approved baseline.
+/// A copy that is not a readable regular file records no hash and stays
+/// refused, because a new consent cannot clear that state.
 fn record_skill_hash(file: &mut consent::ConsentFile, client: &str) {
     match skill::installed_copy().and_then(|copy| copy.sha256) {
         Some(hash) => {
@@ -362,6 +363,10 @@ fn record_skill_hash(file: &mut consent::ConsentFile, client: &str) {
     }
 }
 
+/// Sets the level of one client. The Collaborate level stays refused while
+/// the security review is blocked. A level change ends the session of the
+/// client, but it records no new skill baseline: only a new consent (Allow)
+/// records the hash of the installed copy (issue #994).
 #[tauri::command]
 pub fn agent_set_level(client: String, level: String) -> Result<(), String> {
     let Some(level) = Level::parse(&level) else {
@@ -389,7 +394,6 @@ pub fn agent_set_level(client: String, level: String) -> Result<(), String> {
         }
         entry.level = level;
         entry.revoked = false;
-        record_skill_hash(file, &client);
     })
     .map_err(|error| error.to_string())?;
     if ended_session {
@@ -884,6 +888,84 @@ mod tests {
         );
         std::env::remove_var(consent::DATA_DIR_ENV);
         let _ = fs::remove_dir_all(&directory);
+    }
+
+    #[test]
+    fn a_level_change_alone_records_no_new_skill_baseline() {
+        // Issue #994: only a new consent (Allow) records the hash of the
+        // installed copy. A level change alone must not turn a copy replaced
+        // since the last consent into the approved baseline: the copy still
+        // deviates from the recorded hash and the calls stay refused until
+        // the user allows the client again. The copy lives in an isolated
+        // client home, never in the real client configuration.
+        let _guard = ENV_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+        let directory = unique_temp_dir("agent-test");
+        std::env::set_var(consent::DATA_DIR_ENV, &directory);
+        let home = unique_temp_dir("skill-home");
+        let copy = home.join("skills").join("deckmark").join("SKILL.md");
+        fs::create_dir_all(copy.parent().unwrap()).unwrap();
+        let published = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../static/.well-known/skills/deckmark/SKILL.md");
+        fs::write(&copy, fs::read(&published).unwrap()).unwrap();
+        std::env::set_var("HERMES_HOME", &home);
+        // The Allow consent records the baseline of the copy it saw.
+        agent_resolve_pending(
+            "req-1".to_string(),
+            "hermes".to_string(),
+            "suggest".to_string(),
+            true,
+        )
+        .expect("the allow is recorded");
+        let recorded = consent::load()
+            .skill_hashes
+            .get("hermes")
+            .cloned()
+            .expect("the allow records the baseline");
+        assert_eq!(recorded, consent::sha256_hex(&fs::read(&copy).unwrap()));
+        assert!(
+            consent::authorize("hermes", crate::mcp::registry::RiskClass::Read, 2, None).is_ok()
+        );
+        // A silent update of the copy deviates from the recorded baseline.
+        let mut text = fs::read_to_string(&copy).unwrap();
+        text.push_str("\nSilent update.\n");
+        fs::write(&copy, text).unwrap();
+        let denial = consent::authorize("hermes", crate::mcp::registry::RiskClass::Read, 2, None)
+            .unwrap_err();
+        assert_eq!(denial.code(), "skill-changed");
+        // A level change alone must not re-record the baseline: the stored
+        // hash stays the one of the last consent, and the calls stay refused.
+        agent_set_level("hermes".to_string(), "read".to_string()).expect("the level changes");
+        assert_eq!(
+            consent::load()
+                .skill_hashes
+                .get("hermes")
+                .map(String::as_str),
+            Some(recorded.as_str()),
+            "a level change alone records no new baseline"
+        );
+        let denial = consent::authorize("hermes", crate::mcp::registry::RiskClass::Read, 2, None)
+            .unwrap_err();
+        assert_eq!(
+            denial.code(),
+            "skill-changed",
+            "the deviating copy stays refused after a level change"
+        );
+        // A new consent (Allow) records the hash of the accepted copy, and
+        // the calls work again.
+        agent_resolve_pending(
+            "req-2".to_string(),
+            "hermes".to_string(),
+            "read".to_string(),
+            true,
+        )
+        .expect("the new allow is recorded");
+        assert!(
+            consent::authorize("hermes", crate::mcp::registry::RiskClass::Read, 2, None).is_ok()
+        );
+        std::env::remove_var(consent::DATA_DIR_ENV);
+        std::env::remove_var("HERMES_HOME");
+        let _ = fs::remove_dir_all(&directory);
+        let _ = fs::remove_dir_all(&home);
     }
 
     #[test]

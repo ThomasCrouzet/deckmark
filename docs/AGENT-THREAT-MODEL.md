@@ -109,7 +109,7 @@ proves it. The tests live in `src-tauri/src/mcp/` (unit tests),
 | `settings-set` of the agent keys never reaches the app | `src-tauri/src/mcp/server.rs` | `a_settings_change_of_the_agent_keys_is_forbidden` |
 | App lock probe does not block the app | `src-tauri/src/mcp/consent.rs` (`take_app_lock`) | `the_probe_reports_a_running_app_without_taking_its_lock`, `a_concurrent_probe_does_not_block_the_app_lock` |
 | Skill verification command against the index embedded in the binary; the setup output, the doctor report and the Agents panel show its version and hash, and the version, hash and state of the copy the client installed | `src-tauri/src/mcp/skill.rs` (`EMBEDDED_SKILL_INDEX`, `skill_info`, `installed_copy`, `skill_report`), `src-tauri/src/mcp/cmd.rs` (`skill_line`, `installed_skill_line`, `doctor_report`) | `skill_verify_accepts_the_published_skill`, `skill_verify_fails_closed_on_a_tampered_skill`, `skill_verify_refuses_a_caller_chosen_index`, `setup_prints_the_skill_version_and_hash`, `skill_info_reads_the_embedded_index_entry`, `doctor_reports_the_installed_copy_state`, `setup_and_doctor_report_the_installed_copy_state` |
-| An installed skill copy that deviates from the recorded hash fails closed until a new consent; a copy that is not a readable regular file is always refused and names its own repair, because a new consent cannot clear it | `src-tauri/src/mcp/consent.rs` (`authorize`, `authorize_app_side`, `skill_copy_denial`, `Denial::SkillChanged`, `Denial::SkillNotReadable`, `ConsentFile::skill_hashes`), `src-tauri/src/agent.rs` (`record_skill_hash`) | `a_changed_installed_copy_is_refused_until_a_new_consent`, `an_unreadable_installed_copy_is_refused`, `an_unreadable_installed_copy_names_the_true_repair`, `a_vanished_installed_copy_is_refused_when_a_hash_was_recorded`, `a_copy_without_a_recorded_baseline_is_reported_not_refused`, `a_changed_installed_skill_copy_fails_closed_without_a_new_consent`, `an_unreadable_installed_copy_fails_closed`, `a_vanished_installed_copy_fails_closed`, `a_copy_installed_after_the_consent_is_not_refused` |
+| An installed skill copy that deviates from the recorded hash fails closed until a new consent; a copy that is not a readable regular file is always refused and names its own repair, because a new consent cannot clear it | `src-tauri/src/mcp/consent.rs` (`authorize`, `authorize_app_side`, `skill_copy_denial`, `Denial::SkillChanged`, `Denial::SkillNotReadable`, `ConsentFile::skill_hashes`), `src-tauri/src/agent.rs` (`record_skill_hash`) | `a_changed_installed_copy_is_refused_until_a_new_consent`, `an_unreadable_installed_copy_is_refused`, `an_unreadable_installed_copy_names_the_true_repair`, `a_vanished_installed_copy_is_refused_when_a_hash_was_recorded`, `a_copy_without_a_recorded_baseline_is_reported_not_refused`, `a_changed_installed_skill_copy_fails_closed_without_a_new_consent`, `an_unreadable_installed_copy_fails_closed`, `a_vanished_installed_copy_fails_closed`, `a_copy_installed_after_the_consent_is_not_refused`, `a_level_change_alone_records_no_new_skill_baseline` |
 | Claude config: parse check, first backup kept, owner-only write | `src-tauri/src/mcp/cmd.rs` (`write_claude_config`) | `setup_refuses_an_unparsable_claude_config`, `setup_never_overwrites_a_backup`, `setup_writes_the_config_with_owner_only_permissions` |
 | Setup spawn uses an argument vector and an explicit child environment | `src-tauri/src/mcp/cmd.rs` (`mcp_child`) | `the_add_command_keeps_a_path_with_spaces_as_one_argument`, `the_connection_child_uses_the_explicit_data_dir` |
 | Local bin link only on an explicit run, never over a foreign file | `src-tauri/src/mcp/cmd.rs` (`link`) | `the_local_bin_link_is_created_only_on_request`, `the_local_bin_link_never_overwrites_a_foreign_file` |
@@ -176,9 +176,11 @@ one clock tick on the others.
   and the connection works without it. A readable copy without a recorded
   hash is shown with the command that checks it
   (`deckmark mcp skill verify --file <path>`), not refused: there is no
-  baseline to compare. A new consent records the baseline as it is now: a
-  readable copy records its hash, and no readable copy clears the record,
-  so allowing the client again is always a way back. Only the hermes client
+  baseline to compare. A new consent, the Allow answer and not a level
+  change, records the baseline as it is now: a readable copy records its
+  hash, and no readable copy clears the record. Allowing the client again
+  is a way back for a readable copy; a copy that is not a readable regular
+  file stays refused, because no consent clears that state. Only the hermes client
   installs the skill at a known path; the other clients configure the MCP
   server only.
 

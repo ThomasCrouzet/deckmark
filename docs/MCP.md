@@ -153,8 +153,9 @@ DeckMark mcp link [--print]
   a new consent cannot clear that state. A missing copy is refused only when
   a hash was recorded; without one the skill is optional. A readable copy
   without a recorded hash is reported, not refused: there is no baseline to
-  compare. A new consent records the baseline as it is now, so allowing the
-  client again is always a way back.
+  compare. A new consent, the Allow answer and not a level change, records
+  the baseline as it is now, so allowing the client again is a way back for
+  a readable copy; a copy that is not a readable regular file stays refused.
 - `link` creates the optional `~/.local/bin/deckmark` symbolic link to the
   running binary (macOS and Linux). The explicit run is the consent. `--print`
   prints the target path and creates nothing. The command never overwrites a
