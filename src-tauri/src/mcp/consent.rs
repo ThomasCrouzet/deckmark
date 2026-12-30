@@ -1381,34 +1381,19 @@ pub fn take_app_lock() -> Option<fs::File> {
         .ok()
 }
 
-/// The named pipe of the Windows live link (issue #976). The pipe name
-/// carries the user SID; see socket::pipe_name().
+/// The named pipe of the Windows live link (issue #976). The probe reads the
+/// published pipe name from the secret file and waits for a free instance
+/// without opening one, so it never consumes an instance of the listener.
+/// Without a secret file there is no published name and no running app.
 #[cfg(windows)]
 pub fn app_running() -> bool {
-    // The pipe exists while the app listens. The doctor reports the app as
-    // not running when no pipe instance answers.
-    use windows_sys::Win32::Foundation::INVALID_HANDLE_VALUE;
-    use windows_sys::Win32::Storage::FileSystem::{
-        CreateFileW, FILE_GENERIC_READ, FILE_GENERIC_WRITE, OPEN_EXISTING,
+    let Some(name) = crate::mcp::socket::app_pipe_name() else {
+        return false;
     };
-    let name = crate::mcp::socket::pipe_name();
-    let wide: Vec<u16> = name.encode_utf16().chain(std::iter::once(0)).collect();
-    unsafe {
-        let handle = CreateFileW(
-            wide.as_ptr(),
-            FILE_GENERIC_READ | FILE_GENERIC_WRITE,
-            0,
-            std::ptr::null(),
-            OPEN_EXISTING,
-            0,
-            std::ptr::null_mut(),
-        );
-        if handle == INVALID_HANDLE_VALUE {
-            return false;
-        }
-        windows_sys::Win32::Foundation::CloseHandle(handle);
-        true
-    }
+    matches!(
+        crate::mcp::socket::probe_pipe_name(&name),
+        crate::mcp::socket::PipeProbe::Listening | crate::mcp::socket::PipeProbe::Busy
+    )
 }
 
 #[cfg(test)]

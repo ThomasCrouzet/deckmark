@@ -30,6 +30,13 @@ pub const SOCKET_ENV: &str = "MDSH_AGENT_SOCKET";
 /// request, and the app refuses a request without the current secret.
 pub const SECRET_FILE: &str = "agent-app.secret";
 
+/// The bound of the doctor probe on the published pipe name, in
+/// milliseconds. The probe waits for a free instance without opening one,
+/// so it never consumes an instance of the listener; a pipe whose instances
+/// are all busy still answers within this bound.
+#[cfg(windows)]
+pub(crate) const PIPE_PROBE_TIMEOUT_MS: u32 = 250;
+
 /// Generates and writes the per-run secret of the running app, with
 /// owner-only permissions on Unix. The secret changes on every run, so a
 /// client of a previous run cannot talk to a new one.
@@ -115,9 +122,10 @@ pub fn stale_live_link() -> bool {
     UnixStream::connect(socket_path()).is_err()
 }
 
-/// The Windows counterpart of stale_live_link: the published pipe cannot be
-/// opened. A secret file without a published name predates the publication
-/// and counts as stale.
+/// The Windows counterpart of stale_live_link: the published pipe name is
+/// gone. The probe waits for a free instance without opening one, so the
+/// doctor probe never consumes an instance of the listener. A secret file
+/// without a published name predates the publication and counts as stale.
 #[cfg(windows)]
 pub fn stale_live_link() -> bool {
     if app_secret().is_none() {
@@ -126,11 +134,47 @@ pub fn stale_live_link() -> bool {
     let Some(name) = app_pipe_name() else {
         return true;
     };
-    std::fs::OpenOptions::new()
-        .read(true)
-        .write(true)
-        .open(name)
-        .is_err()
+    !matches!(
+        probe_pipe_name(&name),
+        PipeProbe::Listening | PipeProbe::Busy
+    )
+}
+
+/// The answer of a probe on a published pipe name. The probe waits for a
+/// free instance without opening one, so it never consumes an instance of
+/// the listener.
+#[cfg(windows)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum PipeProbe {
+    /// An instance is free: the app listens.
+    Listening,
+    /// The name exists but every instance is busy: the app runs.
+    Busy,
+    /// No pipe of that name exists.
+    Gone,
+    /// The probe failed for another reason.
+    Failed,
+}
+
+/// Probes a pipe name without consuming an instance of the listener.
+/// WaitNamedPipe waits for a free instance and takes none: a listening pipe
+/// answers at once, a busy pipe answers when the bound elapses, and a gone
+/// name answers immediately.
+#[cfg(windows)]
+pub(crate) fn probe_pipe_name(name: &str) -> PipeProbe {
+    use windows_sys::Win32::Foundation::{GetLastError, ERROR_FILE_NOT_FOUND, ERROR_SEM_TIMEOUT};
+    use windows_sys::Win32::System::Pipes::WaitNamedPipeW;
+    let wide: Vec<u16> = name.encode_utf16().chain(std::iter::once(0)).collect();
+    unsafe {
+        if WaitNamedPipeW(wide.as_ptr(), PIPE_PROBE_TIMEOUT_MS) != 0 {
+            return PipeProbe::Listening;
+        }
+        match GetLastError() {
+            ERROR_SEM_TIMEOUT => PipeProbe::Busy,
+            ERROR_FILE_NOT_FOUND => PipeProbe::Gone,
+            _ => PipeProbe::Failed,
+        }
+    }
 }
 
 /// Returns the socket path of the live link. The path is stable for one
@@ -191,21 +235,26 @@ pub fn socket_path() -> PathBuf {
 }
 
 /// The named pipe name of the Windows live link. The name is random for
-/// each app start, so a process cannot guess it or squat it first; the bind
-/// publishes the name in the secret file, which only the user can read, and
-/// the first-instance flag refuses a second creator of the same name. The
+/// each app start (one process), so a process cannot guess it or squat it
+/// first, and stable across the calls of one run, so the bind, the doctor
+/// probe and the client all use the name the secret file publishes. The
+/// first-instance flag refuses a second creator of the same name. The
 /// environment override serves the tests and is compiled out of release
-/// builds.
+/// builds; it is read on every call so each test gets its own name.
 #[cfg(windows)]
 pub fn pipe_name() -> String {
     #[cfg(debug_assertions)]
     if let Some(override_path) = std::env::var_os(SOCKET_ENV) {
         return override_path.to_string_lossy().to_string();
     }
-    format!(
-        r#"\\.\pipe\deckmark-agent-{}"#,
-        uuid::Uuid::new_v4().simple()
-    )
+    static NAME: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    NAME.get_or_init(|| {
+        format!(
+            r#"\\.\pipe\deckmark-agent-{}"#,
+            uuid::Uuid::new_v4().simple()
+        )
+    })
+    .clone()
 }
 
 /// Returns the SID string of the current user, for the pipe name and the
@@ -1499,26 +1548,45 @@ mod pipe_tests {
         std::env::remove_var(SOCKET_ENV);
         let first = pipe_name();
         let second = pipe_name();
-        assert_ne!(first, second, "the pipe name is random per app start");
+        assert_eq!(first, second, "the pipe name is stable within one app run");
         assert!(
             first.starts_with(r#"\\.\pipe\deckmark-agent-"#),
             "unexpected pipe name: {first}"
         );
-        // With the override, the bind publishes the bound name.
-        let tag = sequence
-            .file_name()
-            .map(|name| name.to_string_lossy().into_owned())
-            .unwrap_or_else(|| "deckmark-pipe-test".to_string());
-        std::env::set_var(SOCKET_ENV, format!(r#"\\.\pipe\{tag}"#));
+        // No secret file yet: the doctor probe reports no running app.
+        assert!(
+            !crate::mcp::consent::app_running(),
+            "no secret file means no running app"
+        );
         let listener = AppListener::bind().expect("the pipe binds");
         assert_eq!(
             app_pipe_name().as_deref(),
-            Some(pipe_name().as_str()),
+            Some(first.as_str()),
             "the bind publishes the bound pipe name"
         );
         assert!(app_secret().is_some(), "the bind writes the secret");
-        drop(listener);
-        std::env::remove_var(SOCKET_ENV);
+        let _handle = listener.run(Arc::new(Mock));
+        // A bound and running listener makes the doctor probe true, without
+        // the SOCKET_ENV override.
+        assert!(
+            crate::mcp::consent::app_running(),
+            "a bound and running listener makes app_running true"
+        );
+        // The probe waits for a free instance without taking one: a correct
+        // client still gets its answer after the probe.
+        let result = query_app(
+            "observation",
+            &json!({ "tool": "current_document" }),
+            Duration::from_secs(5),
+        )
+        .expect("the app answers after the doctor probe");
+        assert_eq!(result["content"].as_str(), Some("# Mock document"));
+        // The secret file gone: the probe reports no running app again.
+        remove_app_secret();
+        assert!(
+            !crate::mcp::consent::app_running(),
+            "no secret file means no running app"
+        );
         std::env::remove_var(crate::mcp::consent::DATA_DIR_ENV);
         let _ = std::fs::remove_dir_all(&sequence);
     }
