@@ -37,6 +37,10 @@ pub const SECRET_FILE: &str = "agent-app.secret";
 #[cfg(windows)]
 pub(crate) const PIPE_PROBE_TIMEOUT_MS: u32 = 250;
 
+/// The most pipe instances the listener keeps for one name.
+#[cfg(windows)]
+const PIPE_INSTANCE_CAP: u32 = 16;
+
 /// Generates and writes the per-run secret of the running app, with
 /// owner-only permissions on Unix. The secret changes on every run, so a
 /// client of a previous run cannot talk to a new one.
@@ -724,19 +728,25 @@ fn pipe_server_is_same_user(handle: windows_sys::Win32::Foundation::HANDLE) -> b
 #[cfg(windows)]
 pub struct AppListener {
     pipe_name: String,
+    /// The bind instance, kept so the name is never free between the bind
+    /// and the first accept: run() serves it as the first instance of the
+    /// loop.
+    first_instance: SendHandle,
 }
 
 #[cfg(windows)]
 impl AppListener {
-    /// Creates the first pipe instance. The name is random for this run and
-    /// published in the secret file; the security descriptor limits the pipe
-    /// to the current user, the pipe mode refuses a client that connects
-    /// through the network, and the first-instance flag refuses a second
-    /// creator of the same name. The operating system removes the pipe when
-    /// the last handle closes, so a stale pipe of a previous run cannot
-    /// exist. The bind writes the per-run secret of this app run. A
-    /// descriptor that fails to build refuses the bind: a pipe without it
-    /// would fall back to the default security of the process.
+    /// Creates the first pipe instance and keeps it. The name is random for
+    /// this run and published in the secret file; the security descriptor
+    /// limits the pipe to the current user, the pipe mode refuses a client
+    /// that connects through the network, and the first-instance flag
+    /// refuses a second creator of the same name. The instance stays open
+    /// until run() serves it, so the name is never free between the bind and
+    /// the first accept. The operating system removes the pipe when the last
+    /// handle closes, so a stale pipe of a previous run cannot exist. The
+    /// bind writes the per-run secret of this app run. A descriptor that
+    /// fails to build refuses the bind: a pipe without it would fall back to
+    /// the default security of the process.
     pub fn bind() -> Result<Self, String> {
         let name = pipe_name();
         let wide_name: Vec<u16> = name.encode_utf16().chain(std::iter::once(0)).collect();
@@ -774,8 +784,16 @@ impl AppListener {
         // A secret file of a previous run is stale once this instance binds:
         // remove it before the new secret is written.
         remove_app_secret();
-        write_app_secret(&name)?;
-        Ok(Self { pipe_name: name })
+        if let Err(error) = write_app_secret(&name) {
+            unsafe {
+                windows_sys::Win32::Foundation::CloseHandle(handle);
+            }
+            return Err(error);
+        }
+        Ok(Self {
+            pipe_name: name,
+            first_instance: SendHandle(handle),
+        })
     }
 
     /// Serves the connections until the listener is dropped. Each connection
@@ -785,27 +803,31 @@ impl AppListener {
         responder: std::sync::Arc<R>,
     ) -> std::thread::JoinHandle<()> {
         std::thread::spawn(move || {
-            use windows_sys::Win32::Foundation::{
-                CloseHandle, GetLastError, ERROR_PIPE_CONNECTED, INVALID_HANDLE_VALUE,
-            };
-            use windows_sys::Win32::Storage::FileSystem::PIPE_ACCESS_DUPLEX;
-            use windows_sys::Win32::System::Pipes::{
-                ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe, PIPE_READMODE_BYTE,
-                PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE, PIPE_WAIT,
-            };
-            let wide_name: Vec<u16> = self
-                .pipe_name
-                .encode_utf16()
-                .chain(std::iter::once(0))
-                .collect();
+            use windows_sys::Win32::Foundation::CloseHandle;
+            use windows_sys::Win32::System::Pipes::DisconnectNamedPipe;
+            let AppListener {
+                pipe_name,
+                first_instance,
+            } = self;
+            let wide_name: Vec<u16> = pipe_name.encode_utf16().chain(std::iter::once(0)).collect();
+            let mut first = Some(first_instance);
             loop {
-                // A descriptor that fails to build stops the listener: an
-                // instance without it would fall back to the default
-                // security of the process, which can name more principals
-                // than the user.
-                let mut security = match pipe_security_attributes() {
-                    Some(security) => security,
-                    None => break,
+                let handle = match first.take() {
+                    Some(instance) => instance.0,
+                    None => match create_pipe_instance(&wide_name, false) {
+                        Ok(handle) => handle,
+                        // Every instance is busy: wait and try again instead
+                        // of stopping the listener. The pause keeps the retry
+                        // from becoming a busy loop.
+                        Err(InstanceCreateError::Busy) => {
+                            std::thread::sleep(INSTANCE_RETRY_DELAY);
+                            continue;
+                        }
+                        // A descriptor that fails to build, or any other
+                        // creation failure, stops the listener (fail closed).
+                        Err(InstanceCreateError::NoDescriptor)
+                        | Err(InstanceCreateError::Failed(_)) => break,
+                    },
                 };
                 let security_ptr = &mut security.attributes
                     as *mut windows_sys::Win32::Security::SECURITY_ATTRIBUTES;
