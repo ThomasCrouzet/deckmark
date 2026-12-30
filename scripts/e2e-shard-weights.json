@@ -1850,6 +1850,12 @@
 			"file": "wiki-links.spec.ts",
 			"seconds": 48.9,
 			"tests": 6
+		},
+		{
+			"project": "chromium",
+			"file": "performance-dashboard.spec.ts",
+			"seconds": 8.5,
+			"tests": 4
 		}
 	]
 }

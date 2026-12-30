@@ -68,6 +68,8 @@
 	import { currentLayoutClass, layoutClass, type LayoutClass } from '#lib/ui/breakpoints.js';
 	import { diagnosticsEn } from '#lib/i18n/messages/diagnostics-en.js';
 	import { diagnosticsFr } from '#lib/i18n/messages/diagnostics-fr.js';
+	import { performanceEn } from '#lib/i18n/messages/performance-en.js';
+	import { performanceFr } from '#lib/i18n/messages/performance-fr.js';
 	import {
 		Activity,
 		Archive,
@@ -79,6 +81,7 @@
 		Download,
 		ExternalLink,
 		FileCheck,
+		Gauge,
 		Globe,
 		HardDrive,
 		Info,
@@ -156,6 +159,7 @@
 		| 'templates'
 		| 'data'
 		| 'diagnostics'
+		| 'performance'
 		| 'host'
 		| 'about';
 	let layout = $state<LayoutClass>(currentLayoutClass());
@@ -172,6 +176,9 @@
 	const diagnosticsTitle = $derived(
 		(i18n.locale === 'fr' ? diagnosticsFr : diagnosticsEn)['settings.diagnostics']
 	);
+	const performanceTitle = $derived(
+		(i18n.locale === 'fr' ? performanceFr : performanceEn)['settings.performance']
+	);
 	// Product order (desktop frames). The phone and tablet frames move AI
 	// connection after Data.
 	const PRODUCT_ORDER: SectionId[] = [
@@ -184,6 +191,7 @@
 		'templates',
 		'data',
 		'diagnostics',
+		'performance',
 		'host',
 		'about'
 	];
@@ -197,6 +205,7 @@
 		'ai',
 		'capture',
 		'diagnostics',
+		'performance',
 		'host',
 		'about'
 	];
@@ -210,6 +219,7 @@
 		templates: LayoutTemplate,
 		data: Archive,
 		diagnostics: Activity,
+		performance: Gauge,
 		host: Globe,
 		about: Info
 	};
@@ -233,6 +243,8 @@
 				return t('settings.data');
 			case 'diagnostics':
 				return diagnosticsTitle;
+			case 'performance':
+				return performanceTitle;
 			case 'host':
 				return hc.title;
 			case 'about':
@@ -372,6 +384,18 @@
 	}>;
 	let DesktopBackupPanel = $state<DesktopBackupPanelComponent | null>(null);
 	let DiagnosticsPanel = $state<Component | null>(null);
+	let PerformancePanel = $state<Component | null>(null);
+
+	// The performance panel is imported on the first visit of its section, so
+	// the dashboard and the sampler stay out of the settings chunk until the
+	// user opens them (issue #945).
+	$effect(() => {
+		if (shown === 'performance' && !PerformancePanel) {
+			void import('#lib/components/PerformancePanel.svelte').then((module) => {
+				PerformancePanel = module.default;
+			});
+		}
+	});
 
 	onMount(() => {
 		void import('#lib/components/DiagnosticsPanel.svelte').then((module) => {
@@ -1543,6 +1567,23 @@
 						)}
 						{#if DiagnosticsPanel}
 							<DiagnosticsPanel />
+						{/if}
+					</section>
+
+					<!-- Performance (issue 945): local-only dashboard, loaded on demand -->
+					<section
+						class="set-section"
+						hidden={shown !== 'performance'}
+						aria-labelledby="set-title-performance"
+						data-testid="performance-section"
+					>
+						{@render sectionHead(
+							'performance',
+							(i18n.locale === 'fr' ? performanceFr : performanceEn)['settings.performanceHint']
+						)}
+						{#if shown === 'performance' && PerformancePanel}
+							<!-- Remounted on each visit so the panel re-reads the samples. -->
+							<PerformancePanel />
 						{/if}
 					</section>
 

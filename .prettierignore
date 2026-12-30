@@ -25,3 +25,10 @@ e2e/fixtures/compat/
 
 # Conformance corpus bytes are pinned by SHA-256 in manifest.json.
 e2e/fixtures/conformance/
+
+# Raw report written by scripts/benchmark-interactions.mjs; the bytes are the
+# run evidence described in the README next to it.
+e2e/fixtures/performance/
+
+# Raw evidence reports quoted by docs/PERFORMANCE.md; the bytes are the records.
+docs/evidence/
