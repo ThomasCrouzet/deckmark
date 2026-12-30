@@ -1,7 +1,10 @@
 # glib 0.18.5 security backport
 
-GTK3 still requires glib 0.18 in the Linux Tauri toolchain. This copy applies the
-official fix for GHSA-wrw7-89jp-8q8g and RUSTSEC-2024-0429. It does not change
+The shipped Linux graph uses registry glib 0.22.11 through gtk 0.19.0. That
+version contains the official fix for GHSA-wrw7-89jp-8q8g and RUSTSEC-2024-0429.
+This local 0.18.5 copy applies the same fix and remains as the Linux
+dev-dependency for the regression tests in
+`src-tauri/tests/glib_variant_regression.rs`. It does not change
 the API, package version, or licenses. Upstream metadata describes the original
 source. This file describes the local change.
 
@@ -40,8 +43,9 @@ The optimized mode is necessary to reproduce the defect. Isolate the process
 that runs the unpatched version because it can terminate with SIGSEGV. Test a
 temporary copy to keep generated files out of the vendored inventory.
 
-Linux CI and Desktop publishing also run the six regression tests on the shipped
-dependency graph. They first install the Tauri system libraries:
+Linux CI and Desktop publishing also run the six regression tests against this
+local copy through the Linux dev-dependency. They first install the Tauri system
+libraries:
 
 ```sh
 cargo test --manifest-path src-tauri/Cargo.toml --release --locked --test glib_variant_regression
@@ -57,5 +61,5 @@ The version remains 0.18.5. `cargo-audit 0.22.2` uses RustSec 0.33.0.
 `Database::query_vulnerabilities` excludes packages without a registry source,
 including local dependencies. Thus, no alert for this copy does not prove that
 the defect is fixed. The verified origin, diff, and optimized tests provide the
-evidence. Remove the backport when the GTK toolchain permits an officially fixed
-version.
+evidence. The copy stays only while the regression tests run against it. The
+shipped graph already uses the officially fixed registry version.
