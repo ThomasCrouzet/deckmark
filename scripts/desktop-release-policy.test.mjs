@@ -174,7 +174,7 @@ test('the native test application stays debug-only and out of packaging', () => 
 		const builds = native.steps.filter((step) => /tauri -- build/.test(step.run ?? ''));
 		assert.equal(builds.length, 1, `${name}: one debug build step per operating system`);
 		assert.match(builds[0].run, /--debug/);
-		assert.match(builds[0].run, /--features native-smoke/);
+		assert.match(builds[0].run, /--features "native-smoke,agent-collaborate-test"/);
 		assert.match(builds[0].run, /--no-bundle/);
 		const uploads = native.steps.filter((step) => step.uses?.includes('upload-artifact'));
 		for (const upload of uploads) {

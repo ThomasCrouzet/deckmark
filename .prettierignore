@@ -26,6 +26,11 @@ e2e/fixtures/compat/
 # Conformance corpus bytes are pinned by SHA-256 in manifest.json.
 e2e/fixtures/conformance/
 
+# Written by scripts/export-agent-registry.mjs and scripts/build-skill-index.mjs.
+# The freshness checks compare exact bytes, so Prettier must not reformat them.
+src-tauri/src/mcp/registry.json
+static/.well-known/skills/index.json
+
 # Raw report written by scripts/benchmark-interactions.mjs; the bytes are the
 # run evidence described in the README next to it.
 e2e/fixtures/performance/
