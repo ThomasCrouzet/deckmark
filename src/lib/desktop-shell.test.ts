@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -530,5 +532,17 @@ describe('initDesktopShell', () => {
 		document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 		document.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 		expect(mocks.invoke).not.toHaveBeenCalled();
+	});
+
+	it('grants the window close permission that the Linux menu item calls', () => {
+		// The Linux close-window menu item calls getCurrentWindow().close().
+		// Without core:window:allow-close in the capability, Tauri refuses the
+		// call at run time. This isolated check reads the capability file
+		// because a browser E2E run cannot observe a native ACL refusal.
+		const root = resolve(import.meta.dirname, '../..');
+		const capabilities = JSON.parse(
+			readFileSync(resolve(root, 'src-tauri/capabilities/default.json'), 'utf8')
+		) as { permissions: string[] };
+		expect(capabilities.permissions).toContain('core:window:allow-close');
 	});
 });

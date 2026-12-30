@@ -70,6 +70,7 @@
 		"core:webview:allow-webview-size",
 		"core:window:allow-activity-name",
 		"core:window:allow-available-monitors",
+		"core:window:allow-close",
 		"core:window:allow-current-monitor",
 		"core:window:allow-cursor-position",
 		"core:window:allow-get-all-windows",
