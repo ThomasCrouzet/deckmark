@@ -1,8 +1,7 @@
 diff --git a/lib/esm/index.js b/lib/esm/index.js
-index d48bd86..321e136 100644
 --- a/lib/esm/index.js
 +++ b/lib/esm/index.js
-@@ -26,7 +26,14 @@ import { basicSetup } from 'codemirror';
+@@ -27,7 +27,14 @@
  import { dropIndicatorConfig, cursor as cursor$1 } from '@milkdown/kit/plugin/cursor';
  import { createVirtualCursor } from 'prosemirror-virtual-cursor';
  import { inlineImageConfig, imageInlineComponent } from '@milkdown/kit/component/image-inline';
@@ -15,10 +14,10 @@ index d48bd86..321e136 100644
 +  }
 +  return katexPromise;
 +}
- import { redo, undo } from '@milkdown/kit/prose/history';
+ import { redo, undo, closeHistory } from '@milkdown/kit/prose/history';
  import { keymap as keymap$1 } from '@milkdown/kit/prose/keymap';
  import { Schema } from '@milkdown/kit/prose/model';
-@@ -3070,8 +3077,12 @@ const mathInlineSchema = $nodeSchema(mathInlineId, () => ({
+@@ -3790,8 +3797,12 @@
      const dom = document.createElement("span");
      dom.dataset.type = mathInlineId;
      dom.dataset.value = code;
@@ -33,7 +32,7 @@ index d48bd86..321e136 100644
      });
      return dom;
    },
-@@ -3380,6 +3391,7 @@ function inlineMathStringifyConfig(ctx) {
+@@ -3991,6 +4002,7 @@
    });
  }
  
@@ -41,7 +40,7 @@ index d48bd86..321e136 100644
  const latex = (editor, config) => {
    editor.config(crepeFeatureConfig(CrepeFeature.Latex)).config(inlineMathStringifyConfig).config((ctx) => {
      const flags = useCrepeFeatures(ctx).get();
-@@ -3391,7 +3403,20 @@ const latex = (editor, config) => {
+@@ -4002,7 +4014,20 @@
        ...prev,
        renderPreview: (language, content, applyPreview) => {
          if (language.toLowerCase() === "latex" && content.length > 0) {
@@ -63,10 +62,10 @@ index d48bd86..321e136 100644
          }
          const renderPreview = prev.renderPreview;
          return renderPreview(language, content, applyPreview);
-@@ -3408,14 +3433,6 @@ const latex = (editor, config) => {
-     });
+@@ -4036,14 +4061,7 @@
    }).use(remarkMathPlugin).use(remarkMathBlockPlugin).use(remarkInlineMathGuardPlugin).use(mathInlineSchema).use(inlineLatexTooltip).use(mathInlineInputRule).use(mathBlockInputRule).use(blockLatexSchema).use(toggleLatexCommand);
  };
+ latex.requires = ["CodeBlock"];
 -function renderLatex(content, options) {
 -  const html = katex.renderToString(content, {
 -    ...options,
@@ -75,6 +74,7 @@ index d48bd86..321e136 100644
 -  });
 -  return html;
 -}
++
  
  const linkTooltip = (editor, config) => {
    editor.config(crepeFeatureConfig(CrepeFeature.LinkTooltip)).config(configureLinkTooltip).config((ctx) => {

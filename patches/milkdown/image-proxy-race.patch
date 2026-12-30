@@ -1,8 +1,7 @@
 diff --git a/lib/image-block/index.js b/lib/image-block/index.js
-index 03cfd23..37103b6 100644
 --- a/lib/image-block/index.js
 +++ b/lib/image-block/index.js
-@@ -395,6 +395,8 @@ const ImageInput = defineComponent({
+@@ -404,6 +404,8 @@
        } }, uploadPlaceholderText))), currentLink.value && /* @__PURE__ */ h(Fragment, null, /* @__PURE__ */ h("div", { class: "image-preview" }, /* @__PURE__ */ h(
          "img",
          {
@@ -11,7 +10,7 @@ index 03cfd23..37103b6 100644
            src: currentLink.value,
            alt: "",
            onError: (e) => Promise.resolve(onImageLoadError == null ? void 0 : onImageLoadError(e)).catch(() => {
-@@ -502,8 +504,8 @@ const ImageViewer = defineComponent({
+@@ -512,8 +514,8 @@
        if (config.maxHeight && height > config.maxHeight)
          height = config.maxHeight;
        const h2 = Number(height).toFixed(2);
@@ -22,7 +21,7 @@ index 03cfd23..37103b6 100644
      };
      const onResizeHandlePointerUp = () => {
        window.removeEventListener("pointermove", onResizeHandlePointerMove);
-@@ -529,6 +531,8 @@ const ImageViewer = defineComponent({
+@@ -539,6 +541,8 @@
        return /* @__PURE__ */ h(Fragment, null, /* @__PURE__ */ h("div", { class: "image-wrapper" }, /* @__PURE__ */ h("div", { class: "operation" }, /* @__PURE__ */ h("div", { class: "operation-item", onPointerdown: onToggleCaption }, /* @__PURE__ */ h(Icon, { icon: config.captionIcon }))), /* @__PURE__ */ h(
          "img",
          {
@@ -31,7 +30,7 @@ index 03cfd23..37103b6 100644
            ref: imageRef,
            "data-type": IMAGE_DATA_TYPE,
            onLoad: onImageLoad,
-@@ -649,7 +653,7 @@ const imageBlockView = $view(
+@@ -659,7 +663,7 @@
    imageBlockSchema.node,
    (ctx) => {
      return (initialNode, view, getPos) => {
@@ -41,10 +40,9 @@ index 03cfd23..37103b6 100644
        const caption = ref(initialNode.attrs.caption);
        const ratio = ref(initialNode.attrs.ratio);
 diff --git a/lib/image-inline/index.js b/lib/image-inline/index.js
-index e58e243..986643d 100644
 --- a/lib/image-inline/index.js
 +++ b/lib/image-inline/index.js
-@@ -232,6 +232,8 @@ const ImageInput = defineComponent({
+@@ -235,6 +235,8 @@
        } }, uploadPlaceholderText))), currentLink.value && /* @__PURE__ */ h(Fragment, null, /* @__PURE__ */ h("div", { class: "image-preview" }, /* @__PURE__ */ h(
          "img",
          {
@@ -53,7 +51,7 @@ index e58e243..986643d 100644
            src: currentLink.value,
            alt: "",
            onError: (e) => Promise.resolve(onImageLoadError == null ? void 0 : onImageLoadError(e)).catch(() => {
-@@ -299,6 +301,8 @@ const MilkdownImageInline = defineComponent({
+@@ -302,6 +304,8 @@
          "img",
          {
            class: "image-inline",
@@ -62,7 +60,7 @@ index e58e243..986643d 100644
            src: src.value,
            alt: alt.value,
            title: title.value
-@@ -312,7 +316,7 @@ const inlineImageView = $view(
+@@ -315,7 +319,7 @@
    imageSchema.node,
    (ctx) => {
      return (initialNode, view, getPos) => {
@@ -72,10 +70,9 @@ index e58e243..986643d 100644
        const title = ref(initialNode.attrs.title);
        const selected = ref(false);
 diff --git a/src/__internal__/components/image-input.tsx b/src/__internal__/components/image-input.tsx
-index 6673d3a..ec8c6e7 100644
 --- a/src/__internal__/components/image-input.tsx
 +++ b/src/__internal__/components/image-input.tsx
-@@ -163,6 +163,8 @@ export const ImageInput = defineComponent<ImageInputProps>({
+@@ -163,6 +163,8 @@
              <>
                <div class="image-preview">
                  <img
@@ -85,13 +82,12 @@ index 6673d3a..ec8c6e7 100644
                    alt=""
                    onError={(e) =>
 diff --git a/src/image-block/view/components/image-viewer.tsx b/src/image-block/view/components/image-viewer.tsx
-index 1d63bc1..d289320 100644
 --- a/src/image-block/view/components/image-viewer.tsx
 +++ b/src/image-block/view/components/image-viewer.tsx
-@@ -72,9 +72,10 @@ export const ImageViewer = defineComponent<MilkdownImageBlockProps>({
-         transformedHeight = config.maxHeight
+@@ -73,9 +73,10 @@
  
-       const h = (transformedHeight * (ratio.value ?? 1)).toFixed(2)
+       const scale = config.resizable === false ? 1 : (ratio.value ?? 1)
+       const h = (transformedHeight * scale).toFixed(2)
 -      image.dataset.origin = transformedHeight.toFixed(2)
 -      image.dataset.height = h
 -      image.style.height = `${h}px`
@@ -102,7 +98,7 @@ index 1d63bc1..d289320 100644
  
        if (config.maxWidth) image.style.maxWidth = `${config.maxWidth}px`
      }
-@@ -156,6 +157,8 @@ export const ImageViewer = defineComponent<MilkdownImageBlockProps>({
+@@ -157,6 +158,8 @@
                </div>
              </div>
              <img
@@ -112,10 +108,9 @@ index 1d63bc1..d289320 100644
                data-type={IMAGE_DATA_TYPE}
                onLoad={onImageLoad}
 diff --git a/src/image-block/view/index.ts b/src/image-block/view/index.ts
-index 8ae7f6f..be2b7df 100644
 --- a/src/image-block/view/index.ts
 +++ b/src/image-block/view/index.ts
-@@ -16,7 +16,7 @@ export const imageBlockView = $view(
+@@ -16,7 +16,7 @@
    imageBlockSchema.node,
    (ctx): NodeViewConstructor => {
      return (initialNode, view, getPos) => {
@@ -125,10 +120,9 @@ index 8ae7f6f..be2b7df 100644
        const caption = ref(initialNode.attrs.caption)
        const ratio = ref(initialNode.attrs.ratio)
 diff --git a/src/image-inline/components/image-inline.tsx b/src/image-inline/components/image-inline.tsx
-index 24fbb2e..b4b217d 100644
 --- a/src/image-inline/components/image-inline.tsx
 +++ b/src/image-inline/components/image-inline.tsx
-@@ -75,6 +75,8 @@ export const MilkdownImageInline = defineComponent<MilkdownImageInlineProps>({
+@@ -75,6 +75,8 @@
        return (
          <img
            class="image-inline"
@@ -138,10 +132,9 @@ index 24fbb2e..b4b217d 100644
            alt={alt.value}
            title={title.value}
 diff --git a/src/image-inline/view.ts b/src/image-inline/view.ts
-index 04224d7..e318341 100644
 --- a/src/image-inline/view.ts
 +++ b/src/image-inline/view.ts
-@@ -15,7 +15,7 @@ export const inlineImageView = $view(
+@@ -15,7 +15,7 @@
    imageSchema.node,
    (ctx): NodeViewConstructor => {
      return (initialNode, view, getPos) => {

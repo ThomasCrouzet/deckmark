@@ -1,67 +1,8 @@
-diff --git a/lib/list-item-block/index.js b/lib/list-item-block/index.js
-index 3ef2471..a816df7 100644
---- a/lib/list-item-block/index.js
-+++ b/lib/list-item-block/index.js
-@@ -48,13 +48,23 @@ function keepAlive(..._args) {
- }
- 
- keepAlive(h);
-+const sanitizedIcons = /* @__PURE__ */ new Map();
-+function sanitizeIcon(icon) {
-+  let html = sanitizedIcons.get(icon);
-+  if (html === void 0) {
-+    if (sanitizedIcons.size >= 64) sanitizedIcons.clear();
-+    html = DOMPurify.sanitize(icon.trim());
-+    sanitizedIcons.set(icon, html);
-+  }
-+  return html;
-+}
- function Icon({ icon, class: className, onClick }) {
-   return /* @__PURE__ */ h(
-     "span",
-     {
-       class: clsx("milkdown-icon", className),
-       onPointerdown: onClick,
--      innerHTML: icon ? DOMPurify.sanitize(icon.trim()) : void 0
-+      innerHTML: icon ? sanitizeIcon(icon) : void 0
-     }
-   );
- }
-diff --git a/lib/table-block/index.js b/lib/table-block/index.js
-index f20272b..2d6f1f8 100644
---- a/lib/table-block/index.js
-+++ b/lib/table-block/index.js
-@@ -89,13 +89,23 @@ function keepAlive(..._args) {
- }
- 
- keepAlive(h);
-+const sanitizedIcons = /* @__PURE__ */ new Map();
-+function sanitizeIcon(icon) {
-+  let html = sanitizedIcons.get(icon);
-+  if (html === void 0) {
-+    if (sanitizedIcons.size >= 64) sanitizedIcons.clear();
-+    html = DOMPurify.sanitize(icon.trim());
-+    sanitizedIcons.set(icon, html);
-+  }
-+  return html;
-+}
- function Icon({ icon, class: className, onClick }) {
-   return /* @__PURE__ */ h(
-     "span",
-     {
-       class: clsx("milkdown-icon", className),
-       onPointerdown: onClick,
--      innerHTML: icon ? DOMPurify.sanitize(icon.trim()) : void 0
-+      innerHTML: icon ? sanitizeIcon(icon) : void 0
-     }
-   );
- }
 diff --git a/src/__internal__/components/icon.tsx b/src/__internal__/components/icon.tsx
-index 8f29ffa..e8bc943 100644
 --- a/src/__internal__/components/icon.tsx
 +++ b/src/__internal__/components/icon.tsx
-@@ -12,12 +12,24 @@ type IconProps = {
-   onClick?: (event: PointerEvent) => void
+@@ -15,6 +15,18 @@
+   onClick?(this: void, event: MouseEvent): void
  }
  
 +const sanitizedIcons = new Map<string, string>()
@@ -76,13 +17,73 @@ index 8f29ffa..e8bc943 100644
 +  return html
 +}
 +
- export function Icon({ icon, class: className, onClick }: IconProps) {
-   return (
-     <span
-       class={clsx('milkdown-icon', className)}
-       onPointerdown={onClick}
+ /// `onClick` runs on `pointerdown`, which keeps the selection of the
+ /// editor. A screen reader or a keyboard activates an element with a
+ /// `click` that no pointer made. That click has `detail` 0, and runs
+@@ -27,7 +39,7 @@
+       onClick={(event: MouseEvent) => {
+         if (event.detail === 0) onClick?.(event)
+       }}
 -      innerHTML={icon ? DOMPurify.sanitize(icon.trim()) : undefined}
 +      innerHTML={icon ? sanitizeIcon(icon) : undefined}
      />
    )
+ }
+diff --git a/lib/list-item-block/index.js b/lib/list-item-block/index.js
+--- a/lib/list-item-block/index.js
++++ b/lib/list-item-block/index.js
+@@ -48,6 +48,16 @@
+ }
+ 
+ keepAlive(h);
++const sanitizedIcons = /* @__PURE__ */ new Map();
++function sanitizeIcon(icon) {
++  let html = sanitizedIcons.get(icon);
++  if (html === void 0) {
++    if (sanitizedIcons.size >= 64) sanitizedIcons.clear();
++    html = DOMPurify.sanitize(icon.trim());
++    sanitizedIcons.set(icon, html);
++  }
++  return html;
++}
+ function Icon({ icon, class: className, onClick }) {
+   return /* @__PURE__ */ h(
+     "span",
+@@ -57,7 +67,7 @@
+       onClick: (event) => {
+         if (event.detail === 0) onClick == null ? void 0 : onClick(event);
+       },
+-      innerHTML: icon ? DOMPurify.sanitize(icon.trim()) : void 0
++      innerHTML: icon ? sanitizeIcon(icon) : void 0
+     }
+   );
+ }
+diff --git a/lib/table-block/index.js b/lib/table-block/index.js
+--- a/lib/table-block/index.js
++++ b/lib/table-block/index.js
+@@ -184,6 +184,16 @@
+ }
+ 
+ keepAlive(h);
++const sanitizedIcons = /* @__PURE__ */ new Map();
++function sanitizeIcon(icon) {
++  let html = sanitizedIcons.get(icon);
++  if (html === void 0) {
++    if (sanitizedIcons.size >= 64) sanitizedIcons.clear();
++    html = DOMPurify.sanitize(icon.trim());
++    sanitizedIcons.set(icon, html);
++  }
++  return html;
++}
+ function Icon({ icon, class: className, onClick }) {
+   return /* @__PURE__ */ h(
+     "span",
+@@ -193,7 +203,7 @@
+       onClick: (event) => {
+         if (event.detail === 0) onClick == null ? void 0 : onClick(event);
+       },
+-      innerHTML: icon ? DOMPurify.sanitize(icon.trim()) : void 0
++      innerHTML: icon ? sanitizeIcon(icon) : void 0
+     }
+   );
  }

@@ -83,13 +83,13 @@ export function installTableClipboard(editor: Editor): void {
 				}
 				return slice;
 			},
-			handlePaste: (view, event, slice) =>
+			handlePaste: (view, event, slice, forcedPlain) =>
 				// Table paste must run before Milkdown's generic HTML replacement.
 				(view.editable &&
 					isInTable(view.state) &&
 					slice.content.firstChild?.type.spec.tableRole &&
 					handleTablePaste(view, event, fitCellTypes(ctx, view, slice))) ||
-				previous.handlePaste?.(view, event, slice) ||
+				previous.handlePaste?.(view, event, slice, forcedPlain) ||
 				false
 		}));
 	});
