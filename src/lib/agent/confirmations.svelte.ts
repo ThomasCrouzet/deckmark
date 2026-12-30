@@ -1,0 +1,84 @@
+// The in-app confirmation of the always-confirmed agent actions (issues #975
+// and #976, agent-protocol.md section 3).
+//
+// The Rust server drives the round trip: it authorizes the call, writes the
+// confirmation file, sends the live-link confirm method and waits. The app
+// emits the event `agent-confirmation` to the main window; the bridge in
+// live.ts receives it here. The dialog names the client, the action and the
+// summary, and answers with the command `agent_confirmation_answer`. An
+// unanswered request times out at expiresAt; a timeout is a refusal. The
+// action itself reaches the web view only after an approval, as a separate
+// live-link action, so no handler in this module executes anything.
+
+import { reportError } from '#lib/report.js';
+import { agentPanel } from '#lib/agent/panel.js';
+
+export type ConfirmationStatus = 'pending' | 'approved' | 'refused' | 'timeout';
+
+export interface AgentConfirmationRequest {
+	requestId: string;
+	client: string;
+	action: string;
+	/** A short human-readable sentence of the effect of the action. */
+	summary: string;
+	/** Unix seconds; an unanswered request times out here. */
+	expiresAt: number;
+	status: ConfirmationStatus;
+}
+
+export const agentConfirmations = $state({
+	requests: [] as AgentConfirmationRequest[]
+});
+
+/** The oldest pending request, for the dialog. */
+export function pendingConfirmation(): AgentConfirmationRequest | null {
+	return agentConfirmations.requests.find((request) => request.status === 'pending') ?? null;
+}
+
+/** Receives one `agent-confirmation` event payload from the bridge. */
+export function receiveAgentConfirmation(payload: {
+	requestId: string;
+	client: string;
+	action: string;
+	summary: string;
+	expiresAt: number;
+}): void {
+	if (agentConfirmations.requests.some((request) => request.requestId === payload.requestId)) {
+		return;
+	}
+	agentConfirmations.requests.push({ ...payload, status: 'pending' });
+	// Keep the list bounded: the dialog shows the pending request only.
+	if (agentConfirmations.requests.length > 50) {
+		agentConfirmations.requests.splice(0, agentConfirmations.requests.length - 50);
+	}
+}
+
+/**
+ * Marks the requests whose expiry has passed as timed out, for the display.
+ * The server enforces the expiry authoritatively; this only keeps the dialog
+ * honest between two events.
+ */
+export function expireAgentConfirmations(nowSeconds: number): void {
+	for (const request of agentConfirmations.requests) {
+		if (request.status === 'pending' && request.expiresAt <= nowSeconds) {
+			request.status = 'timeout';
+		}
+	}
+}
+
+/** Answers one request through the native command. */
+export async function answerAgentConfirmation(
+	requestId: string,
+	answer: 'approved' | 'refused'
+): Promise<void> {
+	const request = agentConfirmations.requests.find((entry) => entry.requestId === requestId);
+	if (!request || request.status !== 'pending') return;
+	try {
+		await agentPanel.confirmationAnswer(requestId, answer);
+		request.status = answer;
+	} catch (error) {
+		// A failed answer is reported, never swallowed (repository rule).
+		reportError('agent confirmation answer', error);
+		throw error;
+	}
+}

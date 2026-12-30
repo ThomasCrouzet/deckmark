@@ -288,7 +288,14 @@ compiled CLI bundle as the repository command.
 The MCP server is opt-in. It starts one process for each client. It binds no
 port and needs no account.
 
-Linux and macOS client entry:
+Since 4.3 the server runs inside the desktop binary: `DeckMark --mcp`. The
+Node server of the CLI archive (`bin/deckmark-mcp.mjs`) is deprecated for one
+release, then removed. The script mode (`--root`) keeps its contract; the app
+mode (`--client <name>`) adds the consent levels, the app tools, and the live
+link. See `docs/MCP.md` for both modes, the levels, and the agent-facing
+commands (`mcp doctor`, `mcp setup`, `mcp skill verify`).
+
+Linux and macOS client entry (deprecated Node form, one release left):
 
 ```json
 {
@@ -300,6 +307,40 @@ Linux and macOS client entry:
   }
 }
 ```
+
+Desktop binary form (script mode):
+
+```json
+{
+  "mcpServers": {
+    "deckmark": {
+      "command": "/Applications/DeckMark.app/Contents/MacOS/deckmark",
+      "args": ["--mcp", "--root", "/home/user/notes"]
+    }
+  }
+}
+```
+
+Desktop binary form (app mode, with consent and levels):
+
+```json
+{
+  "mcpServers": {
+    "deckmark": {
+      "command": "/Applications/DeckMark.app/Contents/MacOS/deckmark",
+      "args": ["--mcp", "--client", "my-client"]
+    }
+  }
+}
+```
+
+A client that keeps only one argument value, such as the hermes-agent CLI,
+uses the single-argument form `--mcp=my-client`. The desktop binary also
+offers `DeckMark mcp link` to create the optional `~/.local/bin/deckmark`
+symbolic link (macOS and Linux), `DeckMark mcp doctor --json` to read the
+consent state, and `DeckMark mcp setup --client <name>` to print or run the
+one-step connection of a client. See `docs/MCP.md` for these commands and
+the error codes of the app mode.
 
 Windows client entry:
 
