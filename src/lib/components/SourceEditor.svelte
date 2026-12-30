@@ -696,6 +696,10 @@
 			}
 		}
 		if (caretRequest && !openedSearch && !handledGoTo) {
+			// The editor takes focus before the caret moves. The webview reveals
+			// the caret when the editor takes focus, so a caret already at the
+			// document end would pull the viewport away from the document head.
+			view.focus();
 			if (!keepSelection) {
 				// A mode switch without a stored position puts the caret at the
 				// end of the document, where the user stopped reading or typing.
@@ -706,7 +710,6 @@
 				const end = view.state.doc.length;
 				view.dispatch({ selection: { anchor: end } });
 			}
-			view.focus();
 		}
 		pendingTypewriter = false;
 	}
