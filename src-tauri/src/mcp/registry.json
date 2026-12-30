@@ -1,0 +1,3455 @@
+[
+  {
+    "name": "list_files",
+    "description": "List files under the approved roots.",
+    "category": "observation",
+    "risk": "read",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Read-only listing inside the approved roots."
+    },
+    "surfaces": [
+      "mcp"
+    ]
+  },
+  {
+    "name": "read_file",
+    "description": "Read one text file. Images and PDFs return metadata only.",
+    "category": "observation",
+    "risk": "read",
+    "params": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Read-only read inside the approved roots. Sensitive paths stay excluded."
+    },
+    "surfaces": [
+      "mcp"
+    ]
+  },
+  {
+    "name": "search",
+    "description": "Search text under the approved roots. Returns path and line.",
+    "category": "observation",
+    "risk": "read",
+    "params": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Read-only search inside the approved roots."
+    },
+    "surfaces": [
+      "mcp"
+    ]
+  },
+  {
+    "name": "check",
+    "description": "Report missing wiki targets and malformed front matter.",
+    "category": "observation",
+    "risk": "read",
+    "params": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Read-only diagnostic inside the approved roots."
+    },
+    "surfaces": [
+      "mcp"
+    ]
+  },
+  {
+    "name": "project_metadata",
+    "description": "Report document counts, kinds and bytes.",
+    "category": "observation",
+    "risk": "read",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Read-only counts inside the approved roots."
+    },
+    "surfaces": [
+      "mcp"
+    ]
+  },
+  {
+    "name": "propose_patch",
+    "description": "Validate a proposed before/after replacement. Never writes the file.",
+    "category": "editing",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "before": {
+          "type": "string"
+        },
+        "after": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "before",
+        "after"
+      ],
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "A proposal only. The user accepts or rejects it in the app."
+    },
+    "surfaces": [
+      "mcp"
+    ]
+  },
+  {
+    "name": "current_document",
+    "description": "Return the open document: name, kind, mode and content.",
+    "category": "observation",
+    "risk": "read",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Observes the open document. Changes nothing."
+    },
+    "surfaces": [
+      "mcp"
+    ]
+  },
+  {
+    "name": "selection",
+    "description": "Return the current editor selection.",
+    "category": "observation",
+    "risk": "read",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Observes the selection. Changes nothing."
+    },
+    "surfaces": [
+      "mcp"
+    ]
+  },
+  {
+    "name": "open_documents",
+    "description": "List the open documents with their save state.",
+    "category": "observation",
+    "risk": "read",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Observes the open documents. Changes nothing."
+    },
+    "surfaces": [
+      "mcp"
+    ]
+  },
+  {
+    "name": "view_state",
+    "description": "Return the view state: mode, split view, current slide, Present mode.",
+    "category": "observation",
+    "risk": "read",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Observes the view state. Changes nothing."
+    },
+    "surfaces": [
+      "mcp"
+    ]
+  },
+  {
+    "name": "unsaved_changes",
+    "description": "Report documents with unsaved changes.",
+    "category": "observation",
+    "risk": "read",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Observes the save state. Changes nothing."
+    },
+    "surfaces": [
+      "mcp"
+    ]
+  },
+  {
+    "name": "notifications",
+    "description": "Return the errors and messages shown on screen.",
+    "category": "observation",
+    "risk": "read",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Observes the notifications. Changes nothing."
+    },
+    "surfaces": [
+      "mcp"
+    ]
+  },
+  {
+    "name": "new",
+    "description": "Create a new document.",
+    "category": "document",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      }
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Creates a document. At Suggest the user accepts first."
+    },
+    "surfaces": [
+      "shortcut",
+      "palette",
+      "menu",
+      "desktop-menu"
+    ],
+    "shortcut": {
+      "label": "palette.newFile",
+      "key": "n",
+      "shift": false,
+      "shortcut": "⌘N",
+      "document": false
+    }
+  },
+  {
+    "name": "import",
+    "description": "Import a Markdown file into DeckMark.",
+    "category": "document",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ]
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Imports a file the user can see."
+    },
+    "surfaces": [
+      "shortcut",
+      "palette",
+      "menu",
+      "desktop-menu"
+    ],
+    "shortcut": {
+      "label": "palette.importMd",
+      "key": "o",
+      "shift": false,
+      "shortcut": "⌘O",
+      "document": false
+    }
+  },
+  {
+    "name": "save",
+    "description": "Save the active document.",
+    "category": "document",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Saves the active document."
+    },
+    "surfaces": [
+      "shortcut",
+      "palette",
+      "menu",
+      "desktop-menu"
+    ],
+    "shortcut": {
+      "label": "palette.save",
+      "key": "s",
+      "shift": false,
+      "shortcut": "⌘S",
+      "document": true
+    }
+  },
+  {
+    "name": "save-as",
+    "description": "Save the active document under a new name.",
+    "category": "document",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ]
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Saves a copy with a new name."
+    },
+    "surfaces": [
+      "shortcut",
+      "palette",
+      "menu",
+      "desktop-menu"
+    ],
+    "shortcut": {
+      "label": "palette.saveAs",
+      "key": "s",
+      "shift": true,
+      "shortcut": "⌘⇧S",
+      "document": true
+    }
+  },
+  {
+    "name": "export-md",
+    "description": "Export the active document as Markdown.",
+    "category": "export",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        }
+      }
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Exports a file the user can see. At Suggest the user accepts first."
+    },
+    "surfaces": [
+      "shortcut",
+      "palette",
+      "menu",
+      "desktop-menu"
+    ],
+    "shortcut": {
+      "label": "palette.download",
+      "key": "e",
+      "shift": true,
+      "shortcut": "⌘⇧E",
+      "document": true
+    }
+  },
+  {
+    "name": "export-pdf",
+    "description": "Export the active document as PDF.",
+    "category": "export",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        }
+      }
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Exports a file the user can see. At Suggest the user accepts first."
+    },
+    "surfaces": [
+      "shortcut",
+      "palette",
+      "menu",
+      "desktop-menu"
+    ],
+    "shortcut": {
+      "label": "palette.exportPdf",
+      "key": "p",
+      "shift": false,
+      "shortcut": "⌘P",
+      "document": true
+    }
+  },
+  {
+    "name": "sidebar",
+    "description": "Show or hide the sidebar.",
+    "category": "view",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Changes the view state only."
+    },
+    "surfaces": [
+      "shortcut",
+      "palette"
+    ],
+    "shortcut": {
+      "label": "toolbar.panel",
+      "key": "x",
+      "shift": true,
+      "shortcut": "⌘⇧X",
+      "document": false
+    }
+  },
+  {
+    "name": "mode-wysiwyg",
+    "description": "Set the editor to the visual mode.",
+    "category": "view",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Changes the view state only."
+    },
+    "surfaces": [
+      "shortcut",
+      "palette"
+    ],
+    "shortcut": {
+      "label": "toolbar.modeEdit",
+      "key": "y",
+      "shift": true,
+      "shortcut": "⌘⇧Y",
+      "document": true
+    }
+  },
+  {
+    "name": "mode-read",
+    "description": "Set the editor to the read mode.",
+    "category": "view",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Changes the view state only."
+    },
+    "surfaces": [
+      "shortcut",
+      "palette"
+    ],
+    "shortcut": {
+      "label": "toolbar.modeRead",
+      "key": "r",
+      "shift": false,
+      "shortcut": "⌘R",
+      "document": true
+    }
+  },
+  {
+    "name": "mode-source",
+    "description": "Set the editor to the source mode.",
+    "category": "view",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Changes the view state only."
+    },
+    "surfaces": [
+      "shortcut",
+      "palette"
+    ],
+    "shortcut": {
+      "label": "toolbar.modeSource",
+      "key": "/",
+      "shift": false,
+      "shortcut": "⌘/",
+      "document": true
+    }
+  },
+  {
+    "name": "palette",
+    "description": "Open the command palette.",
+    "category": "view",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Changes the view state only. The agent calls actions directly."
+    },
+    "surfaces": [
+      "shortcut",
+      "menu"
+    ],
+    "shortcut": {
+      "label": "toolbar.commands",
+      "key": "p",
+      "shift": true,
+      "shortcut": "⌘⇧P",
+      "document": false
+    }
+  },
+  {
+    "name": "settings",
+    "description": "Open the settings panel.",
+    "category": "settings",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {
+        "section": {
+          "type": "string"
+        }
+      }
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Opens settings. The Agents section stays forbidden (see agents-panel)."
+    },
+    "surfaces": [
+      "shortcut",
+      "palette",
+      "menu",
+      "desktop-menu"
+    ],
+    "shortcut": {
+      "label": "palette.settings",
+      "key": ",",
+      "shift": false,
+      "shortcut": "⌘,",
+      "document": false
+    }
+  },
+  {
+    "name": "search-documents",
+    "description": "Search across the open documents.",
+    "category": "navigation",
+    "risk": "read",
+    "params": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ]
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Read-only search across open documents."
+    },
+    "surfaces": [
+      "shortcut",
+      "palette",
+      "menu"
+    ],
+    "shortcut": {
+      "label": "palette.searchCrossFiles",
+      "key": "f",
+      "shift": true,
+      "shortcut": "⌘⇧F",
+      "document": false
+    }
+  },
+  {
+    "name": "search-in-file",
+    "description": "Search inside the active document.",
+    "category": "navigation",
+    "risk": "read",
+    "params": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ]
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Read-only search inside the active document."
+    },
+    "surfaces": [
+      "shortcut",
+      "palette",
+      "menu"
+    ],
+    "shortcut": {
+      "label": "palette.searchInFile",
+      "key": "f",
+      "shift": false,
+      "shortcut": "⌘F",
+      "document": true
+    }
+  },
+  {
+    "name": "focus",
+    "description": "Turn the focus mode on or off.",
+    "category": "view",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Changes the view state only."
+    },
+    "surfaces": [
+      "shortcut",
+      "palette",
+      "menu"
+    ],
+    "shortcut": {
+      "label": "settings.focusMode",
+      "key": ".",
+      "shift": true,
+      "shortcut": "⌘⇧.",
+      "document": false
+    }
+  },
+  {
+    "name": "presentation",
+    "description": "Start or navigate Present mode for the active deck.",
+    "category": "slides",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {
+        "slide": {
+          "type": "integer"
+        }
+      }
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Controls Present mode. The user sees each step."
+    },
+    "surfaces": [
+      "shortcut",
+      "palette"
+    ],
+    "shortcut": {
+      "label": "slides.presentActive",
+      "key": "l",
+      "shift": true,
+      "shortcut": "⌘⇧L",
+      "document": true
+    }
+  },
+  {
+    "name": "close-file",
+    "description": "Close the active document.",
+    "category": "document",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      }
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Closes a document. Unsaved changes still guard the close."
+    },
+    "surfaces": [
+      "shortcut",
+      "palette",
+      "menu",
+      "desktop-menu"
+    ],
+    "shortcut": {
+      "label": "palette.closeFile",
+      "key": "w",
+      "shift": false,
+      "shortcut": "⌘W",
+      "document": true
+    }
+  },
+  {
+    "name": "outline",
+    "description": "Return the outline of the active document.",
+    "category": "navigation",
+    "risk": "read",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Read-only outline data."
+    },
+    "surfaces": [
+      "palette",
+      "menu"
+    ]
+  },
+  {
+    "name": "library",
+    "description": "Open the library panel.",
+    "category": "library",
+    "risk": "read",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Read-only library data."
+    },
+    "surfaces": [
+      "palette",
+      "menu"
+    ]
+  },
+  {
+    "name": "snippets",
+    "description": "Open the snippets panel.",
+    "category": "library",
+    "risk": "read",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Read-only snippet data."
+    },
+    "surfaces": [
+      "palette",
+      "menu"
+    ]
+  },
+  {
+    "name": "snippet-save-selection",
+    "description": "Save the current selection as a snippet.",
+    "category": "library",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ]
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Creates a snippet. At Suggest the user accepts first."
+    },
+    "surfaces": [
+      "palette",
+      "menu"
+    ]
+  },
+  {
+    "name": "snippet-save-file",
+    "description": "Save the active document as a snippet.",
+    "category": "library",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ]
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Creates a snippet. At Suggest the user accepts first."
+    },
+    "surfaces": [
+      "palette",
+      "menu"
+    ]
+  },
+  {
+    "name": "backup",
+    "description": "Open the backup section of the settings.",
+    "category": "backup",
+    "risk": "read",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Read-only backup status."
+    },
+    "surfaces": [
+      "palette",
+      "menu"
+    ]
+  },
+  {
+    "name": "delete-welcome",
+    "description": "Delete the welcome document.",
+    "category": "document",
+    "risk": "always-confirm",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Delete needs the in-app confirmation at every level."
+    },
+    "surfaces": [
+      "palette"
+    ]
+  },
+  {
+    "name": "delete-file",
+    "description": "Delete a document or move it to trash.",
+    "category": "document",
+    "risk": "always-confirm",
+    "params": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ]
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Delete needs the in-app confirmation at every level."
+    },
+    "surfaces": [
+      "palette",
+      "menu"
+    ]
+  },
+  {
+    "name": "new-note",
+    "description": "Create a new note.",
+    "category": "document",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        }
+      }
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Creates a document. At Suggest the user accepts first."
+    },
+    "surfaces": [
+      "palette"
+    ]
+  },
+  {
+    "name": "new-presentation",
+    "description": "Create a new presentation.",
+    "category": "document",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        }
+      }
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Creates a document. At Suggest the user accepts first."
+    },
+    "surfaces": [
+      "palette"
+    ]
+  },
+  {
+    "name": "open-local",
+    "description": "Open a local file.",
+    "category": "document",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ]
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Opens a file the user can see."
+    },
+    "surfaces": [
+      "palette",
+      "menu"
+    ]
+  },
+  {
+    "name": "edit-original",
+    "description": "Edit the original linked file.",
+    "category": "document",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Edits the linked file. At Suggest the user accepts first."
+    },
+    "surfaces": [
+      "palette",
+      "menu"
+    ]
+  },
+  {
+    "name": "edit-copy",
+    "description": "Edit a copy of the linked file.",
+    "category": "document",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Edits a copy. At Suggest the user accepts first."
+    },
+    "surfaces": [
+      "palette",
+      "menu"
+    ]
+  },
+  {
+    "name": "import-dir",
+    "description": "Import a folder into DeckMark.",
+    "category": "document",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ]
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Imports files the user can see."
+    },
+    "surfaces": [
+      "palette"
+    ]
+  },
+  {
+    "name": "save-disk",
+    "description": "Save the active document to a file on disk.",
+    "category": "document",
+    "risk": "always-confirm",
+    "params": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ]
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Overwrites a file outside DeckMark. The app asks the user at every level."
+    },
+    "surfaces": [
+      "palette",
+      "menu",
+      "desktop-menu"
+    ]
+  },
+  {
+    "name": "rename-file",
+    "description": "Rename a document.",
+    "category": "document",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ]
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Renames a document. At Suggest the user accepts first."
+    },
+    "surfaces": [
+      "palette",
+      "menu"
+    ]
+  },
+  {
+    "name": "move-up",
+    "description": "Move a document one row up in the sidebar list.",
+    "category": "document",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "target"
+      ]
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Reorders the sidebar list. At Suggest the user accepts first."
+    },
+    "surfaces": [
+      "menu",
+      "shortcut"
+    ]
+  },
+  {
+    "name": "move-down",
+    "description": "Move a document one row down in the sidebar list.",
+    "category": "document",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "target"
+      ]
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Reorders the sidebar list. At Suggest the user accepts first."
+    },
+    "surfaces": [
+      "menu",
+      "shortcut"
+    ]
+  },
+  {
+    "name": "export-html",
+    "description": "Export the active document as HTML.",
+    "category": "export",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        }
+      }
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Exports a file the user can see. At Suggest the user accepts first."
+    },
+    "surfaces": [
+      "palette",
+      "menu",
+      "desktop-menu"
+    ]
+  },
+  {
+    "name": "export-all",
+    "description": "Export all open documents.",
+    "category": "export",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        }
+      }
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Exports files the user can see. At Suggest the user accepts first."
+    },
+    "surfaces": [
+      "palette",
+      "menu"
+    ]
+  },
+  {
+    "name": "export-open",
+    "description": "Export the open documents as one archive.",
+    "category": "export",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        }
+      }
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Exports a file the user can see. At Suggest the user accepts first."
+    },
+    "surfaces": [
+      "palette"
+    ]
+  },
+  {
+    "name": "export-zip",
+    "description": "Export the active project as a ZIP archive.",
+    "category": "export",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        }
+      }
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Exports a file the user can see. At Suggest the user accepts first."
+    },
+    "surfaces": [
+      "desktop-menu"
+    ]
+  },
+  {
+    "name": "copy-md",
+    "description": "Copy the active document as Markdown to the clipboard.",
+    "category": "export",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Writes to the clipboard. The user sees the result."
+    },
+    "surfaces": [
+      "palette"
+    ]
+  },
+  {
+    "name": "copy-html",
+    "description": "Copy the active document as HTML to the clipboard.",
+    "category": "export",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Writes to the clipboard. The user sees the result."
+    },
+    "surfaces": [
+      "palette"
+    ]
+  },
+  {
+    "name": "typewriter",
+    "description": "Turn the typewriter scroll on or off.",
+    "category": "view",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Changes the view state only."
+    },
+    "surfaces": [
+      "palette"
+    ]
+  },
+  {
+    "name": "toc",
+    "description": "Show or hide the table of contents.",
+    "category": "view",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Changes the view state only."
+    },
+    "surfaces": [
+      "palette",
+      "menu"
+    ]
+  },
+  {
+    "name": "disk-links",
+    "description": "Open the disk links panel.",
+    "category": "navigation",
+    "risk": "read",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Read-only link data."
+    },
+    "surfaces": [
+      "palette"
+    ]
+  },
+  {
+    "name": "workspaces-save",
+    "description": "Save the current workspace.",
+    "category": "settings",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ]
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Saves a workspace. At Suggest the user accepts first."
+    },
+    "surfaces": [
+      "palette"
+    ]
+  },
+  {
+    "name": "workspaces-open",
+    "description": "Open a saved workspace.",
+    "category": "settings",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ]
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Opens a workspace. At Suggest the user accepts first."
+    },
+    "surfaces": [
+      "palette",
+      "menu"
+    ]
+  },
+  {
+    "name": "report-problem",
+    "description": "Open the problem report flow.",
+    "category": "system",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Opens the dialog only. The user sends the report."
+    },
+    "surfaces": [
+      "palette"
+    ]
+  },
+  {
+    "name": "history",
+    "description": "Open the version history of the active document.",
+    "category": "library",
+    "risk": "read",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Read-only version history."
+    },
+    "surfaces": [
+      "palette",
+      "menu"
+    ]
+  },
+  {
+    "name": "open-wiki-link",
+    "description": "Open the target of a wiki link.",
+    "category": "navigation",
+    "risk": "read",
+    "params": {
+      "type": "object",
+      "properties": {
+        "target": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "target"
+      ]
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Opens a document the user can see."
+    },
+    "surfaces": [
+      "palette"
+    ]
+  },
+  {
+    "name": "graph",
+    "description": "Open the link graph.",
+    "category": "library",
+    "risk": "read",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Read-only link graph data."
+    },
+    "surfaces": [
+      "palette",
+      "menu"
+    ]
+  },
+  {
+    "name": "docs-check",
+    "description": "Run the link check on the open documents.",
+    "category": "library",
+    "risk": "read",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Read-only link check."
+    },
+    "surfaces": [
+      "palette",
+      "menu"
+    ]
+  },
+  {
+    "name": "docs-site",
+    "description": "Export a static docs site.",
+    "category": "export",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        }
+      }
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Exports files the user can see. At Suggest the user accepts first."
+    },
+    "surfaces": [
+      "palette",
+      "menu"
+    ]
+  },
+  {
+    "name": "advanced-source",
+    "description": "Open the advanced source editor.",
+    "category": "editing",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Changes the editor state. At Suggest the user accepts first."
+    },
+    "surfaces": [
+      "palette"
+    ]
+  },
+  {
+    "name": "semantic-search",
+    "description": "Run a semantic search across the library.",
+    "category": "navigation",
+    "risk": "read",
+    "params": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ]
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Read-only search."
+    },
+    "surfaces": [
+      "palette"
+    ]
+  },
+  {
+    "name": "linked-blocks",
+    "description": "Open the linked blocks panel.",
+    "category": "library",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Linked blocks can change documents. At Suggest the user accepts first."
+    },
+    "surfaces": [
+      "palette",
+      "menu"
+    ]
+  },
+  {
+    "name": "export-profiles",
+    "description": "Open the export profiles panel.",
+    "category": "export",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Changes export settings. At Suggest the user accepts first."
+    },
+    "surfaces": [
+      "palette",
+      "menu"
+    ]
+  },
+  {
+    "name": "collection",
+    "description": "Open the collection panel.",
+    "category": "library",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Collections can change documents. At Suggest the user accepts first."
+    },
+    "surfaces": [
+      "palette",
+      "menu"
+    ]
+  },
+  {
+    "name": "comments",
+    "description": "Open the comments panel.",
+    "category": "library",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Comments can change documents. At Suggest the user accepts first."
+    },
+    "surfaces": [
+      "palette",
+      "menu"
+    ]
+  },
+  {
+    "name": "properties",
+    "description": "Open the document properties (front matter).",
+    "category": "document",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Edits front matter. At Suggest the user accepts first."
+    },
+    "surfaces": [
+      "palette",
+      "menu"
+    ]
+  },
+  {
+    "name": "template-save",
+    "description": "Save the active document as a template.",
+    "category": "library",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ]
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Creates a template. At Suggest the user accepts first."
+    },
+    "surfaces": [
+      "palette"
+    ]
+  },
+  {
+    "name": "theme",
+    "description": "Set the color theme.",
+    "category": "view",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {
+        "theme": {
+          "type": "string"
+        }
+      }
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Changes the view state only."
+    },
+    "surfaces": [
+      "palette"
+    ]
+  },
+  {
+    "name": "theme-toggle",
+    "description": "Switch between the dark and the light theme.",
+    "category": "view",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Changes the view state only."
+    },
+    "surfaces": [
+      "menu"
+    ]
+  },
+  {
+    "name": "edit-text",
+    "description": "Replace a text range in the active document.",
+    "category": "editing",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {
+        "before": {
+          "type": "string"
+        },
+        "after": {
+          "type": "string"
+        },
+        "baseHash": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "before",
+        "after"
+      ]
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "An editor transaction. At Suggest it stays a proposal."
+    },
+    "surfaces": [
+      "mcp"
+    ]
+  },
+  {
+    "name": "edit-table",
+    "description": "Edit a table in the active document.",
+    "category": "editing",
+    "risk": "write",
+    "params": {
+      "type": "object"
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "An editor transaction. At Suggest it stays a proposal."
+    },
+    "surfaces": [
+      "mcp"
+    ]
+  },
+  {
+    "name": "edit-task-list",
+    "description": "Edit a task list in the active document.",
+    "category": "editing",
+    "risk": "write",
+    "params": {
+      "type": "object"
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "An editor transaction. At Suggest it stays a proposal."
+    },
+    "surfaces": [
+      "mcp"
+    ]
+  },
+  {
+    "name": "edit-katex",
+    "description": "Edit a KaTeX formula in the active document.",
+    "category": "editing",
+    "risk": "write",
+    "params": {
+      "type": "object"
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "An editor transaction. At Suggest it stays a proposal."
+    },
+    "surfaces": [
+      "mcp"
+    ]
+  },
+  {
+    "name": "edit-mermaid",
+    "description": "Edit a Mermaid diagram in the active document.",
+    "category": "editing",
+    "risk": "write",
+    "params": {
+      "type": "object"
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "An editor transaction. At Suggest it stays a proposal."
+    },
+    "surfaces": [
+      "mcp"
+    ]
+  },
+  {
+    "name": "edit-frontmatter",
+    "description": "Edit the front matter of the active document.",
+    "category": "editing",
+    "risk": "write",
+    "params": {
+      "type": "object"
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "An editor transaction. At Suggest it stays a proposal."
+    },
+    "surfaces": [
+      "mcp"
+    ]
+  },
+  {
+    "name": "edit-tags",
+    "description": "Edit the tags of the active document.",
+    "category": "editing",
+    "risk": "write",
+    "params": {
+      "type": "object"
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "An editor transaction. At Suggest it stays a proposal."
+    },
+    "surfaces": [
+      "mcp"
+    ]
+  },
+  {
+    "name": "edit-wiki-link",
+    "description": "Edit a wiki link in the active document.",
+    "category": "editing",
+    "risk": "write",
+    "params": {
+      "type": "object"
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "An editor transaction. At Suggest it stays a proposal."
+    },
+    "surfaces": [
+      "mcp"
+    ]
+  },
+  {
+    "name": "format-code",
+    "description": "Format a code block in the active document.",
+    "category": "editing",
+    "risk": "write",
+    "params": {
+      "type": "object"
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "An editor transaction. At Suggest it stays a proposal."
+    },
+    "surfaces": [
+      "mcp"
+    ]
+  },
+  {
+    "name": "validate-json",
+    "description": "Validate a JSON block in the active document.",
+    "category": "editing",
+    "risk": "read",
+    "params": {
+      "type": "object"
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Read-only validation."
+    },
+    "surfaces": [
+      "mcp"
+    ]
+  },
+  {
+    "name": "annotate-image",
+    "description": "Annotate an image in the active document.",
+    "category": "editing",
+    "risk": "write",
+    "params": {
+      "type": "object"
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "An editor transaction. At Suggest it stays a proposal."
+    },
+    "surfaces": [
+      "mcp"
+    ]
+  },
+  {
+    "name": "pdf-view",
+    "description": "Return the text of a PDF page in the active document.",
+    "category": "observation",
+    "risk": "read",
+    "params": {
+      "type": "object",
+      "properties": {
+        "page": {
+          "type": "integer"
+        }
+      }
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Read-only PDF text."
+    },
+    "surfaces": [
+      "mcp"
+    ]
+  },
+  {
+    "name": "slide-text",
+    "description": "Edit the text of a slide.",
+    "category": "slides",
+    "risk": "write",
+    "params": {
+      "type": "object"
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "An editor transaction. At Suggest it stays a proposal."
+    },
+    "surfaces": [
+      "mcp"
+    ]
+  },
+  {
+    "name": "slide-shape",
+    "description": "Edit a shape on a slide.",
+    "category": "slides",
+    "risk": "write",
+    "params": {
+      "type": "object"
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "An editor transaction. At Suggest it stays a proposal."
+    },
+    "surfaces": [
+      "mcp"
+    ]
+  },
+  {
+    "name": "slide-image",
+    "description": "Edit an image on a slide.",
+    "category": "slides",
+    "risk": "write",
+    "params": {
+      "type": "object"
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "An editor transaction. At Suggest it stays a proposal."
+    },
+    "surfaces": [
+      "mcp"
+    ]
+  },
+  {
+    "name": "slide-connector",
+    "description": "Edit a connector on a slide.",
+    "category": "slides",
+    "risk": "write",
+    "params": {
+      "type": "object"
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "An editor transaction. At Suggest it stays a proposal."
+    },
+    "surfaces": [
+      "mcp"
+    ]
+  },
+  {
+    "name": "slide-notes",
+    "description": "Edit the presenter notes of a slide.",
+    "category": "slides",
+    "risk": "write",
+    "params": {
+      "type": "object"
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "An editor transaction. At Suggest it stays a proposal."
+    },
+    "surfaces": [
+      "mcp"
+    ]
+  },
+  {
+    "name": "slide-copy",
+    "description": "Copy the selected slide elements to the slide clipboard.",
+    "category": "slides",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "excluded",
+      "reason": "Slide clipboard of the editor toolbar. The agent slide actions write content directly; the user clipboard stays with the user."
+    },
+    "surfaces": [
+      "toolbar"
+    ]
+  },
+  {
+    "name": "slide-paste",
+    "description": "Paste the slide clipboard into the slide editor.",
+    "category": "slides",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "excluded",
+      "reason": "Slide clipboard of the editor toolbar. The agent slide actions write content directly; the user clipboard stays with the user."
+    },
+    "surfaces": [
+      "toolbar"
+    ]
+  },
+  {
+    "name": "slide-duplicate",
+    "description": "Duplicate the selected slide elements.",
+    "category": "slides",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "excluded",
+      "reason": "Slide arrangement in the editor toolbar. The agent slide actions cover the content scope of issue #976; duplication stays a user action."
+    },
+    "surfaces": [
+      "toolbar"
+    ]
+  },
+  {
+    "name": "slide-delete",
+    "description": "Delete the selected slide elements.",
+    "category": "slides",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "excluded",
+      "reason": "Slide arrangement in the editor toolbar, an undoable editor transaction and not a file deletion. The agent slide actions cover the content scope of issue #976; deletion stays a user action."
+    },
+    "surfaces": [
+      "toolbar"
+    ]
+  },
+  {
+    "name": "slide-group",
+    "description": "Group the selected slide elements.",
+    "category": "slides",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "excluded",
+      "reason": "Slide arrangement in the editor toolbar. The agent slide actions cover the content scope of issue #976; grouping stays a user action."
+    },
+    "surfaces": [
+      "toolbar"
+    ]
+  },
+  {
+    "name": "slide-ungroup",
+    "description": "Ungroup the selected slide elements.",
+    "category": "slides",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "excluded",
+      "reason": "Slide arrangement in the editor toolbar. The agent slide actions cover the content scope of issue #976; ungrouping stays a user action."
+    },
+    "surfaces": [
+      "toolbar"
+    ]
+  },
+  {
+    "name": "slide-layer",
+    "description": "Move the selected slide elements in the stacking order.",
+    "category": "slides",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {
+        "position": {
+          "type": "string",
+          "enum": [
+            "front",
+            "back",
+            "forward",
+            "backward"
+          ]
+        }
+      },
+      "required": [
+        "position"
+      ]
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "excluded",
+      "reason": "Slide arrangement in the editor toolbar. The agent slide actions cover the content scope of issue #976; the stacking order stays a user action."
+    },
+    "surfaces": [
+      "toolbar"
+    ]
+  },
+  {
+    "name": "slide-align",
+    "description": "Align the selected slide elements.",
+    "category": "slides",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {
+        "alignment": {
+          "type": "string",
+          "enum": [
+            "left",
+            "center",
+            "right",
+            "top",
+            "middle",
+            "bottom"
+          ]
+        }
+      },
+      "required": [
+        "alignment"
+      ]
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "excluded",
+      "reason": "Slide arrangement in the editor toolbar. The agent slide actions cover the content scope of issue #976; alignment stays a user action."
+    },
+    "surfaces": [
+      "toolbar"
+    ]
+  },
+  {
+    "name": "slide-distribute",
+    "description": "Distribute the selected slide elements evenly.",
+    "category": "slides",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {
+        "axis": {
+          "type": "string",
+          "enum": [
+            "x",
+            "y"
+          ]
+        }
+      },
+      "required": [
+        "axis"
+      ]
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "excluded",
+      "reason": "Slide arrangement in the editor toolbar. The agent slide actions cover the content scope of issue #976; distribution stays a user action."
+    },
+    "surfaces": [
+      "toolbar"
+    ]
+  },
+  {
+    "name": "slide-text-format",
+    "description": "Apply a text mark to the slide text being edited.",
+    "category": "slides",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {
+        "mark": {
+          "type": "string",
+          "enum": [
+            "bold",
+            "italic",
+            "list"
+          ]
+        }
+      },
+      "required": [
+        "mark"
+      ]
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "excluded",
+      "reason": "Text marks of the slide text toolbar. The agent slide-text action covers the slide text content; the marks stay a user action."
+    },
+    "surfaces": [
+      "toolbar"
+    ]
+  },
+  {
+    "name": "slide-notes-toggle",
+    "description": "Show or hide the presenter notes panel of the slide editor.",
+    "category": "slides",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "excluded",
+      "reason": "Toggles the notes panel visibility in the slide editor, a local view state and not a document change. The agent slide-notes action edits the notes content."
+    },
+    "surfaces": [
+      "toolbar"
+    ]
+  },
+  {
+    "name": "slide-add-slide",
+    "description": "Insert a slide into the deck.",
+    "category": "slides",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "excluded",
+      "reason": "Slide arrangement in the editor filmstrip. The agent slide actions cover the content scope of issue #976; inserting a slide stays a user action."
+    },
+    "surfaces": [
+      "toolbar"
+    ]
+  },
+  {
+    "name": "slide-duplicate-slide",
+    "description": "Duplicate a slide of the deck.",
+    "category": "slides",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "excluded",
+      "reason": "Slide arrangement in the editor filmstrip. The agent slide actions cover the content scope of issue #976; duplicating a slide stays a user action."
+    },
+    "surfaces": [
+      "toolbar"
+    ]
+  },
+  {
+    "name": "slide-delete-slide",
+    "description": "Delete a slide from the deck.",
+    "category": "slides",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "excluded",
+      "reason": "Slide arrangement in the editor filmstrip, an undoable editor transaction and not a file deletion. The agent slide actions cover the content scope of issue #976; deleting a slide stays a user action."
+    },
+    "surfaces": [
+      "toolbar"
+    ]
+  },
+  {
+    "name": "slide-move",
+    "description": "Move a slide in the deck order.",
+    "category": "slides",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "excluded",
+      "reason": "Slide arrangement in the editor filmstrip. The agent slide actions cover the content scope of issue #976; reordering slides stays a user action."
+    },
+    "surfaces": [
+      "toolbar"
+    ]
+  },
+  {
+    "name": "slide-source-apply",
+    "description": "Apply the hand-edited source of the whole deck.",
+    "category": "slides",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "excluded",
+      "reason": "Applies the hand-edited source of the whole deck at once. The agent slide actions edit slide content through their own tools; a whole-source replace stays a user action."
+    },
+    "surfaces": [
+      "toolbar"
+    ]
+  },
+  {
+    "name": "backlinks",
+    "description": "Return the backlinks of the active document.",
+    "category": "library",
+    "risk": "read",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Read-only backlink data."
+    },
+    "surfaces": [
+      "mcp"
+    ]
+  },
+  {
+    "name": "templates",
+    "description": "List the templates or apply one to the active document.",
+    "category": "library",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        }
+      }
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Applying a template edits the document. At Suggest the user accepts first."
+    },
+    "surfaces": [
+      "mcp"
+    ]
+  },
+  {
+    "name": "version-restore",
+    "description": "Restore a named version of the active document.",
+    "category": "library",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "version"
+      ]
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Replaces the document content. At Suggest the user accepts first."
+    },
+    "surfaces": [
+      "mcp"
+    ]
+  },
+  {
+    "name": "project-status",
+    "description": "Return the git status of the active project.",
+    "category": "git",
+    "risk": "read",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Read-only git status."
+    },
+    "surfaces": [
+      "mcp"
+    ]
+  },
+  {
+    "name": "project-diff",
+    "description": "Return the git diff of the active project.",
+    "category": "git",
+    "risk": "read",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Read-only git diff."
+    },
+    "surfaces": [
+      "mcp"
+    ]
+  },
+  {
+    "name": "project-log",
+    "description": "Return the git log of the active project.",
+    "category": "git",
+    "risk": "read",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Read-only git log."
+    },
+    "surfaces": [
+      "mcp"
+    ]
+  },
+  {
+    "name": "git-stage",
+    "description": "Stage a file of the active project.",
+    "category": "git",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ]
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Changes the git index. At Suggest the user accepts first."
+    },
+    "surfaces": [
+      "mcp"
+    ]
+  },
+  {
+    "name": "git-unstage",
+    "description": "Unstage a file of the active project.",
+    "category": "git",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ]
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Changes the git index. At Suggest the user accepts first."
+    },
+    "surfaces": [
+      "mcp"
+    ]
+  },
+  {
+    "name": "git-commit",
+    "description": "Create a git commit in the active project.",
+    "category": "git",
+    "risk": "always-confirm",
+    "params": {
+      "type": "object",
+      "properties": {
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "message"
+      ]
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "A commit needs the in-app confirmation at every level."
+    },
+    "surfaces": [
+      "mcp"
+    ]
+  },
+  {
+    "name": "backup-list",
+    "description": "List the backups of the active project.",
+    "category": "backup",
+    "risk": "read",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Read-only backup list."
+    },
+    "surfaces": [
+      "mcp"
+    ]
+  },
+  {
+    "name": "backup-create",
+    "description": "Create a backup of the active project.",
+    "category": "backup",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Creates a backup. At Suggest the user accepts first."
+    },
+    "surfaces": [
+      "mcp"
+    ]
+  },
+  {
+    "name": "backup-restore",
+    "description": "Restore a backup of the active project.",
+    "category": "backup",
+    "risk": "always-confirm",
+    "params": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ]
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "A restore needs the in-app confirmation at every level."
+    },
+    "surfaces": [
+      "mcp"
+    ]
+  },
+  {
+    "name": "settings-get",
+    "description": "Read one settings value.",
+    "category": "settings",
+    "risk": "read",
+    "params": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "key"
+      ]
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Read-only settings value. Secret values stay excluded."
+    },
+    "surfaces": [
+      "mcp"
+    ]
+  },
+  {
+    "name": "settings-set",
+    "description": "Change one settings value.",
+    "category": "settings",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "value"
+      ]
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Changes a setting. At Suggest the user accepts first."
+    },
+    "surfaces": [
+      "mcp"
+    ]
+  },
+  {
+    "name": "width",
+    "description": "Report the editor width, or set it to a preset.",
+    "category": "view",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {
+        "preset": {
+          "type": "string",
+          "enum": [
+            "prose",
+            "narrow",
+            "pdf",
+            "medium",
+            "wide",
+            "full"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Changes the view state only."
+    },
+    "surfaces": [
+      "menu"
+    ]
+  },
+  {
+    "name": "width-prose",
+    "description": "Set the editor width to the prose preset.",
+    "category": "view",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Changes the view state only."
+    },
+    "surfaces": [
+      "palette",
+      "menu"
+    ]
+  },
+  {
+    "name": "width-narrow",
+    "description": "Set the editor width to the narrow preset.",
+    "category": "view",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Changes the view state only."
+    },
+    "surfaces": [
+      "palette",
+      "menu"
+    ]
+  },
+  {
+    "name": "width-pdf",
+    "description": "Set the editor width to the pdf preset.",
+    "category": "view",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Changes the view state only."
+    },
+    "surfaces": [
+      "palette",
+      "menu"
+    ]
+  },
+  {
+    "name": "width-medium",
+    "description": "Set the editor width to the medium preset.",
+    "category": "view",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Changes the view state only."
+    },
+    "surfaces": [
+      "palette",
+      "menu"
+    ]
+  },
+  {
+    "name": "width-wide",
+    "description": "Set the editor width to the wide preset.",
+    "category": "view",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Changes the view state only."
+    },
+    "surfaces": [
+      "palette",
+      "menu"
+    ]
+  },
+  {
+    "name": "width-full",
+    "description": "Set the editor width to the full preset.",
+    "category": "view",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Changes the view state only."
+    },
+    "surfaces": [
+      "palette",
+      "menu"
+    ]
+  },
+  {
+    "name": "width-reset",
+    "description": "Set the editor width to the reset preset.",
+    "category": "view",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "exposed",
+      "reason": "Changes the view state only."
+    },
+    "surfaces": [
+      "palette",
+      "menu"
+    ]
+  },
+  {
+    "name": "vault-read",
+    "description": "Read a secret from the secrets vault.",
+    "category": "system",
+    "risk": "forbidden",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "excluded",
+      "reason": "The secrets vault is never available to agents."
+    },
+    "surfaces": [
+      "mcp"
+    ]
+  },
+  {
+    "name": "update-install",
+    "description": "Install an application update.",
+    "category": "system",
+    "risk": "forbidden",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "excluded",
+      "reason": "Update installation is never available to agents."
+    },
+    "surfaces": [
+      "mcp"
+    ]
+  },
+  {
+    "name": "agents-panel",
+    "description": "Open the Agents settings panel.",
+    "category": "settings",
+    "risk": "forbidden",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "excluded",
+      "reason": "An agent can never raise its own level or give consent."
+    },
+    "surfaces": [
+      "mcp"
+    ]
+  },
+  {
+    "name": "ai",
+    "description": "Open the AI chat panel.",
+    "category": "system",
+    "risk": "forbidden",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "excluded",
+      "reason": "The AI panel reads provider keys from the secrets vault and sends network requests. Both stay unavailable to agents."
+    },
+    "surfaces": [
+      "palette",
+      "menu"
+    ]
+  },
+  {
+    "name": "quit",
+    "description": "Quit the application.",
+    "category": "system",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "excluded",
+      "reason": "Quits the application. A window control, never an agent action."
+    },
+    "surfaces": [
+      "desktop-menu"
+    ]
+  },
+  {
+    "name": "close-window",
+    "description": "Close the window.",
+    "category": "system",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "excluded",
+      "reason": "Closes the window. A window control, never an agent action."
+    },
+    "surfaces": [
+      "desktop-menu"
+    ]
+  },
+  {
+    "name": "undo",
+    "description": "Undo the last change of the active editor.",
+    "category": "editing",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "excluded",
+      "reason": "Native undo of the active editor history. An agent change is its own undo step, so no agent path drives the user undo."
+    },
+    "surfaces": [
+      "desktop-menu"
+    ]
+  },
+  {
+    "name": "redo",
+    "description": "Redo the last undone change of the active editor.",
+    "category": "editing",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "excluded",
+      "reason": "Native redo of the active editor history. An agent change is its own undo step, so no agent path drives the user redo."
+    },
+    "surfaces": [
+      "desktop-menu"
+    ]
+  },
+  {
+    "name": "cut",
+    "description": "Cut the selection to the clipboard.",
+    "category": "editing",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "excluded",
+      "reason": "Native edit menu command on the system responder. The agent editing actions are the edit-* registry entries."
+    },
+    "surfaces": [
+      "desktop-menu"
+    ]
+  },
+  {
+    "name": "copy",
+    "description": "Copy the selection to the clipboard.",
+    "category": "editing",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "excluded",
+      "reason": "Native edit menu command on the system responder. The agent clipboard actions are copy-md and copy-html."
+    },
+    "surfaces": [
+      "desktop-menu"
+    ]
+  },
+  {
+    "name": "paste",
+    "description": "Paste the clipboard at the selection.",
+    "category": "editing",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "excluded",
+      "reason": "Native edit menu command on the system responder. The agent editing actions are the edit-* registry entries."
+    },
+    "surfaces": [
+      "desktop-menu"
+    ]
+  },
+  {
+    "name": "select-all",
+    "description": "Select the whole document.",
+    "category": "editing",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "excluded",
+      "reason": "Native edit menu command on the system responder. The agent observation action selection reads the selection."
+    },
+    "surfaces": [
+      "desktop-menu"
+    ]
+  }
+]
