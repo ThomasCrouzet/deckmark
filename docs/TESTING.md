@@ -4949,7 +4949,8 @@ Run them from the repository root.
 1. The Rust tests: `cargo test --manifest-path src-tauri/Cargo.toml --locked`.
    The `agent_adversarial` target holds the threat model cases of issue #994.
    The `agent_live` target holds the live socket cases. The lib target holds
-   the consent store, the token file and the session tests.
+   the consent store, the token file, the session and the installed skill
+   copy tests.
 2. The MCP contract: `npx vitest run cli/mcp.test.ts --maxWorkers=1` with
    `DECKMARK_MCP_BIN` set to the absolute path of a built `deckmark` binary.
    Without the variable, all 48 cases skip and name the reason in the test
@@ -5002,6 +5003,14 @@ Retained failure risks:
   `src-tauri/src/mcp/consent.rs` assert both.
 - The token file mode 0600 and the owner check are asserted in the Rust unit
   tests. A run of the settings panel itself is not part of the gate.
+- The installed skill copy check reads `$HERMES_HOME/skills/deckmark/SKILL.md`
+  (default `~/.hermes`) at the exact path only, and refuses a symlink. The
+  tests point `HERMES_HOME` at an empty directory of the temporary tree, so
+  no test reads the real client configuration of the host. A run against a
+  real home reports the state of the copy that exists there: missing when
+  no copy is installed, changed when the copy differs from the index embedded
+  in the binary, and the layer then refuses the calls of the client with
+  `skill-changed` until a new consent.
 - The removal of a token file after the store lock is released has a short
   race window with a concurrent session start. The direction is fail closed: a
   new file can be removed, and the next call then refuses the session. No test
