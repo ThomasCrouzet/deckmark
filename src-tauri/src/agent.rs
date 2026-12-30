@@ -7,6 +7,7 @@
 
 use crate::mcp::cmd;
 use crate::mcp::consent::{self, ClientConsent, Level};
+use crate::mcp::skill;
 use crate::mcp::socket::Responder;
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -345,6 +346,15 @@ pub fn agent_set_allow(allow: bool) -> Result<(), String> {
 
 /// Sets the level of one client. The Collaborate level stays refused while
 /// the security review is blocked.
+/// Records the hash of the installed skill copy the user just consented
+/// to, so a copy that changed later fails closed until the next consent
+/// (issue #994). A missing or unreadable copy records nothing.
+fn record_skill_hash(file: &mut consent::ConsentFile, client: &str) {
+    if let Some(hash) = skill::installed_copy().and_then(|copy| copy.sha256) {
+        file.skill_hashes.insert(client.to_string(), hash);
+    }
+}
+
 #[tauri::command]
 pub fn agent_set_level(client: String, level: String) -> Result<(), String> {
     let Some(level) = Level::parse(&level) else {
@@ -372,6 +382,7 @@ pub fn agent_set_level(client: String, level: String) -> Result<(), String> {
         }
         entry.level = level;
         entry.revoked = false;
+        record_skill_hash(file, &client);
     })
     .map_err(|error| error.to_string())?;
     if ended_session {
@@ -616,6 +627,7 @@ pub fn agent_resolve_pending(
             });
             entry.level = parsed;
             entry.revoked = false;
+            record_skill_hash(file, &client);
         })
         .map_err(|error| error.to_string())?;
         consent::append_log(&client, "consent", &format!("level:{}", parsed.as_str()))
@@ -637,12 +649,12 @@ pub fn agent_doctor() -> Value {
     cmd::doctor_report(None)
 }
 
-/// Returns the embedded skill index entry: the version and the hash the app
-/// verifies a downloaded skill against. The panel shows them next to the
-/// connect buttons, so the user sees them at the install step (issue #994).
+/// Returns the skill report: the embedded index entry and the state of the
+/// copy the client installed. The panel shows them next to the connect
+/// buttons, so the user sees them at the install step (issue #994).
 #[tauri::command]
 pub fn agent_skill_info() -> Result<Value, String> {
-    cmd::skill_info("deckmark").ok_or_else(|| "No skill index entry.".to_string())
+    skill::skill_report().ok_or_else(|| "No skill index entry.".to_string())
 }
 
 /// Returns the setup preview of one client: what the Connect button shows.

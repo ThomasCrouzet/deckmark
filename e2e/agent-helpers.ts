@@ -100,7 +100,19 @@ export async function mockAgentBridge(
 	page: Page,
 	options: {
 		consent?: Partial<AgentMockState['consent']>;
-		skillInfo?: { name: string; version: string; sha256: string; url: string };
+		skillInfo?: {
+			name: string;
+			version: string;
+			sha256: string;
+			url: string;
+			installed?: {
+				path: string;
+				state: 'verified' | 'changed' | 'missing' | 'not-readable';
+				version?: string;
+				sha256?: string;
+				check?: string;
+			} | null;
+		};
 	} = {}
 ): Promise<AgentMock> {
 	await page.context().addInitScript(

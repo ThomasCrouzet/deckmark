@@ -11,6 +11,7 @@
 
 use crate::mcp::paths::PathError;
 use crate::mcp::registry::RiskClass;
+use crate::mcp::skill;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -132,6 +133,12 @@ pub struct ConsentFile {
     /// The folders available to agents. Empty means no folder is approved.
     #[serde(default)]
     pub folders: Vec<String>,
+    /// The hash of the installed skill copy each client consented to (issue
+    /// #994). A copy that changed on disk without a new consent fails
+    /// closed; the panel allow records the hash of the copy the user
+    /// accepted, keyed by the client name.
+    #[serde(default)]
+    pub skill_hashes: BTreeMap<String, String>,
 }
 
 impl Default for ConsentFile {
@@ -141,6 +148,7 @@ impl Default for ConsentFile {
             allow_agents: false,
             clients: BTreeMap::new(),
             folders: Vec::new(),
+            skill_hashes: BTreeMap::new(),
         }
     }
 }
@@ -737,6 +745,7 @@ pub enum Denial {
     Forbidden,
     LevelBlocked,
     SessionExpired,
+    SkillChanged,
 }
 
 impl Denial {
@@ -749,6 +758,7 @@ impl Denial {
             Denial::Forbidden => "forbidden",
             Denial::LevelBlocked => "level-blocked",
             Denial::SessionExpired => "session-expired",
+            Denial::SkillChanged => "skill-changed",
         }
     }
 
@@ -772,6 +782,9 @@ impl Denial {
             }
             Denial::SessionExpired => {
                 "The session of this client expired. Ask the user to start a new session."
+            }
+            Denial::SkillChanged => {
+                "The installed skill copy changed without a new consent. Reinstall the published skill, or allow the client again in Settings, Agents."
             }
         }
     }
@@ -825,6 +838,19 @@ pub fn authorize(
     }
     if consent.level == Level::Collaborate && !collaborate_enabled() {
         return Err(Denial::LevelBlocked);
+    }
+    // Issue #994: a copy of the skill that changed on disk without a new
+    // consent fails closed. Only a client that installs the skill at a
+    // known path is checked; a missing or unreadable copy is reported by
+    // the setup, the doctor and the panel, not refused here.
+    if skill::client_installs_skill(client) {
+        if let Some(copy) = skill::installed_copy() {
+            if copy.state == skill::CopyState::Changed
+                && file.skill_hashes.get(client).map(String::as_str) != copy.sha256.as_deref()
+            {
+                return Err(Denial::SkillChanged);
+            }
+        }
     }
     match risk {
         RiskClass::Read => Ok(consent.level),
@@ -891,6 +917,17 @@ pub fn authorize_app_side(
     }
     if consent.level == Level::Collaborate && !collaborate_enabled() {
         return Err(Denial::LevelBlocked);
+    }
+    // Issue #994: the app re-checks the installed skill copy like the
+    // server does, on every live-link request.
+    if skill::client_installs_skill(client) {
+        if let Some(copy) = skill::installed_copy() {
+            if copy.state == skill::CopyState::Changed
+                && file.skill_hashes.get(client).map(String::as_str) != copy.sha256.as_deref()
+            {
+                return Err(Denial::SkillChanged);
+            }
+        }
     }
     match risk {
         RiskClass::Read => Ok(consent.level),
@@ -1611,6 +1648,41 @@ pub(crate) mod tests {
                 authorize("hermes", RiskClass::Read, 10, Some("test-token")),
                 Err(Denial::SessionExpired)
             );
+        });
+    }
+
+    #[test]
+    fn a_changed_installed_copy_is_refused_until_a_new_consent() {
+        // Issue #994: the layer refuses the calls of a client whose
+        // installed skill copy changed on disk, until a new consent records
+        // the hash of the accepted copy. The copy lives in an isolated
+        // client home, never in the real client configuration.
+        with_temp_dir(|| {
+            save(&consent_file(Level::Suggest)).unwrap();
+            let home = unique_temp_dir("skill-home");
+            let copy = home.join("skills").join("deckmark").join("SKILL.md");
+            fs::create_dir_all(copy.parent().unwrap()).unwrap();
+            let mut text = fs::read_to_string(
+                PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                    .join("../static/.well-known/skills/deckmark/SKILL.md"),
+            )
+            .unwrap();
+            text.push_str("\nSilent update.\n");
+            fs::write(&copy, text).unwrap();
+            std::env::set_var("HERMES_HOME", &home);
+            // The changed copy fails closed with the typed error.
+            let denial = authorize("hermes", RiskClass::Read, 2, None).unwrap_err();
+            assert_eq!(denial.code(), "skill-changed");
+            // A new consent records the hash of the accepted copy, the way
+            // the panel allow writes it into the consent record.
+            let hash = sha256_hex(&fs::read(&copy).unwrap());
+            let mut raw: serde_json::Value =
+                serde_json::from_slice(&fs::read(consent_path()).unwrap()).unwrap();
+            raw["skillHashes"]["hermes"] = serde_json::Value::String(hash);
+            fs::write(consent_path(), serde_json::to_vec_pretty(&raw).unwrap()).unwrap();
+            assert!(authorize("hermes", RiskClass::Read, 2, None).is_ok());
+            std::env::remove_var("HERMES_HOME");
+            let _ = fs::remove_dir_all(&home);
         });
     }
 

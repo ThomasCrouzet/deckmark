@@ -21,6 +21,28 @@
 		return template.replace(/\{(\w+)\}/g, (_, name) => String(params?.[name] ?? `{${name}}`));
 	}
 
+	// The sentence of the installed skill copy, from the message catalogs
+	// (issue #994). The state comes from the Rust report; the text stays in
+	// the catalogs so every locale shows its own words.
+	function skillInstalledText(installed: NonNullable<AgentSkillInfo['installed']>): string {
+		const params = {
+			path: installed.path,
+			version: installed.version ?? '',
+			hash: installed.sha256 ?? '',
+			check: installed.check ?? ''
+		};
+		switch (installed.state) {
+			case 'verified':
+				return td('agent.skillCopyVerified', params);
+			case 'changed':
+				return td('agent.skillCopyChanged', params);
+			case 'missing':
+				return td('agent.skillCopyMissing', params);
+			case 'not-readable':
+				return td('agent.skillCopyUnreadable', params);
+		}
+	}
+
 	let consent = $state<AgentConsentState>({ allowAgents: false, clients: [], folders: [] });
 	let log = $state<AgentLogEntry[]>([]);
 	let skillInfo = $state<AgentSkillInfo | null>(null);
@@ -374,6 +396,15 @@
 				hash: skillInfo.sha256
 			})}
 		</p>
+		{#if skillInfo.installed}
+			<p
+				class="set-note"
+				class:set-note--warning={skillInfo.installed.state === 'changed'}
+				data-testid="agent-skill-installed"
+			>
+				{skillInstalledText(skillInfo.installed)}
+			</p>
+		{/if}
 	{/if}
 	<div class="set-row set-row--wrap">
 		{#each CLIENTS as client (client)}

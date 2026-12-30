@@ -1,6 +1,6 @@
 ---
 name: deckmark
-version: 1.1.3
+version: 1.1.4
 description: Connect an agent to DeckMark, the local-first Markdown workspace. Offline, no account, no telemetry.
 ---
 
@@ -37,6 +37,7 @@ Each problem of `doctor --json` has a stable code and a suggested action.
 | `no-folders` | No folder is available to agents. | Add a folder in Settings, Agents. |
 | `root-not-pinned` | The approved folder has no recorded identity. | Re-approve the folder in Settings, Agents. |
 | `session-token-missing` | The session has no token file. | Start a new session in Settings, Agents. |
+| `skill-changed` | The installed skill copy changed on disk. | Reinstall the published skill, or allow the client again in Settings, Agents. |
 
 ## The SSH case
 
@@ -87,6 +88,7 @@ Tool errors carry a stable code before the message: `code: message`.
 - `stale`: the base of a patch no longer matches. Read the file again.
 - `root-changed`: the approved folder changed on disk. Re-approve it in Settings, Agents.
 - `root-not-pinned`: the approved folder has no recorded identity. Re-approve it in Settings, Agents.
+- `skill-changed`: the installed skill copy changed without a new consent. Reinstall the published skill, or ask the user to allow the client again in Settings, Agents. Do not retry.
 
 ## Work with a document
 
@@ -112,5 +114,10 @@ port. It reads JSON-RPC on stdin and writes JSON-RPC on stdout. No telemetry,
 no account, no cloud storage. Skill updates are never silent: the app does not
 update this file by itself. Verify a downloaded copy against the index
 embedded in the installed app (`DeckMark mcp skill verify --file
-<SKILL.md>`); a version or hash mismatch fails closed. The install is the
-client's action: no code path verifies a skill at install time.
+<SKILL.md>`); a version or hash mismatch fails closed. The setup output, the
+doctor report and the Agents panel also read the copy the client installed
+(`$HERMES_HOME/skills/deckmark/SKILL.md`, default `~/.hermes`) and show its
+version, hash and state (verified, changed, missing, not readable). A copy
+that changed without a new consent fails closed: the layer refuses the calls
+of the client with `skill-changed` until the user reinstalls the published
+skill or allows the client again in Settings, Agents.

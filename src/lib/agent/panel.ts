@@ -72,12 +72,20 @@ export interface AgentTestResult {
 	error?: string;
 }
 
-/** The embedded skill index entry the app verifies downloads against. */
+/** The embedded skill index entry and the state of the installed copy. */
 export interface AgentSkillInfo {
 	name: string;
 	version: string;
 	sha256: string;
 	url: string;
+	/** The copy the client installed, when DeckMark knows its path (issue #994). */
+	installed?: {
+		path: string;
+		state: 'verified' | 'changed' | 'missing' | 'not-readable';
+		version?: string;
+		sha256?: string;
+		check?: string;
+	} | null;
 }
 
 async function invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> {

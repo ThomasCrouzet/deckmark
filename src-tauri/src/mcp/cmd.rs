@@ -5,6 +5,7 @@
 //! override those paths with environment variables and temporary folders.
 
 use crate::mcp::consent::{self, Level};
+use crate::mcp::skill;
 use serde_json::{json, Value};
 use std::fs;
 use std::path::PathBuf;
@@ -183,29 +184,10 @@ fn link(_parsed: &CmdArgs) -> i32 {
     1
 }
 
-/// The index of the published skills, embedded at compile time. A downloaded
-/// skill is verified against the version and the hash the app shipped with,
-/// so a silent update fails closed.
-const EMBEDDED_SKILL_INDEX: &str = include_str!("../../../static/.well-known/skills/index.json");
-
-/// One entry of the embedded skill index: the version and the hash the app
-/// verifies a downloaded skill against. The setup output and the Agents
-/// panel show them, so the user can compare them with what the client
-/// installed (issue #994).
-pub fn skill_info(name: &str) -> Option<Value> {
-    let index: Value = serde_json::from_str(EMBEDDED_SKILL_INDEX).ok()?;
-    index
-        .get("skills")?
-        .as_array()?
-        .iter()
-        .find(|skill| skill.get("name").and_then(Value::as_str) == Some(name))
-        .cloned()
-}
-
 /// The display line of the embedded skill entry, printed by the setup
 /// command for every client form.
 fn skill_line() -> Option<String> {
-    let entry = skill_info("deckmark")?;
+    let entry = skill::skill_info("deckmark")?;
     let version = entry.get("version")?.as_str()?;
     let hash = entry.get("sha256")?.as_str()?;
     Some(format!(
@@ -213,16 +195,27 @@ fn skill_line() -> Option<String> {
     ))
 }
 
-/// The version of the frontmatter of a SKILL.md text.
-fn skill_version(text: &str) -> Option<String> {
-    let body = text.strip_prefix("---\n")?;
-    let end = body.find("\n---")?;
-    for line in body[..end].lines() {
-        if let Some(value) = line.strip_prefix("version:") {
-            return Some(value.trim().to_string());
-        }
+/// The display line of the installed copy, printed by the setup command
+/// next to the index line: the version, the hash and one state of the copy
+/// the client installed, with the command that checks it (issue #994).
+fn installed_skill_line() -> Option<String> {
+    let copy = skill::installed_copy()?;
+    let path = copy.path.to_string_lossy();
+    let check = skill::check_command(&copy.path);
+    match copy.state {
+        skill::CopyState::Missing => Some(format!(
+            "Installed copy: none at {path} (state missing). Check it with: {check}."
+        )),
+        skill::CopyState::NotReadable => Some(format!(
+            "Installed copy: {path} is not readable by DeckMark (state not-readable). Check it with: {check}."
+        )),
+        skill::CopyState::Verified | skill::CopyState::Changed => Some(format!(
+            "Installed copy: {path} version {}, sha256 {}, state {}. Check it with: {check}.",
+            copy.version.as_deref().unwrap_or("0.0.0"),
+            copy.sha256.as_deref().unwrap_or(""),
+            copy.state.as_str()
+        )),
     }
-    None
 }
 
 /// Verifies one downloaded SKILL.md against the index. The version and the
@@ -293,7 +286,7 @@ fn skill(rest: &[String]) -> i32 {
             .map(|byte| format!("{byte:02x}"))
             .collect::<String>()
     };
-    let version = skill_version(&text).unwrap_or_else(|| "0.0.0".to_string());
+    let version = skill::skill_version(&text).unwrap_or_else(|| "0.0.0".to_string());
     // The index: the explicit file when given, else the embedded one.
     let index_text = match &index {
         Some(path) => match fs::read_to_string(path) {
@@ -303,7 +296,7 @@ fn skill(rest: &[String]) -> i32 {
                 return 1;
             }
         },
-        None => EMBEDDED_SKILL_INDEX.to_string(),
+        None => skill::EMBEDDED_SKILL_INDEX.to_string(),
     };
     let index_value: Value = match serde_json::from_str(&index_text) {
         Ok(value) => value,
@@ -497,6 +490,21 @@ pub fn doctor_report(client: Option<&str>) -> Value {
         }
         break;
     }
+    // Issue #994: the report carries the index entry and the state of the
+    // copy the client installed. A copy that changed on disk without a new
+    // consent is a problem with a stable code and a repair action.
+    let skill_report = skill::skill_report();
+    if skill_report
+        .as_ref()
+        .and_then(|report| report["installed"]["state"].as_str())
+        == Some("changed")
+    {
+        problems.push(Problem {
+            code: "skill-changed",
+            message: "The installed skill copy changed on disk.".to_string(),
+            action: "Reinstall the published skill, or allow the client again in Settings, Agents.",
+        });
+    }
     let mut report = json!({
         "appPath": app_path().to_string_lossy(),
         "version": app_version(),
@@ -507,6 +515,9 @@ pub fn doctor_report(client: Option<&str>) -> Value {
         "folders": file.folders,
         "problems": problems.iter().map(Problem::to_json).collect::<Vec<_>>(),
     });
+    if let Some(skill_report) = skill_report {
+        report["skill"] = skill_report;
+    }
     if let Some(hint) = session_hint {
         report["sessionTokenHint"] = Value::String(hint);
     }
@@ -543,6 +554,22 @@ fn doctor(parsed: &CmdArgs) -> i32 {
                 .and_then(Value::as_bool)
                 .unwrap_or(false)
         );
+        // The skill line: the index version and hash, and the state of the
+        // copy the client installed (issue #994).
+        if let Some(skill) = report.get("skill") {
+            let name = skill
+                .get("name")
+                .and_then(Value::as_str)
+                .unwrap_or("deckmark");
+            let version = skill.get("version").and_then(Value::as_str).unwrap_or("");
+            let hash = skill.get("sha256").and_then(Value::as_str).unwrap_or("");
+            println!("Skill: {name} version {version}, sha256 {hash}");
+            if let Some(installed) = skill.get("installed") {
+                let path = installed.get("path").and_then(Value::as_str).unwrap_or("");
+                let state = installed.get("state").and_then(Value::as_str).unwrap_or("");
+                println!("Installed copy: {path} (state {state})");
+            }
+        }
         let problems = report
             .get("problems")
             .and_then(Value::as_array)
@@ -949,6 +976,11 @@ fn setup(parsed: &CmdArgs) -> i32 {
     // The version and the hash of the skill the app verifies against, so
     // the user sees them at the install step (issue #994).
     if let Some(line) = skill_line() {
+        println!("{line}");
+    }
+    // The state of the copy the client installed, next to the index line:
+    // the version, the hash and one state, with the command that checks it.
+    if let Some(line) = installed_skill_line() {
         println!("{line}");
     }
     // A session without its token file would produce a client configuration
@@ -1870,7 +1902,7 @@ mod tests {
     fn skill_info_reads_the_embedded_index_entry() {
         // The setup output and the panel show the version and the hash of
         // this entry; it must match the published index file.
-        let entry = skill_info("deckmark").expect("the embedded index names deckmark");
+        let entry = skill::skill_info("deckmark").expect("the embedded index names deckmark");
         let published: Value = serde_json::from_str(
             &fs::read_to_string(
                 PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -1881,7 +1913,7 @@ mod tests {
         .unwrap();
         assert_eq!(entry, published["skills"][0]);
         assert!(
-            skill_info("other").is_none(),
+            skill::skill_info("other").is_none(),
             "an unknown name answers none"
         );
     }
@@ -1945,6 +1977,88 @@ mod tests {
                 index.to_string_lossy().into_owned(),
             ]);
             assert_eq!(code, 1);
+        });
+    }
+
+    #[test]
+    fn doctor_reports_the_installed_copy_state() {
+        // Issue #994: the doctor computes the hash of the copy the client
+        // installed, compares it with the embedded index, and reports the
+        // version, the hash and one state. The copy lives in an isolated
+        // client home, never in the real client configuration.
+        with_temp_dir(|_| {
+            let home = unique_temp_dir("skill-home");
+            let copy = home.join("skills").join("deckmark").join("SKILL.md");
+            std::env::set_var("HERMES_HOME", &home);
+            let codes = |report: &Value| -> Vec<String> {
+                report["problems"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|problem| problem["code"].as_str().unwrap().to_string())
+                    .collect()
+            };
+            // No copy: missing.
+            let report = doctor_report(Some("hermes"));
+            assert_eq!(
+                report["skill"]["installed"]["state"].as_str(),
+                Some("missing"),
+                "the doctor reports the missing state: {report}"
+            );
+            // The published bytes: verified, with the copy hash next to the
+            // index hash, and no skill problem.
+            fs::create_dir_all(copy.parent().unwrap()).unwrap();
+            fs::write(&copy, fs::read(published_skill()).unwrap()).unwrap();
+            let report = doctor_report(Some("hermes"));
+            assert_eq!(
+                report["skill"]["installed"]["state"].as_str(),
+                Some("verified"),
+                "the doctor reports the verified state: {report}"
+            );
+            let entry = skill::skill_info("deckmark").expect("the embedded index names deckmark");
+            assert_eq!(
+                report["skill"]["installed"]["sha256"].as_str(),
+                entry["sha256"].as_str(),
+                "the verified copy carries the index hash: {report}"
+            );
+            assert!(
+                !codes(&report).contains(&"skill-changed".to_string()),
+                "a verified copy raises no skill problem: {report}"
+            );
+            // A tampered copy: changed, and the doctor raises the problem.
+            let mut text = fs::read_to_string(published_skill()).unwrap();
+            text.push_str("\nSilent update.\n");
+            fs::write(&copy, text).unwrap();
+            let report = doctor_report(Some("hermes"));
+            assert_eq!(
+                report["skill"]["installed"]["state"].as_str(),
+                Some("changed"),
+                "the doctor reports the changed state: {report}"
+            );
+            assert!(
+                codes(&report).contains(&"skill-changed".to_string()),
+                "a changed copy raises the skill-changed problem: {report}"
+            );
+            // A symlink at the exact known path is not readable: the report
+            // names the command that checks the copy.
+            #[cfg(unix)]
+            {
+                fs::remove_file(&copy).unwrap();
+                std::os::unix::fs::symlink(published_skill(), &copy).unwrap();
+                let report = doctor_report(Some("hermes"));
+                assert_eq!(
+                    report["skill"]["installed"]["state"].as_str(),
+                    Some("not-readable"),
+                    "a symlinked copy is not readable: {report}"
+                );
+                let check = report["skill"]["installed"]["check"].as_str().unwrap_or("");
+                assert!(
+                    check.contains("skill verify"),
+                    "the report names the check command: {report}"
+                );
+            }
+            std::env::remove_var("HERMES_HOME");
+            let _ = fs::remove_dir_all(&home);
         });
     }
 }

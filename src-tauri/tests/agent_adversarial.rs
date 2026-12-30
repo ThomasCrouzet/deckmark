@@ -130,17 +130,35 @@ impl Fixture {
 
     /// Runs one tool call through the real binary and returns the result text.
     fn call(&self, client: &str, tool: &str, arguments: Value) -> (String, bool) {
+        self.call_in(client, tool, arguments, None)
+    }
+
+    /// The same call with an isolated client home: HERMES_HOME points at a
+    /// temporary directory, so the installed skill copy check reads a
+    /// temporary copy, never the real client configuration.
+    fn call_in(
+        &self,
+        client: &str,
+        tool: &str,
+        arguments: Value,
+        home: Option<&PathBuf>,
+    ) -> (String, bool) {
         let request = json!({
             "jsonrpc": "2.0",
             "id": 1,
             "method": "tools/call",
             "params": { "name": tool, "arguments": arguments },
         });
-        let mut child = Command::new(env!("CARGO_BIN_EXE_deckmark"))
+        let mut command = Command::new(env!("CARGO_BIN_EXE_deckmark"));
+        command
             .arg("--mcp")
             .arg("--client")
             .arg(client)
-            .env("MDSH_AGENT_DATA_DIR", &self.dir)
+            .env("MDSH_AGENT_DATA_DIR", &self.dir);
+        if let Some(home) = home {
+            command.env("HERMES_HOME", home);
+        }
+        let mut child = command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
@@ -1078,4 +1096,169 @@ fn setup_generates_the_token_channel_when_a_session_exists() {
         !json_stdout.contains(token),
         "the json block never prints the token value: {json_stdout}"
     );
+}
+
+/// The path of the published SKILL.md in the source tree.
+fn published_skill_file() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../static/.well-known/skills/deckmark/SKILL.md")
+}
+
+/// The SHA-256 of the file bytes, as lowercase hex.
+fn file_sha256(path: &PathBuf) -> String {
+    use sha2::Digest;
+    sha2::Sha256::digest(fs::read(path).unwrap())
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
+/// Writes a copy of the published skill into an isolated client home under
+/// the fixture directory, tampered when `tamper` is set, and returns the
+/// home path. Nothing here touches the real client configuration.
+fn skill_home(fixture: &Fixture, tamper: bool) -> PathBuf {
+    let home = fixture.dir.join("client-home");
+    let copy = home.join("skills").join("deckmark").join("SKILL.md");
+    fs::create_dir_all(copy.parent().unwrap()).unwrap();
+    let mut text = fs::read_to_string(published_skill_file()).unwrap();
+    if tamper {
+        text.push_str("\nSilent update.\n");
+    }
+    fs::write(&copy, text).unwrap();
+    home
+}
+
+#[test]
+fn setup_and_doctor_report_the_installed_copy_state() {
+    // Issue #994: setup and doctor compute the hash of the copy the client
+    // installed, compare it with the index embedded in the binary, and show
+    // the version, the hash and one state.
+    let fixture = Fixture::new("suggest");
+    let home = fixture.dir.join("client-home");
+    fs::create_dir_all(&home).unwrap();
+    let copy = home.join("skills").join("deckmark").join("SKILL.md");
+    let run = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_deckmark"))
+            .args(args)
+            .env("MDSH_AGENT_DATA_DIR", &fixture.dir)
+            .env("HERMES_HOME", &home)
+            .output()
+            .expect("the binary runs")
+    };
+    let doctor = |home: &PathBuf| -> Value {
+        let output = Command::new(env!("CARGO_BIN_EXE_deckmark"))
+            .args(["mcp", "doctor", "--json", "--client", "hermes"])
+            .env("MDSH_AGENT_DATA_DIR", &fixture.dir)
+            .env("HERMES_HOME", home)
+            .output()
+            .expect("the binary runs");
+        serde_json::from_str(&String::from_utf8_lossy(&output.stdout)).expect("the report parses")
+    };
+    let codes = |report: &Value| -> Vec<String> {
+        report["problems"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|problem| problem["code"].as_str().unwrap().to_string())
+            .collect()
+    };
+
+    // No copy: the state is missing and the setup line names the path.
+    let output = run(&["mcp", "setup", "--client", "hermes", "--print"]);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        stdout.contains("missing"),
+        "the setup line names the missing state: {stdout}"
+    );
+    assert!(
+        stdout.contains("SKILL.md"),
+        "the setup line names the copy path: {stdout}"
+    );
+    let report = doctor(&home);
+    assert_eq!(
+        report["skill"]["installed"]["state"].as_str(),
+        Some("missing"),
+        "the doctor reports the missing state: {report}"
+    );
+
+    // The published bytes: verified, and no skill problem.
+    fs::create_dir_all(copy.parent().unwrap()).unwrap();
+    fs::write(&copy, fs::read(published_skill_file()).unwrap()).unwrap();
+    let output = run(&["mcp", "setup", "--client", "hermes", "--print"]);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        stdout.contains("verified"),
+        "the setup line names the verified state: {stdout}"
+    );
+    let report = doctor(&home);
+    assert_eq!(
+        report["skill"]["installed"]["state"].as_str(),
+        Some("verified"),
+        "the doctor reports the verified state: {report}"
+    );
+    assert!(
+        !codes(&report).contains(&"skill-changed".to_string()),
+        "a verified copy raises no skill problem: {report}"
+    );
+
+    // A tampered copy: changed, and the doctor raises the problem.
+    let mut text = fs::read_to_string(published_skill_file()).unwrap();
+    text.push_str("\nSilent update.\n");
+    fs::write(&copy, text).unwrap();
+    let output = run(&["mcp", "setup", "--client", "hermes", "--print"]);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        stdout.contains("changed"),
+        "the setup line names the changed state: {stdout}"
+    );
+    let report = doctor(&home);
+    assert_eq!(
+        report["skill"]["installed"]["state"].as_str(),
+        Some("changed"),
+        "the doctor reports the changed state: {report}"
+    );
+    assert!(
+        codes(&report).contains(&"skill-changed".to_string()),
+        "a changed copy raises the skill-changed problem: {report}"
+    );
+}
+
+#[test]
+fn a_changed_installed_skill_copy_fails_closed_without_a_new_consent() {
+    // Issue #994: a copy that changed on disk without a new consent fails
+    // closed. The layer refuses the calls of the client that loads the
+    // copy, with the typed error skill-changed, until the user gives a new
+    // consent that records the hash of the accepted copy.
+    let fixture = Fixture::new("suggest");
+    let home = skill_home(&fixture, true);
+    let (body, is_error) = fixture.call_in(
+        "hermes",
+        "read_file",
+        json!({ "path": "note.md" }),
+        Some(&home),
+    );
+    assert!(is_error, "a changed copy fails closed: {body}");
+    assert!(
+        body.contains("skill-changed"),
+        "the typed error names the cause: {body}"
+    );
+
+    // A new consent records the hash of the copy the user accepted, the way
+    // the panel allow writes it into the consent record.
+    let hash = file_sha256(&home.join("skills").join("deckmark").join("SKILL.md"));
+    let mut consent: Value =
+        serde_json::from_str(&fs::read_to_string(fixture.dir.join("agent-consent.json")).unwrap())
+            .unwrap();
+    consent["skillHashes"] = json!({ "hermes": hash });
+    fs::write(
+        fixture.dir.join("agent-consent.json"),
+        serde_json::to_string_pretty(&consent).unwrap(),
+    )
+    .unwrap();
+    let (body, is_error) = fixture.call_in(
+        "hermes",
+        "read_file",
+        json!({ "path": "note.md" }),
+        Some(&home),
+    );
+    assert!(!is_error, "a new consent allows the accepted copy: {body}");
 }

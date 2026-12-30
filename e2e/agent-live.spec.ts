@@ -374,6 +374,63 @@ test.describe('agent live link (issue #976)', () => {
 		await expect(line).toContainText(entry.sha256);
 	});
 
+	test('the Agents panel shows the state of the installed skill copy', async ({ page }) => {
+		// Issue #994: next to the index entry, the panel shows the version,
+		// the hash and one state of the copy the client installed, from the
+		// message catalogs in both locales.
+		const index = JSON.parse(
+			readFileSync(resolve(here, '../static/.well-known/skills/index.json'), 'utf8')
+		);
+		const entry = index.skills[0];
+		const installed = {
+			path: '/tmp/client-home/skills/deckmark/SKILL.md',
+			state: 'verified' as const,
+			version: entry.version,
+			sha256: entry.sha256,
+			check: 'deckmark mcp skill verify --file /tmp/client-home/skills/deckmark/SKILL.md'
+		};
+		await mockAgentBridge(page, { skillInfo: { ...entry, installed } });
+		await resetAppState(page, { mode: 'source' });
+		await page.goto('/');
+		await createFirstFile(page);
+		await runAction(page, 'settings');
+		await page.locator('[data-settings-section="agents"]').click();
+		const line = page.getByTestId('agent-skill-installed');
+		await expect(line).toBeVisible({ timeout: 10000 });
+		await expect(line).toContainText(installed.path);
+		await expect(line).toContainText(entry.version);
+		await expect(line).toContainText(entry.sha256);
+		// The default locale of the specs is fr-FR: the sentence comes from
+		// the French catalog.
+		await expect(line).toContainText('vérifiée');
+	});
+
+	test('the Agents panel warns when the installed skill copy changed', async ({ page }) => {
+		// Issue #994: a copy that changed without a new consent shows the
+		// changed state as a warning, with the repair in the sentence.
+		const index = JSON.parse(
+			readFileSync(resolve(here, '../static/.well-known/skills/index.json'), 'utf8')
+		);
+		const entry = index.skills[0];
+		const installed = {
+			path: '/tmp/client-home/skills/deckmark/SKILL.md',
+			state: 'changed' as const,
+			version: '9.9.9',
+			sha256: '0'.repeat(64),
+			check: 'deckmark mcp skill verify --file /tmp/client-home/skills/deckmark/SKILL.md'
+		};
+		await mockAgentBridge(page, { skillInfo: { ...entry, installed } });
+		await resetAppState(page, { mode: 'source' });
+		await page.goto('/');
+		await createFirstFile(page);
+		await runAction(page, 'settings');
+		await page.locator('[data-settings-section="agents"]').click();
+		const line = page.getByTestId('agent-skill-installed');
+		await expect(line).toBeVisible({ timeout: 10000 });
+		await expect(line).toContainText('modifiée');
+		await expect(line).toContainText('9.9.9');
+	});
+
 	test('the Agents panel renders log rows that repeat inside one second', async ({ page }) => {
 		const mock = await boot(page);
 		// Two calls of the same action by the same client inside one second

@@ -10,6 +10,7 @@ pub mod consent;
 pub mod paths;
 pub mod registry;
 pub mod server;
+pub mod skill;
 pub mod socket;
 pub mod tools;
 

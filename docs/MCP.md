@@ -88,7 +88,7 @@ agent can never raise its own level or give consent.
 Tool errors carry a stable code before the message: `code: message`.
 The codes are `agents-disabled`, `consent-required`, `consent-queue-full`,
 `consent-revoked`, `level-denied`, `confirmation-refused`, `confirmation-timeout`, `forbidden`,
-`level-blocked`, `session-expired`, `app-closed`, `app-timeout`, `no-folders`,
+`level-blocked`, `session-expired`, `skill-changed`, `app-closed`, `app-timeout`, `no-folders`,
 `sensitive`, `outside-root`, `ambiguous-path`, `unsafe-path`, `hard-link`,
 `root-changed`, `root-not-pinned`, `stale`, `stopped`, `too-large`, `input`, `deadline`,
 `unknown-tool`.
@@ -106,13 +106,25 @@ DeckMark mcp link [--print]
 ```
 
 - `doctor` reports the app path, the version, the app state, the consent
-  state, the folders, the local bin link state (`localBinLink`), and the
+  state, the folders, the local bin link state (`localBinLink`), the skill
+  report (`skill`: the index entry and, next to it, the version, the hash
+  and one state of the copy the client installed), and the
   problems. Each problem has a stable code and a suggested action. The exit
-  code is 1 when a problem needs the user.
+  code is 1 when a problem needs the user. A copy that changed on disk
+  raises the problem `skill-changed`.
 - `setup` prints or runs the one-step connection of a client. The output
   starts with the version and the SHA-256 of the agent skill, read from the
   index embedded in the binary, so the user can compare them with what the
-  client installed. When the client has an active session, the generated
+  client installed. A second line reports the copy the client installed:
+  the setup and the doctor read it at the exact known path
+  (`$HERMES_HOME/skills/deckmark/SKILL.md`, default `~/.hermes`, the path
+  `hermes skills install` writes), refuse a symlink and a non-regular file,
+  scan no directory, and write nothing in the client folder. The line shows
+  the version, the SHA-256 and one state of the copy (verified, changed,
+  missing, not readable) with the command that checks it
+  (`deckmark mcp skill verify --file <path>`). Only hermes installs the
+  skill; the other client forms configure the MCP server only. When the
+  client has an active session, the generated
   command references the owner-only token file of that session
   (`--client-token-file <path>`, or the `DECKMARK_CLIENT_TOKEN_FILE`
   environment entry for Hermes), so the client presents its token without
@@ -128,7 +140,13 @@ DeckMark mcp link [--print]
 - `skill verify` checks the version and the SHA-256 of a downloaded SKILL.md
   against the index embedded in the installed binary. A mismatch fails
   closed, so a silent skill update never applies. The caller cannot choose
-  another index: `--index` is refused outside the test build.
+  another index: `--index` is refused outside the test build. The same
+  index decides the state of the installed copy: a copy that changed
+  without a new consent fails closed, and the layer refuses the calls of
+  the client that loads it with the typed error `skill-changed` until the
+  user reinstalls the published skill or allows the client again in
+  Settings, Agents (the allow records the hash of the accepted copy in the
+  consent file, `skillHashes`).
 - `link` creates the optional `~/.local/bin/deckmark` symbolic link to the
   running binary (macOS and Linux). The explicit run is the consent. `--print`
   prints the target path and creates nothing. The command never overwrites a

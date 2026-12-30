@@ -35,6 +35,13 @@ export const agentFr: Record<AgentMessageKey, string> = {
 	'agent.connectHint': 'Afficher la commande ou le bloc de configuration de ce client.',
 	'agent.skillInfo':
 		'Skill agent : {name} version {version}, sha256 {hash}. Cette application lit seulement cet index ; vérifiez une copie téléchargée avec deckmark mcp skill verify.',
+	'agent.skillCopyVerified':
+		'Copie installée à {path} : version {version}, sha256 {hash}. État : vérifiée. La copie correspond à l’index publié.',
+	'agent.skillCopyChanged':
+		'Copie installée à {path} : version {version}, sha256 {hash}. État : modifiée. La copie ne correspond pas à l’index publié. Réinstallez le skill publié ou autorisez à nouveau le client.',
+	'agent.skillCopyMissing': 'Aucune copie installée à {path}. État : absente.',
+	'agent.skillCopyUnreadable':
+		'La copie installée à {path} n’est pas lisible par DeckMark. État : illisible. Vérifiez-la avec : {check}.',
 	'agent.testConnection': 'Tester la connexion',
 	'agent.testing': 'Test de la connexion.',
 	'agent.testOk': 'La connexion fonctionne. {n} outils sont disponibles.',
