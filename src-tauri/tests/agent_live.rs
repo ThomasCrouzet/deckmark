@@ -33,6 +33,21 @@ fn write_pin(dir: &std::path::Path, folder: &std::path::Path) {
         "device": metadata.dev(),
         "inode": metadata.ino(),
     });
+    // The birth time mirrors the Rust pin store: a stat answers it without
+    // a read permission on the folder, so a traverse-only folder still
+    // records one.
+    let pin = {
+        let mut pin = pin;
+        if let Ok(created) = metadata.created() {
+            if let Ok(since) = created.duration_since(std::time::UNIX_EPOCH) {
+                pin.as_object_mut().unwrap().insert(
+                    "birth".to_string(),
+                    json!({ "secs": since.as_secs(), "nanos": since.subsec_nanos() }),
+                );
+            }
+        }
+        pin
+    };
     // The generation mirrors the Rust pin store: a recreated directory can
     // reuse the inode number. The ioctl encodes a C long payload, so the
     // buffer matches that size.

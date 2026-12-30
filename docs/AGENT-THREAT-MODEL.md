@@ -93,7 +93,7 @@ proves it. The tests live in `src-tauri/src/mcp/` (unit tests),
 | Forbidden actions at every level | `src-tauri/src/mcp/registry.rs`, `src-tauri/src/mcp/consent.rs` | `forbidden_actions_are_refused_at_every_level`, `forbidden_is_refused_at_every_level` |
 | Collaborate level blocked in the code | `src-tauri/src/mcp/consent.rs` (`collaborate_enabled`, the `agent-collaborate-test` feature) | `the_collaborate_gate_follows_the_build_feature` |
 | Session demands the token hash and the expiry, on the server and on the app side; the token travels by environment or owner-only file, not in the arguments | `src-tauri/src/mcp/consent.rs` (`authorize`, `authorize_app_side`, `client_token_file`), `src-tauri/src/mcp/server.rs` (`resolve_client_token`) | `an_expired_session_is_refused_by_the_layer`, `the_app_side_checks_the_session_token_itself`, `the_session_token_travels_in_the_environment_not_in_argv`, `the_session_token_travels_in_an_owner_only_file` |
-| Approved root pinned by identity at the consent (device, inode and inode generation on Unix, so a recreated directory that reuses the inode number is still told apart), re-verified per call; a folder with no pin is refused | `src-tauri/src/mcp/paths.rs` (`PinnedRoot`), `src-tauri/src/mcp/consent.rs` (`verify_root`, `pin_roots`) | `a_root_replaced_by_a_symlink_is_refused`, `a_root_recreated_at_the_same_path_is_refused`, `a_folder_without_a_pin_is_refused` |
+| Approved root pinned by identity at the consent (device, inode, inode generation and birth time on Unix), re-verified per call; a folder with no pin is refused. The device and the inode always decide. Two generations must be equal. When only one side answers a generation, the recorded one is never ignored: both birth times must exist and be equal, otherwise the pin refuses. When neither side answers a generation, the birth times decide when both exist | `src-tauri/src/mcp/paths.rs` (`PinnedRoot`, `FileIdentity::matches`, `identity_of_path`), `src-tauri/src/mcp/consent.rs` (`verify_root`, `pin_roots`) | `a_root_replaced_by_a_symlink_is_refused`, `a_root_recreated_at_the_same_path_is_refused`, `a_folder_without_a_pin_is_refused`, `a_recorded_generation_that_cannot_be_read_now_is_refused`, `a_pin_without_a_generation_compares_the_birth_time`, `a_recreated_traverse_only_root_is_refused`, `a_root_that_only_loses_its_read_bit_keeps_its_approval`, `a_traverse_only_root_can_be_pinned_and_read`, `a_traverse_only_root_keeps_a_verifiable_pin` |
 | Hard links refused inside an approved root | `src-tauri/src/mcp/paths.rs` (`open_authorized`) | `a_hard_link_inside_the_root_is_refused` |
 | Scope normalization: trailing separator, case | `src-tauri/src/mcp/consent.rs` (`normalize_scope_path`) | `scopes_ignore_a_trailing_separator`, `scopes_compare_case_insensitively` |
 | Scope and client revocation take effect on the next call | `src-tauri/src/mcp/consent.rs` | `a_revoked_scope_takes_effect_on_the_next_call`, `a_revoked_client_is_refused_on_the_next_call` |
@@ -115,6 +115,18 @@ proves it. The tests live in `src-tauri/src/mcp/` (unit tests),
 | Local bin link only on an explicit run, never over a foreign file | `src-tauri/src/mcp/cmd.rs` (`link`) | `the_local_bin_link_is_created_only_on_request`, `the_local_bin_link_never_overwrites_a_foreign_file` |
 | No network listener at any time | `src-tauri/src/mcp/mod.rs` (stdio only) | `the_server_binds_no_network_port` |
 | Doctor reports each problem with a stable code | `src-tauri/src/mcp/cmd.rs` (`doctor_report`) | `doctor_reports_each_problem_code`, `doctor_reports_a_blocked_collaborate_level` |
+
+## The root pin limit
+
+The pin tells a recreated folder apart through the generation, and through
+the birth time when the generation is unreadable. One case stays open: a
+folder that answers no generation (it cannot be opened, or its filesystem
+has no generation) is recreated at the same path, reuses the same inode
+number, and receives the same birth time within one clock tick of the
+kernel. The device, the inode and the birth time then all match, and the
+pin cannot tell the new folder from the approved one. The generation closes
+this case on the filesystems that answer it; the birth time narrows it to
+one clock tick on the others.
 
 ## Enforcement rules
 

@@ -1493,6 +1493,25 @@ pub(crate) mod tests {
                     identity.generation.is_some(),
                     "generation field: {raw}"
                 );
+                // The birth time rides along only when the filesystem
+                // answers it; the fixtures mirror the same rule.
+                assert_eq!(
+                    pin["birth"].is_object(),
+                    identity.birth.is_some(),
+                    "birth field: {raw}"
+                );
+                if let Some(birth) = identity.birth {
+                    assert_eq!(
+                        pin["birth"]["secs"].as_u64(),
+                        Some(birth.secs),
+                        "birth secs field: {raw}"
+                    );
+                    assert_eq!(
+                        pin["birth"]["nanos"].as_u64(),
+                        Some(u64::from(birth.nanos)),
+                        "birth nanos field: {raw}"
+                    );
+                }
             }
             #[cfg(windows)]
             {

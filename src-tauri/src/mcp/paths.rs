@@ -347,6 +347,18 @@ fn descriptor_path(_file: &File) -> Option<PathBuf> {
     None
 }
 
+/// The birth time of a directory object, from `Metadata::created()` (the
+/// statx birth time on Linux). A stat needs no read permission on the
+/// directory itself, so a traverse-only folder still answers it. The field
+/// stays optional: a filesystem without a birth time answers none. The
+/// type exists only on Unix, like the identity fields that carry it.
+#[cfg(unix)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct FileBirth {
+    pub secs: u64,
+    pub nanos: u32,
+}
+
 /// The identity of an open file: device, inode and generation on Unix, the
 /// file index on Windows. A path that was valid before a concurrent rename
 /// cannot authorize later bytes. A recreated directory can reuse the inode
@@ -361,6 +373,9 @@ pub struct FileIdentity {
     #[cfg(unix)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub generation: Option<u32>,
+    #[cfg(unix)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub birth: Option<FileBirth>,
     #[cfg(windows)]
     pub volume_serial: u32,
     #[cfg(windows)]
@@ -368,9 +383,12 @@ pub struct FileIdentity {
 }
 
 impl FileIdentity {
-    /// True when the current identity is the stored one. The generation
-    /// decides only when both sides carry it: a pin written before the
-    /// generation existed keeps the device and inode rule alone.
+    /// True when the current identity is the stored one. The device and the
+    /// inode always decide. The generation decides when both sides carry
+    /// it. When only one side carries a generation, the recorded one must
+    /// not be ignored: both birth times must exist and be equal, otherwise
+    /// the pin refuses. When neither side carries a generation, the birth
+    /// times decide when both exist.
     #[cfg(unix)]
     pub fn matches(&self, current: &FileIdentity) -> bool {
         if self.device != current.device || self.inode != current.inode {
@@ -378,7 +396,14 @@ impl FileIdentity {
         }
         match (self.generation, current.generation) {
             (Some(stored), Some(now)) => stored == now,
-            _ => true,
+            (Some(_), None) | (None, Some(_)) => match (self.birth, current.birth) {
+                (Some(stored), Some(now)) => stored == now,
+                _ => false,
+            },
+            (None, None) => match (self.birth, current.birth) {
+                (Some(stored), Some(now)) => stored == now,
+                _ => true,
+            },
         }
     }
 
@@ -388,12 +413,12 @@ impl FileIdentity {
     }
 }
 
-/// The identity of the directory at the path. The device and the inode come
-/// from a stat, which needs no read permission on the directory itself, so
-/// a traverse-only folder keeps a verifiable identity. The generation needs
-/// an open handle on Linux and stays optional: a folder that cannot be
-/// opened falls back to the device and the inode, and a folder that loses
-/// its read bit after the pin is not a disk change.
+/// The identity of the directory at the path. The device, the inode and the
+/// birth time come from a stat, which needs no read permission on the
+/// directory itself, so a traverse-only folder keeps a verifiable identity.
+/// The generation needs an open handle on Linux and stays optional: a folder
+/// that cannot be opened answers no generation, and the birth time then
+/// decides the match, so a recorded generation is never ignored.
 #[cfg(unix)]
 pub(crate) fn identity_of_path(path: &Path) -> std::io::Result<FileIdentity> {
     use std::os::unix::fs::MetadataExt;
@@ -405,6 +430,20 @@ pub(crate) fn identity_of_path(path: &Path) -> std::io::Result<FileIdentity> {
         device: metadata.dev(),
         inode: metadata.ino(),
         generation,
+        birth: birth_of(&metadata),
+    })
+}
+
+/// The birth time of a metadata answer, as seconds and nanoseconds since the
+/// epoch. A filesystem without a birth time, or a clock before the epoch,
+/// answers none.
+#[cfg(unix)]
+fn birth_of(metadata: &fs::Metadata) -> Option<FileBirth> {
+    let created = metadata.created().ok()?;
+    let since = created.duration_since(std::time::UNIX_EPOCH).ok()?;
+    Some(FileBirth {
+        secs: since.as_secs(),
+        nanos: since.subsec_nanos(),
     })
 }
 
@@ -432,7 +471,9 @@ fn inode_generation(_file: &fs::File) -> Option<u32> {
 
 /// The identity of an open file from its metadata: the device and the inode.
 /// The file-level check holds the file open, so its inode cannot be reused
-/// while the comparison runs; the generation is not needed here.
+/// while the comparison runs; the generation is not needed here. The birth
+/// time stays out of the file-level identity: the folder pin carries it,
+/// and both sides of the file comparison would answer the same value.
 #[cfg(unix)]
 fn identity_of(metadata: &fs::Metadata) -> FileIdentity {
     use std::os::unix::fs::MetadataExt;
@@ -440,6 +481,7 @@ fn identity_of(metadata: &fs::Metadata) -> FileIdentity {
         device: metadata.dev(),
         inode: metadata.ino(),
         generation: None,
+        birth: None,
     }
 }
 
@@ -657,4 +699,67 @@ pub fn normalize_project_path(path: &str) -> Option<String> {
         }
     }
     Some(parts.join("/"))
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    /// One identity of the truth table: the device and the inode are the
+    /// same on both sides unless a case says otherwise.
+    fn identity(generation: Option<u32>, birth: Option<(u64, u32)>) -> FileIdentity {
+        FileIdentity {
+            device: 1,
+            inode: 2,
+            generation,
+            birth: birth.map(|(secs, nanos)| FileBirth { secs, nanos }),
+        }
+    }
+
+    #[test]
+    fn the_device_and_the_inode_always_decide() {
+        // A different device or inode refuses, whatever the other fields say.
+        let stored = identity(Some(7), Some((100, 0)));
+        let mut other_device = identity(Some(7), Some((100, 0)));
+        other_device.device = 9;
+        assert!(!stored.matches(&other_device));
+        let mut other_inode = identity(Some(7), Some((100, 0)));
+        other_inode.inode = 9;
+        assert!(!stored.matches(&other_inode));
+    }
+
+    #[test]
+    fn two_generations_must_be_equal() {
+        assert!(identity(Some(7), None).matches(&identity(Some(7), None)));
+        assert!(!identity(Some(7), None).matches(&identity(Some(8), None)));
+        // The birth time does not override a generation mismatch.
+        assert!(!identity(Some(7), Some((100, 0))).matches(&identity(Some(8), Some((100, 0)))));
+    }
+
+    #[test]
+    fn one_generation_requires_equal_birth_times_on_both_sides() {
+        // The recorded generation cannot be read now: the birth times
+        // decide, and a missing birth time on either side refuses.
+        assert!(identity(Some(7), Some((100, 0))).matches(&identity(None, Some((100, 0)))));
+        assert!(!identity(Some(7), Some((100, 0))).matches(&identity(None, Some((101, 0)))));
+        assert!(!identity(Some(7), Some((100, 0))).matches(&identity(None, None)));
+        assert!(!identity(Some(7), None).matches(&identity(None, Some((100, 0)))));
+        // The inverse direction follows the same rule.
+        assert!(identity(None, Some((100, 0))).matches(&identity(Some(7), Some((100, 0)))));
+        assert!(!identity(None, Some((100, 0))).matches(&identity(Some(7), Some((101, 0)))));
+        assert!(!identity(None, None).matches(&identity(Some(7), Some((100, 0)))));
+        assert!(!identity(None, Some((100, 0))).matches(&identity(Some(7), None)));
+    }
+
+    #[test]
+    fn no_generation_compares_the_birth_times_when_both_exist() {
+        assert!(identity(None, Some((100, 0))).matches(&identity(None, Some((100, 0)))));
+        assert!(!identity(None, Some((100, 0))).matches(&identity(None, Some((101, 0)))));
+        // Without a birth time on either side, the device and the inode
+        // rule alone decides: a pin written before the birth field existed
+        // keeps working while the folder stays the same object.
+        assert!(identity(None, None).matches(&identity(None, None)));
+        assert!(identity(None, None).matches(&identity(None, Some((100, 0)))));
+        assert!(identity(None, Some((100, 0))).matches(&identity(None, None)));
+    }
 }

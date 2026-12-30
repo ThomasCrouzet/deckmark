@@ -127,6 +127,19 @@ function writePin(dataDir, folder) {
 	}
 	const canonical = realpathSync(folder);
 	const stat = statSync(canonical, { bigint: true });
+	// The birth time mirrors the Rust pin store: the statx birth time in
+	// seconds and nanoseconds, which a stat answers without a read
+	// permission on the folder. A filesystem without a birth time answers
+	// zero, and the field stays out, like the Rust store does.
+	let birth = '';
+	if (stat.birthtimeNs > 0n) {
+		birth =
+			',"birth":{"secs":' +
+			stat.birthtimeNs / 1000000000n +
+			',"nanos":' +
+			(stat.birthtimeNs % 1000000000n) +
+			'}';
+	}
 	const pin =
 		'{"roots":[{"folder":' +
 		JSON.stringify(folder) +
@@ -136,6 +149,7 @@ function writePin(dataDir, folder) {
 		stat.dev +
 		',"inode":' +
 		stat.ino +
+		birth +
 		'}]}';
 	writeFileSync(join(dataDir, 'agent-roots.json'), pin);
 }

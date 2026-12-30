@@ -74,6 +74,21 @@ impl Fixture {
                 "device": metadata.dev(),
                 "inode": metadata.ino(),
             });
+            // The birth time mirrors the Rust pin store: a stat answers it
+            // without a read permission on the folder, so a traverse-only
+            // folder still records one.
+            let identity = {
+                let mut identity = identity;
+                if let Ok(created) = metadata.created() {
+                    if let Ok(since) = created.duration_since(std::time::UNIX_EPOCH) {
+                        identity.as_object_mut().unwrap().insert(
+                            "birth".to_string(),
+                            json!({ "secs": since.as_secs(), "nanos": since.subsec_nanos() }),
+                        );
+                    }
+                }
+                identity
+            };
             // The generation mirrors the Rust pin store: a recreated
             // directory can reuse the inode number. The ioctl encodes a C
             // long payload, so the buffer matches that size.
@@ -696,6 +711,169 @@ fn a_root_recreated_at_the_same_path_is_refused() {
         "a changed approved folder answers root-changed, not no-folders: {body}"
     );
     assert!(!body.contains("NEW-ROOT-SECRET"), "leaked: {body}");
+}
+
+/// The birth time of a folder as the pin store records it: the statx birth
+/// time, which needs no read permission on the folder itself.
+#[cfg(unix)]
+fn birth_of(path: &std::path::Path) -> Option<(u64, u32)> {
+    let created = fs::metadata(path).ok()?.created().ok()?;
+    let since = created.duration_since(std::time::UNIX_EPOCH).ok()?;
+    Some((since.as_secs(), since.subsec_nanos()))
+}
+
+/// Writes a pin file with a chosen identity next to the consent file. The
+/// pin-matching tests use it to place a recorded identity that the present
+/// folder does not have: a generation the folder never had, or a birth time
+/// that is not the folder's.
+#[cfg(unix)]
+fn write_pin_with(fixture: &Fixture, generation: Option<u32>, birth: Option<(u64, u32)>) {
+    use std::os::unix::fs::MetadataExt;
+    let canonical = fs::canonicalize(&fixture.root).unwrap();
+    let metadata = fs::metadata(&canonical).unwrap();
+    let mut pin = json!({
+        "folder": fixture.root.to_string_lossy(),
+        "path": canonical.to_string_lossy(),
+        "device": metadata.dev(),
+        "inode": metadata.ino(),
+    });
+    if let Some(generation) = generation {
+        pin.as_object_mut()
+            .unwrap()
+            .insert("generation".to_string(), json!(generation));
+    }
+    if let Some((secs, nanos)) = birth {
+        pin.as_object_mut()
+            .unwrap()
+            .insert("birth".to_string(), json!({ "secs": secs, "nanos": nanos }));
+    }
+    let roots = json!({ "roots": [pin] });
+    fs::write(
+        fixture.dir.join("agent-roots.json"),
+        serde_json::to_string_pretty(&roots).unwrap(),
+    )
+    .unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn a_recorded_generation_that_cannot_be_read_now_is_refused() {
+    // Issue #994: a pin that recorded an inode generation must not be
+    // ignored when the folder cannot be opened now. The pin carries the
+    // device and the inode of the present folder, a generation the folder
+    // never had, and no birth time (the pin format before the birth field
+    // existed). The folder is traverse-only, so the present identity
+    // answers no generation: the recorded one must still decide, and the
+    // call is refused instead of reading a folder the user never approved.
+    use std::os::unix::fs::PermissionsExt;
+    let fixture = Fixture::new("suggest");
+    let (body, is_error) = fixture.call("hermes", "read_file", json!({ "path": "note.md" }));
+    assert!(!is_error, "the consented read works: {body}");
+    write_pin_with(&fixture, Some(12345), None);
+    fs::set_permissions(&fixture.root, fs::Permissions::from_mode(0o311)).unwrap();
+    let (body, is_error) = fixture.call("hermes", "read_file", json!({ "path": "note.md" }));
+    assert!(
+        is_error,
+        "a recorded generation must not be ignored: {body}"
+    );
+    assert!(
+        body.contains("root-changed"),
+        "the answer names the changed root: {body}"
+    );
+    assert!(!body.contains("Hello"), "leaked: {body}");
+    fs::set_permissions(&fixture.root, fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn a_pin_without_a_generation_compares_the_birth_time() {
+    // Issue #994: the inverse direction of the generation rule. The pin
+    // carries no generation (the shape of a folder that could not be
+    // opened at the consent) and a birth time the present folder does not
+    // have. The present folder is readable and answers a generation, so
+    // the birth times decide: they differ, and the call is refused.
+    let fixture = Fixture::new("suggest");
+    let (body, is_error) = fixture.call("hermes", "read_file", json!({ "path": "note.md" }));
+    assert!(!is_error, "the consented read works: {body}");
+    let foreign = birth_of(&fixture.root).map(|(secs, nanos)| (secs + 3600, nanos));
+    write_pin_with(&fixture, None, foreign);
+    let (body, is_error) = fixture.call("hermes", "read_file", json!({ "path": "note.md" }));
+    assert!(
+        is_error,
+        "a different birth time must refuse the call: {body}"
+    );
+    assert!(
+        body.contains("root-changed"),
+        "the answer names the changed root: {body}"
+    );
+    assert!(!body.contains("Hello"), "leaked: {body}");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_recreated_traverse_only_root_is_refused() {
+    // Issue #994: the pin records the folder while it is readable; the
+    // folder is then deleted and recreated at the same path with a secret,
+    // traverse-only. The recorded generation cannot be read now, and the
+    // birth time of the new folder differs from the recorded one, so the
+    // recreated folder is refused.
+    use std::os::unix::fs::PermissionsExt;
+    let fixture = Fixture::new("suggest");
+    let (body, is_error) = fixture.call("hermes", "read_file", json!({ "path": "note.md" }));
+    assert!(!is_error, "the consented read works: {body}");
+    fs::remove_dir_all(&fixture.root).unwrap();
+    fs::create_dir_all(&fixture.root).unwrap();
+    fs::write(fixture.root.join("secret.md"), "NEW-ROOT-SECRET").unwrap();
+    fs::set_permissions(&fixture.root, fs::Permissions::from_mode(0o311)).unwrap();
+    let (body, is_error) = fixture.call("hermes", "read_file", json!({ "path": "secret.md" }));
+    assert!(
+        is_error,
+        "the recreated traverse-only root must be refused: {body}"
+    );
+    assert!(
+        body.contains("root-changed"),
+        "the answer names the changed root: {body}"
+    );
+    assert!(!body.contains("NEW-ROOT-SECRET"), "leaked: {body}");
+    fs::set_permissions(&fixture.root, fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn a_root_that_only_loses_its_read_bit_keeps_its_approval() {
+    // Issue #994: a pinned folder that loses its read bit is not a disk
+    // change. The recorded generation cannot be read now, and the birth
+    // time is the same folder's, so the approval holds and the read works.
+    use std::os::unix::fs::PermissionsExt;
+    let fixture = Fixture::new("suggest");
+    let (body, is_error) = fixture.call("hermes", "read_file", json!({ "path": "note.md" }));
+    assert!(!is_error, "the consented read works: {body}");
+    fs::set_permissions(&fixture.root, fs::Permissions::from_mode(0o311)).unwrap();
+    let (body, is_error) = fixture.call("hermes", "read_file", json!({ "path": "note.md" }));
+    assert!(!is_error, "a lost read bit is not a disk change: {body}");
+    assert!(
+        body.contains("Hello"),
+        "the read still answers the note: {body}"
+    );
+    fs::set_permissions(&fixture.root, fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn a_traverse_only_root_can_be_pinned_and_read() {
+    // Issue #994: a traverse-only folder is a legitimate shape for a shared
+    // project folder. The pin records the device, the inode and the birth
+    // time from a stat, which needs no read permission, and no generation,
+    // because the folder cannot be opened. The approval holds and a read
+    // inside the folder works.
+    use std::os::unix::fs::PermissionsExt;
+    let fixture = Fixture::new("suggest");
+    fs::set_permissions(&fixture.root, fs::Permissions::from_mode(0o311)).unwrap();
+    write_pin_with(&fixture, None, birth_of(&fixture.root));
+    let (body, is_error) = fixture.call("hermes", "read_file", json!({ "path": "note.md" }));
+    assert!(!is_error, "a traverse-only pinned root still reads: {body}");
+    assert!(body.contains("Hello"), "the read answers the note: {body}");
+    fs::set_permissions(&fixture.root, fs::Permissions::from_mode(0o755)).unwrap();
 }
 
 #[cfg(unix)]
