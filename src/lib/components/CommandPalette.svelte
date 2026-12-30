@@ -235,8 +235,10 @@
 		// keeps its inline run, and it runs synchronously like the inline path
 		// always did: a rejected dispatch would resume one microtask later and
 		// move the focus capture of the dialog that opens next. The parity test
-		// fails on an exposed registry action without a handler.
-		if (hasActionHandler(name)) void dispatchAction(name).catch(() => command.run());
+		// fails on an exposed registry action without a handler. A rejected
+		// handler runs no inline fallback, so a command that throws after a
+		// partial effect never runs twice.
+		if (hasActionHandler(name)) void dispatchAction(name).catch(() => {});
 		else command.run();
 	}
 
