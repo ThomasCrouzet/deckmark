@@ -1452,6 +1452,107 @@ fn setup_and_doctor_report_the_installed_copy_state() {
 }
 
 #[test]
+fn the_doctor_raises_no_skill_problem_when_a_call_is_refused_earlier() {
+    // Issue #994: the doctor raises the skill-changed problem only when a
+    // call would be refused for this reason, through the same shared
+    // condition as the call authorization. With the master switch off or
+    // the client revoked, the call is refused earlier for its own reason,
+    // and the doctor lists no skill problem. The copy lives in an isolated
+    // client home, never in the real client configuration.
+    let fixture = Fixture::new("suggest");
+    let home = skill_home(&fixture, true);
+    let recorded = file_sha256(&published_skill_file());
+    let write_consent = |allow_agents: bool, revoked: bool| {
+        let mut consent: Value = serde_json::from_str(
+            &fs::read_to_string(fixture.dir.join("agent-consent.json")).unwrap(),
+        )
+        .unwrap();
+        consent["allowAgents"] = json!(allow_agents);
+        consent["clients"]["hermes"]["revoked"] = json!(revoked);
+        // The consent recorded the hash of the published copy; the copy on
+        // disk moved on, so it deviates from the record.
+        consent["skillHashes"] = json!({ "hermes": recorded });
+        fs::write(
+            fixture.dir.join("agent-consent.json"),
+            serde_json::to_string_pretty(&consent).unwrap(),
+        )
+        .unwrap();
+    };
+    let doctor = || -> Value {
+        let output = Command::new(env!("CARGO_BIN_EXE_deckmark"))
+            .args(["mcp", "doctor", "--json", "--client", "hermes"])
+            .env("MDSH_AGENT_DATA_DIR", &fixture.dir)
+            .env("HERMES_HOME", &home)
+            .output()
+            .expect("the binary runs");
+        serde_json::from_str(&String::from_utf8_lossy(&output.stdout)).expect("the report parses")
+    };
+    let codes = |report: &Value| -> Vec<String> {
+        report["problems"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|problem| problem["code"].as_str().unwrap().to_string())
+            .collect()
+    };
+    // The baseline: the switch is on, the client is not revoked, and the
+    // copy deviates from the recorded hash, so the call is refused for this
+    // reason and the doctor raises the problem.
+    write_consent(true, false);
+    let (body, is_error) = fixture.call_in(
+        "hermes",
+        "read_file",
+        json!({ "path": "note.md" }),
+        Some(&home),
+    );
+    assert!(
+        is_error && body.contains("skill-changed"),
+        "the call is refused for the copy: {body}"
+    );
+    let report = doctor();
+    assert!(
+        codes(&report).contains(&"skill-changed".to_string()),
+        "a call refused for the copy raises the problem: {report}"
+    );
+    // The master switch is off: the call is refused earlier, for
+    // agents-disabled, so the doctor raises no skill problem.
+    write_consent(false, false);
+    let (body, is_error) = fixture.call_in(
+        "hermes",
+        "read_file",
+        json!({ "path": "note.md" }),
+        Some(&home),
+    );
+    assert!(
+        is_error && body.contains("agents-disabled"),
+        "the call is refused earlier for the switch: {body}"
+    );
+    let report = doctor();
+    assert!(
+        !codes(&report).contains(&"skill-changed".to_string()),
+        "the doctor raises no skill problem when the switch is off: {report}"
+    );
+    // The client is revoked: the call is refused earlier, for
+    // consent-revoked, so the doctor raises no skill problem.
+    write_consent(true, true);
+    let (body, is_error) = fixture.call_in(
+        "hermes",
+        "read_file",
+        json!({ "path": "note.md" }),
+        Some(&home),
+    );
+    assert!(
+        is_error && body.contains("consent-revoked"),
+        "the call is refused earlier for the revocation: {body}"
+    );
+    let report = doctor();
+    assert!(
+        !codes(&report).contains(&"skill-changed".to_string()),
+        "the doctor raises no skill problem for a revoked client: {report}"
+    );
+}
+
+#[test]
 fn a_changed_installed_skill_copy_fails_closed_without_a_new_consent() {
     // Issue #994: a copy that changed on disk after the consent recorded
     // its hash fails closed. The layer refuses the calls of the client that

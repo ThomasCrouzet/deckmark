@@ -997,8 +997,11 @@ pub fn authorize_app_side(
 }
 
 /// The refusal of the installed-copy check (issue #994), shared by the call
-/// authorization and the doctor, so a problem is raised only when a call
-/// would be refused. The baseline is the hash the consent recorded: a
+/// authorization, the app-side re-check and the doctor, so a problem is
+/// raised only when a call would be refused for this reason. The condition
+/// is the one the authorization applies before this check: the master
+/// switch is on, the client record exists and is not revoked, and the copy
+/// state refuses the call. The baseline is the hash the consent recorded: a
 /// readable copy is refused when its hash differs from the recorded one, a
 /// vanished copy is refused when a hash was recorded, and a copy DeckMark
 /// cannot read as a regular file at the exact known path is always refused,
@@ -1016,6 +1019,13 @@ pub(crate) fn skill_copy_denial(
     client: &str,
     copy: &skill::InstalledCopy,
 ) -> Option<Denial> {
+    if !file.allow_agents {
+        return None;
+    }
+    let consent = file.clients.get(client)?;
+    if consent.revoked {
+        return None;
+    }
     if !skill::client_installs_skill(client) {
         return None;
     }

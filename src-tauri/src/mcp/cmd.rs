@@ -2181,6 +2181,91 @@ mod tests {
     }
 
     #[test]
+    fn the_doctor_raises_the_skill_problem_only_when_a_call_would_be_refused() {
+        // Issue #994: the doctor raises the skill-changed problem only when
+        // a call would be refused for this reason, through the same shared
+        // condition as the call authorization. The disabled master switch
+        // and a revoked client refuse the call earlier, for their own
+        // reason, so the doctor raises no skill problem for them. The copy
+        // lives in an isolated client home, never in the real client
+        // configuration.
+        with_temp_dir(|_| {
+            let home = unique_temp_dir("skill-home");
+            let copy = home.join("skills").join("deckmark").join("SKILL.md");
+            fs::create_dir_all(copy.parent().unwrap()).unwrap();
+            std::env::set_var("HERMES_HOME", &home);
+            let published = published_skill();
+            // The copy deviates from the hash the consent records: the
+            // published bytes were recorded, then the copy moved on.
+            fs::write(&copy, fs::read(&published).unwrap()).unwrap();
+            let recorded = consent::sha256_hex(&fs::read(&published).unwrap());
+            let mut text = fs::read_to_string(&published).unwrap();
+            text.push_str("\nSilent update.\n");
+            fs::write(&copy, text).unwrap();
+            let write_consent = |allow_agents: bool, revoked: bool| {
+                let consent = json!({
+                    "version": 1,
+                    "allowAgents": allow_agents,
+                    "clients": {
+                        "hermes": { "level": "suggest", "consentedAt": 1, "revoked": revoked, "scopes": [], "session": Value::Null }
+                    },
+                    "folders": [],
+                    "log": [],
+                    "skillHashes": { "hermes": recorded },
+                });
+                fs::write(
+                    consent::consent_path(),
+                    serde_json::to_vec_pretty(&consent).unwrap(),
+                )
+                .unwrap();
+            };
+            let codes = |report: &Value| -> Vec<String> {
+                report["problems"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|problem| problem["code"].as_str().unwrap().to_string())
+                    .collect()
+            };
+            let refusal = || {
+                consent::authorize("hermes", crate::mcp::registry::RiskClass::Read, 2, None)
+                    .unwrap_err()
+                    .code()
+            };
+            // The baseline: the switch is on, the client is not revoked, and
+            // the copy deviates from the recorded hash, so a call is refused
+            // for this reason and the doctor raises the problem.
+            write_consent(true, false);
+            assert_eq!(refusal(), "skill-changed");
+            let report = doctor_report(Some("hermes"));
+            assert!(
+                codes(&report).contains(&"skill-changed".to_string()),
+                "a call refused for the copy raises the problem: {report}"
+            );
+            // The master switch is off: the call is refused earlier, for
+            // agents-disabled, so the doctor raises no skill problem.
+            write_consent(false, false);
+            assert_eq!(refusal(), "agents-disabled");
+            let report = doctor_report(Some("hermes"));
+            assert!(
+                !codes(&report).contains(&"skill-changed".to_string()),
+                "the doctor raises no skill problem when the switch is off: {report}"
+            );
+            // The client is revoked: the call is refused earlier, for
+            // consent-revoked, so the doctor raises no skill problem.
+            write_consent(true, true);
+            assert_eq!(refusal(), "consent-revoked");
+            let report = doctor_report(Some("hermes"));
+            assert!(
+                !codes(&report).contains(&"skill-changed".to_string()),
+                "the doctor raises no skill problem for a revoked client: {report}"
+            );
+            std::env::remove_var("HERMES_HOME");
+            let _ = fs::remove_dir_all(&home);
+        });
+    }
+
+    #[test]
     fn an_oversized_installed_copy_is_not_readable() {
         // The check reads the copy on every call, so the read stays bounded:
         // a file far larger than any skill copy is not readable, not a copy
