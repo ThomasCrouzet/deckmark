@@ -2056,12 +2056,48 @@ mod tests {
                     Some("not-readable"),
                     "a symlinked copy is not readable: {report}"
                 );
+                assert!(
+                    codes(&report).contains(&"skill-changed".to_string()),
+                    "an unreadable copy is refused, so the doctor raises the problem: {report}"
+                );
                 let check = report["skill"]["installed"]["check"].as_str().unwrap_or("");
                 assert!(
                     check.contains("skill verify"),
                     "the report names the check command: {report}"
                 );
+                // The path is single-quoted for the shell, so a client path
+                // with a space still runs as printed.
+                let quoted = format!("--file '{}'", copy.to_string_lossy());
+                assert!(
+                    check.contains(&quoted),
+                    "the check command quotes the path: {check}"
+                );
             }
+            std::env::remove_var("HERMES_HOME");
+            let _ = fs::remove_dir_all(&home);
+        });
+    }
+
+    #[test]
+    fn an_oversized_installed_copy_is_not_readable() {
+        // The check reads the copy on every call, so the read stays bounded:
+        // a file far larger than any skill copy is not readable, not a copy
+        // to hash. The copy lives in an isolated client home, never in the
+        // real client configuration.
+        with_temp_dir(|_| {
+            let home = unique_temp_dir("skill-home");
+            let copy = home.join("skills").join("deckmark").join("SKILL.md");
+            fs::create_dir_all(copy.parent().unwrap()).unwrap();
+            std::env::set_var("HERMES_HOME", &home);
+            let mut bytes = fs::read(published_skill()).unwrap();
+            bytes.resize(skill::MAX_COPY_BYTES as usize + 1, b'x');
+            fs::write(&copy, bytes).unwrap();
+            let report = doctor_report(Some("hermes"));
+            assert_eq!(
+                report["skill"]["installed"]["state"].as_str(),
+                Some("not-readable"),
+                "an oversized copy is not readable: {report}"
+            );
             std::env::remove_var("HERMES_HOME");
             let _ = fs::remove_dir_all(&home);
         });

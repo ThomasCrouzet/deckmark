@@ -20,6 +20,12 @@ use std::path::PathBuf;
 pub const EMBEDDED_SKILL_INDEX: &str =
     include_str!("../../../static/.well-known/skills/index.json");
 
+/// The most bytes the check reads from an installed copy. A published
+/// SKILL.md is a few kilobytes; a larger file is not a skill copy. The cap
+/// bounds the read on every call, so a large or swapped file costs no
+/// unbounded memory or time.
+pub(crate) const MAX_COPY_BYTES: u64 = 1024 * 1024;
+
 /// One entry of the embedded skill index: the version and the hash the app
 /// verifies a copy against. The setup output, the doctor report and the
 /// Agents panel show them, so the user can compare them with the copy the
@@ -73,8 +79,9 @@ pub enum CopyState {
     Changed,
     /// No copy exists at the known path.
     Missing,
-    /// DeckMark cannot read the copy: a symlink, a non-regular file, or a
-    /// read error. The report names the command that checks it by hand.
+    /// DeckMark cannot read the copy: a symlink, a non-regular file, a read
+    /// error, or a file over the size cap. The report names the command that
+    /// checks it by hand.
     NotReadable,
 }
 
@@ -98,11 +105,55 @@ pub struct InstalledCopy {
     pub sha256: Option<String>,
 }
 
+/// Reads the copy at the exact path through one open descriptor. On Unix the
+/// open refuses a symlink (O_NOFOLLOW), the regular-file mode is verified on
+/// the descriptor itself, and the read is capped, so a swap between a stat
+/// and a read cannot race the check and no file costs unbounded memory. On
+/// the other platforms the metadata check and the capped read keep the same
+/// contract.
+#[cfg(unix)]
+fn read_copy(path: &std::path::Path) -> std::io::Result<Vec<u8>> {
+    use std::os::unix::fs::OpenOptionsExt;
+    let file = fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC)
+        .open(path)?;
+    read_capped(&file)
+}
+
+#[cfg(not(unix))]
+fn read_copy(path: &std::path::Path) -> std::io::Result<Vec<u8>> {
+    let file = fs::File::open(path)?;
+    read_capped(&file)
+}
+
+/// Reads at most MAX_COPY_BYTES from an open file, after verifying the
+/// regular-file mode on the descriptor itself.
+fn read_capped(file: &fs::File) -> std::io::Result<Vec<u8>> {
+    use std::io::Read;
+    let metadata = file.metadata()?;
+    if !metadata.is_file() || metadata.len() > MAX_COPY_BYTES {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            "not a regular skill copy within the size cap",
+        ));
+    }
+    let mut bytes = Vec::new();
+    file.take(MAX_COPY_BYTES + 1).read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > MAX_COPY_BYTES {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            "skill copy grew past the size cap",
+        ));
+    }
+    Ok(bytes)
+}
+
 /// Reads the installed copy at the exact known path and compares it with
 /// the index embedded in the binary. The read refuses a symlink and a
-/// non-regular file, scans no directory, and never writes in the client
-/// folder. A missing copy is not a refusal: the skill is optional and the
-/// connection works without it.
+/// non-regular file on the open descriptor, scans no directory, caps the
+/// read, and never writes in the client folder. A missing copy is not a
+/// refusal: the skill is optional and the connection works without it.
 pub fn installed_copy() -> Option<InstalledCopy> {
     let path = installed_copy_path()?;
     let unreadable = |path: PathBuf| {
@@ -128,7 +179,7 @@ pub fn installed_copy() -> Option<InstalledCopy> {
     if metadata.file_type().is_symlink() || !metadata.is_file() {
         return unreadable(path);
     }
-    let bytes = match fs::read(&path) {
+    let bytes = match read_copy(&path) {
         Ok(bytes) => bytes,
         Err(_) => return unreadable(path),
     };
@@ -154,12 +205,12 @@ pub fn installed_copy() -> Option<InstalledCopy> {
 }
 
 /// The command that checks a copy by hand, named when DeckMark cannot read
-/// it or when the user wants to compare a copy with the index.
+/// it or when the user wants to compare a copy with the index. The path is
+/// single-quoted for the shell, with an embedded quote escaped, so a client
+/// path with a space still runs as printed.
 pub fn check_command(path: &std::path::Path) -> String {
-    format!(
-        "deckmark mcp skill verify --file {}",
-        path.to_string_lossy()
-    )
+    let quoted = format!("'{}'", path.to_string_lossy().replace('\'', "'\\''"));
+    format!("deckmark mcp skill verify --file {quoted}")
 }
 
 /// The skill report of the doctor and the panel: the index entry and, next
