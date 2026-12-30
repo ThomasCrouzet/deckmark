@@ -2565,6 +2565,124 @@
     ]
   },
   {
+    "name": "slide-background",
+    "description": "Set the background color of the current slide.",
+    "category": "slides",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {
+        "color": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "color"
+      ]
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "excluded",
+      "reason": "Color control of the slide inspector, a direct manipulation reachable from no menu, palette entry or shortcut. No agent tool sets slide properties; the agent slide actions propose content changes (text, shapes, images, connectors, notes) only."
+    },
+    "surfaces": [
+      "toolbar"
+    ]
+  },
+  {
+    "name": "slide-aspect",
+    "description": "Set the aspect ratio of the deck.",
+    "category": "slides",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {
+        "ratio": {
+          "type": "string",
+          "enum": [
+            "16:9",
+            "4:3",
+            "1:1"
+          ]
+        }
+      },
+      "required": [
+        "ratio"
+      ]
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "excluded",
+      "reason": "Select of the slide inspector, a direct manipulation reachable from no menu, palette entry or shortcut. No agent tool sets deck properties; the agent slide actions propose content changes only."
+    },
+    "surfaces": [
+      "toolbar"
+    ]
+  },
+  {
+    "name": "slide-theme",
+    "description": "Set the color theme of the deck.",
+    "category": "slides",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {
+        "theme": {
+          "type": "string",
+          "enum": [
+            "light",
+            "dark",
+            "amber"
+          ]
+        }
+      },
+      "required": [
+        "theme"
+      ]
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "excluded",
+      "reason": "Select of the slide inspector, a direct manipulation reachable from no menu, palette entry or shortcut. No agent tool sets deck properties; the agent slide actions propose content changes only."
+    },
+    "surfaces": [
+      "toolbar"
+    ]
+  },
+  {
+    "name": "slide-duration",
+    "description": "Set the duration in minutes of the deck.",
+    "category": "slides",
+    "risk": "write",
+    "params": {
+      "type": "object",
+      "properties": {
+        "minutes": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "minutes"
+      ]
+    },
+    "result": {
+      "type": "object"
+    },
+    "agent": {
+      "status": "excluded",
+      "reason": "Number field of the slide inspector, a direct manipulation reachable from no menu, palette entry or shortcut. No agent tool sets deck properties; the agent slide actions propose content changes only."
+    },
+    "surfaces": [
+      "toolbar"
+    ]
+  },
+  {
     "name": "slide-add-slide",
     "description": "Insert a slide into the deck.",
     "category": "slides",

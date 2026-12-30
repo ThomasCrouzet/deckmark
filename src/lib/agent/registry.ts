@@ -1259,6 +1259,70 @@ export const actionRegistry: RegistryAction[] = [
 		surfaces: ['toolbar']
 	},
 	{
+		name: 'slide-background',
+		description: 'Set the background color of the current slide.',
+		category: 'slides',
+		risk: 'write',
+		params: {
+			type: 'object',
+			properties: { color: { type: 'string' } },
+			required: ['color']
+		},
+		result: OK_RESULT,
+		agent: excluded(
+			'Color control of the slide inspector, a direct manipulation reachable from no menu, palette entry or shortcut. No agent tool sets slide properties; the agent slide actions propose content changes (text, shapes, images, connectors, notes) only.'
+		),
+		surfaces: ['toolbar']
+	},
+	{
+		name: 'slide-aspect',
+		description: 'Set the aspect ratio of the deck.',
+		category: 'slides',
+		risk: 'write',
+		params: {
+			type: 'object',
+			properties: { ratio: { type: 'string', enum: ['16:9', '4:3', '1:1'] } },
+			required: ['ratio']
+		},
+		result: OK_RESULT,
+		agent: excluded(
+			'Select of the slide inspector, a direct manipulation reachable from no menu, palette entry or shortcut. No agent tool sets deck properties; the agent slide actions propose content changes only.'
+		),
+		surfaces: ['toolbar']
+	},
+	{
+		name: 'slide-theme',
+		description: 'Set the color theme of the deck.',
+		category: 'slides',
+		risk: 'write',
+		params: {
+			type: 'object',
+			properties: { theme: { type: 'string', enum: ['light', 'dark', 'amber'] } },
+			required: ['theme']
+		},
+		result: OK_RESULT,
+		agent: excluded(
+			'Select of the slide inspector, a direct manipulation reachable from no menu, palette entry or shortcut. No agent tool sets deck properties; the agent slide actions propose content changes only.'
+		),
+		surfaces: ['toolbar']
+	},
+	{
+		name: 'slide-duration',
+		description: 'Set the duration in minutes of the deck.',
+		category: 'slides',
+		risk: 'write',
+		params: {
+			type: 'object',
+			properties: { minutes: { type: 'number' } },
+			required: ['minutes']
+		},
+		result: OK_RESULT,
+		agent: excluded(
+			'Number field of the slide inspector, a direct manipulation reachable from no menu, palette entry or shortcut. No agent tool sets deck properties; the agent slide actions propose content changes only.'
+		),
+		surfaces: ['toolbar']
+	},
+	{
 		name: 'slide-add-slide',
 		description: 'Insert a slide into the deck.',
 		category: 'slides',
@@ -1762,6 +1826,10 @@ export const agentLevelRules: Record<string, AgentLevelRule> = {
 	'slide-distribute': 'refuse',
 	'slide-text-format': 'refuse',
 	'slide-notes-toggle': 'refuse',
+	'slide-background': 'refuse',
+	'slide-aspect': 'refuse',
+	'slide-theme': 'refuse',
+	'slide-duration': 'refuse',
 	'slide-add-slide': 'refuse',
 	'slide-duplicate-slide': 'refuse',
 	'slide-delete-slide': 'refuse',
@@ -1899,7 +1967,20 @@ export const surfaceActionIds: Record<ActionSurface, Record<string, string>> = {
 		'slide-move-next': 'slide-move',
 		'slide-source-apply': 'slide-source-apply',
 		'slide-retry-save': 'save',
-		'slide-save-copy': 'save-as'
+		'slide-save-copy': 'save-as',
+		// The non-button controls of the presentation tree that change the
+		// deck through editor methods: the text and
+		// notes textareas and the image file input map to the content
+		// actions they edit, the inspector property controls to the actions
+		// that carry their agent decision.
+		'slide-text-editor': 'slide-text',
+		'slide-notes': 'slide-notes',
+		'slide-image-input': 'slide-image',
+		'slide-prop-textAlign': 'slide-text-format',
+		'slide-background': 'slide-background',
+		'slide-aspect': 'slide-aspect',
+		'slide-theme': 'slide-theme',
+		'slide-duration': 'slide-duration'
 	},
 	mcp: {}
 };

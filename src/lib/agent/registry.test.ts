@@ -61,12 +61,38 @@ function actionSnippetIds(source: string): string[] {
  * source. The presentation tree dispatches its toolbar buttons directly
  * (editor methods, never the dispatcher), so the button testid is the only
  * id of those actions; without this collector a new toolbar button stays
- * invisible to the scan.
+ * invisible to the scan. The attribute run reads quoted and brace-enclosed
+ * values whole, so a `>` inside an earlier attribute value (an arrow
+ * function) cannot end the match.
  */
 function buttonTestIds(source: string): string[] {
 	const ids: string[] = [];
-	for (const match of source.matchAll(/<button[^>]*?data-testid="([^"]+)"[^>]*>/g)) {
+	for (const match of source.matchAll(
+		/<button\b(?:[^>"']|"[^"]*"|'[^']*'|\{(?:[^{}]|\{[^{}]*\})*\})*?data-testid="([^"]+)"/g
+	)) {
 		const id = match[1];
+		if (id) ids.push(id);
+	}
+	return ids;
+}
+
+/**
+ * Literal `data-testid` of every non-button element of one presentation
+ * source that carries an event handler. The inspector selects, inputs and
+ * textareas change the deck through editor methods, exactly like the
+ * toolbar buttons, so their ids need the same explicit registry mapping or
+ * written exemption. The first collector read
+ * `<button>` only, and a new control of another element type stayed
+ * invisible.
+ */
+function controlTestIds(source: string): string[] {
+	const ids: string[] = [];
+	for (const match of source.matchAll(
+		/<(?!button\b)([a-zA-Z][a-zA-Z0-9]*)\b((?:[^>"']|"[^"]*"|'[^']*'|\{(?:[^{}]|\{[^{}]*\})*\})*)>/g
+	)) {
+		const attributes = match[2];
+		if (!/\son[a-zA-Z]+=/.test(attributes)) continue;
+		const id = /data-testid="([^"]+)"/.exec(attributes)?.[1];
 		if (id) ids.push(id);
 	}
 	return ids;
@@ -203,6 +229,8 @@ const NON_ACTION_IDS: Record<string, Record<string, string>> = {
 			'Prompt command inside the AI panel. The registry action ai covers the whole panel and is forbidden for agents; the panel sends provider keys from the vault, so no agent path reaches these buttons.'
 	},
 	'src/lib/presentation/SlideEditor.svelte': {
+		'presentation-editor':
+			'Root event surface of the slide editor. It carries the keyboard, clipboard and focus handlers of the whole editor, not one action; the actions it dispatches are the registry slide actions.',
 		'slide-present-timer-toggle':
 			'Toggles the presenter timer visibility, a local view state of Present mode and not a document change.',
 		'slide-present-fullscreen':
@@ -244,7 +272,7 @@ function scanUiActionIds(): FoundId[] {
 			...staticIds(source),
 			...itemIds(source),
 			...actionSnippetIds(source),
-			...(presentation ? buttonTestIds(source) : [])
+			...(presentation ? [...buttonTestIds(source), ...controlTestIds(source)] : [])
 		]);
 		if (file === 'src/lib/desktop-shell.ts') {
 			for (const id of desktopMenuIds(source)) ids.add(id);
@@ -430,6 +458,24 @@ describe('agent action registry', () => {
 		if (!toolbar[collision]) {
 			expect(resolveActionName('src/lib/presentation/SlideEditor.svelte', collision)).toBeNull();
 		}
+	});
+
+	it('collects a non-button control that carries a handler in the presentation tree', () => {
+		// The first collector read <button> only, so a
+		// select, textarea or input that changes the deck through an editor
+		// method stayed invisible to the scan.
+		const fixture =
+			'<select class="ui-select" data-testid="slide-prop-new" onchange={(event) => editor.setProperty(\'x\', event.currentTarget.value)}></select>';
+		expect(controlTestIds(fixture)).toEqual(['slide-prop-new']);
+	});
+
+	it('collects a button whose earlier attribute value contains a closing bracket', () => {
+		// The attribute scan cannot stop at the first `>`: an arrow function
+		// in an earlier attribute value carries one, and the first collector
+		// missed the id of such a button.
+		const fixture =
+			'<button class="deck-btn" onclick={() => add(\'text\')} data-testid="slide-add-text"></button>';
+		expect(buttonTestIds(fixture)).toEqual(['slide-add-text']);
 	});
 
 	it('fails the tree scan when a component holds an unregistered action id', () => {
