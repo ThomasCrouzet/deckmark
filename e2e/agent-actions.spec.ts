@@ -9,7 +9,8 @@ import { agentLevelRules } from '../src/lib/agent/registry';
 // The action audit: every exposed registry action is called through the
 // mocked bridge in a real browser and its visible effect is recorded. A
 // handler that answers action-unavailable fails the spec. The per-action
-// results are written to review-reports/agent-actions-audit.json (gitignored).
+// results are written to review-reports/agent-actions-audit-<category>.json
+// (gitignored).
 //
 // Serve a Desktop build (`npm run build:desktop`) and set AGENT_DESKTOP=1.
 test.skip(process.env.AGENT_DESKTOP !== '1', 'Requires a Desktop build and AGENT_DESKTOP=1.');
@@ -214,136 +215,144 @@ async function closeSurfaces(page: Page): Promise<void> {
 }
 
 test.describe('agent action audit', () => {
-	test('every exposed action produces an observable effect, none answers action-unavailable', async ({
-		page
-	}, testInfo) => {
-		const mock = await boot(page);
-		const rows: AuditRow[] = [];
-		const defects: string[] = [];
+	// One test per registry category: the complete audit serializes every
+	// exposed action in a single test and overruns the default timeout, so
+	// each category audits its own actions with the same per-action checks.
+	// The categories come from the registry, so a new category gains its own
+	// test and no exposed action is left out.
+	for (const category of [...new Set(exposed.map((entry) => entry.category))]) {
+		test(`every exposed ${category} action produces an observable effect, none answers action-unavailable`, async ({
+			page
+		}, testInfo) => {
+			const entries = auditOrder.filter((entry) => entry.category === category);
+			const mock = await boot(page);
+			const rows: AuditRow[] = [];
+			const defects: string[] = [];
 
-		for (const entry of auditOrder) {
-			// Probe the app state before the action.
-			const probeBefore = await probeApp(mock);
-			const widthBefore = await page.evaluate(() => localStorage.getItem('mdsh:editor-width'));
-			const dialogsBefore = await page.locator('[role="dialog"]:visible').count();
-			const params = { ...(DEFAULT_PARAMS[entry.name] ?? {}) };
-			if (isEditAction(entry.name)) {
-				// The edit actions target the open document.
-				params.documentId = (probeBefore.activeId as string | undefined) ?? '';
-			}
-			if (entry.name === 'move-up' || entry.name === 'move-down') {
-				// Move the active document onto the first other open document.
-				const target = probeBefore.orderIds.find((id) => id !== probeBefore.activeId);
-				if (probeBefore.activeId && target) {
-					params.id = probeBefore.activeId;
-					params.target = target;
+			for (const entry of entries) {
+				// Probe the app state before the action.
+				const probeBefore = await probeApp(mock);
+				const widthBefore = await page.evaluate(() => localStorage.getItem('mdsh:editor-width'));
+				const dialogsBefore = await page.locator('[role="dialog"]:visible').count();
+				const params = { ...(DEFAULT_PARAMS[entry.name] ?? {}) };
+				if (isEditAction(entry.name)) {
+					// The edit actions target the open document.
+					params.documentId = (probeBefore.activeId as string | undefined) ?? '';
 				}
-			}
-			const before = (await mock.answers()).length;
-			const callsBefore = (await mock.calls()).length;
-			let result: unknown;
-			let effect = '';
-			if (entry.risk === 'always-confirm') {
-				// The contract flow: the confirmation dialog appears first.
-				const delivered = mock.deliverAction(entry.name, params, { level: 'collaborate' });
-				const dialog = page.getByTestId('agent-confirm-dialog');
-				const appeared = await dialog
-					.waitFor({ state: 'visible', timeout: 4000 })
-					.then(() => true)
-					.catch(() => false);
-				if (appeared) {
-					effect = 'confirmation dialog named the agent and the action; refused';
-					await page.getByTestId('agent-confirm-refuse').click();
+				if (entry.name === 'move-up' || entry.name === 'move-down') {
+					// Move the active document onto the first other open document.
+					const target = probeBefore.orderIds.find((id) => id !== probeBefore.activeId);
+					if (probeBefore.activeId && target) {
+						params.id = probeBefore.activeId;
+						params.target = target;
+					}
+				}
+				const before = (await mock.answers()).length;
+				const callsBefore = (await mock.calls()).length;
+				let result: unknown;
+				let effect = '';
+				if (entry.risk === 'always-confirm') {
+					// The contract flow: the confirmation dialog appears first.
+					const delivered = mock.deliverAction(entry.name, params, { level: 'collaborate' });
+					const dialog = page.getByTestId('agent-confirm-dialog');
+					const appeared = await dialog
+						.waitFor({ state: 'visible', timeout: 4000 })
+						.then(() => true)
+						.catch(() => false);
+					if (appeared) {
+						effect = 'confirmation dialog named the agent and the action; refused';
+						await page.getByTestId('agent-confirm-refuse').click();
+					} else {
+						effect = 'NO confirmation dialog appeared';
+					}
+					result = await delivered;
+				} else if (entry.surfaces.includes('mcp') && entry.risk === 'read') {
+					result = await mock.deliverObservation(entry.name, { params });
 				} else {
-					effect = 'NO confirmation dialog appeared';
+					result = await mock.deliverAction(entry.name, params, { level: 'suggest' });
 				}
-				result = await delivered;
-			} else if (entry.surfaces.includes('mcp') && entry.risk === 'read') {
-				result = await mock.deliverObservation(entry.name, { params });
-			} else {
-				result = await mock.deliverAction(entry.name, params, { level: 'suggest' });
-			}
-			// The action answer is recorded when the delivery resolves.
-			const newAnswers = (await mock.answers()).slice(before);
-			// Proof probes after the dispatch, before any surface closes.
-			const probeAfter = await probeApp(mock);
-			const widthAfter = await page.evaluate(() => localStorage.getItem('mdsh:editor-width'));
-			const dialogsAfter = await page.locator('[role="dialog"]:visible').count();
-			// Reject a pending suggestion so the next action starts clean.
-			const bar = page.getByTestId('agent-suggestion-bar');
-			if (await bar.isVisible().catch(() => false)) {
-				await page.getByTestId('agent-suggestion-reject').click();
-			}
-			await closeSurfaces(page);
-			// Native calls, without the bridge answer and the consent poll noise.
-			// Captured after the surfaces close so fire-and-forget native calls
-			// (a save dialog opened by a void handler) are included.
-			const newCalls = (await mock.calls())
-				.slice(callsBefore)
-				.filter((command) => !NOISE_CALLS.has(command));
-			const answer = newAnswers[0]?.result as Record<string, unknown> | undefined;
-			const resultText = JSON.stringify(result ?? answer ?? null)?.slice(0, 160) ?? 'null';
-
-			// Compose the observable proof: the answer, the native calls, the
-			// app state diff, the width diff and the dialog count diff.
-			const proof: string[] = [];
-			if (effect) proof.push(effect);
-			proof.push(`answer ${resultText}`);
-			if (newCalls.length) proof.push(`native calls: ${newCalls.join(', ')}`);
-			const stateDiff = diffProbe(probeBefore, probeAfter);
-			if (stateDiff.length) proof.push(`state: ${stateDiff.join(', ')}`);
-			if (widthBefore !== widthAfter) proof.push(`width ${widthBefore}->${widthAfter}`);
-			if (dialogsBefore !== dialogsAfter) {
-				proof.push(`dialogs ${dialogsBefore}->${dialogsAfter}`);
-			}
-			effect = proof.join('; ');
-
-			if (
-				answer &&
-				(answer.error === 'action-unavailable' ||
-					(result as Record<string, unknown>)?.error === 'action-unavailable')
-			) {
-				// backup-create and the backup-restore write are the known OPEN
-				// rows: the native backup root is chosen by the user only.
-				if (entry.name === 'backup-create' || entry.name === 'backup-restore') {
-					effect = `OPEN: native backup root is chosen by the user only; ${effect}`;
-				} else {
-					defects.push(`${entry.name} answered action-unavailable`);
+				// The action answer is recorded when the delivery resolves.
+				const newAnswers = (await mock.answers()).slice(before);
+				// Proof probes after the dispatch, before any surface closes.
+				const probeAfter = await probeApp(mock);
+				const widthAfter = await page.evaluate(() => localStorage.getItem('mdsh:editor-width'));
+				const dialogsAfter = await page.locator('[role="dialog"]:visible').count();
+				// Reject a pending suggestion so the next action starts clean.
+				const bar = page.getByTestId('agent-suggestion-bar');
+				if (await bar.isVisible().catch(() => false)) {
+					await page.getByTestId('agent-suggestion-reject').click();
 				}
-			} else if (!newAnswers.length && !newCalls.length && entry.risk !== 'always-confirm') {
-				defects.push(`${entry.name} produced no answer and no native call`);
-			} else if (
-				answer?.error &&
-				!EXPECTED_TYPED_ERRORS.has(entry.name) &&
-				answer.error !== 'level-denied' &&
-				answer.error !== 'before-not-found' &&
-				answer.error !== 'no-active-document' &&
-				answer.error !== 'document-not-found'
-			) {
-				defects.push(`${entry.name} answered unexpected error ${String(answer.error)}`);
+				await closeSurfaces(page);
+				// Native calls, without the bridge answer and the consent poll noise.
+				// Captured after the surfaces close so fire-and-forget native calls
+				// (a save dialog opened by a void handler) are included.
+				const newCalls = (await mock.calls())
+					.slice(callsBefore)
+					.filter((command) => !NOISE_CALLS.has(command));
+				const answer = newAnswers[0]?.result as Record<string, unknown> | undefined;
+				const resultText = JSON.stringify(result ?? answer ?? null)?.slice(0, 160) ?? 'null';
+
+				// Compose the observable proof: the answer, the native calls, the
+				// app state diff, the width diff and the dialog count diff.
+				const proof: string[] = [];
+				if (effect) proof.push(effect);
+				proof.push(`answer ${resultText}`);
+				if (newCalls.length) proof.push(`native calls: ${newCalls.join(', ')}`);
+				const stateDiff = diffProbe(probeBefore, probeAfter);
+				if (stateDiff.length) proof.push(`state: ${stateDiff.join(', ')}`);
+				if (widthBefore !== widthAfter) proof.push(`width ${widthBefore}->${widthAfter}`);
+				if (dialogsBefore !== dialogsAfter) {
+					proof.push(`dialogs ${dialogsBefore}->${dialogsAfter}`);
+				}
+				effect = proof.join('; ');
+
+				if (
+					answer &&
+					(answer.error === 'action-unavailable' ||
+						(result as Record<string, unknown>)?.error === 'action-unavailable')
+				) {
+					// backup-create and the backup-restore write are the known OPEN
+					// rows: the native backup root is chosen by the user only.
+					if (entry.name === 'backup-create' || entry.name === 'backup-restore') {
+						effect = `OPEN: native backup root is chosen by the user only; ${effect}`;
+					} else {
+						defects.push(`${entry.name} answered action-unavailable`);
+					}
+				} else if (!newAnswers.length && !newCalls.length && entry.risk !== 'always-confirm') {
+					defects.push(`${entry.name} produced no answer and no native call`);
+				} else if (
+					answer?.error &&
+					!EXPECTED_TYPED_ERRORS.has(entry.name) &&
+					answer.error !== 'level-denied' &&
+					answer.error !== 'before-not-found' &&
+					answer.error !== 'no-active-document' &&
+					answer.error !== 'document-not-found'
+				) {
+					defects.push(`${entry.name} answered unexpected error ${String(answer.error)}`);
+				}
+				rows.push({
+					action: entry.name,
+					risk: entry.risk,
+					category: entry.category,
+					effect,
+					result: resultText
+				});
 			}
-			rows.push({
-				action: entry.name,
-				risk: entry.risk,
-				category: entry.category,
-				effect,
-				result: resultText
+
+			const reportDir = resolve(here, '../review-reports');
+			mkdirSync(reportDir, { recursive: true });
+			writeFileSync(
+				resolve(reportDir, `agent-actions-audit-${category}.json`),
+				JSON.stringify({ rows, defects, total: entries.length }, null, 2)
+			);
+			await testInfo.attach(`agent-actions-audit-${category}`, {
+				body: JSON.stringify({ rows, defects }, null, 2),
+				contentType: 'application/json'
 			});
-		}
-
-		const reportDir = resolve(here, '../review-reports');
-		mkdirSync(reportDir, { recursive: true });
-		writeFileSync(
-			resolve(reportDir, 'agent-actions-audit.json'),
-			JSON.stringify({ rows, defects, total: exposed.length }, null, 2)
-		);
-		await testInfo.attach('agent-actions-audit', {
-			body: JSON.stringify({ rows, defects }, null, 2),
-			contentType: 'application/json'
+			expect(defects).toEqual([]);
+			expect(rows.length).toBe(entries.length);
 		});
-		expect(defects).toEqual([]);
-		expect(rows.length).toBe(exposed.length);
-	});
+	}
 
 	test('no action above Read changes state directly at Read or Suggest', async ({ page }) => {
 		// The complete-registry pass calls every exposed action at two levels.
