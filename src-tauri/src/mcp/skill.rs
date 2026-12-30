@@ -155,7 +155,7 @@ pub fn installed_copy() -> Option<InstalledCopy> {
 
 /// The command that checks a copy by hand, named when DeckMark cannot read
 /// it or when the user wants to compare a copy with the index.
-pub fn check_command(path: &PathBuf) -> String {
+pub fn check_command(path: &std::path::Path) -> String {
     format!(
         "deckmark mcp skill verify --file {}",
         path.to_string_lossy()
