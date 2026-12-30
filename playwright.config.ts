@@ -71,7 +71,8 @@ const firefoxCore = [
 	'**/prompt-keyboard.spec.ts',
 	'**/export-profiles.spec.ts',
 	'**/shell-scroll-lock.spec.ts',
-	'**/read-data-uri-image.spec.ts'
+	'**/read-data-uri-image.spec.ts',
+	'**/share-target.spec.ts'
 ];
 
 const firefoxFull = [
@@ -161,6 +162,7 @@ const webkitCore = [
 	'**/read-data-uri-image.spec.ts',
 	'**/table-dividers.spec.ts',
 	'**/performance-dashboard.spec.ts',
+	'**/share-target.spec.ts'
 ];
 
 const webkitFull = [

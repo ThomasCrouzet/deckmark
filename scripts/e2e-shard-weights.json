@@ -1856,6 +1856,24 @@
 			"file": "performance-dashboard.spec.ts",
 			"seconds": 8.5,
 			"tests": 4
+		},
+		{
+			"project": "chromium",
+			"file": "share-target.spec.ts",
+			"seconds": 20,
+			"tests": 11
+		},
+		{
+			"project": "firefox",
+			"file": "share-target.spec.ts",
+			"seconds": 5,
+			"tests": 3
+		},
+		{
+			"project": "webkit",
+			"file": "share-target.spec.ts",
+			"seconds": 5,
+			"tests": 3
 		}
 	]
 }

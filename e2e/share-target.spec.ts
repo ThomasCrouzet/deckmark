@@ -9,6 +9,11 @@ import { expect, test, type Page, type TestInfo } from '@playwright/test';
 // - Another site posts a form to the share URL.
 // The cases submit a real multipart form to the share URL. The service worker
 // must answer it, because no server handles that POST.
+//
+// Firefox and WebKit have no Web Share Target support. The no-support case
+// must degrade gracefully: the app starts, shows no error and no share prompt,
+// and the normal import still works. The POST share cases below run on
+// Chromium only, the browser that implements the share target hand-over.
 
 test.use({ locale: 'en-US' });
 
@@ -123,6 +128,39 @@ async function attach(info: TestInfo, name: string, value: unknown): Promise<voi
 	});
 }
 
+// Issue #950 acceptance row: on a browser with no Web Share Target support
+// (Firefox, WebKit), the application starts, shows no error and no share
+// prompt, and the normal import still works. The share target cases below
+// need the Chromium hand-over and skip on other engines.
+test('a browser with no share target support starts clean and imports normally', async ({
+	page,
+	browserName
+}) => {
+	test.skip(
+		browserName === 'chromium',
+		'Chromium supports the share target; this case covers the no-support engines'
+	);
+	const errors: string[] = [];
+	page.on('pageerror', (error) => errors.push(error.message));
+	page.on('console', (message) => {
+		if (message.type() === 'error') errors.push(message.text());
+	});
+	await page.goto('/');
+	await ready(page);
+	// No error banner, no share prompt, no unexpected dialog.
+	await expect(page.getByRole('alert')).toHaveCount(0);
+	await expect(page.getByRole('dialog')).toHaveCount(0);
+	// The manifest still declares the share target: the declaration is static
+	// and harmless on an engine that ignores it.
+	const manifest = await page.evaluate(async () => (await fetch('manifest.webmanifest')).json());
+	expect(manifest.share_target).toBeDefined();
+	// The normal import path still works: create a note through the UI.
+	await page.locator('main [data-testid="welcome-new"]').click();
+	await page.getByTestId('create-note').click();
+	await expect(page.locator('input[aria-label^="File name"]')).toBeVisible({ timeout: 10_000 });
+	expect(errors).toEqual([]);
+});
+
 test('the manifest declares a Markdown file share', async ({ page }, info) => {
 	await page.goto('/');
 	const manifest = await page.evaluate(async () => (await fetch('manifest.webmanifest')).json());
@@ -148,7 +186,8 @@ test('a launch with a POST share target does not keep the old window focused', a
 	expect(manifest.launch_handler?.client_mode).toBe('navigate-existing');
 });
 
-test('an offline share imports exact Markdown files once', async ({ page }, info) => {
+test('an offline share imports exact Markdown files once', async ({ page, browserName }, info) => {
+	test.skip(browserName !== 'chromium', 'the share target POST hand-over is Chromium-only');
 	await install(page);
 	const action = await shareAction(page);
 	const content =
@@ -185,7 +224,11 @@ test('an offline share imports exact Markdown files once', async ({ page }, info
 	await page.context().setOffline(false);
 });
 
-test('a share uses the import limits and reports each refused file', async ({ page }, info) => {
+test('a share uses the import limits and reports each refused file', async ({
+	page,
+	browserName
+}, info) => {
+	test.skip(browserName !== 'chromium', 'the share target POST hand-over is Chromium-only');
 	await install(page);
 	await share(page, await shareAction(page), [
 		markdown('good.md', '# Good\n'),
@@ -207,7 +250,8 @@ test('a share uses the import limits and reports each refused file', async ({ pa
 	await attach(info, 'refused-share.json', { report: await report.innerText() });
 });
 
-test('a share of text creates one note', async ({ page }) => {
+test('a share of text creates one note', async ({ page, browserName }) => {
+	test.skip(browserName !== 'chromium', 'the share target POST hand-over is Chromium-only');
 	await install(page);
 	await share(page, await shareAction(page), [], {
 		title: 'Idea',
@@ -245,7 +289,8 @@ test('a share that the browser cannot store shows an error', async ({ page, brow
 	await expect.poll(() => new URL(page.url()).search).toBe('');
 });
 
-test('a form of another site cannot add documents', async ({ page, baseURL }) => {
+test('a form of another site cannot add documents', async ({ page, baseURL, browserName }) => {
+	test.skip(browserName !== 'chromium', 'the share target POST hand-over is Chromium-only');
 	await install(page);
 	const action = await shareAction(page);
 	// `localhost` and `127.0.0.1` are different sites on the same server.
@@ -257,7 +302,12 @@ test('a form of another site cannot add documents', async ({ page, baseURL }) =>
 	expect(await inboxes(page)).toEqual([]);
 });
 
-test('a no-referrer form of another site asks before import', async ({ page, baseURL }, info) => {
+test('a no-referrer form of another site asks before import', async ({
+	page,
+	baseURL,
+	browserName
+}, info) => {
+	test.skip(browserName !== 'chromium', 'the share target POST hand-over is Chromium-only');
 	await install(page);
 	const action = await shareAction(page);
 	// `localhost` and `127.0.0.1` are different sites on the same server.
@@ -329,8 +379,10 @@ test('a no-referrer form of another site asks before import', async ({ page, bas
 
 test('the installed app asks about a share that a closed tab left behind', async ({
 	page,
-	baseURL
+	baseURL,
+	browserName
 }) => {
+	test.skip(browserName !== 'chromium', 'the share target POST hand-over is Chromium-only');
 	// The second start plays the installed app.
 	await page.addInitScript(() => {
 		if (localStorage.getItem('test:standalone') === null) return;
@@ -362,7 +414,8 @@ test('the installed app asks about a share that a closed tab left behind', async
 	expect(await drafts(page)).toEqual([]);
 });
 
-test('a stored share is imported at startup', async ({ page }, info) => {
+test('a stored share is imported at startup', async ({ page, browserName }, info) => {
+	test.skip(browserName !== 'chromium', 'the share target POST hand-over is Chromium-only');
 	await install(page);
 	await page.evaluate(async () => {
 		const cache = await caches.open('mdsh-share-1700000000000-stored');
@@ -387,7 +440,8 @@ test('a stored share is imported at startup', async ({ page }, info) => {
 	await attach(info, 'recovered-share.json', { drafts: await drafts(page) });
 });
 
-test('the earlier GET share of an installed app still works', async ({ page }) => {
+test('the earlier GET share of an installed app still works', async ({ page, browserName }) => {
+	test.skip(browserName !== 'chromium', 'the share target hand-over is Chromium-only');
 	await install(page);
 	await page.goto('/?title=Old&text=Body');
 	await ready(page);
