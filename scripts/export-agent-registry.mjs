@@ -8,8 +8,8 @@
 //   node scripts/export-agent-registry.mjs --write   # regenerate the JSON
 //   node scripts/export-agent-registry.mjs --check  # fail when the JSON is stale
 
-import { readFileSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import ts from 'typescript';
 
@@ -26,7 +26,9 @@ const transpiled = ts.transpileModule(code, {
 
 // The registry module imports only types, which the transpile erases. Write the
 // runnable module next to the source tree in a temporary file and import it.
+// A clean `npm ci` creates no cache directory, so create it first.
 const temporary = resolve(root, 'node_modules/.cache/agent-registry-export.mjs');
+mkdirSync(dirname(temporary), { recursive: true });
 writeFileSync(temporary, transpiled);
 const module = await import(pathToFileURL(temporary).href);
 
