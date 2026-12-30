@@ -27,7 +27,7 @@ fn write_pin(dir: &std::path::Path, folder: &std::path::Path) {
     use std::os::unix::fs::MetadataExt;
     let canonical = fs::canonicalize(folder).unwrap();
     let metadata = fs::metadata(&canonical).unwrap();
-    let mut pin = json!({
+    let pin = json!({
         "folder": folder.to_string_lossy(),
         "path": canonical.to_string_lossy(),
         "device": metadata.dev(),
@@ -37,12 +37,13 @@ fn write_pin(dir: &std::path::Path, folder: &std::path::Path) {
     // reuse the inode number. The ioctl encodes a C long payload, so the
     // buffer matches that size.
     #[cfg(target_os = "linux")]
-    {
+    let pin = {
         use std::os::unix::io::AsRawFd;
         let file = fs::File::open(&canonical).unwrap();
         let mut generation: libc::c_long = 0;
         let result =
             unsafe { libc::ioctl(file.as_raw_fd(), libc::FS_IOC_GETVERSION, &mut generation) };
+        let mut pin = pin;
         if result == 0 {
             if let Ok(generation) = u32::try_from(generation) {
                 pin.as_object_mut()
@@ -50,7 +51,8 @@ fn write_pin(dir: &std::path::Path, folder: &std::path::Path) {
                     .insert("generation".to_string(), json!(generation));
             }
         }
-    }
+        pin
+    };
     let roots = json!({ "roots": [pin] });
     fs::write(
         dir.join("agent-roots.json"),
