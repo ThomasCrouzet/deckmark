@@ -443,6 +443,33 @@ describe('agent action registry', () => {
 		expect(missing).toEqual([]);
 	});
 
+	it('fails on a stale exemption', () => {
+		// An exemption is a skip, so a removed control would keep its reason
+		// forever and a real control later added with an exempted id would be
+		// skipped silently. Every exemption must name an id the scan still
+		// finds in that file, and an id that resolves to no registry action:
+		// a stale exemption fails the scan instead of hiding.
+		const found = scanUiActionIds();
+		const stale: string[] = [];
+		for (const [file, ids] of Object.entries(NON_ACTION_IDS)) {
+			for (const id of Object.keys(ids)) {
+				const stillThere = found.some((entry) => entry.file === file && entry.id === id);
+				if (!stillThere) {
+					stale.push(`${file}: id ${id} no longer exists. Remove the exemption.`);
+					continue;
+				}
+				const name = resolveActionName(file, id);
+				if (name !== null && getAction(name)) {
+					stale.push(
+						`${file}: id ${id} now resolves to the registry action ${name}. Remove the exemption.`
+					);
+				}
+			}
+		}
+		expect(stale).toEqual([]);
+	});
+
+
 	it('never resolves a presentation id by name collision', () => {
 		// A toolbar id that equals an unrelated registry action name must not
 		// borrow that action's decision: without a map entry it is a finding.
