@@ -1479,6 +1479,44 @@ pub(crate) mod tests {
         });
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn a_traverse_only_root_keeps_a_verifiable_pin() {
+        // A folder with mode 0311 (traverse only) is a legitimate shape for
+        // a shared project folder. The pin capture opened the directory for
+        // the generation ioctl, so such a folder got no pin at all, and a
+        // pinned folder that lost its read bit answered root-changed although
+        // nothing changed on disk. The identity comes from a stat now, and
+        // the generation ioctl stays optional.
+        with_temp_dir(|| {
+            use std::os::unix::fs::PermissionsExt;
+            let directory = unique_temp_dir("pin-traverse");
+            fs::create_dir_all(&directory).unwrap();
+            let folder = directory.to_string_lossy().to_string();
+            // A traverse-only folder can be pinned and verifies.
+            fs::set_permissions(&directory, fs::Permissions::from_mode(0o311)).unwrap();
+            pin_roots(std::slice::from_ref(&folder)).unwrap();
+            assert!(
+                !root_pin_missing(&folder),
+                "a traverse-only folder is pinned"
+            );
+            assert!(
+                !root_pin_failed(&folder),
+                "a traverse-only pin verifies: {folder}"
+            );
+            // A pinned folder that loses its read bit is not a disk change.
+            fs::set_permissions(&directory, fs::Permissions::from_mode(0o755)).unwrap();
+            pin_roots(std::slice::from_ref(&folder)).unwrap();
+            fs::set_permissions(&directory, fs::Permissions::from_mode(0o311)).unwrap();
+            assert!(
+                !root_pin_failed(&folder),
+                "a lost read bit is not a disk change: {folder}"
+            );
+            fs::set_permissions(&directory, fs::Permissions::from_mode(0o755)).unwrap();
+            let _ = fs::remove_dir_all(&directory);
+        });
+    }
+
     #[test]
     fn a_first_connection_surfaces_the_dialog_even_when_the_switch_is_off() {
         with_temp_dir(|| {

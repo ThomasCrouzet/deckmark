@@ -388,30 +388,41 @@ impl FileIdentity {
     }
 }
 
-/// The identity of the directory at the path. The generation needs an open
-/// handle on Linux, so the capture opens the directory; a directory that
-/// cannot be opened has no verifiable identity.
+/// The identity of the directory at the path. The device and the inode come
+/// from a stat, which needs no read permission on the directory itself, so
+/// a traverse-only folder keeps a verifiable identity. The generation needs
+/// an open handle on Linux and stays optional: a folder that cannot be
+/// opened falls back to the device and the inode, and a folder that loses
+/// its read bit after the pin is not a disk change.
 #[cfg(unix)]
 pub(crate) fn identity_of_path(path: &Path) -> std::io::Result<FileIdentity> {
     use std::os::unix::fs::MetadataExt;
-    let file = fs::File::open(path)?;
-    let metadata = file.metadata()?;
+    let metadata = fs::metadata(path)?;
+    let generation = fs::File::open(path)
+        .ok()
+        .and_then(|file| inode_generation(&file));
     Ok(FileIdentity {
         device: metadata.dev(),
         inode: metadata.ino(),
-        generation: inode_generation(&file),
+        generation,
     })
 }
 
 /// The inode generation, the field the filesystem changes when it reuses an
-/// inode number. Linux answers it with the `FS_IOC_GETVERSION` ioctl; the
-/// other Unix targets keep the device and the inode alone.
+/// inode number. Linux answers it with the `FS_IOC_GETVERSION` ioctl, whose
+/// request encodes a C long payload; the buffer matches that size, so a
+/// filesystem that honours the encoded size cannot write past it, and a
+/// value that does not fit the stored field falls back to no generation.
+/// The other Unix targets keep the device and the inode alone.
 #[cfg(target_os = "linux")]
 fn inode_generation(file: &fs::File) -> Option<u32> {
     use std::os::unix::io::AsRawFd;
-    let mut generation: u32 = 0;
+    let mut generation: libc::c_long = 0;
     let result = unsafe { libc::ioctl(file.as_raw_fd(), libc::FS_IOC_GETVERSION, &mut generation) };
-    (result == 0).then_some(generation)
+    if result != 0 {
+        return None;
+    }
+    u32::try_from(generation).ok()
 }
 
 #[cfg(all(unix, not(target_os = "linux")))]

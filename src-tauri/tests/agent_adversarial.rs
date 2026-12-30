@@ -75,20 +75,23 @@ impl Fixture {
                 "inode": metadata.ino(),
             });
             // The generation mirrors the Rust pin store: a recreated
-            // directory can reuse the inode number.
+            // directory can reuse the inode number. The ioctl encodes a C
+            // long payload, so the buffer matches that size.
             #[cfg(target_os = "linux")]
             {
                 use std::os::unix::io::AsRawFd;
                 let file = fs::File::open(&canonical).unwrap();
-                let mut generation: u32 = 0;
+                let mut generation: libc::c_long = 0;
                 let result = unsafe {
                     libc::ioctl(file.as_raw_fd(), libc::FS_IOC_GETVERSION, &mut generation)
                 };
                 if result == 0 {
-                    identity
-                        .as_object_mut()
-                        .unwrap()
-                        .insert("generation".to_string(), json!(generation));
+                    if let Ok(generation) = u32::try_from(generation) {
+                        identity
+                            .as_object_mut()
+                            .unwrap()
+                            .insert("generation".to_string(), json!(generation));
+                    }
                 }
             }
             identity
