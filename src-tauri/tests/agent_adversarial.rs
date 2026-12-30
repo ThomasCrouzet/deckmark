@@ -681,6 +681,10 @@ fn a_folder_without_a_pin_is_refused() {
     let doctor = Command::new(env!("CARGO_BIN_EXE_deckmark"))
         .args(["mcp", "doctor", "--json"])
         .env("MDSH_AGENT_DATA_DIR", &fixture.dir)
+        // The installed skill copy check reads HERMES_HOME; point it at an
+        // empty directory of the fixture, so the spawn never reads the real
+        // client home of the host.
+        .env("HERMES_HOME", fixture.dir.join("client-home"))
         .output()
         .expect("the binary runs");
     let report: Value = serde_json::from_str(&String::from_utf8_lossy(&doctor.stdout)).unwrap();
@@ -1239,6 +1243,10 @@ fn setup_with_a_missing_token_file_names_the_new_session_fix() {
     let doctor = Command::new(env!("CARGO_BIN_EXE_deckmark"))
         .args(["mcp", "doctor", "--json"])
         .env("MDSH_AGENT_DATA_DIR", &fixture.dir)
+        // The installed skill copy check reads HERMES_HOME; point it at an
+        // empty directory of the fixture, so the spawn never reads the real
+        // client home of the host.
+        .env("HERMES_HOME", fixture.dir.join("client-home"))
         .output()
         .expect("the binary runs");
     let report: Value = serde_json::from_str(&String::from_utf8_lossy(&doctor.stdout)).unwrap();
@@ -1549,6 +1557,55 @@ fn the_doctor_raises_no_skill_problem_when_a_call_is_refused_earlier() {
     assert!(
         !codes(&report).contains(&"skill-changed".to_string()),
         "the doctor raises no skill problem for a revoked client: {report}"
+    );
+}
+
+#[test]
+fn the_doctor_spawn_isolates_the_client_home() {
+    // Issue #994: a spawn of the binary must not read the real client home.
+    // The doctor reads the installed skill copy at HERMES_HOME, or at
+    // ~/.hermes when the variable is unset, so the spawn points HERMES_HOME
+    // at an empty directory of the fixture. This test plants a copy at the
+    // default path of a controlled HOME, clears any inherited HERMES_HOME,
+    // and proves the doctor does not read the planted copy: the report
+    // names the isolated path and the missing state. Without the isolation
+    // line the doctor reads the planted copy and the test fails.
+    let fixture = Fixture::new("suggest");
+    let home = fixture.dir.join("controlled-home");
+    let planted = home
+        .join(".hermes")
+        .join("skills")
+        .join("deckmark")
+        .join("SKILL.md");
+    fs::create_dir_all(planted.parent().unwrap()).unwrap();
+    fs::write(&planted, fs::read(published_skill_file()).unwrap()).unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_deckmark"))
+        .args(["mcp", "doctor", "--json"])
+        .env("MDSH_AGENT_DATA_DIR", &fixture.dir)
+        .env("HOME", &home)
+        .env_remove("HERMES_HOME")
+        // The isolation line: the installed skill copy check reads
+        // HERMES_HOME, so the spawn points it at an empty directory of the
+        // fixture and never at the HOME fallback.
+        .env("HERMES_HOME", fixture.dir.join("client-home"))
+        .output()
+        .expect("the binary runs");
+    let report: Value = serde_json::from_str(&String::from_utf8_lossy(&output.stdout)).unwrap();
+    assert_eq!(
+        report["skill"]["installed"]["state"].as_str(),
+        Some("missing"),
+        "the doctor must not read the HOME fallback copy: {report}"
+    );
+    let expected = fixture
+        .dir
+        .join("client-home")
+        .join("skills")
+        .join("deckmark")
+        .join("SKILL.md");
+    assert_eq!(
+        report["skill"]["installed"]["path"].as_str(),
+        Some(expected.to_string_lossy().as_ref()),
+        "the report names the isolated path: {report}"
     );
 }
 
