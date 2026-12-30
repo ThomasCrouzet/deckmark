@@ -130,13 +130,19 @@ describe('CycloneDX provenance for the glib patch', () => {
 		expect((target.pedigree as { patches: unknown[] }).patches[0]).toEqual(otherPatch);
 	});
 
-	it.each(['missing', 'duplicate', 'duplicate metadata'])('rejects a %s target', (kind) => {
+	it('returns the SBOM unchanged when the glib 0.18.5 dev-dependency is absent', () => {
 		const input = fixture();
-		if (kind === 'missing') input.components.shift();
-		else if (kind === 'duplicate') input.components.push(component());
+		input.components.shift();
+		const output = annotateCargoSbom(input, patch, sourceSha);
+		expect(output).toEqual(input);
+	});
+
+	it.each(['duplicate', 'duplicate metadata'])('rejects a %s target', (kind) => {
+		const input = fixture();
+		if (kind === 'duplicate') input.components.push(component());
 		else Object.assign(input.metadata, { component: component() });
 		expect(() => annotateCargoSbom(input, patch, sourceSha)).toThrow(
-			'Exactly one glib 0.18.5 component is required.'
+			'At most one glib 0.18.5 component is allowed.'
 		);
 	});
 
