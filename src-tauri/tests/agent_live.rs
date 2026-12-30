@@ -227,6 +227,11 @@ impl MockApp {
             .arg("hermes")
             .env("MDSH_AGENT_DATA_DIR", &self.dir)
             .env("MDSH_AGENT_SOCKET", &self.socket)
+            // The installed skill copy check reads HERMES_HOME; point it at
+            // an empty directory of the fixture unless the test names its
+            // own, so no test reads the real client configuration of the
+            // host.
+            .env("HERMES_HOME", self.dir.join("client-home"))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null());
@@ -402,6 +407,9 @@ fn an_always_confirm_action_without_the_app_returns_app_closed() {
         .arg("hermes")
         .env("MDSH_AGENT_DATA_DIR", &dir)
         .env("MDSH_AGENT_SOCKET", dir.join("absent.sock"))
+        // The installed skill copy check reads HERMES_HOME; point it at an
+        // empty directory of the fixture, never at the real client home.
+        .env("HERMES_HOME", dir.join("client-home"))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -489,6 +497,9 @@ fn a_closed_app_returns_the_typed_app_closed_error() {
         .arg("hermes")
         .env("MDSH_AGENT_DATA_DIR", &dir)
         .env("MDSH_AGENT_SOCKET", dir.join("absent.sock"))
+        // The installed skill copy check reads HERMES_HOME; point it at an
+        // empty directory of the fixture, never at the real client home.
+        .env("HERMES_HOME", dir.join("client-home"))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
