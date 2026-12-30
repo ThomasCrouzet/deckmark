@@ -1478,8 +1478,34 @@ prompt text in the error. Run
 `cargo test --manifest-path src-tauri/Cargo.toml ai::tests` and
 `cargo test --manifest-path src-tauri/Cargo.toml vault::tests`. The frontend
 `AbortSignal` still needs a Desktop panel check. Keep the report in
-`<evidence-dir>/ai-review-cargo-final-evidence.json`. The operating-system keyring
-still needs a desktop session. Old host-only entries require key re-entry.
+`<evidence-dir>/ai-review-cargo-final-evidence.json`. Old host-only entries require key re-entry.
+
+### Linux vault tests against a real Secret Service
+
+The Linux vault stores provider keys through the Secret Service D-Bus API. A
+browser workflow cannot observe the stored form of an item, so
+`src-tauri/src/vault/linux.rs` keeps isolated tests for these risks: an item
+must keep the attributes and the label that released versions stored, a legacy
+item without a target attribute must stay reachable, a save must replace in
+place, two matching items must give an error and no silent choice, and an absent
+entry must read as absent. The tests are ignored by default because they need a
+real Secret Service. They do not observe the session
+encryption: to check it, record the private bus with `dbus-monitor`, and confirm
+that `OpenSession` uses `dh-ietf1024-sha256-aes128-cbc-pkcs7` and that the
+capture does not contain the secret.
+
+Run them on a Linux machine with `gnome-keyring-daemon` and `dbus-run-session`.
+The command starts a private bus and gives the daemon temporary directories, so
+it never touches the keyring of the user:
+
+```sh
+dbus-run-session -- bash -c 'd=$(mktemp -d); echo -n test | env HOME="$d" XDG_DATA_HOME="$d" XDG_RUNTIME_DIR="$d" gnome-keyring-daemon --unlock --components=secrets > /dev/null; cargo test --manifest-path src-tauri/Cargo.toml --locked vault::linux::tests -- --ignored'
+```
+
+Keep the command, the source revision, and the Cargo output with the run. No CI
+job runs these tests: the native-smoke Linux leg does not install
+`gnome-keyring`, and no workflow adds that package for this test. The tests
+still compile in CI, because the Desktop workflow builds the test target.
 
 Web provider redirects are refused before the approved prompt can move to a new
 origin. `e2e/ai-patches.spec.ts` starts two real loopback HTTPS origins with a
@@ -2824,10 +2850,11 @@ tests cover these additional risks:
 | Native Rust code | Symlink substitution, persisted grants, file replacement, close ordering, the GLib iterator security regression, vault lifecycle, endpoint validation, and error redaction. |
 
 The native AI boundary tests use an in-memory secret store. A headless Linux
-machine can lack a Secret Service. Use a desktop session to test the operating
-system credential store. The tests cover endpoint rejection, a missing key that
-stops the request, stable error codes, redaction, request body building, and
-command return types.
+machine can lack a Secret Service. The Linux vault tests run against a real
+Secret Service in a private bus with a temporary HOME; the section "Linux vault
+tests against a real Secret Service" gives the command. The tests cover endpoint
+rejection, a missing key that stops the request, stable error codes, redaction,
+request body building, and command return types.
 
 The presentation round-trip test keeps one byte-identity case that a browser workflow
 cannot observe directly. The browser suite checks the visible import, edit, and save

@@ -3,7 +3,10 @@
 //! The operating system credential store holds provider secrets. A command can
 //! write, test, or delete a secret. No command returns a secret value.
 
+#[cfg(not(target_os = "linux"))]
 use keyring::Entry;
+#[cfg(target_os = "linux")]
+mod linux;
 use std::sync::Arc;
 
 #[cfg(test)]
@@ -42,9 +45,11 @@ pub trait SecretStore: Send + Sync {
     fn delete_secret(&self, provider: &str) -> Result<(), String>;
 }
 
-/// Operating system credential store implementation.
+/// Operating system credential store implementation on macOS and Windows.
+#[cfg(not(target_os = "linux"))]
 pub struct KeyringStore;
 
+#[cfg(not(target_os = "linux"))]
 impl SecretStore for KeyringStore {
     fn set_secret(&self, provider: &str, secret: &str) -> Result<(), String> {
         let entry = Entry::new(SERVICE, provider).map_err(|_| ERROR_VAULT.to_string())?;
@@ -114,9 +119,11 @@ pub struct VaultState {
 
 impl Default for VaultState {
     fn default() -> Self {
-        Self {
-            store: Arc::new(KeyringStore),
-        }
+        #[cfg(target_os = "linux")]
+        let store: Arc<dyn SecretStore> = Arc::new(linux::SecretServiceStore);
+        #[cfg(not(target_os = "linux"))]
+        let store: Arc<dyn SecretStore> = Arc::new(KeyringStore);
+        Self { store }
     }
 }
 

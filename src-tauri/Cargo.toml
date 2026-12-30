@@ -53,7 +53,12 @@ objc2-foundation = { version = "0.3", default-features = false, features = ["std
 objc2-web-kit = { version = "0.3", default-features = false, features = ["std", "WKWebView", "objc2-app-kit"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-keyring = { version = "3", features = ["sync-secret-service", "crypto-rust", "vendored"] }
+# The Linux vault talks to the Secret Service directly and always with an
+# encrypted session. keyring stays on macOS and Windows only: on Linux it
+# also has an optional secret-service backend that Cargo locks with an old
+# zbus, and without its own crypto feature it sends secrets in a plain
+# session.
+dbus-secret-service = { version = "4", features = ["crypto-rust", "vendored"] }
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]
 glib = "=0.18.5"
