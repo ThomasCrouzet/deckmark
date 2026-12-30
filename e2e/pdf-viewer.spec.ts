@@ -37,11 +37,16 @@ async function expectRenderedPdf(page: Page) {
 		)
 		.toBe(true);
 	const text = await viewer.locator('pdf-viewer').evaluate(async (element) => {
-		if (!('currentController' in element)) throw new Error('The PDF controller is missing.');
-		const controller = element.currentController;
+		// Chrome 161 renamed the PDF viewer controller property from
+		// currentController to pluginController. Accept both names.
+		const viewerElement = element as unknown as {
+			currentController?: unknown;
+			pluginController?: unknown;
+		};
+		const controller = viewerElement.currentController ?? viewerElement.pluginController;
+		if (!controller || typeof controller !== 'object')
+			throw new Error('The PDF controller is missing.');
 		if (
-			!controller ||
-			typeof controller !== 'object' ||
 			!('selectAll' in controller) ||
 			typeof controller.selectAll !== 'function' ||
 			!('getSelectedText' in controller) ||

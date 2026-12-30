@@ -1,50 +1,91 @@
 import { expect, type Page } from '@playwright/test';
 
+const firstResetGenerations = new WeakMap<Page, number>();
+
 /**
  * Delete all app IndexedDB databases before a test to get a clean state.
  * Select source mode in localStorage by default. This prevents the Milkdown Crepe
  * lazy load and makes tests faster and deterministic.
+ *
+ * The first call on a fresh test page (about:blank) uses one init script and one
+ * navigation instead of the reset page plus the application page: no app boot has
+ * run in the context yet, so no IndexedDB database exists to delete and the only
+ * stored value is the mode of the config storageState, which the script
+ * overwrites. The generation guard keeps a reload inside a test from resetting
+ * the state the test created. The origin guard keeps the script off other
+ * origins a test visits on purpose: an init script runs on every later
+ * navigation, and sessionStorage is per origin, so without it a second origin
+ * would get the forced mode and locale (host-transfer.spec.ts). Later calls
+ * keep the reset page flow, which clears the storage the test created and lets
+ * the init scripts of the test run again on the application page.
  */
 export async function resetAppState(
 	page: Page,
 	opts: { mode?: 'wysiwyg' | 'source' | 'read' } = {}
 ) {
 	const mode = opts.mode ?? 'source';
-	// The service worker fallback excludes /api. A controlled context must still open
-	// this neutral document without running the app.
-	const resetPath = '/api/__mdsh_e2e_reset__';
-	const resetRoute = '**' + resetPath;
-	await page.route(resetRoute, (route) =>
-		route.fulfill({
-			status: 200,
-			contentType: 'text/html',
-			body: '<!doctype html><html><head><title>Reset</title></head><body></body></html>'
-		})
-	);
-	try {
-		await page.goto(resetPath);
-		await page.evaluate(async (forcedMode) => {
-			await Promise.all(
-				['mdsh', 'mdsh-fs'].map(
-					(name) =>
-						new Promise<void>((resolve, reject) => {
-							const request = indexedDB.deleteDatabase(name);
-							request.onsuccess = () => resolve();
-							request.onerror = () =>
-								reject(request.error ?? new Error(`Deletion failed: ${name}`));
-							request.onblocked = () =>
-								reject(new Error(`Deletion blocked by an open connection: ${name}`));
-						})
-				)
-			);
-			localStorage.clear();
-			localStorage.setItem('mdsh:mode', forcedMode);
-			localStorage.setItem('mdsh:locale', 'fr');
-		}, mode);
-	} finally {
-		await page.unroute(resetRoute);
+	if (page.url() === 'about:blank') {
+		const generation = (firstResetGenerations.get(page) ?? 0) + 1;
+		firstResetGenerations.set(page, generation);
+		// page.request resolves '/' against the same baseURL as page.goto and
+		// answers the absolute URL without booting the application.
+		const probe = await page.request.get('/');
+		const appOrigin = new URL(probe.url()).origin;
+		await probe.dispose();
+		await page.addInitScript(
+			({ forcedMode, current, key, appOrigin }) => {
+				if (location.origin !== appOrigin) return;
+				if (Number(sessionStorage.getItem(key) ?? 0) >= current) return;
+				sessionStorage.setItem(key, String(current));
+				localStorage.setItem('mdsh:mode', forcedMode);
+				localStorage.setItem('mdsh:locale', 'fr');
+				// Best effort: a fresh context has no database to delete. A delete
+				// queued here runs before the app opens the database on this same
+				// navigation, so that open sees the deleted state.
+				for (const name of ['mdsh', 'mdsh-fs']) {
+					indexedDB.deleteDatabase(name).onblocked = () => {};
+				}
+			},
+			{ forcedMode: mode, current: generation, key: 'mdsh:e2e:reset-generation', appOrigin }
+		);
+		await page.goto('/');
+	} else {
+		// The service worker fallback excludes /api. A controlled context must still open
+		// this neutral document without running the app.
+		const resetPath = '/api/__mdsh_e2e_reset__';
+		const resetRoute = '**' + resetPath;
+		await page.route(resetRoute, (route) =>
+			route.fulfill({
+				status: 200,
+				contentType: 'text/html',
+				body: '<!doctype html><html><head><title>Reset</title></head><body></body></html>'
+			})
+		);
+		try {
+			await page.goto(resetPath);
+			await page.evaluate(async (forcedMode) => {
+				await Promise.all(
+					['mdsh', 'mdsh-fs'].map(
+						(name) =>
+							new Promise<void>((resolve, reject) => {
+								const request = indexedDB.deleteDatabase(name);
+								request.onsuccess = () => resolve();
+								request.onerror = () =>
+									reject(request.error ?? new Error(`Deletion failed: ${name}`));
+								request.onblocked = () =>
+									reject(new Error(`Deletion blocked by an open connection: ${name}`));
+							})
+					)
+				);
+				localStorage.clear();
+				localStorage.setItem('mdsh:mode', forcedMode);
+				localStorage.setItem('mdsh:locale', 'fr');
+			}, mode);
+		} finally {
+			await page.unroute(resetRoute);
+		}
+		await page.goto('/');
 	}
-	await page.goto('/');
 	await page.locator('.mdsh-shell[aria-busy="false"]:not([inert])').waitFor({
 		state: 'visible',
 		timeout: 15_000

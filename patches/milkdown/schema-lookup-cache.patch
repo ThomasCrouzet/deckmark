@@ -1,8 +1,7 @@
 diff --git a/lib/index.js b/lib/index.js
-index 24b048d..2b5c424 100644
 --- a/lib/index.js
 +++ b/lib/index.js
-@@ -172,14 +172,21 @@ var ParserState = class extends Stack {
+@@ -174,14 +174,21 @@
  		this.#maybeMerge = (a, b) => {
  			if (this.#hasText(a) && this.#hasText(b) && Mark.sameSet(a.marks, b.marks)) return this.schema.text(a.text + b.text, a.marks);
  		};
@@ -30,7 +29,7 @@ index 24b048d..2b5c424 100644
  			return result;
  		};
  		this.#runNode = (node) => {
-@@ -317,6 +324,8 @@ var ParserState = class extends Stack {
+@@ -321,6 +328,8 @@
  	#hasText;
  	#maybeMerge;
  	#matchTarget;
@@ -39,23 +38,19 @@ index 24b048d..2b5c424 100644
  	#runNode;
  	#closeNodeAndPush;
  	#addNodeAndPush;
-@@ -412,6 +421,8 @@ var isFragment = (x) => Object.prototype.hasOwnProperty.call(x, "size");
+@@ -416,6 +425,8 @@
  var isEmptyMark = (element) => !element.value && !element.children?.some((child) => child.type !== "text" || child.value);
  var SerializerState = class SerializerState extends Stack {
  	#openMarks;
 +	#targets;
 +	#serializeCache;
+ 	#markFloors;
  	#topLevel;
  	#tree;
- 	static {
-@@ -436,23 +447,30 @@ var SerializerState = class SerializerState extends Stack {
- 	constructor(schema) {
- 		super();
- 		this.#openMarks = [];
-+		this.#targets = [...Object.values(schema.nodes), ...Object.values(schema.marks)];
-+		this.#serializeCache = /* @__PURE__ */ new Map();
+@@ -445,21 +456,28 @@
  		this.#topLevel = [];
  		this.#tree = null;
+ 		this.#markFloor = () => this.#markFloors.at(-1) ?? 0;
 -		this.#matchTarget = (node) => {
 -			const result = Object.values({
 -				...this.schema.nodes,
@@ -63,6 +58,8 @@ index 24b048d..2b5c424 100644
 -			}).find((x) => {
 -				return x.spec.toMarkdown.match(node);
 -			});
++		this.#targets = [...Object.values(schema.nodes), ...Object.values(schema.marks)];
++		this.#serializeCache = /* @__PURE__ */ new Map();
 +		this.#matchTarget = (node, isMark = false) => {
 +			const key = `${isMark ? "m" : "n"}:${node.type.name}`;
 +			const cached = this.#serializeCache.get(key);

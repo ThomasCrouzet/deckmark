@@ -53,6 +53,7 @@ dev-dist
 
 # Native WebView test evidence
 /native-test-results
+/native-audience-one-display
 
 # Store audit and review reports outside the repository
 AUDIT-*.md

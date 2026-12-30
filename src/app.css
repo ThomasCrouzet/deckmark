@@ -2182,6 +2182,36 @@ html[data-touch-capable='true'] .mdsh-scroll-nav button {
 	align-items: center;
 	gap: 8px;
 }
+.set-table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 13px;
+	line-height: 1.5;
+}
+.set-table caption {
+	padding-bottom: 8px;
+	text-align: left;
+}
+.set-table th,
+.set-table td {
+	padding: 6px 10px 6px 0;
+	border-bottom: 1px solid var(--color-line);
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+}
+.set-table thead th {
+	color: var(--color-dim);
+	font-size: 12px;
+	font-weight: 500;
+}
+.set-table th[scope='row'],
+.set-table thead th:first-child {
+	text-align: left;
+}
+.set-table tbody th {
+	font-weight: 400;
+	color: var(--color-ink);
+}
 .set-grow {
 	flex: 1;
 }

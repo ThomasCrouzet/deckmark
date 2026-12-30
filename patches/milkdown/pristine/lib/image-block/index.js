@@ -38,7 +38,8 @@ const defaultImageBlockConfig = {
   confirmButton: "Confirm \u23CE",
   uploadPlaceholderText: "or paste the image link ...",
   captionPlaceholderText: "Image caption",
-  onUpload: (file) => Promise.resolve(URL.createObjectURL(file))
+  onUpload: (file) => Promise.resolve(URL.createObjectURL(file)),
+  resizable: true
 };
 const imageBlockConfig = $ctx(
   defaultImageBlockConfig,
@@ -138,7 +139,8 @@ var __spreadValues$1 = (a, b) => {
   return a;
 };
 const IMAGE_DATA_TYPE = "image-block";
-const imageBlockSchema = $nodeSchema("image-block", () => {
+const imageBlockSchema = $nodeSchema("image-block", (ctx) => {
+  const resizable = () => !ctx.isInjected(imageBlockConfig.key) || ctx.get(imageBlockConfig.key).resizable !== false;
   return {
     inline: false,
     group: "block",
@@ -176,9 +178,8 @@ const imageBlockSchema = $nodeSchema("image-block", () => {
         var _a, _b;
         const src = node.url;
         const caption = (_a = node.title) != null ? _a : "";
-        const { alt, ratio } = parseImageBlockAlt(
-          (_b = node.alt) != null ? _b : ""
-        );
+        const value = (_b = node.alt) != null ? _b : "";
+        const { alt, ratio } = resizable() ? parseImageBlockAlt(value) : { alt: value, ratio: 1 };
         state.addNode(type, {
           src,
           alt,
@@ -190,14 +191,15 @@ const imageBlockSchema = $nodeSchema("image-block", () => {
     toMarkdown: {
       match: (node) => node.type.name === "image-block",
       runner: (state, node) => {
+        var _a;
         state.openNode("paragraph");
         state.addNode("image", void 0, void 0, {
           title: node.attrs.caption,
           url: node.attrs.src,
-          alt: serializeImageBlockAlt({
+          alt: resizable() ? serializeImageBlockAlt({
             alt: node.attrs.alt,
             ratio: Number.parseFloat(node.attrs.ratio)
-          })
+          }) : (_a = node.attrs.alt) != null ? _a : ""
         });
         state.closeNode();
       }
@@ -206,6 +208,10 @@ const imageBlockSchema = $nodeSchema("image-block", () => {
 });
 withMeta(imageBlockSchema.node, {
   displayName: "NodeSchema<image-block>",
+  group: "ImageBlock"
+});
+withMeta(imageBlockSchema.ctx, {
+  displayName: "NodeSchemaCtx<image-block>",
   group: "ImageBlock"
 });
 
@@ -249,6 +255,9 @@ function Icon({ icon, class: className, onClick }) {
     {
       class: clsx("milkdown-icon", className),
       onPointerdown: onClick,
+      onClick: (event) => {
+        if (event.detail === 0) onClick == null ? void 0 : onClick(event);
+      },
       innerHTML: icon ? DOMPurify.sanitize(icon.trim()) : void 0
     }
   );
@@ -463,7 +472,8 @@ const ImageViewer = defineComponent({
       let transformedHeight = width < maxWidth ? height : maxWidth * (height / width);
       if (config.maxHeight && transformedHeight > config.maxHeight)
         transformedHeight = config.maxHeight;
-      const h2 = (transformedHeight * ((_a2 = ratio.value) != null ? _a2 : 1)).toFixed(2);
+      const scale = config.resizable === false ? 1 : (_a2 = ratio.value) != null ? _a2 : 1;
+      const h2 = (transformedHeight * scale).toFixed(2);
       image.dataset.origin = transformedHeight.toFixed(2);
       image.dataset.height = h2;
       image.style.height = `${h2}px`;
@@ -519,7 +529,7 @@ const ImageViewer = defineComponent({
       setAttr("ratio", ratio2);
     };
     const onResizeHandlePointerDown = (e) => {
-      if (readonly.value) return;
+      if (readonly.value || config.resizable === false) return;
       e.preventDefault();
       e.stopPropagation();
       window.addEventListener("pointermove", onResizeHandlePointerMove);
@@ -540,7 +550,7 @@ const ImageViewer = defineComponent({
             });
           }
         }
-      ), /* @__PURE__ */ h(
+      ), config.resizable !== false && /* @__PURE__ */ h(
         "div",
         {
           ref: resizeHandle,

@@ -164,6 +164,8 @@ export const slidesEn = {
 		'The browser blocked the audience window. Permit pop-up windows for this site, or present on one display.',
 	'slides.audienceUnavailable':
 		'This device cannot show an audience window. Present on one display.',
+	'slides.audienceFailed':
+		'The audience window did not open. Present on one display, then try again.',
 	'slides.zoom': 'Zoom',
 	'slides.fit': 'Fit',
 	'slides.snap': 'Snap to guides',

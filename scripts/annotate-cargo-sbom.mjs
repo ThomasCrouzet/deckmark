@@ -59,7 +59,12 @@ export function annotateCargoSbom(input, patch, sourceSha) {
 		if (metadata.component !== undefined) visit(object(metadata.component));
 	}
 	const targets = components.filter((item) => item.name === 'glib' && item.version === '0.18.5');
-	if (targets.length !== 1) throw new Error('Exactly one glib 0.18.5 component is required.');
+	// glib 0.18.5 is a Linux dev-dependency only. A release SBOM of the
+	// production graph does not contain it, so an absent target is not an
+	// error: there is nothing to annotate. More than one target is always an
+	// error, because the annotation would be ambiguous.
+	if (targets.length === 0) return bom;
+	if (targets.length > 1) throw new Error('At most one glib 0.18.5 component is allowed.');
 	const target = /** @type {Record<string, unknown>} */ (targets[0]);
 	const purl = typeof target.purl === 'string' ? target.purl : '';
 	const [packageId, qualifiers] = purl.split('?');

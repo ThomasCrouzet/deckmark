@@ -9,7 +9,7 @@ import {
 
 // The native audience window belongs to the DeckMark Desktop edition. Serve a
 // Desktop build and set NATIVE_AUDIENCE_DESKTOP=1 to run this file. The page
-// mocks the two native commands with a browser window, so a pass proves the
+// mocks the native commands with a browser window, so a pass proves the
 // frontend behavior for each placement, not the Rust window code.
 // `scripts/native-audience.mjs` checks the real window.
 test.skip(
@@ -30,10 +30,10 @@ type AudienceTest = {
 async function mockAudience(
 	page: Page,
 	placement: Placement,
-	options: { hideDelay?: number } = {}
+	options: { hideDelay?: number; showError?: string } = {}
 ): Promise<void> {
 	await page.context().addInitScript(
-		({ placement, hideDelay }) => {
+		({ placement, hideDelay, showError }) => {
 			let audience: Window | null = null;
 			let lastAudienceSession = '';
 			let nextCallback = 1;
@@ -44,12 +44,24 @@ async function mockAudience(
 			const calls: string[] = [];
 			const invoke = async (command: string, args: Record<string, unknown> = {}) => {
 				calls.push(command);
+				if (command === 'desktop_audience_second_display') {
+					return placement === 'second-display';
+				}
 				if (command === 'desktop_audience_show') {
 					lastAudienceSession = String(args.session);
-					events.push(`show:${lastAudienceSession}`);
+					// A rejected show must not open a window: the console reports
+					// the failure instead of a shown window.
+					if (showError) throw new Error(showError);
 					if (placement === 'none') return 'none';
 					// On one display, the automatic request opens nothing.
 					if (placement === 'window' && args.secondDisplayOnly) return 'none';
+					// Record the full-screen state at the show request, so a test can
+					// prove that the editor started the full-screen exit before the
+					// request. The mock applies the exit synchronously; the real exit
+					// is asynchronous and can complete after the window exists.
+					events.push(
+						`show:${lastAudienceSession}:${document.fullscreenElement ? 'fullscreen' : 'windowed'}`
+					);
 					audience = window.open(`/?audience=${lastAudienceSession}`, '_blank', 'popup');
 					return placement;
 				}
@@ -112,7 +124,7 @@ async function mockAudience(
 				configurable: true
 			});
 		},
-		{ placement, hideDelay: options.hideDelay ?? 0 }
+		{ placement, hideDelay: options.hideDelay ?? 0, showError: options.showError ?? '' }
 	);
 }
 
@@ -271,6 +283,28 @@ test('keeps the full-screen controls of a native window on one display', async (
 	await expect.poll(requests).toBe(2);
 });
 
+test('reports the audience window as unavailable when the native show fails', async ({ page }) => {
+	await mockAudience(page, 'second-display', {
+		showError: 'The window did not answer in time.'
+	});
+	const editor = await present(page, 'en');
+	const helper = audienceTest(page);
+	const status = editor.getByTestId('slide-console').getByRole('status');
+	await editor.getByTestId('slide-present-console').click();
+	await editor.getByTestId('slide-console-audience').click();
+	// A rejected show must not report a window as shown. The console shows the
+	// unavailable state and cleans the half-open window up with a hide.
+	await expect(status).toHaveText(
+		'This device cannot show an audience window. Present on one display.'
+	);
+	await expect.poll(() => helper.calls()).toContain('desktop_audience_hide');
+	const calls = await helper.calls();
+	expect(calls.indexOf('desktop_audience_show')).toBeLessThan(
+		calls.indexOf('desktop_audience_hide')
+	);
+	await expect(editor.getByTestId('slide-console-audience')).toHaveText('Open audience window');
+});
+
 test('starts no native command in the audience page', async ({ page }) => {
 	await mockAudience(page, 'none');
 	await page.goto('/?audience=probe-session');
@@ -387,6 +421,28 @@ test('leaves full screen when the native audience opens as a window', async ({ p
 	await editor.getByTestId('slide-console-audience').click();
 	await expect((await popup).locator('.mdsh-slide')).toHaveText('Opening');
 	await expect.poll(async () => (await fullscreen()).exits).toBe(1);
+	expect(await fullscreen()).toEqual({ exits: 1, active: false });
+	// The editor requested the exit, so the presentation continues.
+	await expect(editor.getByTestId('slide-present-exit')).toBeVisible();
+});
+
+test('starts the full-screen exit before the native audience show on one display', async ({
+	page
+}) => {
+	await mockAudience(page, 'window');
+	let fullscreen!: () => Promise<{ exits: number; active: boolean }>;
+	const editor = await present(page, 'en', async () => {
+		fullscreen = await trackFullscreen(page);
+	});
+	await editor.getByTestId('slide-present-console').click();
+	const helper = audienceTest(page);
+	const popup = page.waitForEvent('popup');
+	await editor.getByTestId('slide-console-audience').click();
+	await expect((await popup).locator('.mdsh-slide')).toHaveText('Opening');
+	const show = (await helper.events()).find((event) => event.startsWith('show:'));
+	// The editor started the full-screen exit before the show request. The mock
+	// applies the exit synchronously, so the state at the request reads windowed.
+	expect(show).toMatch(/:windowed$/);
 	expect(await fullscreen()).toEqual({ exits: 1, active: false });
 	// The editor requested the exit, so the presentation continues.
 	await expect(editor.getByTestId('slide-present-exit')).toBeVisible();

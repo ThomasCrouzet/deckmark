@@ -447,6 +447,30 @@ counts before restore. Older DeckMark snapshots are removed according to the
 retention count. Scheduled snapshots are unencrypted JSON. Use manual encrypted
 export when you need a passphrase-protected backup.
 
+## Performance dashboard
+
+The **Performance** section of Settings shows how fast the app reacts on this
+device. It is disabled by default. Turn on **Record local performance samples**
+to start it.
+
+With recording on, the app measures the startup time, the mode switches, the
+document switches, the search input, the long frames, and the long tasks as a
+separate series. It stores the samples in this browser only, in a separate
+IndexedDB database. It never stores them with your documents. It makes no
+network request and sends no result anywhere. Turn recording off to stop it.
+**Delete all samples** deletes every stored sample.
+
+**Download JSON report** writes a report in the `deckmark-interactions/1` format.
+This is the same format as the benchmark reports in
+[the performance documentation](PERFORMANCE.md#user-interaction-budgets).
+**Download Markdown report** writes the same summary as text. You can attach
+either file to an issue by hand. **Read a benchmark report** reads a file you
+select and compares it with the local samples only when the corpus and the
+browser match.
+
+The dashboard measures your own library on your own device. Its values are not
+benchmark results and do not replace them.
+
 ## Export
 
 PDF export renders content, embedded images, formulas, code blocks, and diagrams before it opens the print dialog. The app reports success only after preparation finishes. Select a PDF printer in the browser or system dialog. You can disable browser headers and footers in that dialog.

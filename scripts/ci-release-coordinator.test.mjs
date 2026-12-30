@@ -341,7 +341,13 @@ test('the Desktop workflow skips validation only on a proven tree and still rele
 	assert.match(gateJob, /PROOF_RUN: \$\{\{ needs\.changes\.outputs\.proof_run \}\}/);
 	// The release chain reads the gate result, not the reuse flag, so a
 	// proven release merge still builds the installers.
-	for (const job of ['release-please', 'plan-release', 'build-desktop', 'publish-desktop']) {
+	for (const job of [
+		'release-please',
+		'plan-release',
+		'build-desktop',
+		'build-macos',
+		'publish-desktop'
+	]) {
 		assert.doesNotMatch(jobBlock(DESKTOP_WORKFLOW, job), /outputs\.reuse/, job);
 	}
 });
@@ -701,12 +707,13 @@ function jobBlock(workflow, job) {
 }
 
 /**
- * The five jobs after plan-release, in workflow order. These tests check the
+ * The six jobs after plan-release, in workflow order. These tests check the
  * explicit `!cancelled()` and `needs.*` conjunctions in their real conditions.
  * They do not model the GitHub scheduler or implicit status inheritance.
  */
 const RELEASE_JOBS = [
 	'build-desktop',
+	'build-macos',
 	'sign-macos',
 	'verify-packaging',
 	'publish-desktop',
@@ -760,6 +767,7 @@ function releaseState({ plan = {}, results = {} } = {}) {
 		[
 			'plan-release',
 			'build-desktop',
+			'build-macos',
 			'sign-macos',
 			'publish-desktop',
 			'cli-package',
@@ -890,6 +898,7 @@ test('the Desktop workflow owns validation, release creation and publication', (
 		'release-please',
 		'plan-release',
 		'build-desktop',
+		'build-macos',
 		'sign-macos',
 		'verify-packaging',
 		'publish-desktop',
@@ -946,21 +955,24 @@ test('the Desktop workflow owns validation, release creation and publication', (
 	assert.match(gate, /run: node scripts\/ci-release-coordinator\.mjs gate/);
 	assert.doesNotMatch(gate, /VALIDATED_SHA/);
 
-	const build = jobBlock(DESKTOP_WORKFLOW, 'build-desktop');
-	assert.match(build, /needs: \[plan-release\]/);
-	assert.match(build, /needs\.plan-release\.outputs\.build == 'true'/);
-	assert.match(build, /ref: \$\{\{ needs\.plan-release\.outputs\.sha \}\}/);
-	assert.match(build, /SOURCE_TAG: \$\{\{ needs\.plan-release\.outputs\.tag \}\}/);
+	for (const name of ['build-desktop', 'build-macos']) {
+		const build = jobBlock(DESKTOP_WORKFLOW, name);
+		assert.match(build, /needs: \[plan-release\]/);
+		assert.match(build, /needs\.plan-release\.outputs\.build == 'true'/);
+		assert.match(build, /ref: \$\{\{ needs\.plan-release\.outputs\.sha \}\}/);
+		assert.match(build, /SOURCE_TAG: \$\{\{ needs\.plan-release\.outputs\.tag \}\}/);
+	}
 
 	const verify = jobBlock(DESKTOP_WORKFLOW, 'verify-packaging');
-	assert.match(verify, /needs: \[plan-release, build-desktop, sign-macos\]/);
+	assert.match(verify, /needs: \[plan-release, build-desktop, build-macos, sign-macos\]/);
+	assert.match(verify, /needs\.build-macos\.result == 'success'/);
 	assert.match(verify, /needs\.plan-release\.outputs\.packaging == 'true'/);
 
 	const publish = jobBlock(DESKTOP_WORKFLOW, 'publish-desktop');
 	assert.match(publish, /^ {4}name: publish-desktop$/m);
 	assert.match(
 		publish,
-		/needs: \[plan-release, build-desktop, sign-macos, cli-package, cli-verify\]/
+		/needs: \[plan-release, build-desktop, build-macos, sign-macos, cli-package, cli-verify\]/
 	);
 	assert.match(publish, /needs\.plan-release\.outputs\.publish == 'true'/);
 	assert.match(publish, /needs\.cli-verify\.result == 'success'/);

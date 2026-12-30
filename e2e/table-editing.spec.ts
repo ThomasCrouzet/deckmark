@@ -1,6 +1,13 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { createFirstFile, exportFromToolbar, resetAppState, writeSourceContent } from './helpers';
+import { placeCaretBefore } from './source-fidelity-harness';
+
+// Every test in this file calls resetAppState, which sets the mode and the
+// locale before the first app boot. An empty storage state removes the hidden
+// origin navigation that Playwright makes to inject the config storageState,
+// so each test boots the application once instead of twice (#980).
+test.use({ storageState: { cookies: [], origins: [] } });
 
 const fixture =
 	'# Before\n\n| HEADING | OTHER |\n| --- | --- |\n| ALPHA | BETA |\n| GAMMA | DELTA |\n\nAfter table.\n';
@@ -444,9 +451,25 @@ test('a break inside formatted text keeps both text segments', async ({ page }, 
 	await writeSourceContent(page, input);
 	await page.locator('button[data-mode="wysiwyg"]').click();
 	const cell = page.locator('.ProseMirror td').first();
-	await cell.locator('strong').click();
-	await page.keyboard.press('Home');
-	for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowRight');
+	await expect(cell.locator('strong')).toBeVisible();
+	// Place the caret between the two words with a DOM range and gate on the
+	// caret position. The Home and ArrowRight keys do not move the caret in
+	// this editor on macOS, so the break landed at the end of the cell and the
+	// saved Markdown kept one bold span instead of two (#980).
+	await placeCaretBefore(page, 'RIGHT');
+	await expect
+		.poll(() =>
+			page.evaluate(() => {
+				const selection = window.getSelection();
+				const cell = document.querySelector('.ProseMirror td');
+				if (!selection?.anchorNode || !cell?.contains(selection.anchorNode)) return null;
+				const range = document.createRange();
+				range.selectNodeContents(cell);
+				range.setEnd(selection.anchorNode, selection.anchorOffset);
+				return range.toString();
+			})
+		)
+		.toBe('LEFT ');
 	await page.keyboard.press('Enter');
 	await expect(cell).toHaveText('LEFT RIGHT');
 	await expect(cell.locator('br[data-type="hardbreak"]')).toHaveCount(1);

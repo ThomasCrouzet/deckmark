@@ -141,6 +141,10 @@ Generate brand assets with [BRANDING.md](BRANDING.md). Do not use a separate ico
 | `src/lib/workspaces.svelte.ts`, `templates.svelte.ts` | Saved tab sessions and document templates. |
 | `src/lib/version-history.ts` | Checkpoints, retention, and version comparisons. |
 | `src/lib/named-versions.ts` | Names of history versions. Loaded with the history panel or the backup module. |
+| `src/lib/perf/setting.ts` | Opt-in flag of the performance dashboard. Imported at boot; keeps the sampler out of the startup graph. |
+| `src/lib/perf/samples.ts` | Local sampler and its `mdsh-perf` IndexedDB database. Loaded only when sampling is on. |
+| `src/lib/perf/report.ts` | Builds and reads `deckmark-interactions/1` reports (issue #993 format). No network call. |
+| `src/lib/components/PerformancePanel.svelte` | Settings dashboard. Loaded on the first visit of its section (issue #945). |
 
 ### Rendering and export
 

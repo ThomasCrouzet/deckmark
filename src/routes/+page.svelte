@@ -43,6 +43,7 @@
 	import { themeStore } from '#lib/ui/theme.svelte.js';
 	import { requestEditorFocus, requestModeEditorFocus } from '#lib/ui/editor-focus.js';
 	import { registerPwaUpdates } from '#lib/ui/pwa-update.js';
+	import { isPerfEnabled } from '#lib/perf/setting.js';
 	import { pwaInstall } from '#lib/pwa-install.svelte.js';
 	import { buildDropHandlers } from '#lib/ui/image-drop.svelte.js';
 	import { schedulePrefetch } from '#lib/ui/prefetch.svelte.js';
@@ -401,6 +402,13 @@
 			// (each earlier session wrote one) and no received content.
 			if (db.createdHere && savedMode === null && !received) welcomeSeed = addWelcome();
 			hydrated = true;
+
+			// Issue 945 - opt-in local performance sampling. The setting is off by
+			// default; only then is the sampler chunk imported, so the startup
+			// graph does not grow for the default configuration.
+			if (isPerfEnabled()) {
+				void import('#lib/perf/samples.js').then((module) => module.startSampling());
+			}
 
 			// Desktop Complete: restore the saved local backup schedule.
 			if (import.meta.env.VITE_EDITION === 'desktop') {

@@ -256,6 +256,62 @@ script fails, because the console opens no window. A virtual X server needs two 
 outputs, for example two outputs of the Xorg `dummy` driver. GTK ignores a virtual
 monitor that has no output.
 
+Check the audience and capture windows from full screen on one display (macOS):
+
+```bash
+npm run tauri -- build --debug --features native-smoke --no-bundle \
+  --config src-tauri/tauri.smoke.conf.json
+NATIVE_BINARY=<target>/debug/deckmark \
+  NATIVE_TEST_OUTPUT=native-audience-one-display \
+  node scripts/native-audience-one-display.mjs
+```
+
+The script starts the app with the launch argument `-AppleWindowTabbingMode always`.
+The argument domain tops the preference search list that `NSWindow.userTabbingPreference`
+reads, so the app reports the user preference `always` and no preference domain is
+written. cfprefsd serves the persistent domains from the user's real home and does not
+honor an isolated HOME, so a plist written in a fake home never reaches the app; a launch
+argument needs no domain at all. The argument does not depend on the executable name or
+the bundle identifier, so a copied or renamed binary reads the same preference. The
+script reads the application domains and the global domain before and after the run and
+proves in the evidence file that none of them changed: the Mac keeps its own settings.
+The isolated home holds only the app's file data. It starts a
+presentation in full screen with a trusted click, opens the capture window and then the
+audience window from that full screen, and checks that the app stays responsive, that
+both windows refuse automatic tabs through their window tabbing mode, that the editor
+leaves full screen after the audience window exists (the exit transition is asynchronous
+and completes once the window is up), and that the audience document has no notes or
+controls. tauri-runtime-wry already disables app-wide automatic tabbing when
+it creates a window without a tabbing identifier; the check reads that class property
+and the per-window mode through the smoke command `desktop_smoke_window_tabbing`. It
+writes `native-audience-one-display.json` and two screenshots. The script needs a real
+GUI session on one display; it asserts macOS and fails on a two-display session, because
+the automatic request would open a window. The macOS leg of the `native-smoke` job runs
+it in CI (docs/CI.md).
+
+Check the show timeout path of an auxiliary window (macOS):
+
+```bash
+npm run tauri -- build --debug --features native-smoke --no-bundle \
+  --config src-tauri/tauri.smoke.conf.json
+NATIVE_BINARY=<target>/debug/deckmark \
+  NATIVE_TEST_OUTPUT=native-show-timeout \
+  node scripts/native-show-timeout.mjs
+```
+
+The smoke command `desktop_smoke_show_timeout` creates a hidden window, blocks the main
+thread for 12 s, longer than the 10 s wait of `show_auxiliary_window`, and calls the
+show. The window-state plugin denies the window label, so the window stays hidden until
+its own show. The show closure stays queued on the event loop and the wait times out. On
+the timeout path the code queues the destruction of the window behind the show closure
+without waiting, so when the main thread answers again the show closure runs first and
+the destruction removes the window: no window stays hidden or half open. The command
+reports the timeout error and whether the window was destroyed. The script asserts both,
+that no window handle remains, and that the app stays responsive. It writes
+`native-show-timeout.json` and proves that no watched preference domain changed. The
+script needs a real GUI session and asserts macOS. It is a local check and does not run
+in CI.
+
 `e2e/native-audience.spec.ts` checks the console text and the full-screen input for each
 native placement. It mocks the native commands. The Web suite skips it. Serve a Desktop
 build with the configuration of `docs/TESTING.md` for native project moves, then run:

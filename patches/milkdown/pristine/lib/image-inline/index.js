@@ -86,6 +86,9 @@ function Icon({ icon, class: className, onClick }) {
     {
       class: clsx("milkdown-icon", className),
       onPointerdown: onClick,
+      onClick: (event) => {
+        if (event.detail === 0) onClick == null ? void 0 : onClick(event);
+      },
       innerHTML: icon ? DOMPurify.sanitize(icon.trim()) : void 0
     }
   );

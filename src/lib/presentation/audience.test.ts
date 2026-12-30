@@ -139,7 +139,7 @@ describe('AudienceWindow native queue', () => {
 			() => {}
 		);
 		audience.open();
-		await vi.waitFor(() => expect(audience.status).toBe('unavailable'));
+		await vi.waitFor(() => expect(audience.status).toBe('failed'));
 		audience.open();
 		await vi.waitFor(() => expect(audience.placed).toBe(true));
 		expect(events).toEqual(['show failed', 'hide', 'show']);

@@ -2,13 +2,14 @@ import {
 	hideNativeAudience,
 	listenNativeAudienceClosed,
 	nativeAudienceAvailable,
+	nativeSecondDisplay,
 	showNativeAudience,
 	type NativeAudiencePlacement
 } from '#lib/presentation/audience-native.js';
 import { reportError } from '../report';
 import type { PresentationDeck, PresentationSlide } from './model';
 
-export type AudienceStatus = 'closed' | 'opening' | 'open' | 'blocked' | 'unavailable';
+export type AudienceStatus = 'closed' | 'opening' | 'open' | 'blocked' | 'unavailable' | 'failed';
 
 /**
  * The complete data that the audience window receives. The type has no notes,
@@ -147,12 +148,29 @@ export class AudienceWindow {
 			this.listenClosed(channel, session);
 			this.enqueueNative('open audience window', async () => {
 				if (this.channel !== channel) return;
+				// A window that is created while this window is full screen can be
+				// drawn synchronously during its own creation, which deadlocked the
+				// event loop before tao 0.37.3. On one display the audience window
+				// shares this display, so start the full-screen exit before the
+				// native window creation. The exit itself is asynchronous and
+				// completes after the window exists; tao 0.37.3 is the root fix
+				// for the deadlock, this ordering reduces the exposure window.
+				let leaveFirst = false;
+				if (!automatic) {
+					try {
+						leaveFirst = !(await nativeSecondDisplay());
+					} catch (error) {
+						reportError('query the second display', error);
+					}
+				}
+				if (this.channel !== channel) return;
+				if (leaveFirst) onLeaveFullscreen?.();
 				let placement: NativeAudiencePlacement;
 				try {
 					placement = await showNativeAudience(session, automatic);
 				} catch (error) {
 					reportError('open audience window', error);
-					if (this.channel === channel) this.release('unavailable');
+					if (this.channel === channel) this.release('failed');
 					// The display step can fail after the window opened.
 					await hideNativeAudience();
 					return;
@@ -160,7 +178,8 @@ export class AudienceWindow {
 				if (this.channel !== channel) return;
 				this.placed = this.fullscreen = placement === 'second-display';
 				if (placement === 'none') this.release('closed');
-				else if (placement === 'window') onLeaveFullscreen?.();
+				// A display can disappear between the query and the creation.
+				else if (placement === 'window' && !leaveFirst) onLeaveFullscreen?.();
 			});
 			return;
 		}

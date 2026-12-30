@@ -1,0 +1,1179 @@
+{
+  "schemaVersion": 2,
+  "target": "native",
+  "buildMode": "debug",
+  "source": "02fd0dd63c49a1e8c7ec592510bb0fad5a68e9df",
+  "environment": {
+    "capturedAt": "2026-12-29T21:22:07.411Z",
+    "node": "v22.24.0",
+    "os": {
+      "platform": "darwin",
+      "release": "27.3.0",
+      "version": "Darwin Kernel Version 27.3.0: Sat Nov 14 16:56:10 PST 2026; root:xnu-13432.61.2~6/RELEASE_ARM64_T8132",
+      "arch": "arm64"
+    },
+    "cpu": {
+      "model": "Apple M4",
+      "logicalProcessors": 10
+    },
+    "totalMemoryBytes": 17179869184,
+    "ci": {
+      "active": false,
+      "runnerOs": null,
+      "runnerArch": null,
+      "runnerName": null
+    },
+    "binary": "src-tauri/target/debug/deckmark",
+    "binarySha256": "7435cb54c068eb56e075b448f34c272815b8e5ea8aa3cb3da5f76be4193362a1",
+    "appVersion": "4.2.0"
+  },
+  "sourceSnapshot": {
+    "capturedAt": "2026-12-29T21:22:07.431Z",
+    "command": [
+      "node",
+      "scripts/benchmark-local.mjs",
+      "--target",
+      "native",
+      "--build-mode",
+      "debug",
+      "--runs",
+      "20",
+      "--output",
+      "artifacts/native-wkwebview.json"
+    ],
+    "source": "02fd0dd63c49a1e8c7ec592510bb0fad5a68e9df",
+    "sourceTree": "60654a75c24317316952c6e602e31df6ce2e0df5",
+    "workingDiffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "untracked": [],
+    "environment": {
+      "platform": "darwin",
+      "release": "27.3.0",
+      "arch": "arm64",
+      "node": "v22.24.0"
+    }
+  },
+  "fixtures": [
+    {
+      "id": "note-small",
+      "kind": "note",
+      "description": "Short note with front matter, a heading, a list, a table, a code block, inline math, and a Mermaid diagram.",
+      "path": "scripts/benchmark-fixtures/note-small.md",
+      "bytes": 693,
+      "sha256": "df4b894e2ac66c49e036099a3a02f2ec81aa1e0170b831df5cc686a9be11e97b",
+      "targets": [
+        "web",
+        "native"
+      ]
+    },
+    {
+      "id": "presentation",
+      "kind": "presentation",
+      "description": "Three-slide presentation with text, shapes, a line, an arrow, speaker notes, and one image. The bytes match the retained presentation browser fixture.",
+      "path": "scripts/benchmark-fixtures/presentation.md",
+      "bytes": 2455,
+      "sha256": "afce0affa151095ec52bb6897c0437b73e399729b544b04996863f7a51dd48a7",
+      "targets": [
+        "web",
+        "native"
+      ]
+    },
+    {
+      "id": "note-large",
+      "kind": "generated-note",
+      "description": "Deterministic note of about 240 KB with headings, links, tables, code blocks, and math. Used for large-document open, typing, and scroll tests.",
+      "generator": "largeNote",
+      "generatorArgs": {
+        "bytes": 240000
+      },
+      "bytes": 246943,
+      "sha256": "be40e10c76fa5ef2f5c4d7be91a56e6bd5453852a987d1cf5a44420c05567a23",
+      "targets": [
+        "web",
+        "native"
+      ]
+    },
+    {
+      "id": "library",
+      "kind": "generated-corpus",
+      "description": "300 draft rows of about 16 KB with tags and wiki links. Used for library load and document switching.",
+      "generator": "libraryRows",
+      "generatorArgs": {
+        "documents": 300,
+        "bytesPerDocument": 16000
+      },
+      "bytes": 5001791,
+      "sha256": "da95a026b1585949a171fde2898cfa8c94f2d5550bb820ce90be779794e91e36",
+      "targets": [
+        "web",
+        "native"
+      ]
+    },
+    {
+      "id": "project-tree",
+      "kind": "generated-corpus",
+      "description": "One project with 600 documents in 30 nested folders. Used for project tree rendering.",
+      "generator": "projectRows",
+      "generatorArgs": {
+        "documents": 600,
+        "folders": 30
+      },
+      "bytes": 2760620,
+      "sha256": "bc8ad564d36db053678f87eebb91cd0c6f4f6f3ae850b267672debccff5ea7a1",
+      "targets": [
+        "web",
+        "native"
+      ]
+    },
+    {
+      "id": "note-200k-mixed",
+      "kind": "mixed-note",
+      "description": "About 200 KB mixed note with uneven prose, one wide padded table of 64 rows, one list of 96 items, and two inline base64 images on single long lines. The table ends without a blank line, as in the reported note.",
+      "path": "scripts/benchmark-fixtures/note-200k-mixed.md",
+      "bytes": 198882,
+      "sha256": "5b3a530095c899919ff996060c7c6f41705a98b49211f8cc8ce9217db7e9fb74",
+      "targets": [
+        "web"
+      ],
+      "maxLineChars": 60002,
+      "inlineImageCount": 2,
+      "tableRowCount": 64,
+      "listItemCount": 96
+    },
+    {
+      "id": "note-600k-mixed",
+      "kind": "mixed-note",
+      "description": "About 600 KB mixed note that copies the reported shape: uneven prose, one wide padded table of 64 rows, one list of 96 items and six inline base64 images with a 90,000 character longest line. A table-cell edit takes the whole-document route on the pre-fix build.",
+      "path": "scripts/benchmark-fixtures/note-600k-mixed.md",
+      "bytes": 599271,
+      "sha256": "7dacf12ec112f99b20d27e28ae62201b62976d8eab868babea23c56aa86cae2f",
+      "targets": [
+        "web"
+      ],
+      "maxLineChars": 90002,
+      "inlineImageCount": 6,
+      "tableRowCount": 64,
+      "listItemCount": 96
+    },
+    {
+      "id": "note-1mb-mixed",
+      "kind": "mixed-note",
+      "description": "About 1 MB mixed note with the same table, list and six images as the 600 KB fixture and more prose. Upper size of the mixed typing suite.",
+      "path": "scripts/benchmark-fixtures/note-1mb-mixed.md",
+      "bytes": 999094,
+      "sha256": "7876441b77dbd570fc831fca9fb5ec38d46931dbc3560af93a1580f06fe64061",
+      "targets": [
+        "web"
+      ],
+      "maxLineChars": 90002,
+      "inlineImageCount": 6,
+      "tableRowCount": 64,
+      "listItemCount": 96
+    }
+  ],
+  "corpus": {
+    "libraryDocuments": 300,
+    "largeNoteBytes": 240426,
+    "projectDocuments": 600
+  },
+  "method": {
+    "startup": "Wall clock from WebDriver session ready to the shell ready state. The startup clock starts at POST /session, so WebDriver spawn and readiness time are excluded.",
+    "inputLatency": "In-page time from a focused execCommand insertText call to the next animation frame. Excludes driver round trip.",
+    "driverTyping": "Wall clock for the WebDriver element value command. Includes driver IPC.",
+    "scrollFrame": "In-page time to set scrollTop and observe two animation frames.",
+    "projectTree": "Wall clock from the Projects panel click to the expected project row count.",
+    "export": "Wall clock from the PDF command click to the prepared print document. Opening the command palette is excluded. macOS writes the real PDF; Linux and Windows replace only the final OS print dialog call.",
+    "memory": "Sum of resident bytes or working set for the application process tree. WebView helper processes are included when the platform reports them."
+  },
+  "limits": [
+    "The binary contains the native-smoke test WebDriver. Use the same feature and configuration for every run of one baseline.",
+    "A debug build is slower than a release build. Record buildMode and compare equal modes only.",
+    "Linux and Windows export measurements stop before the operating system print dialog."
+  ],
+  "checks": [
+    "native cold startup",
+    "native library reload",
+    "native source typing",
+    "native document switch",
+    "native WYSIWYG load",
+    "native project tree",
+    "native presentation",
+    "native export preparation",
+    "native warm startup"
+  ],
+  "failures": [],
+  "memory": [
+    {
+      "label": "startup",
+      "bytes": 120619008,
+      "mb": 115,
+      "processes": 1
+    },
+    {
+      "label": "library",
+      "bytes": 139264000,
+      "mb": 132.8,
+      "processes": 1
+    },
+    {
+      "label": "large-document",
+      "bytes": 141033472,
+      "mb": 134.5,
+      "processes": 1
+    },
+    {
+      "label": "read-mode-1",
+      "bytes": 141246464,
+      "mb": 134.7,
+      "processes": 1
+    },
+    {
+      "label": "read-mode-2",
+      "bytes": 141262848,
+      "mb": 134.7,
+      "processes": 1
+    },
+    {
+      "label": "read-mode-3",
+      "bytes": 141262848,
+      "mb": 134.7,
+      "processes": 1
+    },
+    {
+      "label": "read-mode-4",
+      "bytes": 141262848,
+      "mb": 134.7,
+      "processes": 1
+    },
+    {
+      "label": "read-mode-5",
+      "bytes": 141262848,
+      "mb": 134.7,
+      "processes": 1
+    },
+    {
+      "label": "wysiwyg",
+      "bytes": 136921088,
+      "mb": 130.6,
+      "processes": 1
+    },
+    {
+      "label": "presentation",
+      "bytes": 142688256,
+      "mb": 136.1,
+      "processes": 1
+    },
+    {
+      "label": "export",
+      "bytes": 144752640,
+      "mb": 138,
+      "processes": 1
+    },
+    {
+      "label": "warm-startup",
+      "bytes": 123633664,
+      "mb": 117.9,
+      "processes": 1
+    }
+  ],
+  "screenshots": [
+    "screenshots/01-startup.png",
+    "screenshots/02-library.png",
+    "screenshots/03-read-mode.png",
+    "screenshots/04-presentation.png",
+    "screenshots/05-warm-startup.png"
+  ],
+  "log": "artifacts/application.log",
+  "samples": {
+    "startupCold": [
+      322.264
+    ],
+    "libraryReload": [
+      194.108,
+      200.47,
+      179.637,
+      171.215,
+      212.605,
+      178.323,
+      2146.123,
+      189.206,
+      2164.838,
+      191.822,
+      204.472,
+      188.92,
+      200.941,
+      195.625,
+      2162.839,
+      188.952,
+      182.231,
+      2122.898,
+      198.964,
+      194.613
+    ],
+    "typingSource": [
+      11,
+      26,
+      2,
+      5,
+      4,
+      13,
+      5,
+      13,
+      4,
+      14,
+      4,
+      15,
+      6,
+      12,
+      2,
+      16,
+      4,
+      16,
+      5,
+      16
+    ],
+    "typingSourceSync": [
+      6,
+      1,
+      1,
+      2,
+      2,
+      1,
+      2,
+      1,
+      2,
+      1,
+      2,
+      1,
+      2,
+      1,
+      0,
+      1,
+      2,
+      1,
+      2,
+      1
+    ],
+    "typingSourceDriver": [
+      12.860125000001062,
+      9.955791000000318,
+      4.26183299999866,
+      3.6786249999986467,
+      3.750625000000582,
+      3.912125000000742,
+      3.881167000001369,
+      3.8144589999992604,
+      3.4630840000008902,
+      3.5576250000012806,
+      3.3820839999989403,
+      3.7956670000003214,
+      4.687917000001107,
+      3.5842499999998836,
+      3.7573339999999007,
+      3.7677500000008877,
+      4.773459000000003,
+      3.7944169999991573,
+      3.1317909999997937,
+      2.967624999999316
+    ],
+    "documentSwitch": [
+      23.201750000000175,
+      20.706583999999566,
+      18.668958000000202,
+      18.379957999999533,
+      17.57837500000096,
+      13.936292000000321,
+      19.38408299999901,
+      15.166042000000743,
+      18.97533300000032,
+      14.895416999999725,
+      19.3956249999992,
+      15.598167000000103,
+      20.734208999998373,
+      18.124375000003056,
+      19.785334000000148,
+      19.343791000002966,
+      19.012417000001733,
+      18.478624999999738,
+      18.639875000000757,
+      15.314290999998775
+    ],
+    "largeDocumentOpen": [
+      27.557416999999987,
+      21.686540999999124,
+      21.64787499999875,
+      21.319500000001426,
+      21.7790419999983
+    ],
+    "typingLarge": [
+      8,
+      15,
+      4,
+      14,
+      4
+    ],
+    "typingLargeSync": [
+      2,
+      1,
+      2,
+      1,
+      2
+    ],
+    "readModeSwitch": [
+      808.0642499999994,
+      445.90129199999865,
+      456.3588329999984,
+      435.99670799999876,
+      440.88920900000085
+    ],
+    "scrollFrame": [
+      17,
+      17,
+      20,
+      17,
+      22,
+      17,
+      34,
+      14,
+      15,
+      19,
+      13,
+      19,
+      23,
+      22,
+      26,
+      9,
+      14,
+      21,
+      17,
+      24
+    ],
+    "wysiwygLoad": [
+      891.2409170000028,
+      1342.5856249999997,
+      1360.5362080000014,
+      1342.286334000004,
+      1351.0324170000022,
+      1377.265333000003,
+      1378.9282500000045,
+      1396.7352079999982,
+      1447.189707999998,
+      1373.0957500000004,
+      1379.0665000000008,
+      1443.9647499999992,
+      1427.2265830000033,
+      1498.202541999999,
+      1815.4052919999958,
+      1409.218915999998,
+      1640.6543339999916,
+      1436.657791000005,
+      1443.1947079999954,
+      1455.3531669999938
+    ],
+    "typingWysiwyg": [
+      51,
+      32,
+      35,
+      45,
+      38,
+      39,
+      37,
+      34,
+      47,
+      38,
+      45,
+      45,
+      41,
+      42,
+      56,
+      45,
+      45,
+      41,
+      47,
+      53
+    ],
+    "typingWysiwygSync": [
+      22,
+      5,
+      4,
+      13,
+      8,
+      7,
+      8,
+      5,
+      12,
+      8,
+      4,
+      6,
+      4,
+      5,
+      12,
+      7,
+      7,
+      6,
+      9,
+      12
+    ],
+    "projectTreeRender": [
+      154.0010830000101,
+      363.47095800000534,
+      189.43658300000243,
+      206.42725000000792,
+      163.51641699999163
+    ],
+    "presentationLoad": [
+      26.443
+    ],
+    "presentationSlideSwitch": [
+      17.23750000000291,
+      6.289292000001296,
+      13.54041600000346,
+      8.530415999994148,
+      13.603583999996772,
+      5.195542000001296,
+      13.544917000006535,
+      5.311000000001513,
+      13.690667000002577,
+      6.353667000003043,
+      5.671042000001762,
+      4.357292000000598,
+      4.760500000003958,
+      5.39616700001352,
+      4.4256659999955446,
+      3.9115830000082497,
+      5.818792000005487,
+      4.016292000000249,
+      4.546833000000333,
+      5.304625000004307
+    ],
+    "presentationPresent": [
+      123.27287500000966,
+      12.539417000007234,
+      9.145042000003741,
+      6.013374999994994,
+      5.351708000001963,
+      4.8055420000018785,
+      4.636457999993581,
+      4.899749999996857,
+      4.362667000008514,
+      5.28366700001061,
+      17.316459000008763,
+      5.032875000004424,
+      4.625916999997571,
+      5.086167000001296,
+      4.554458999991766,
+      4.699916999990819,
+      7.219165999995312,
+      4.853416000012658,
+      4.216541000001598,
+      4.225625000006403
+    ],
+    "exportPrepare": [
+      359.9653330000001
+    ],
+    "closeMs": [
+      16.737
+    ],
+    "startupWarm": [
+      248.713,
+      210.27,
+      207.877
+    ],
+    "rssMb": [
+      115,
+      132.8,
+      134.5,
+      134.7,
+      134.7,
+      134.7,
+      134.7,
+      134.7,
+      130.6,
+      136.1,
+      138,
+      117.9
+    ]
+  },
+  "summary": {
+    "startupCold": {
+      "runs": 1,
+      "unit": "ms",
+      "measured": true,
+      "complete": true,
+      "p50": 322.264,
+      "p95": 322.264,
+      "min": 322.264,
+      "max": 322.264
+    },
+    "libraryReload": {
+      "runs": 20,
+      "unit": "ms",
+      "measured": true,
+      "complete": true,
+      "p50": 194.613,
+      "p95": 2162.839,
+      "min": 171.215,
+      "max": 2164.838
+    },
+    "typingSource": {
+      "runs": 20,
+      "unit": "ms",
+      "measured": true,
+      "complete": true,
+      "p50": 6,
+      "p95": 16,
+      "min": 2,
+      "max": 26
+    },
+    "typingSourceSync": {
+      "runs": 20,
+      "unit": "ms",
+      "measured": true,
+      "complete": true,
+      "p50": 1,
+      "p95": 2,
+      "min": 0,
+      "max": 6
+    },
+    "typingSourceDriver": {
+      "runs": 20,
+      "unit": "ms",
+      "measured": true,
+      "complete": true,
+      "p50": 3.768,
+      "p95": 9.956,
+      "min": 2.968,
+      "max": 12.86
+    },
+    "documentSwitch": {
+      "runs": 20,
+      "unit": "ms",
+      "measured": true,
+      "complete": true,
+      "p50": 18.64,
+      "p95": 20.734,
+      "min": 13.936,
+      "max": 23.202
+    },
+    "largeDocumentOpen": {
+      "runs": 5,
+      "unit": "ms",
+      "measured": true,
+      "complete": true,
+      "p50": 21.687,
+      "p95": 27.557,
+      "min": 21.32,
+      "max": 27.557
+    },
+    "typingLarge": {
+      "runs": 5,
+      "unit": "ms",
+      "measured": true,
+      "complete": true,
+      "p50": 8,
+      "p95": 15,
+      "min": 4,
+      "max": 15
+    },
+    "typingLargeSync": {
+      "runs": 5,
+      "unit": "ms",
+      "measured": true,
+      "complete": true,
+      "p50": 2,
+      "p95": 2,
+      "min": 1,
+      "max": 2
+    },
+    "readModeSwitch": {
+      "runs": 5,
+      "unit": "ms",
+      "measured": true,
+      "complete": true,
+      "p50": 445.901,
+      "p95": 808.064,
+      "min": 435.997,
+      "max": 808.064
+    },
+    "scrollFrame": {
+      "runs": 20,
+      "unit": "ms",
+      "measured": true,
+      "complete": true,
+      "p50": 17,
+      "p95": 26,
+      "min": 9,
+      "max": 34
+    },
+    "wysiwygLoad": {
+      "runs": 20,
+      "unit": "ms",
+      "measured": true,
+      "complete": true,
+      "p50": 1396.735,
+      "p95": 1640.654,
+      "min": 891.241,
+      "max": 1815.405
+    },
+    "typingWysiwyg": {
+      "runs": 20,
+      "unit": "ms",
+      "measured": true,
+      "complete": true,
+      "p50": 42,
+      "p95": 53,
+      "min": 32,
+      "max": 56
+    },
+    "typingWysiwygSync": {
+      "runs": 20,
+      "unit": "ms",
+      "measured": true,
+      "complete": true,
+      "p50": 7,
+      "p95": 13,
+      "min": 4,
+      "max": 22
+    },
+    "projectTreeRender": {
+      "runs": 5,
+      "unit": "ms",
+      "measured": true,
+      "complete": true,
+      "p50": 189.437,
+      "p95": 363.471,
+      "min": 154.001,
+      "max": 363.471
+    },
+    "presentationLoad": {
+      "runs": 1,
+      "unit": "ms",
+      "measured": true,
+      "complete": true,
+      "p50": 26.443,
+      "p95": 26.443,
+      "min": 26.443,
+      "max": 26.443
+    },
+    "presentationSlideSwitch": {
+      "runs": 20,
+      "unit": "ms",
+      "measured": true,
+      "complete": true,
+      "p50": 5.396,
+      "p95": 13.691,
+      "min": 3.912,
+      "max": 17.238
+    },
+    "presentationPresent": {
+      "runs": 20,
+      "unit": "ms",
+      "measured": true,
+      "complete": true,
+      "p50": 4.9,
+      "p95": 17.316,
+      "min": 4.217,
+      "max": 123.273
+    },
+    "exportPrepare": {
+      "runs": 1,
+      "unit": "ms",
+      "measured": true,
+      "complete": true,
+      "p50": 359.965,
+      "p95": 359.965,
+      "min": 359.965,
+      "max": 359.965
+    },
+    "closeMs": {
+      "runs": 1,
+      "unit": "ms",
+      "measured": true,
+      "complete": true,
+      "p50": 16.737,
+      "p95": 16.737,
+      "min": 16.737,
+      "max": 16.737
+    },
+    "startupWarm": {
+      "runs": 3,
+      "unit": "ms",
+      "measured": true,
+      "complete": true,
+      "p50": 210.27,
+      "p95": 248.713,
+      "min": 207.877,
+      "max": 248.713
+    },
+    "rssMb": {
+      "runs": 12,
+      "unit": "MB",
+      "measured": true,
+      "complete": true,
+      "p50": 134.7,
+      "p95": 138,
+      "min": 115,
+      "max": 138
+    }
+  },
+  "features": {
+    "ai": {
+      "present": false,
+      "reason": "The product has no AI feature or AI setting. Startup checks do not claim AI-disabled coverage."
+    },
+    "annotations": {
+      "present": false,
+      "reason": "The product has no annotation workflow. The native suite does not claim annotation coverage."
+    },
+    "snippets": {
+      "present": false,
+      "reason": "The product has no reusable snippet feature. The suite checks built-in templates instead."
+    }
+  },
+  "stage": "warm-startup",
+  "diagnostics": {
+    "startupCold": {
+      "spawnToDriverMs": 939.716,
+      "driverReadyToShellMs": 322.264,
+      "driverReadyToSessionMs": 107.861,
+      "sessionReadyToShellMs": 214.402,
+      "readyPolls": 3
+    },
+    "startupWarm": [
+      {
+        "spawnToDriverMs": 205.931,
+        "driverReadyToShellMs": 248.713,
+        "driverReadyToSessionMs": 79.537,
+        "sessionReadyToShellMs": 169.176,
+        "readyPolls": 2
+      },
+      {
+        "spawnToDriverMs": 207.656,
+        "driverReadyToShellMs": 210.27,
+        "driverReadyToSessionMs": 42.82,
+        "sessionReadyToShellMs": 167.451,
+        "readyPolls": 2
+      },
+      {
+        "spawnToDriverMs": 205.868,
+        "driverReadyToShellMs": 207.877,
+        "driverReadyToSessionMs": 43.6,
+        "sessionReadyToShellMs": 164.277,
+        "readyPolls": 2
+      }
+    ]
+  },
+  "runtime": {
+    "acceptInsecureCerts": false,
+    "browserName": "webkit",
+    "browserVersion": "605.1.15",
+    "pageLoadStrategy": "normal",
+    "platformName": "macos",
+    "setWindowRect": true,
+    "timeouts": {
+      "implicit": 0,
+      "pageLoad": 300000,
+      "script": 30000
+    }
+  },
+  "readModeProgress": {
+    "iteration": null,
+    "phase": "complete"
+  },
+  "readModeCanvas": [],
+  "passed": true,
+  "maxMemoryMb": 138,
+  "budget": {
+    "platformKey": "native-macos-wkwebview",
+    "label": "macOS Apple Silicon WKWebView through the built Tauri binary",
+    "status": "ok",
+    "toleranceRatio": 0.25,
+    "minimumRuns": 3,
+    "failures": [],
+    "metrics": {
+      "startupCold": {
+        "budgetP95": 9000,
+        "limitWithTolerance": 11250,
+        "statistic": "p95",
+        "measuredP95": 322.264,
+        "measuredP50": 322.264,
+        "measuredValue": 322.264,
+        "unit": "ms",
+        "status": "ok",
+        "runs": 1,
+        "minimumRuns": 1,
+        "note": "One lifecycle sample per run is the reviewed minimum; the report discloses runs=1. App-only time runs from the ready WebDriver to the shell ready state. Recent native-benchmark logs measured 2309.8 to 7776.7 ms with driver included; this limit keeps headroom above that upper bound."
+      },
+      "startupWarm": {
+        "budgetP95": 7000,
+        "limitWithTolerance": 8750,
+        "statistic": "p50",
+        "measuredP95": 248.713,
+        "measuredP50": 210.27,
+        "measuredValue": 210.27,
+        "unit": "ms",
+        "status": "ok",
+        "runs": 3,
+        "minimumRuns": 3,
+        "note": "Three warm starts, measured from the ready WebDriver to the shell ready state. Recent native-benchmark logs measured p50 2104.3 to 4731.5 ms and p95 up to 5567.1 ms with driver included. The gate uses the median and the report keeps p95 and maximum."
+      },
+      "libraryReload": {
+        "budgetP95": 8000,
+        "limitWithTolerance": 10000,
+        "statistic": "p95",
+        "measuredP95": 2162.839,
+        "measuredP50": 194.613,
+        "measuredValue": 2162.839,
+        "unit": "ms",
+        "status": "ok",
+        "runs": 20,
+        "minimumRuns": 20,
+        "note": "Twenty warm reload samples after one unmeasured reload. The previous 5000 ms baseline measured one cold reload; the warm workload measured p95 7207.6 ms on 2026-11-06. The report keeps every sample and the maximum."
+      },
+      "typingSource": {
+        "budgetP95": 200,
+        "limitWithTolerance": 250,
+        "statistic": "p95",
+        "measuredP95": 16,
+        "measuredP50": 6,
+        "measuredValue": 16,
+        "unit": "ms",
+        "status": "ok",
+        "runs": 20,
+        "minimumRuns": 3
+      },
+      "typingSourceSync": {
+        "budgetP95": 80,
+        "limitWithTolerance": 100,
+        "statistic": "p95",
+        "measuredP95": 2,
+        "measuredP50": 1,
+        "measuredValue": 2,
+        "unit": "ms",
+        "status": "ok",
+        "runs": 20,
+        "minimumRuns": 3
+      },
+      "typingSourceDriver": {
+        "budgetP95": 8000,
+        "limitWithTolerance": 10000,
+        "statistic": "p95",
+        "measuredP95": 9.956,
+        "measuredP50": 3.768,
+        "measuredValue": 9.956,
+        "unit": "ms",
+        "status": "ok",
+        "runs": 20,
+        "minimumRuns": 3,
+        "note": "Harness reference only. It can wait behind product save work."
+      },
+      "documentSwitch": {
+        "budgetP95": 7000,
+        "limitWithTolerance": 8750,
+        "statistic": "p95",
+        "measuredP95": 20.734,
+        "measuredP50": 18.64,
+        "measuredValue": 20.734,
+        "unit": "ms",
+        "status": "ok",
+        "runs": 20,
+        "minimumRuns": 3,
+        "note": "Calibrated from the CI debug run. Measured p95 was close to 7000 ms; keep the reviewed limit."
+      },
+      "largeDocumentOpen": {
+        "budgetP95": 5500,
+        "limitWithTolerance": 6875,
+        "statistic": "p95",
+        "measuredP95": 27.557,
+        "measuredP50": 21.687,
+        "measuredValue": 27.557,
+        "unit": "ms",
+        "status": "ok",
+        "runs": 5,
+        "minimumRuns": 3,
+        "note": "Calibrated from the CI debug run. Measured p95 was close to 5500 ms; keep the reviewed limit."
+      },
+      "typingLarge": {
+        "budgetP95": 300,
+        "limitWithTolerance": 375,
+        "statistic": "p95",
+        "measuredP95": 15,
+        "measuredP50": 8,
+        "measuredValue": 15,
+        "unit": "ms",
+        "status": "ok",
+        "runs": 5,
+        "minimumRuns": 3
+      },
+      "typingLargeSync": {
+        "budgetP95": 100,
+        "limitWithTolerance": 125,
+        "statistic": "p95",
+        "measuredP95": 2,
+        "measuredP50": 2,
+        "measuredValue": 2,
+        "unit": "ms",
+        "status": "ok",
+        "runs": 5,
+        "minimumRuns": 3
+      },
+      "readModeSwitch": {
+        "budgetP95": 16000,
+        "limitWithTolerance": 20000,
+        "statistic": "p95",
+        "measuredP95": 808.064,
+        "measuredP50": 445.901,
+        "measuredValue": 808.064,
+        "unit": "ms",
+        "status": "ok",
+        "runs": 5,
+        "minimumRuns": 3,
+        "note": "Calibrated from the CI debug run. Measured p95 was close to 16000 ms; keep the reviewed limit."
+      },
+      "scrollFrame": {
+        "budgetP95": 150,
+        "limitWithTolerance": 187.5,
+        "statistic": "p95",
+        "measuredP95": 26,
+        "measuredP50": 17,
+        "measuredValue": 26,
+        "unit": "ms",
+        "status": "ok",
+        "runs": 20,
+        "minimumRuns": 3
+      },
+      "wysiwygLoad": {
+        "budgetP95": 15500,
+        "limitWithTolerance": 19375,
+        "statistic": "p95",
+        "measuredP95": 1640.654,
+        "measuredP50": 1396.735,
+        "measuredValue": 1640.654,
+        "unit": "ms",
+        "status": "ok",
+        "runs": 20,
+        "minimumRuns": 3,
+        "note": "Calibrated from the CI debug run. Measured p95 was close to 15500 ms; keep the reviewed limit."
+      },
+      "typingWysiwyg": {
+        "budgetP95": 3000,
+        "limitWithTolerance": 3750,
+        "statistic": "p50",
+        "measuredP95": 53,
+        "measuredP50": 42,
+        "measuredValue": 42,
+        "unit": "ms",
+        "status": "ok",
+        "runs": 20,
+        "minimumRuns": 20
+      },
+      "typingWysiwygSync": {
+        "budgetP95": 250,
+        "limitWithTolerance": 312.5,
+        "statistic": "p95",
+        "measuredP95": 13,
+        "measuredP50": 7,
+        "measuredValue": 13,
+        "unit": "ms",
+        "status": "ok",
+        "runs": 20,
+        "minimumRuns": 20
+      },
+      "projectTreeRender": {
+        "budgetP95": 4200,
+        "limitWithTolerance": 5250,
+        "statistic": "p95",
+        "measuredP95": 363.471,
+        "measuredP50": 189.437,
+        "measuredValue": 363.471,
+        "unit": "ms",
+        "status": "ok",
+        "runs": 5,
+        "minimumRuns": 3,
+        "note": "CI p95 was 4074.7 ms. The 600 document project is the stress case."
+      },
+      "presentationLoad": {
+        "budgetP95": 5000,
+        "limitWithTolerance": 6250,
+        "statistic": "p95",
+        "measuredP95": 26.443,
+        "measuredP50": 26.443,
+        "measuredValue": 26.443,
+        "unit": "ms",
+        "status": "ok",
+        "runs": 1,
+        "minimumRuns": 1,
+        "note": "One lifecycle sample per run is the reviewed minimum; the report discloses runs=1."
+      },
+      "presentationSlideSwitch": {
+        "budgetP95": 600,
+        "limitWithTolerance": 750,
+        "statistic": "p95",
+        "measuredP95": 13.691,
+        "measuredP50": 5.396,
+        "measuredValue": 13.691,
+        "unit": "ms",
+        "status": "ok",
+        "runs": 20,
+        "minimumRuns": 20
+      },
+      "presentationPresent": {
+        "budgetP95": 700,
+        "limitWithTolerance": 875,
+        "statistic": "p50",
+        "measuredP95": 17.316,
+        "measuredP50": 4.9,
+        "measuredValue": 4.9,
+        "unit": "ms",
+        "status": "ok",
+        "runs": 20,
+        "minimumRuns": 20,
+        "note": "The gate uses the median. Measured p50 585 ms and p95 896 ms on 2026-11-06; the debug runner tail is noisy."
+      },
+      "exportPrepare": {
+        "budgetP95": 10000,
+        "limitWithTolerance": 12500,
+        "statistic": "p95",
+        "measuredP95": 359.965,
+        "measuredP50": 359.965,
+        "measuredValue": 359.965,
+        "unit": "ms",
+        "status": "ok",
+        "runs": 1,
+        "minimumRuns": 1,
+        "note": "One OS print preparation sample per run is the reviewed minimum. The report discloses runs=1."
+      },
+      "closeMs": {
+        "budgetP95": 4000,
+        "limitWithTolerance": 5000,
+        "statistic": "p95",
+        "measuredP95": 16.737,
+        "measuredP50": 16.737,
+        "measuredValue": 16.737,
+        "unit": "ms",
+        "status": "ok",
+        "runs": 1,
+        "minimumRuns": 1,
+        "note": "One lifecycle sample per run is the reviewed minimum; the report discloses runs=1."
+      },
+      "rssMb": {
+        "budgetP95": 700,
+        "limitWithTolerance": 875,
+        "statistic": "p50",
+        "measuredP95": 138,
+        "measuredP50": 134.7,
+        "measuredValue": 134.7,
+        "unit": "MB",
+        "status": "ok",
+        "runs": 12,
+        "minimumRuns": 3,
+        "note": "Process-tree RSS. The gate uses the median; the p95 and maximum stay in the report."
+      }
+    }
+  },
+  "budgetEnforced": false,
+  "application": {
+    "pid": 64022,
+    "exitCode": null,
+    "signalCode": null
+  }
+}

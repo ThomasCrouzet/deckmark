@@ -1,0 +1,306 @@
+{
+	"schema": "deckmark-interactions/1",
+	"environmentClass": "desktop-browser",
+	"machineClass": "unclassified",
+	"device": null,
+	"command": [
+		"node",
+		"scripts/benchmark-interactions.mjs",
+		"--runs",
+		"3",
+		"--interactions",
+		"documentSwitch,search,modeSwitchRead",
+		"--output",
+		"e2e/fixtures/performance/benchmark-interactions.json"
+	],
+	"corpus": {
+		"id": "library-900",
+		"version": 1,
+		"documents": 903,
+		"openDocuments": 304,
+		"bytes": 8214929,
+		"sha256": "f3ddc93ee83c83134eb3869b616319821e224a1b6fc870cc42b5a4d5e3e14580",
+		"features": [
+			"large-library",
+			"long-documents",
+			"tables",
+			"images",
+			"mermaid",
+			"katex"
+		]
+	},
+	"build": {
+		"mode": "production-static",
+		"edition": "web",
+		"version": "4.2.0",
+		"source": "16ef2a79835856c2cecb34541db5cf6b274a9da0",
+		"files": 491,
+		"sha256": "73d30759fd5646fcd18b2b16f33a551085e6b511c78872b15e4d31a7666ca7a9"
+	},
+	"browser": {
+		"name": "chromium",
+		"version": "161.0.8219.4",
+		"headless": true
+	},
+	"environment": {
+		"capturedAt": "2026-12-29T23:53:35.890Z",
+		"node": "v22.24.0",
+		"os": {
+			"platform": "darwin",
+			"release": "27.3.0",
+			"version": "Darwin Kernel Version 27.3.0: Sat Nov 14 16:56:10 PST 2026; root:xnu-13432.61.2~6/RELEASE_ARM64_T8132",
+			"arch": "arm64"
+		},
+		"cpu": {
+			"model": "Apple M4",
+			"logicalProcessors": 10
+		},
+		"totalMemoryBytes": 17179869184,
+		"ci": {
+			"active": false,
+			"runnerOs": null,
+			"runnerArch": null,
+			"runnerName": null
+		}
+	},
+	"summary": {
+		"documentSwitch": {
+			"syncMs": {
+				"runs": 3,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 0.4,
+				"p95": 0.5,
+				"min": 0.3,
+				"max": 0.5
+			},
+			"contentMs": {
+				"runs": 3,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 19.9,
+				"p95": 24.7,
+				"min": 13.1,
+				"max": 24.7
+			},
+			"frameMs": {
+				"runs": 3,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 35.9,
+				"p95": 36.6,
+				"min": 31.4,
+				"max": 36.6
+			},
+			"mainThreadMs": {
+				"runs": 3,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 17.896,
+				"p95": 27.95,
+				"min": 17.502,
+				"max": 27.95
+			}
+		},
+		"search": {
+			"syncMs": {
+				"runs": 3,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 0.2,
+				"p95": 0.2,
+				"min": 0.1,
+				"max": 0.2
+			},
+			"contentMs": {
+				"runs": 3,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 157.8,
+				"p95": 160.7,
+				"min": 144.7,
+				"max": 160.7
+			},
+			"frameMs": {
+				"runs": 3,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 165,
+				"p95": 180.8,
+				"min": 153.6,
+				"max": 180.8
+			},
+			"mainThreadMs": {
+				"runs": 3,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 16.894,
+				"p95": 28.123,
+				"min": 14.495,
+				"max": 28.123
+			}
+		},
+		"modeSwitchRead": {
+			"syncMs": {
+				"runs": 3,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 0.4,
+				"p95": 0.4,
+				"min": 0.3,
+				"max": 0.4
+			},
+			"contentMs": {
+				"runs": 3,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 49.2,
+				"p95": 49.4,
+				"min": 48.4,
+				"max": 49.4
+			},
+			"frameMs": {
+				"runs": 3,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 50.8,
+				"p95": 51.2,
+				"min": 50.3,
+				"max": 51.2
+			},
+			"mainThreadMs": {
+				"runs": 3,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 71.529,
+				"p95": 72.645,
+				"min": 71.078,
+				"max": 72.645
+			}
+		}
+	},
+	"samples": {
+		"documentSwitch": [
+			{
+				"syncMs": 0.4,
+				"contentMs": 13.1,
+				"frameMs": 35.9,
+				"mainThreadMs": 17.502
+			},
+			{
+				"syncMs": 0.3,
+				"contentMs": 24.7,
+				"frameMs": 36.6,
+				"mainThreadMs": 17.896
+			},
+			{
+				"syncMs": 0.5,
+				"contentMs": 19.9,
+				"frameMs": 31.4,
+				"mainThreadMs": 27.95
+			}
+		],
+		"search": [
+			{
+				"syncMs": 0.2,
+				"contentMs": 144.7,
+				"frameMs": 153.6,
+				"mainThreadMs": 16.894
+			},
+			{
+				"syncMs": 0.1,
+				"contentMs": 160.7,
+				"frameMs": 180.8,
+				"mainThreadMs": 14.495
+			},
+			{
+				"syncMs": 0.2,
+				"contentMs": 157.8,
+				"frameMs": 165,
+				"mainThreadMs": 28.123
+			}
+		],
+		"modeSwitchRead": [
+			{
+				"syncMs": 0.3,
+				"contentMs": 49.2,
+				"frameMs": 50.8,
+				"mainThreadMs": 71.529
+			},
+			{
+				"syncMs": 0.4,
+				"contentMs": 49.4,
+				"frameMs": 51.2,
+				"mainThreadMs": 72.645
+			},
+			{
+				"syncMs": 0.4,
+				"contentMs": 48.4,
+				"frameMs": 50.3,
+				"mainThreadMs": 71.078
+			}
+		]
+	},
+	"budget": {
+		"status": "invalid",
+		"problems": [
+			"machine-class-without-budget"
+		],
+		"metric": "frameMs",
+		"statistic": "p95",
+		"interactions": {
+			"documentSwitch": {
+				"limit": 100,
+				"value": 36.6,
+				"status": "insufficient-samples"
+			},
+			"documentFirstOpen": {
+				"limit": 100,
+				"value": null,
+				"status": "not-selected"
+			},
+			"largeDocumentOpen": {
+				"limit": 100,
+				"value": null,
+				"status": "not-selected"
+			},
+			"search": {
+				"limit": 300,
+				"value": 180.8,
+				"status": "insufficient-samples"
+			},
+			"modeSwitchRead": {
+				"limit": 300,
+				"value": 51.2,
+				"status": "insufficient-samples"
+			},
+			"modeSwitchEdit": {
+				"limit": 300,
+				"value": null,
+				"status": "not-selected"
+			},
+			"modeSwitchReadLarge": {
+				"limit": 1000,
+				"value": null,
+				"status": "not-selected"
+			},
+			"modeSwitchEditLarge": {
+				"limit": 1000,
+				"value": null,
+				"status": "not-selected"
+			}
+		}
+	}
+}
