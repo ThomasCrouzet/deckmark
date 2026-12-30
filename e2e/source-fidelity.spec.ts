@@ -12,7 +12,8 @@ import {
 	importSources,
 	recordFidelity,
 	installFidelityCounters,
-	readFidelityCounters
+	readFidelityCounters,
+	selectText
 } from './source-fidelity-harness';
 
 // Every test in this file calls resetAppState, which sets the mode and the
@@ -347,12 +348,24 @@ test('repeated text keeps its occurrence and flushes before a tab switch', async
 	]);
 	await page.locator('[data-mode=wysiwyg]').click();
 	// insertText, not per-key typing: the per-key cost proves nothing here (#977).
-	await editSentence(page, sentence, replacement, true);
-	await page
-		.locator('aside')
-		.getByRole('button', { name: /second/ })
-		.first()
-		.click();
+	// Pause the clock from before the edit until after the tab switch. The
+	// 200 ms debounced publish cannot fire in between, so only the flush can
+	// save the edit. A Playwright click needs animation frames, which a paused
+	// clock blocks, so this switch uses a DOM click. The mount of the other
+	// document needs timers, so the clock resumes right after the switch.
+	const editor = page.locator('.ProseMirror');
+	await selectText(page, editor, sentence);
+	await page.clock.install();
+	await page.clock.pauseAt(new Date(Date.now() + 1000));
+	await page.keyboard.insertText(replacement);
+	await page.evaluate(() => {
+		const tab = [...document.querySelectorAll('aside button')].find((item) =>
+			item.textContent?.includes('second')
+		);
+		if (!(tab instanceof HTMLButtonElement)) throw new Error('The second tab is missing.');
+		tab.click();
+	});
+	await page.clock.resume();
 	await expect(page.locator('.ProseMirror')).toContainText('Keep the other document.');
 	await page.locator('aside').getByRole('button', { name: /first/ }).first().click();
 	await expect(page.locator('.ProseMirror')).toContainText(replacement);

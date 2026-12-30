@@ -35,7 +35,7 @@ export async function readFidelityCounters(page: Page): Promise<SourceFidelityCo
 	);
 }
 
-async function selectText(page: Page, editor: Locator, before: string) {
+export async function selectText(page: Page, editor: Locator, before: string) {
 	await expect(editor).toBeVisible({ timeout: 30_000 });
 	// Focus first and wait for the editor to finish its focus update. On
 	// focus, CodeMirror schedules an update 10 ms later that writes its own
