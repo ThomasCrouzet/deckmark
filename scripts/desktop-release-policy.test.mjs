@@ -113,7 +113,17 @@ test('the Tauri configuration selects the policy targets and never target all', 
 
 test('the Desktop workflow builds and collects exactly the policy formats', () => {
 	const workflow = load(read('.github/workflows/desktop.yml'));
-	const matrix = workflow.jobs['build-desktop'].strategy.matrix.include;
+	const buildJobs = ['build-desktop', 'build-macos'];
+	const matrix = buildJobs.flatMap((name) => workflow.jobs[name].strategy.matrix.include);
+	assert.deepEqual(
+		workflow.jobs['build-macos'].strategy.matrix.include.map((entry) => entry.platform),
+		['macos-15'],
+		'the signing leg builds on macOS only'
+	);
+	assert.deepEqual(
+		workflow.jobs['build-desktop'].strategy.matrix.include.map((entry) => entry.platform),
+		['ubuntu-24.04', 'windows-2022']
+	);
 	for (const entry of matrix) {
 		assert.deepEqual(
 			entry.bundles,
@@ -128,17 +138,24 @@ test('the Desktop workflow builds and collects exactly the policy formats', () =
 		assert.equal(entry.artifact, artifact, `${entry.platform} artifact`);
 	}
 	assert.equal(matrix.length, Object.keys(policy.DESKTOP_PLATFORM_BUNDLES).length);
-	const uploads = workflow.jobs['build-desktop'].steps.filter((step) =>
-		step.uses?.includes('upload-artifact')
-	);
-	assert.equal(uploads.length, 2, 'one upload for macOS, one for the other runners');
-	for (const upload of uploads) {
-		assert.equal(upload.with.name, '${{ matrix.artifact }}');
+	for (const name of buildJobs) {
+		assert.deepEqual(
+			workflow.jobs[name].steps,
+			workflow.jobs['build-desktop'].steps,
+			`${name} runs the same reviewed build steps`
+		);
+		const uploads = workflow.jobs[name].steps.filter((step) =>
+			step.uses?.includes('upload-artifact')
+		);
+		assert.equal(uploads.length, 2, 'one upload for macOS, one for the other runners');
+		for (const upload of uploads) {
+			assert.equal(upload.with.name, '${{ matrix.artifact }}');
+		}
+		assert.deepEqual(uploads.map((upload) => upload.if).sort(), [
+			"runner.os != 'macOS'",
+			"runner.os == 'macOS'"
+		]);
 	}
-	assert.deepEqual(uploads.map((upload) => upload.if).sort(), [
-		"runner.os != 'macOS'",
-		"runner.os == 'macOS'"
-	]);
 	const signed = workflow.jobs['sign-macos'].steps.find((step) =>
 		step.uses?.includes('upload-artifact')
 	);
@@ -201,23 +218,21 @@ test('published install tables describe the accepted formats only', () => {
 
 test('the signing job isolates the Apple secrets from the dependency build', () => {
 	const workflow = load(read('.github/workflows/desktop.yml'));
-	const build = workflow.jobs['build-desktop'];
-	assert.equal(build.environment, undefined, 'the dependency build has no environment');
-	assert.equal(
-		JSON.stringify(build).includes('secrets.'),
-		false,
-		'the dependency build reads no secret'
-	);
+	for (const name of ['build-desktop', 'build-macos']) {
+		const build = workflow.jobs[name];
+		assert.equal(build.environment, undefined, `${name} has no environment`);
+		assert.equal(JSON.stringify(build).includes('secrets.'), false, `${name} reads no secret`);
+	}
 
 	const sign = workflow.jobs['sign-macos'];
 	assert.equal(sign.environment, 'release');
 	assert.equal(sign['runs-on'], 'macos-15', 'the Apple tools need a GitHub-hosted macOS runner');
 	assert.deepEqual(sign.permissions, { contents: 'read' });
-	assert.deepEqual(sign.needs, ['plan-release', 'build-desktop']);
+	assert.deepEqual(sign.needs, ['plan-release', 'build-macos']);
 	const condition = sign.if.replace(/^\$\{\{|\}\}$/g, '').trim();
 	assert.match(condition, /^!cancelled\(\) &&/);
 	assert.match(condition, /needs\.plan-release\.outputs\.build == 'true'/);
-	assert.match(condition, /needs\.build-desktop\.result == 'success'/);
+	assert.match(condition, /needs\.build-macos\.result == 'success'/);
 
 	// The job runs no dependency command, no cache action and no repository
 	// script. Only pinned artifact actions are allowed.

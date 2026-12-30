@@ -272,7 +272,12 @@ test('the Desktop proof requires every native and benchmark matrix row', () => {
 			`native-smoke (${os})`,
 			`native-benchmark (${os})`
 		]),
-		...['chromium', 'firefox', 'webkit'].map((browser) => `web-benchmark (${browser})`)
+		...[
+			['chromium', 'main'],
+			['chromium', 'mixed-source'],
+			['firefox', 'all'],
+			['webkit', 'all']
+		].map(([browser, group]) => `web-benchmark (${browser}, ${group})`)
 	].map((name) => ({ name, conclusion: 'success' }));
 	assert.deepEqual(missingJobs(jobs, REQUIREMENTS['desktop.yml']), []);
 	const old = jobs
