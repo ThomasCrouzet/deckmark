@@ -829,24 +829,18 @@ impl AppListener {
                         | Err(InstanceCreateError::Failed(_)) => break,
                     },
                 };
-                let security_ptr = &mut security.attributes
-                    as *mut windows_sys::Win32::Security::SECURITY_ATTRIBUTES;
-                unsafe {
-                    let handle = CreateNamedPipeW(
-                        wide_name.as_ptr(),
-                        PIPE_ACCESS_DUPLEX,
-                        PIPE_TYPE_BYTE
-                            | PIPE_READMODE_BYTE
-                            | PIPE_WAIT
-                            | PIPE_REJECT_REMOTE_CLIENTS,
-                        16,
-                        65536,
-                        65536,
-                        0,
-                        security_ptr,
-                    );
-                    if handle == INVALID_HANDLE_VALUE {
-                        break;
+                match pipe_connect(handle) {
+                    PipeConnect::Connected => {}
+                    // The client connected and closed before the accept
+                    // completed: nobody is connected. Recycle the instance
+                    // and accept the next client; one early close must not
+                    // stop the listener.
+                    PipeConnect::NoData => {
+                        unsafe {
+                            DisconnectNamedPipe(handle);
+                            CloseHandle(handle);
+                        }
+                        continue;
                     }
                     if ConnectNamedPipe(handle, std::ptr::null_mut()) == 0
                         && GetLastError() != ERROR_PIPE_CONNECTED
@@ -1461,6 +1455,61 @@ mod pipe_tests {
             CloseHandle(handle);
             String::from_utf8_lossy(&buffer[..read as usize]).into_owned()
         }
+    }
+
+    /// Opens a client handle on the published pipe name, retrying while no
+    /// instance is free. Returns INVALID_HANDLE_VALUE when no instance
+    /// answered within the retries.
+    fn connect_client_handle(retries: u32) -> windows_sys::Win32::Foundation::HANDLE {
+        use windows_sys::Win32::Foundation::INVALID_HANDLE_VALUE;
+        use windows_sys::Win32::Storage::FileSystem::{
+            CreateFileW, FILE_GENERIC_READ, FILE_GENERIC_WRITE, OPEN_EXISTING,
+        };
+        let name = app_pipe_name().expect("the bind publishes the pipe name");
+        let wide: Vec<u16> = name.encode_utf16().chain(std::iter::once(0)).collect();
+        unsafe {
+            for _ in 0..retries {
+                let handle = CreateFileW(
+                    wide.as_ptr(),
+                    FILE_GENERIC_READ | FILE_GENERIC_WRITE,
+                    0,
+                    std::ptr::null(),
+                    OPEN_EXISTING,
+                    0,
+                    std::ptr::null_mut(),
+                );
+                if handle != INVALID_HANDLE_VALUE {
+                    return handle;
+                }
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            INVALID_HANDLE_VALUE
+        }
+    }
+
+    #[test]
+    fn a_client_that_connects_and_closes_early_does_not_stop_the_listener() {
+        with_pipe(|| {
+            let listener = AppListener::bind().expect("the pipe binds");
+            let _handle = listener.run(Arc::new(Mock));
+            // Connect and close at once, before the accept completes.
+            for _ in 0..8 {
+                let handle = connect_client_handle(100);
+                if handle != windows_sys::Win32::Foundation::INVALID_HANDLE_VALUE {
+                    unsafe {
+                        windows_sys::Win32::Foundation::CloseHandle(handle);
+                    }
+                }
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            let result = query_app(
+                "observation",
+                &json!({ "tool": "current_document" }),
+                Duration::from_secs(10),
+            )
+            .expect("the listener survives the early closes");
+            assert_eq!(result["content"].as_str(), Some("# Mock document"));
+        });
     }
 
     #[test]
