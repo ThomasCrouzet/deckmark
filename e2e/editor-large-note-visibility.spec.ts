@@ -155,6 +155,14 @@ async function paintEvidence(page: Page, texts: string[]): Promise<PaintEvidence
 	const rects = await page.evaluate((wanted) => {
 		const root = document.querySelector<HTMLElement>('.ProseMirror');
 		if (!root) return wanted.map(() => null);
+		// Focus the editor before the selection loop. A selection set inside an
+		// unfocused contenteditable moves focus to it, and the focus event makes
+		// the editor sync the DOM selection to its state selection. That sync is
+		// correct product behavior (it restores the saved caret on focus); the
+		// probe must not race it, so the focus and its sync happen here, before
+		// any paragraph range is selected. preventScroll keeps the viewport where
+		// the test scrolled it.
+		root.focus({ preventScroll: true });
 		const paragraphs = [...root.querySelectorAll<HTMLElement>(':scope > p')];
 		return wanted.map((text) => {
 			const paragraph = paragraphs.find((entry) => entry.textContent === text);
