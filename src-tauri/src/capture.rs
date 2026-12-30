@@ -70,7 +70,7 @@ fn capture_url(app: &AppHandle) -> Result<Url, String> {
     Ok(url)
 }
 
-fn create_window(app: &AppHandle) -> Result<WebviewWindow, String> {
+async fn create_window(app: &AppHandle) -> Result<WebviewWindow, String> {
     let url = capture_url(app)?;
     let area = app
         .primary_monitor()
@@ -93,13 +93,21 @@ fn create_window(app: &AppHandle) -> Result<WebviewWindow, String> {
         .skip_taskbar(true)
         .decorations(false)
         .resizable(false);
+    // Create the window hidden on macOS, so the tabbing mode is set before
+    // AppKit shows it.
+    #[cfg(target_os = "macos")]
+    let builder = builder.visible(false);
     let window = builder.build().map_err(|error| error.to_string())?;
+    #[cfg(target_os = "macos")]
+    window_geometry::show_auxiliary_window(&window, true)
+        .await
+        .map_err(|error| error.to_string())?;
     window_geometry::constrain_capture(&window)?;
     Ok(window)
 }
 
 /// Shows the capture window. A known window is restored and focused.
-pub fn show(app: &AppHandle) -> Result<(), String> {
+pub async fn show(app: &AppHandle) -> Result<(), String> {
     if let Some(window) = app.get_webview_window(CAPTURE_LABEL) {
         let was_visible = window.is_visible().unwrap_or(false);
         // A reused window can be on another monitor or another scale factor.
@@ -115,7 +123,7 @@ pub fn show(app: &AppHandle) -> Result<(), String> {
         }
         return Ok(());
     }
-    let window = create_window(app)?;
+    let window = create_window(app).await?;
     let _ = window.set_focus();
     Ok(())
 }
@@ -128,7 +136,7 @@ pub fn unregister_on_exit(app: &AppHandle) {
 
 #[tauri::command]
 pub async fn desktop_capture_show(app: AppHandle) -> Result<(), String> {
-    show(&app)
+    show(&app).await
 }
 
 #[tauri::command]
@@ -157,9 +165,12 @@ pub fn desktop_capture_register(
     app.global_shortcut()
         .on_shortcut(parsed, |app, _shortcut, event| {
             if event.state == ShortcutState::Pressed {
-                if let Err(error) = show(app) {
-                    eprintln!("[mdsh-capture] could not show the window: {error}");
-                }
+                let app = app.clone();
+                tauri::async_runtime::spawn(async move {
+                    if let Err(error) = show(&app).await {
+                        eprintln!("[mdsh-capture] could not show the window: {error}");
+                    }
+                });
             }
         })
         .map_err(|error| error.to_string())?;

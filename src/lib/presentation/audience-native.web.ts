@@ -6,6 +6,10 @@ export function nativeAudienceAvailable(): boolean {
 	return false;
 }
 
+export async function nativeSecondDisplay(): Promise<boolean> {
+	return false;
+}
+
 export async function showNativeAudience(
 	_session: string,
 	_secondDisplayOnly: boolean

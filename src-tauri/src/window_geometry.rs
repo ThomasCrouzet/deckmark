@@ -6,7 +6,7 @@
 
 #[cfg(feature = "native-smoke")]
 use serde::Serialize;
-#[cfg(feature = "native-smoke")]
+#[cfg(any(feature = "native-smoke", target_os = "macos"))]
 use tauri::Manager;
 use tauri::{LogicalPosition, LogicalSize, Monitor, PhysicalPosition, PhysicalSize, WebviewWindow};
 
@@ -396,6 +396,242 @@ pub fn desktop_window_geometry(
         },
         is_maximized: window.is_maximized().map_err(|error| error.to_string())?,
     })
+}
+
+/// Shows an auxiliary window on macOS without window tabbing.
+///
+/// tauri-runtime-wry already disables app-wide automatic tabbing when it
+/// creates a window without a tabbing identifier. This sets the per-window
+/// tabbing mode as well, so the audience and capture windows stay out of any
+/// tab group, including the tab group of a full-screen window. A window that
+/// joins a full-screen tab group enters full screen during its own creation,
+/// and AppKit can draw it synchronously inside the event handler. The caller
+/// creates the window hidden, so this sets the mode before AppKit shows the
+/// window. `focused` keeps the focus choice of the builder: the audience
+/// window stays unfocused so the console keeps the keyboard.
+///
+/// The WebView closure runs on the main thread after `with_webview` returns,
+/// so the result travels back through a channel, the same pattern as
+/// `desktop_smoke_window_tabbing`. The wait is bounded: the closure travels
+/// to the main thread as a queued event, and when the event loop never runs
+/// it the sender stays alive in that queue. An unbounded receive would then
+/// hold a blocking thread forever. A missing NSWindow
+/// is an error, not a silent success: the caller must not report the window
+/// as shown when AppKit never saw it.
+///
+/// On the timeout path, the show closure is still queued on the event loop.
+/// The function queues the destruction of the window behind it without
+/// waiting, so the window cannot stay hidden or half open when the main
+/// thread answers again: the show closure runs first, then the destruction
+/// removes the window.
+#[cfg(target_os = "macos")]
+pub async fn show_auxiliary_window(
+    window: &WebviewWindow,
+    focused: bool,
+) -> Result<(), tauri::Error> {
+    let (sender, receiver) = std::sync::mpsc::sync_channel(1);
+    window.with_webview(move |webview| {
+        use objc2_app_kit::NSWindowTabbingMode;
+        // Tauri runs this closure on the main thread and owns the WKWebView.
+        // SAFETY: the inner pointer is the WKWebView of this window.
+        let view = unsafe { &*webview.inner().cast::<objc2_web_kit::WKWebView>() };
+        let result = match view.window() {
+            Some(ns_window) => {
+                ns_window.setTabbingMode(NSWindowTabbingMode::Disallowed);
+                if focused {
+                    ns_window.makeKeyAndOrderFront(None);
+                } else {
+                    ns_window.orderFront(None);
+                }
+                Ok(())
+            }
+            None => Err("The WebView has no native window.".to_string()),
+        };
+        let _ = sender.send(result);
+    })?;
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        receiver.recv_timeout(std::time::Duration::from_secs(10))
+    })
+    .await
+    .map_err(|error| tauri::Error::Io(std::io::Error::other(error.to_string())))?;
+    match result {
+        Ok(Ok(())) => Ok(()),
+        Ok(Err(message)) => Err(tauri::Error::Io(std::io::Error::other(message))),
+        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+            // The main thread did not answer in time. The show closure is
+            // still queued on the event loop and will run when the main
+            // thread answers again. Queue the destruction of the window
+            // behind it without waiting, so the window cannot stay hidden
+            // or half open: the show closure runs first, then this
+            // destruction removes the window.
+            let app = window.app_handle().clone();
+            let label = window.label().to_string();
+            let app_clone = app.clone();
+            let _ = app.run_on_main_thread(move || {
+                if let Some(window) = app_clone.get_webview_window(&label) {
+                    let _ = window.destroy();
+                }
+            });
+            Err(tauri::Error::Io(std::io::Error::other(
+                "The window did not answer in time.",
+            )))
+        }
+        Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => Err(tauri::Error::Io(
+            std::io::Error::other("The window closed before it answered."),
+        )),
+    }
+}
+
+/// Read-only tabbing evidence for the native smoke workflow.
+#[cfg(all(feature = "native-smoke", target_os = "macos"))]
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TabbingEvidence {
+    pub label: String,
+    pub user_preference: &'static str,
+    pub allows_automatic: bool,
+    pub tabbing_mode: &'static str,
+}
+
+/// Returns the tabbing preference and the tabbing mode of one window.
+#[cfg(all(feature = "native-smoke", target_os = "macos"))]
+#[tauri::command]
+pub async fn desktop_smoke_window_tabbing(
+    window: WebviewWindow,
+    label: Option<String>,
+) -> Result<TabbingEvidence, String> {
+    use objc2::MainThreadMarker;
+    use objc2_app_kit::{NSWindow, NSWindowTabbingMode, NSWindowUserTabbingPreference};
+    let window = match label {
+        Some(label) if label != window.label() => window
+            .app_handle()
+            .get_webview_window(&label)
+            .ok_or_else(|| format!("The {label} window is unavailable."))?,
+        _ => window,
+    };
+    let label = window.label().to_string();
+    let (sender, receiver) = std::sync::mpsc::sync_channel(1);
+    window
+        .with_webview(move |webview| {
+            // Tauri runs this closure on the main thread and owns the WKWebView.
+            let mtm = MainThreadMarker::new().expect("the closure runs on the main thread");
+            // SAFETY: the inner pointer is the WKWebView of this window.
+            let view = unsafe { &*webview.inner().cast::<objc2_web_kit::WKWebView>() };
+            let preference = NSWindow::userTabbingPreference(mtm);
+            let user_preference = if preference == NSWindowUserTabbingPreference::Always {
+                "always"
+            } else if preference == NSWindowUserTabbingPreference::InFullScreen {
+                "in-full-screen"
+            } else if preference == NSWindowUserTabbingPreference::Manual {
+                "manual"
+            } else {
+                "unknown"
+            };
+            let evidence = view.window().map(|ns_window| {
+                let mode = ns_window.tabbingMode();
+                let tabbing_mode = if mode == NSWindowTabbingMode::Disallowed {
+                    "disallowed"
+                } else if mode == NSWindowTabbingMode::Preferred {
+                    "preferred"
+                } else if mode == NSWindowTabbingMode::Automatic {
+                    "automatic"
+                } else {
+                    "unknown"
+                };
+                TabbingEvidence {
+                    label: label.clone(),
+                    user_preference,
+                    allows_automatic: NSWindow::allowsAutomaticWindowTabbing(mtm),
+                    tabbing_mode,
+                }
+            });
+            let _ = sender.send(evidence);
+        })
+        .map_err(|error| error.to_string())?;
+    let evidence = tauri::async_runtime::spawn_blocking(move || {
+        receiver.recv_timeout(std::time::Duration::from_secs(10))
+    })
+    .await
+    .map_err(|error| error.to_string())?
+    .map_err(|error| match error {
+        std::sync::mpsc::RecvTimeoutError::Timeout => {
+            "The window did not answer in time.".to_string()
+        }
+        std::sync::mpsc::RecvTimeoutError::Disconnected => {
+            "The window closed before it answered.".to_string()
+        }
+    })?;
+    evidence.ok_or_else(|| "The window has no native window.".to_string())
+}
+
+/// Label of the hidden window that the show-timeout smoke proof creates.
+/// The window-state plugin denies this label, like the audience window, so
+/// the window stays hidden until its own show.
+pub const SMOKE_TIMEOUT_LABEL: &str = "smoke-show-timeout";
+
+/// Native-smoke proof of the show timeout path of `show_auxiliary_window`.
+///
+/// The command creates a hidden window, blocks the main thread for longer
+/// than the 10 s wait, and calls the show. The show closure stays queued on
+/// the event loop, the wait times out, and the timeout path queues the
+/// destruction of the window behind the show closure without waiting. When
+/// the main thread answers again, the show closure runs first and the
+/// destruction removes the window, so no window stays hidden or half open.
+/// The command polls the manager until the window is gone and reports the
+/// timeout error and whether the destruction happened. The driver script
+/// `scripts/native-show-timeout.mjs` asserts both.
+#[cfg(all(feature = "native-smoke", target_os = "macos"))]
+#[tauri::command]
+pub async fn desktop_smoke_show_timeout(app: tauri::AppHandle) -> Result<String, String> {
+    let url = app
+        .get_webview_window("main")
+        .ok_or_else(|| "The main window is unavailable.".to_string())?
+        .url()
+        .map_err(|error| error.to_string())?;
+    let window = tauri::WebviewWindowBuilder::new(
+        &app,
+        SMOKE_TIMEOUT_LABEL,
+        tauri::WebviewUrl::External(url),
+    )
+    // Like the audience window: created hidden and unfocused, so the console
+    // keeps the keyboard and AppKit does not show the window at creation.
+    .visible(false)
+    .focused(false)
+    .build()
+    .map_err(|error| error.to_string())?;
+    if window.is_visible().map_err(|error| error.to_string())? {
+        return Err("The smoke window was not created hidden.".to_string());
+    }
+    // Block the main thread past the 10 s wait. The closure runs on the main
+    // thread, so the show closure queued below stays in the event queue
+    // behind it.
+    let blocker = app.clone();
+    blocker
+        .run_on_main_thread(move || {
+            std::thread::sleep(std::time::Duration::from_secs(12));
+        })
+        .map_err(|error| error.to_string())?;
+    let message = match show_auxiliary_window(&window, false).await {
+        Ok(()) => {
+            return Err("The show answered despite the blocked main thread.".to_string());
+        }
+        Err(error) => error.to_string(),
+    };
+    // The destruction runs on the main thread when it answers again. Poll the
+    // manager from this thread until the window is gone.
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(15);
+    let mut destroyed = false;
+    while std::time::Instant::now() < deadline {
+        if app.get_webview_window(SMOKE_TIMEOUT_LABEL).is_none() {
+            destroyed = true;
+            break;
+        }
+        let _ = tauri::async_runtime::spawn_blocking(|| {
+            std::thread::sleep(std::time::Duration::from_millis(100))
+        })
+        .await;
+    }
+    Ok(format!("{message} destroyed={destroyed}"))
 }
 
 #[cfg(test)]

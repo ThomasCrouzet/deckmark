@@ -30,6 +30,7 @@
 			return t(audience.placed ? 'slides.audiencePlaced' : 'slides.audienceMove');
 		if (audience.status === 'blocked') return t('slides.audienceBlocked');
 		if (audience.status === 'unavailable') return t('slides.audienceUnavailable');
+		if (audience.status === 'failed') return t('slides.audienceFailed');
 		return t('slides.audienceClosed');
 	});
 	$effect(() => {

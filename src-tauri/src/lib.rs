@@ -109,7 +109,9 @@ pub fn run() {
         .plugin(
             tauri_plugin_window_state::Builder::default()
                 // The display of the audience window depends on the current talk.
-                .with_denylist(&[audience::AUDIENCE_LABEL])
+                // The smoke timeout window must also stay hidden until its own
+                // show, so the plugin never shows a denylisted window.
+                .with_denylist(&[audience::AUDIENCE_LABEL, window_geometry::SMOKE_TIMEOUT_LABEL])
                 .build(),
         )
         .on_menu_event(|app, event| {
@@ -181,6 +183,7 @@ pub fn run() {
                 ai::ai_cancel,
                 audience::desktop_audience_show,
                 audience::desktop_audience_hide,
+                audience::desktop_audience_second_display,
                 capture::desktop_capture_show,
                 capture::desktop_capture_hide,
                 capture::desktop_capture_register,
@@ -188,6 +191,10 @@ pub fn run() {
                 capture::desktop_capture_status,
                 #[cfg(feature = "native-smoke")]
                 window_geometry::desktop_window_geometry,
+                #[cfg(all(feature = "native-smoke", target_os = "macos"))]
+                window_geometry::desktop_smoke_window_tabbing,
+                #[cfg(all(feature = "native-smoke", target_os = "macos"))]
+                window_geometry::desktop_smoke_show_timeout,
             ];
             move |invoke: tauri::ipc::Invoke<tauri::Wry>| {
                 if command_allowed_for_window(invoke.message.webview().label()) {

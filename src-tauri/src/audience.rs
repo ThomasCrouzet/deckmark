@@ -9,6 +9,8 @@ use std::time::{Duration, Instant};
 
 use tauri::{AppHandle, LogicalPosition, Manager, Monitor, Url, WebviewUrl, WebviewWindowBuilder};
 
+#[cfg(target_os = "macos")]
+use crate::window_geometry;
 use crate::window_geometry::WorkArea;
 
 pub const AUDIENCE_LABEL: &str = "audience";
@@ -110,6 +112,14 @@ fn clear_on_error<T>(
     })
 }
 
+/// Returns whether a display that does not hold the main window exists.
+/// The frontend leaves full screen before it opens the audience window when
+/// this is false, so the window is not created inside a full-screen window.
+#[tauri::command]
+pub async fn desktop_audience_second_display(app: AppHandle) -> Result<bool, String> {
+    Ok(second_display(&app)?.is_some())
+}
+
 /// Opens the audience window. Returns `second-display`, `window` or `none`.
 #[tauri::command]
 pub async fn desktop_audience_show(
@@ -130,19 +140,40 @@ pub async fn desktop_audience_show(
     let window = match app.get_webview_window(AUDIENCE_LABEL) {
         Some(window) => {
             clear_on_error(&state, &session, window.navigate(url))?;
+            // A reused window can still be hidden, for example when an earlier
+            // show failed after the creation. Show it again, so the caller
+            // never reports a hidden window as shown.
+            let visible = clear_on_error(&state, &session, window.is_visible())?;
+            if !visible {
+                #[cfg(target_os = "macos")]
+                clear_on_error(
+                    &state,
+                    &session,
+                    window_geometry::show_auxiliary_window(&window, false).await,
+                )?;
+                #[cfg(not(target_os = "macos"))]
+                clear_on_error(&state, &session, window.show())?;
+            }
             window
         }
         // The console keeps the focus, so the keyboard controls stay active.
         None => {
-            let window = clear_on_error(
-                &state,
-                &session,
+            let builder =
                 WebviewWindowBuilder::new(&app, AUDIENCE_LABEL, WebviewUrl::External(url))
                     .title(AUDIENCE_TITLE)
                     .inner_size(AUDIENCE_WIDTH, AUDIENCE_HEIGHT)
                     .min_inner_size(AUDIENCE_MINIMUM.0, AUDIENCE_MINIMUM.1)
-                    .focused(false)
-                    .build(),
+                    .focused(false);
+            // Create the window hidden on macOS, so the tabbing mode is set
+            // before AppKit shows it.
+            #[cfg(target_os = "macos")]
+            let builder = builder.visible(false);
+            let window = clear_on_error(&state, &session, builder.build())?;
+            #[cfg(target_os = "macos")]
+            clear_on_error(
+                &state,
+                &session,
+                window_geometry::show_auxiliary_window(&window, false).await,
             )?;
             // Linux and Windows put the application menu in each window. The
             // macOS menu belongs to the application, not to a window.

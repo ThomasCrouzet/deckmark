@@ -171,6 +171,8 @@ export const slidesFr: Record<SlidesMessageKey, string> = {
 		'Le navigateur a bloqué la fenêtre du public. Autorisez les fenêtres pop-up pour ce site ou présentez sur un seul écran.',
 	'slides.audienceUnavailable':
 		'Cet appareil ne peut pas afficher de fenêtre du public. Présentez sur un seul écran.',
+	'slides.audienceFailed':
+		'La fenêtre du public ne s’est pas ouverte. Présentez sur un seul écran, puis réessayez.',
 	'slides.zoom': 'Zoom',
 	'slides.fit': 'Ajuster',
 	'slides.snap': 'Alignement magnétique',

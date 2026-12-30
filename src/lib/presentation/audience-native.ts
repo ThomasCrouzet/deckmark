@@ -10,6 +10,12 @@ export function nativeAudienceAvailable(): boolean {
 	return isDesktop();
 }
 
+/** Returns whether a display that does not hold the main window exists. */
+export async function nativeSecondDisplay(): Promise<boolean> {
+	const { invoke } = await import('@tauri-apps/api/core');
+	return invoke<boolean>('desktop_audience_second_display');
+}
+
 /** Opens the audience window. `secondDisplayOnly` opens nothing on one display. */
 export async function showNativeAudience(
 	session: string,
