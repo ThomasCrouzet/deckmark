@@ -3,8 +3,10 @@
 //! The running app listens on a Unix domain socket (macOS, Linux) limited to
 //! the current user. `DeckMark --mcp` connects to it when the app is open.
 //! No network port exists at any time; there is no listener on any interface.
-//! Windows uses a named pipe (see APP_PIPE_NAME in consent.rs); the pipe
-//! client lands with the Windows CI run.
+//! Windows uses a named pipe limited to the current user SID; the random
+//! pipe name of the run is published in the secret file, and the peer check
+//! compares the token of the client process with the current user. The pipe
+//! refuses remote clients, so only a local process of the user can connect.
 //!
 //! The protocol is newline-delimited JSON over the socket: the client writes
 //! one request `{"id":1,"method":...,"params":...}`, the app answers one line
@@ -272,7 +274,9 @@ impl Drop for PipeSecurity {
 }
 
 /// Builds the security attributes of the pipe: the DACL grants access to the
-/// current user only. Another user on the same machine cannot connect.
+/// current user only. Another user on the same machine cannot connect. The
+/// callers refuse the pipe when this build fails, so the pipe never runs on
+/// the default security of the process, which can name more principals.
 #[cfg(windows)]
 fn pipe_security_attributes() -> Option<PipeSecurity> {
     use windows_sys::Win32::Security::Authorization::{
@@ -564,81 +568,23 @@ fn serve_pipe_thread<R: Responder + 'static>(handle: SendHandle, responder: std:
     }
 }
 
-/// Returns true when the client of a connected pipe instance is the same user
-/// as the app. The app impersonates the pipe client and
-/// compares the token user SID with its own.
+/// Returns true when the process with this id runs as the current user. The
+/// check opens the process token and compares the token user SID with the
+/// SID of the current user; a failed API call or a missing token refuses.
+/// Process id reuse between the read of the id and the open cannot cross the
+/// user boundary: a reused id either fails the open (refused) or names a
+/// process of the same user, which the same-user limit already accepts, and
+/// the pipe instance of a dead client answers reads with a broken pipe, so
+/// no request is handled.
 #[cfg(windows)]
-fn pipe_client_is_same_user(handle: windows_sys::Win32::Foundation::HANDLE) -> bool {
-    use windows_sys::Win32::Foundation::{CloseHandle, LocalFree, HANDLE, HLOCAL};
-    use windows_sys::Win32::Security::Authorization::ConvertSidToStringSidA;
-    use windows_sys::Win32::Security::{
-        GetTokenInformation, RevertToSelf, TokenUser, TOKEN_QUERY, TOKEN_USER,
-    };
-    use windows_sys::Win32::System::Pipes::ImpersonateNamedPipeClient;
-    use windows_sys::Win32::System::Threading::{GetCurrentThread, OpenThreadToken};
-    unsafe {
-        if ImpersonateNamedPipeClient(handle) == 0 {
-            return false;
-        }
-        let result = (|| {
-            let mut token: HANDLE = std::ptr::null_mut();
-            if OpenThreadToken(GetCurrentThread(), TOKEN_QUERY, 1, &mut token) == 0 {
-                return false;
-            }
-            let checked = (|| {
-                let mut size: u32 = 0;
-                GetTokenInformation(token, TokenUser, std::ptr::null_mut(), 0, &mut size);
-                if size == 0 {
-                    return false;
-                }
-                let mut buffer = vec![0u8; size as usize];
-                if GetTokenInformation(
-                    token,
-                    TokenUser,
-                    buffer.as_mut_ptr() as *mut core::ffi::c_void,
-                    size,
-                    &mut size,
-                ) == 0
-                {
-                    return false;
-                }
-                let user = &*(buffer.as_ptr() as *const TOKEN_USER);
-                let mut sid_string: windows_sys::core::PSTR = std::ptr::null_mut();
-                if ConvertSidToStringSidA(user.User.Sid, &mut sid_string) == 0 {
-                    return false;
-                }
-                let text = std::ffi::CStr::from_ptr(sid_string as *const i8)
-                    .to_string_lossy()
-                    .to_string();
-                LocalFree(sid_string as HLOCAL);
-                Some(text) == current_user_sid()
-            })();
-            CloseHandle(token);
-            checked
-        })();
-        RevertToSelf();
-        result
-    }
-}
-
-/// Returns true when the process that owns the pipe server runs as the same
-/// user as the client. The client reads the server process id from the pipe,
-/// opens its token, and compares the user SID with its own, so a pipe of a
-/// different user never answers a call.
-#[cfg(windows)]
-fn pipe_server_is_same_user(handle: windows_sys::Win32::Foundation::HANDLE) -> bool {
+fn process_runs_as_current_user(process_id: u32) -> bool {
     use windows_sys::Win32::Foundation::{CloseHandle, LocalFree, HANDLE, HLOCAL};
     use windows_sys::Win32::Security::Authorization::ConvertSidToStringSidA;
     use windows_sys::Win32::Security::{GetTokenInformation, TokenUser, TOKEN_QUERY, TOKEN_USER};
-    use windows_sys::Win32::System::Pipes::GetNamedPipeServerProcessId;
     use windows_sys::Win32::System::Threading::{
         OpenProcess, OpenProcessToken, PROCESS_QUERY_LIMITED_INFORMATION,
     };
     unsafe {
-        let mut process_id: u32 = 0;
-        if GetNamedPipeServerProcessId(handle, &mut process_id) == 0 || process_id == 0 {
-            return false;
-        }
         let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, process_id);
         if process.is_null() {
             return false;
@@ -684,9 +630,48 @@ fn pipe_server_is_same_user(handle: windows_sys::Win32::Foundation::HANDLE) -> b
     }
 }
 
+/// Returns true when the client of a connected pipe instance is the same user
+/// as the app. The check reads the client process id from the pipe and
+/// compares the token of that process with the current user, before any read.
+/// It does not impersonate: ImpersonateNamedPipeClient impersonates the
+/// security context of the last message READ from the pipe, so a check before
+/// the first read fails with ERROR_CANNOT_IMPERSONATE and refuses every
+/// client. The process token answers the same question without a read, and no
+/// request is handled before this check and the secret. The pipe mode refuses
+/// remote clients at connect, so the process id always names a local process;
+/// the security descriptor refuses a different user before this check runs.
+#[cfg(windows)]
+fn pipe_client_is_same_user(handle: windows_sys::Win32::Foundation::HANDLE) -> bool {
+    use windows_sys::Win32::System::Pipes::GetNamedPipeClientProcessId;
+    unsafe {
+        let mut process_id: u32 = 0;
+        if GetNamedPipeClientProcessId(handle, &mut process_id) == 0 || process_id == 0 {
+            return false;
+        }
+        process_runs_as_current_user(process_id)
+    }
+}
+
+/// Returns true when the process that owns the pipe server runs as the same
+/// user as the client. The client reads the server process id from the pipe,
+/// opens its token, and compares the user SID with its own, so a pipe of a
+/// different user never answers a call.
+#[cfg(windows)]
+fn pipe_server_is_same_user(handle: windows_sys::Win32::Foundation::HANDLE) -> bool {
+    use windows_sys::Win32::System::Pipes::GetNamedPipeServerProcessId;
+    unsafe {
+        let mut process_id: u32 = 0;
+        if GetNamedPipeServerProcessId(handle, &mut process_id) == 0 || process_id == 0 {
+            return false;
+        }
+        process_runs_as_current_user(process_id)
+    }
+}
+
 /// The app-side listener on Windows: a named pipe limited to the current
 /// user. Binds the pipe with a security descriptor that grants access to the
-/// current user SID only; no network listener exists at any time.
+/// current user SID only and a pipe mode that refuses remote clients; no
+/// network listener exists at any time.
 #[cfg(windows)]
 pub struct AppListener {
     pipe_name: String,
@@ -696,30 +681,33 @@ pub struct AppListener {
 impl AppListener {
     /// Creates the first pipe instance. The name is random for this run and
     /// published in the secret file; the security descriptor limits the pipe
-    /// to the current user, and the first-instance flag refuses a second
+    /// to the current user, the pipe mode refuses a client that connects
+    /// through the network, and the first-instance flag refuses a second
     /// creator of the same name. The operating system removes the pipe when
     /// the last handle closes, so a stale pipe of a previous run cannot
-    /// exist. The bind writes the per-run secret of this app run.
+    /// exist. The bind writes the per-run secret of this app run. A
+    /// descriptor that fails to build refuses the bind: a pipe without it
+    /// would fall back to the default security of the process.
     pub fn bind() -> Result<Self, String> {
         let name = pipe_name();
         let wide_name: Vec<u16> = name.encode_utf16().chain(std::iter::once(0)).collect();
-        let mut security = pipe_security_attributes();
-        let security_ptr = match security.as_mut() {
-            Some(s) => &mut s.attributes as *mut windows_sys::Win32::Security::SECURITY_ATTRIBUTES,
-            None => std::ptr::null_mut(),
-        };
+        let mut security = pipe_security_attributes()
+            .ok_or_else(|| "the pipe security descriptor failed to build".to_string())?;
+        let security_ptr =
+            &mut security.attributes as *mut windows_sys::Win32::Security::SECURITY_ATTRIBUTES;
         use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
         use windows_sys::Win32::Storage::FileSystem::{
             FILE_FLAG_FIRST_PIPE_INSTANCE, PIPE_ACCESS_DUPLEX,
         };
         use windows_sys::Win32::System::Pipes::{
-            CreateNamedPipeW, PIPE_READMODE_BYTE, PIPE_TYPE_BYTE, PIPE_WAIT,
+            CreateNamedPipeW, PIPE_READMODE_BYTE, PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE,
+            PIPE_WAIT,
         };
         unsafe {
             let handle = CreateNamedPipeW(
                 wide_name.as_ptr(),
                 PIPE_ACCESS_DUPLEX | FILE_FLAG_FIRST_PIPE_INSTANCE,
-                PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT,
+                PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
                 1,
                 65536,
                 65536,
@@ -754,7 +742,7 @@ impl AppListener {
             use windows_sys::Win32::Storage::FileSystem::PIPE_ACCESS_DUPLEX;
             use windows_sys::Win32::System::Pipes::{
                 ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe, PIPE_READMODE_BYTE,
-                PIPE_TYPE_BYTE, PIPE_WAIT,
+                PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE, PIPE_WAIT,
             };
             let wide_name: Vec<u16> = self
                 .pipe_name
@@ -762,18 +750,24 @@ impl AppListener {
                 .chain(std::iter::once(0))
                 .collect();
             loop {
-                let mut security = pipe_security_attributes();
-                let security_ptr = match security.as_mut() {
-                    Some(s) => {
-                        &mut s.attributes as *mut windows_sys::Win32::Security::SECURITY_ATTRIBUTES
-                    }
-                    None => std::ptr::null_mut(),
+                // A descriptor that fails to build stops the listener: an
+                // instance without it would fall back to the default
+                // security of the process, which can name more principals
+                // than the user.
+                let mut security = match pipe_security_attributes() {
+                    Some(security) => security,
+                    None => break,
                 };
+                let security_ptr = &mut security.attributes
+                    as *mut windows_sys::Win32::Security::SECURITY_ATTRIBUTES;
                 unsafe {
                     let handle = CreateNamedPipeW(
                         wide_name.as_ptr(),
                         PIPE_ACCESS_DUPLEX,
-                        PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT,
+                        PIPE_TYPE_BYTE
+                            | PIPE_READMODE_BYTE
+                            | PIPE_WAIT
+                            | PIPE_REJECT_REMOTE_CLIENTS,
                         16,
                         65536,
                         65536,
@@ -831,7 +825,7 @@ fn serve_pipe_connection<R: Responder>(
     handle: windows_sys::Win32::Foundation::HANDLE,
     responder: &R,
 ) {
-    use windows_sys::Win32::Storage::FileSystem::ReadFile;
+    use windows_sys::Win32::Storage::FileSystem::{FlushFileBuffers, ReadFile};
     let expected_secret = app_secret();
     let mut pending: Vec<u8> = Vec::new();
     loop {
@@ -882,10 +876,20 @@ fn serve_pipe_connection<R: Responder>(
                 None => false,
             };
             if !authorized {
-                let _ = write_pipe_line(
+                let answered = write_pipe_line(
                     handle,
                     format!("{{\"id\":{id},\"error\":\"unauthorized\"}}\n").as_bytes(),
                 );
+                if answered {
+                    // DisconnectNamedPipe discards an answer the client has
+                    // not read yet. Wait until the client read the refusal,
+                    // so the client answers "unauthorized" and not an empty
+                    // read; a client that never reads holds only its own
+                    // connection thread.
+                    unsafe {
+                        FlushFileBuffers(handle);
+                    }
+                }
                 return;
             }
             let method = request
@@ -1468,8 +1472,9 @@ mod pipe_tests {
                     connected != 0 || GetLastError() == ERROR_PIPE_CONNECTED,
                     "the server sees the connection"
                 );
-                // The impersonated client token of this
-                // process carries the same user SID as the app.
+                // The client process token of this
+                // process carries the same user SID as the app, and the
+                // check answers before any read.
                 assert!(
                     pipe_client_is_same_user(server),
                     "the same-user client must pass the token check"
