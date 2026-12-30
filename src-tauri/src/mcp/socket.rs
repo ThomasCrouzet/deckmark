@@ -1345,19 +1345,18 @@ fn serve_pipe_connection<R: Responder>(
                 None => false,
             };
             if !authorized {
-                let answered = write_pipe_line(
+                // The refusal line is in the pipe buffer once the write
+                // completes. Wait a bounded time for the client to read it
+                // and leave, then disconnect: a client that never reads holds
+                // its thread and instance only until REFUSAL_LINGER elapses.
+                // The bounded wait replaces the flush of the earlier code,
+                // which could block without a limit.
+                if write_pipe_line(
                     handle,
                     format!("{{\"id\":{id},\"error\":\"unauthorized\"}}\n").as_bytes(),
-                );
-                if answered {
-                    // DisconnectNamedPipe discards an answer the client has
-                    // not read yet. Wait until the client read the refusal,
-                    // so the client answers "unauthorized" and not an empty
-                    // read; a client that never reads holds only its own
-                    // connection thread.
-                    unsafe {
-                        FlushFileBuffers(handle);
-                    }
+                ) {
+                    let mut sink = [0u8; 1024];
+                    let _ = pipe_read(handle, &mut sink, Some(REFUSAL_LINGER));
                 }
                 return;
             }
@@ -1919,6 +1918,47 @@ mod pipe_tests {
         });
     }
 
+    /// Issues one overlapped read on a client handle and waits up to
+    /// `timeout` for it. Returns (completed, ok, transferred): completed is
+    /// false only when the wait elapsed with the operation still pending
+    /// (the operation is then cancelled and drained).
+    fn client_read_once(
+        handle: windows_sys::Win32::Foundation::HANDLE,
+        timeout: Duration,
+    ) -> (bool, bool, u32) {
+        use windows_sys::Win32::Foundation::{GetLastError, ERROR_IO_PENDING, WAIT_OBJECT_0};
+        use windows_sys::Win32::Storage::FileSystem::ReadFile;
+        use windows_sys::Win32::System::IO::GetOverlappedResult;
+        let mut io = PipeIo::new().expect("the event exists");
+        let mut buffer = [0u8; 1024];
+        unsafe {
+            let mut bytes = 0u32;
+            if ReadFile(
+                handle,
+                buffer.as_mut_ptr(),
+                buffer.len() as u32,
+                &mut bytes,
+                &mut io.overlapped,
+            ) != 0
+            {
+                let mut transferred = 0u32;
+                let ok = GetOverlappedResult(handle, &io.overlapped, &mut transferred, 0) != 0;
+                return (true, ok, transferred);
+            }
+            if GetLastError() != ERROR_IO_PENDING {
+                // The call failed at once: the pipe reached a terminal state.
+                return (true, false, 0);
+            }
+            let wait = wait_pipe_io(handle, &io, Some(timeout));
+            if wait != WAIT_OBJECT_0 {
+                return (false, false, 0);
+            }
+            let mut transferred = 0u32;
+            let ok = GetOverlappedResult(handle, &io.overlapped, &mut transferred, 0) != 0;
+            (true, ok, transferred)
+        }
+    }
+
     #[test]
     fn silent_clients_do_not_stop_the_listener() {
         with_pipe(|| {
@@ -1992,6 +2032,69 @@ mod pipe_tests {
                 unsafe {
                     windows_sys::Win32::Foundation::CloseHandle(handle);
                 }
+            }
+        });
+    }
+
+    #[test]
+    fn a_refused_client_that_never_reads_is_dropped_after_the_linger() {
+        with_pipe(|| {
+            let listener = AppListener::bind().expect("the pipe binds");
+            let _handle = listener.run(Arc::new(Mock));
+            use windows_sys::Win32::Foundation::{
+                CloseHandle, GetLastError, ERROR_IO_PENDING, INVALID_HANDLE_VALUE, WAIT_OBJECT_0,
+            };
+            use windows_sys::Win32::Storage::FileSystem::{
+                CreateFileW, WriteFile, FILE_FLAG_OVERLAPPED, FILE_GENERIC_READ,
+                FILE_GENERIC_WRITE, OPEN_EXISTING,
+            };
+            let name = app_pipe_name().expect("the bind publishes the pipe name");
+            let wide: Vec<u16> = name.encode_utf16().chain(std::iter::once(0)).collect();
+            unsafe {
+                let handle = CreateFileW(
+                    wide.as_ptr(),
+                    FILE_GENERIC_READ | FILE_GENERIC_WRITE,
+                    0,
+                    std::ptr::null(),
+                    OPEN_EXISTING,
+                    FILE_FLAG_OVERLAPPED,
+                    std::ptr::null_mut(),
+                );
+                assert_ne!(handle, INVALID_HANDLE_VALUE, "the client connects");
+                // A request without the secret, then the client never reads.
+                let line = b"{\"id\":1,\"method\":\"observation\",\"params\":{}}\n";
+                let mut io = PipeIo::new().expect("the event exists");
+                let mut written = 0u32;
+                if WriteFile(
+                    handle,
+                    line.as_ptr(),
+                    line.len() as u32,
+                    &mut written,
+                    &mut io.overlapped,
+                ) == 0
+                {
+                    assert_eq!(GetLastError(), ERROR_IO_PENDING, "the write is pending");
+                    let wait = wait_pipe_io(handle, &io, Some(Duration::from_secs(5)));
+                    assert_eq!(wait, WAIT_OBJECT_0, "the write completes");
+                }
+                // Past the linger the server has disconnected the client
+                // that never read: the first read drains the refusal (or
+                // fails), and the second read completes with an error or no
+                // data instead of blocking.
+                std::thread::sleep(REFUSAL_LINGER + Duration::from_secs(2));
+                let (completed, _, _) = client_read_once(handle, Duration::from_secs(10));
+                assert!(completed, "the first read completes");
+                let (completed, ok, transferred) =
+                    client_read_once(handle, Duration::from_secs(10));
+                assert!(
+                    completed,
+                    "the server disconnected the refused client after the linger"
+                );
+                assert!(
+                    !ok || transferred == 0,
+                    "the second read sees the disconnect"
+                );
+                CloseHandle(handle);
             }
         });
     }
