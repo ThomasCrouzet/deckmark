@@ -72,7 +72,7 @@ builds and in the test build. A release binary ignores them.
 | MCP responses | A tool result that contains instructions | The result is data for the model. Enforcement does not read tool results. |
 | Tool arguments | `path: ../../etc/passwd`, `name: agents-panel` | The server validates every argument. Forbidden actions return `forbidden` at every level. |
 | Client identity | A client that names itself `hermes` to inherit its level | The consent record binds the name to its level. A session demands the token hash. A same-user process can write the consent record; see the same-user limit. |
-| Remote skill | A SKILL.md with new instructions | `mcp skill verify` compares the version and the SHA-256 with the index embedded in the binary. A mismatch fails closed. The caller cannot choose another index. The setup output, the doctor report and the Agents panel show the version and the hash of that index and, next to them, the version, the hash and one state of the copy the client installed (verified, changed, missing, not readable). The copy is read at the exact known path only: a symlink or a non-regular file is not readable, no directory is scanned, and nothing writes in the client folder. A copy that changed without a new consent fails closed: the layer refuses the calls of the client that loads it with the typed error `skill-changed`, until the user reinstalls the published skill or allows the client again in Settings, Agents (the allow records the hash of the accepted copy). A missing or unreadable copy is shown with the command that checks it, not refused: the skill is optional and the connection works without it. |
+| Remote skill | A SKILL.md with new instructions | `mcp skill verify` compares the version and the SHA-256 with the index embedded in the binary. A mismatch fails closed. The caller cannot choose another index. The setup output, the doctor report and the Agents panel show the version and the hash of that index and, next to them, the version, the hash and one state of the copy the client installed (verified, changed, missing, not readable). The copy is read at the exact known path only: a symlink or a non-regular file is not readable, no directory is scanned, and nothing writes in the client folder. The consent records the SHA-256 of the copy it saw (`skillHashes`). A copy that deviates from that record fails closed: the layer refuses the calls of the client that loads it with the typed error `skill-changed`, until the user reinstalls the published skill or allows the client again in Settings, Agents. An unreadable copy is always refused, because the client loads whatever the path resolves to. A missing copy is refused only when a hash was recorded; without one the skill is optional and the connection works without it. A readable copy without a recorded hash is reported, not refused: there is no baseline to compare. |
 | Socket peer | Another local process connects to the socket | The peer user check and the per-run secret refuse other users. Same-user processes are inside the user boundary; see the same-user limit. |
 
 ## Mechanisms, the enforcing file, and the proving test
@@ -109,7 +109,7 @@ proves it. The tests live in `src-tauri/src/mcp/` (unit tests),
 | `settings-set` of the agent keys never reaches the app | `src-tauri/src/mcp/server.rs` | `a_settings_change_of_the_agent_keys_is_forbidden` |
 | App lock probe does not block the app | `src-tauri/src/mcp/consent.rs` (`take_app_lock`) | `the_probe_reports_a_running_app_without_taking_its_lock`, `a_concurrent_probe_does_not_block_the_app_lock` |
 | Skill verification command against the index embedded in the binary; the setup output, the doctor report and the Agents panel show its version and hash, and the version, hash and state of the copy the client installed | `src-tauri/src/mcp/skill.rs` (`EMBEDDED_SKILL_INDEX`, `skill_info`, `installed_copy`, `skill_report`), `src-tauri/src/mcp/cmd.rs` (`skill_line`, `installed_skill_line`, `doctor_report`) | `skill_verify_accepts_the_published_skill`, `skill_verify_fails_closed_on_a_tampered_skill`, `skill_verify_refuses_a_caller_chosen_index`, `setup_prints_the_skill_version_and_hash`, `skill_info_reads_the_embedded_index_entry`, `doctor_reports_the_installed_copy_state`, `setup_and_doctor_report_the_installed_copy_state` |
-| A changed installed skill copy fails closed until a new consent | `src-tauri/src/mcp/consent.rs` (`authorize`, `authorize_app_side`, `Denial::SkillChanged`, `ConsentFile::skill_hashes`), `src-tauri/src/agent.rs` (`record_skill_hash`) | `a_changed_installed_copy_is_refused_until_a_new_consent`, `a_changed_installed_skill_copy_fails_closed_without_a_new_consent` |
+| An installed skill copy that deviates from the recorded hash fails closed until a new consent | `src-tauri/src/mcp/consent.rs` (`authorize`, `authorize_app_side`, `skill_copy_refused`, `Denial::SkillChanged`, `ConsentFile::skill_hashes`), `src-tauri/src/agent.rs` (`record_skill_hash`) | `a_changed_installed_copy_is_refused_until_a_new_consent`, `an_unreadable_installed_copy_is_refused`, `a_vanished_installed_copy_is_refused_when_a_hash_was_recorded`, `a_copy_without_a_recorded_baseline_is_reported_not_refused`, `a_changed_installed_skill_copy_fails_closed_without_a_new_consent`, `an_unreadable_installed_copy_fails_closed`, `a_vanished_installed_copy_fails_closed`, `a_copy_installed_after_the_consent_is_not_refused` |
 | Claude config: parse check, first backup kept, owner-only write | `src-tauri/src/mcp/cmd.rs` (`write_claude_config`) | `setup_refuses_an_unparsable_claude_config`, `setup_never_overwrites_a_backup`, `setup_writes_the_config_with_owner_only_permissions` |
 | Setup spawn uses an argument vector and an explicit child environment | `src-tauri/src/mcp/cmd.rs` (`mcp_child`) | `the_add_command_keeps_a_path_with_spaces_as_one_argument`, `the_connection_child_uses_the_explicit_data_dir` |
 | Local bin link only on an explicit run, never over a foreign file | `src-tauri/src/mcp/cmd.rs` (`link`) | `the_local_bin_link_is_created_only_on_request`, `the_local_bin_link_never_overwrites_a_foreign_file` |
@@ -150,18 +150,25 @@ proves it. The tests live in `src-tauri/src/mcp/` (unit tests),
   binary. The setup output, the doctor report and the Agents panel read the
   copy at the exact known path (`$HERMES_HOME/skills/deckmark/SKILL.md`,
   default `~/.hermes`) and show its version, hash and one state. The read
-  refuses a symlink and a non-regular file, scans no directory, and writes
-  nothing in the client folder. A copy that changed without a new consent
-  fails closed: the MCP layer and the app-side re-check refuse the calls of
-  the client that loads it with the typed error `skill-changed`. A new
-  consent clears the refusal: the panel allow records the SHA-256 of the
-  copy the user accepted in the consent file (`skillHashes`), and the layer
-  allows the calls while the copy hash matches that record. A missing or
-  unreadable copy is shown with the command that checks it
-  (`deckmark mcp skill verify --file <path>`), not refused: the skill is
-  optional, the connection works without it, and a copy DeckMark cannot read
-  cannot be shown to differ. Only the hermes client installs the skill at a
-  known path; the other clients configure the MCP server only.
+  refuses a symlink and a non-regular file on the open descriptor, caps the
+  read, scans no directory, and writes nothing in the client folder. The
+  consent records the SHA-256 of the copy it saw in the consent file
+  (`skillHashes`). A copy that deviates from that record fails closed: the
+  MCP layer and the app-side re-check refuse the calls of the client that
+  loads it with the typed error `skill-changed`, and the doctor raises the
+  problem only when a call would be refused. A readable copy that matches
+  the record is allowed even when the index moved on. An unreadable copy
+  (a symlink, a non-regular file, an oversized file) is always refused,
+  because the client loads whatever the path resolves to. A missing copy is
+  refused only when a hash was recorded; without one the skill is optional
+  and the connection works without it. A readable copy without a recorded
+  hash is shown with the command that checks it
+  (`deckmark mcp skill verify --file <path>`), not refused: there is no
+  baseline to compare. A new consent records the baseline as it is now: a
+  readable copy records its hash, and no readable copy clears the record,
+  so allowing the client again is always a way back. Only the hermes client
+  installs the skill at a known path; the other clients configure the MCP
+  server only.
 
 ## Adversarial tests
 

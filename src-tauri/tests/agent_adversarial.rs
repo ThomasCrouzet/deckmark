@@ -1215,7 +1215,8 @@ fn setup_and_doctor_report_the_installed_copy_state() {
         "a verified copy raises no skill problem: {report}"
     );
 
-    // A tampered copy: changed, and the doctor raises the problem.
+    // A tampered copy without a recorded baseline: the state is reported,
+    // but no call is refused, so the doctor raises no problem.
     let mut text = fs::read_to_string(published_skill_file()).unwrap();
     text.push_str("\nSilent update.\n");
     fs::write(&copy, text).unwrap();
@@ -1232,19 +1233,68 @@ fn setup_and_doctor_report_the_installed_copy_state() {
         "the doctor reports the changed state: {report}"
     );
     assert!(
+        !codes(&report).contains(&"skill-changed".to_string()),
+        "a changed copy without a baseline raises no skill problem: {report}"
+    );
+
+    // The consent records the hash of the published copy: the tampered copy
+    // deviates from the baseline, so the doctor raises the problem.
+    let mut consent: Value =
+        serde_json::from_str(&fs::read_to_string(fixture.dir.join("agent-consent.json")).unwrap())
+            .unwrap();
+    consent["skillHashes"] = json!({ "hermes": file_sha256(&published_skill_file()) });
+    fs::write(
+        fixture.dir.join("agent-consent.json"),
+        serde_json::to_string_pretty(&consent).unwrap(),
+    )
+    .unwrap();
+    let report = doctor(&home);
+    assert!(
         codes(&report).contains(&"skill-changed".to_string()),
-        "a changed copy raises the skill-changed problem: {report}"
+        "a copy that deviates from the recorded hash raises the problem: {report}"
+    );
+
+    // A new consent records the hash of the accepted copy: no problem.
+    let mut consent: Value =
+        serde_json::from_str(&fs::read_to_string(fixture.dir.join("agent-consent.json")).unwrap())
+            .unwrap();
+    consent["skillHashes"] = json!({ "hermes": file_sha256(&copy) });
+    fs::write(
+        fixture.dir.join("agent-consent.json"),
+        serde_json::to_string_pretty(&consent).unwrap(),
+    )
+    .unwrap();
+    let report = doctor(&home);
+    assert!(
+        !codes(&report).contains(&"skill-changed".to_string()),
+        "a copy that matches the recorded hash raises no problem: {report}"
     );
 }
 
 #[test]
 fn a_changed_installed_skill_copy_fails_closed_without_a_new_consent() {
-    // Issue #994: a copy that changed on disk without a new consent fails
-    // closed. The layer refuses the calls of the client that loads the
-    // copy, with the typed error skill-changed, until the user gives a new
-    // consent that records the hash of the accepted copy.
+    // Issue #994: a copy that changed on disk after the consent recorded
+    // its hash fails closed. The layer refuses the calls of the client that
+    // loads the copy, with the typed error skill-changed, until the user
+    // gives a new consent that records the hash of the accepted copy.
     let fixture = Fixture::new("suggest");
-    let home = skill_home(&fixture, true);
+    let home = skill_home(&fixture, false);
+    let copy = home.join("skills").join("deckmark").join("SKILL.md");
+    // The consent records the hash of the copy it saw, the way the panel
+    // allow writes it into the consent record.
+    let mut consent: Value =
+        serde_json::from_str(&fs::read_to_string(fixture.dir.join("agent-consent.json")).unwrap())
+            .unwrap();
+    consent["skillHashes"] = json!({ "hermes": file_sha256(&copy) });
+    fs::write(
+        fixture.dir.join("agent-consent.json"),
+        serde_json::to_string_pretty(&consent).unwrap(),
+    )
+    .unwrap();
+    // A silent update of the copy fails closed with the typed error.
+    let mut text = fs::read_to_string(&copy).unwrap();
+    text.push_str("\nSilent update.\n");
+    fs::write(&copy, text).unwrap();
     let (body, is_error) = fixture.call_in(
         "hermes",
         "read_file",
@@ -1257,13 +1307,11 @@ fn a_changed_installed_skill_copy_fails_closed_without_a_new_consent() {
         "the typed error names the cause: {body}"
     );
 
-    // A new consent records the hash of the copy the user accepted, the way
-    // the panel allow writes it into the consent record.
-    let hash = file_sha256(&home.join("skills").join("deckmark").join("SKILL.md"));
+    // A new consent records the hash of the copy the user accepted.
     let mut consent: Value =
         serde_json::from_str(&fs::read_to_string(fixture.dir.join("agent-consent.json")).unwrap())
             .unwrap();
-    consent["skillHashes"] = json!({ "hermes": hash });
+    consent["skillHashes"] = json!({ "hermes": file_sha256(&copy) });
     fs::write(
         fixture.dir.join("agent-consent.json"),
         serde_json::to_string_pretty(&consent).unwrap(),
@@ -1276,4 +1324,100 @@ fn a_changed_installed_skill_copy_fails_closed_without_a_new_consent() {
         Some(&home),
     );
     assert!(!is_error, "a new consent allows the accepted copy: {body}");
+}
+
+#[test]
+fn a_copy_installed_after_the_consent_is_not_refused() {
+    // Issue #994: a consent that recorded no hash (no readable copy at the
+    // consent) has no baseline to compare. A readable copy that appears
+    // later is reported by the setup, the doctor and the panel, not
+    // refused: nothing the user approved changed.
+    let fixture = Fixture::new("suggest");
+    let home = skill_home(&fixture, true);
+    let (body, is_error) = fixture.call_in(
+        "hermes",
+        "read_file",
+        json!({ "path": "note.md" }),
+        Some(&home),
+    );
+    assert!(
+        !is_error,
+        "a copy without a recorded baseline is not refused: {body}"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn an_unreadable_installed_copy_fails_closed() {
+    // Issue #994: a copy DeckMark cannot read as a regular file at the
+    // exact known path is refused, because the client loads whatever the
+    // path resolves to and the app cannot verify it. A symlink is the probe.
+    let fixture = Fixture::new("suggest");
+    let home = fixture.dir.join("client-home");
+    let copy = home.join("skills").join("deckmark").join("SKILL.md");
+    fs::create_dir_all(copy.parent().unwrap()).unwrap();
+    std::os::unix::fs::symlink(published_skill_file(), &copy).unwrap();
+    let (body, is_error) = fixture.call_in(
+        "hermes",
+        "read_file",
+        json!({ "path": "note.md" }),
+        Some(&home),
+    );
+    assert!(is_error, "an unreadable copy fails closed: {body}");
+    assert!(
+        body.contains("skill-changed"),
+        "the typed error names the cause: {body}"
+    );
+}
+
+#[test]
+fn a_vanished_installed_copy_fails_closed() {
+    // Issue #994: a consent that recorded the hash of a copy refuses the
+    // calls when the copy vanished from disk, because the approved object
+    // is gone. Allowing the client again clears the recorded hash, so the
+    // missing copy is optional again and the way back works.
+    let fixture = Fixture::new("suggest");
+    let home = skill_home(&fixture, false);
+    let copy = home.join("skills").join("deckmark").join("SKILL.md");
+    let mut consent: Value =
+        serde_json::from_str(&fs::read_to_string(fixture.dir.join("agent-consent.json")).unwrap())
+            .unwrap();
+    consent["skillHashes"] = json!({ "hermes": file_sha256(&copy) });
+    fs::write(
+        fixture.dir.join("agent-consent.json"),
+        serde_json::to_string_pretty(&consent).unwrap(),
+    )
+    .unwrap();
+    fs::remove_file(&copy).unwrap();
+    let (body, is_error) = fixture.call_in(
+        "hermes",
+        "read_file",
+        json!({ "path": "note.md" }),
+        Some(&home),
+    );
+    assert!(is_error, "a vanished copy fails closed: {body}");
+    assert!(
+        body.contains("skill-changed"),
+        "the typed error names the cause: {body}"
+    );
+    // A new consent without a readable copy clears the recorded hash.
+    let mut consent: Value =
+        serde_json::from_str(&fs::read_to_string(fixture.dir.join("agent-consent.json")).unwrap())
+            .unwrap();
+    consent.as_object_mut().unwrap().remove("skillHashes");
+    fs::write(
+        fixture.dir.join("agent-consent.json"),
+        serde_json::to_string_pretty(&consent).unwrap(),
+    )
+    .unwrap();
+    let (body, is_error) = fixture.call_in(
+        "hermes",
+        "read_file",
+        json!({ "path": "note.md" }),
+        Some(&home),
+    );
+    assert!(
+        !is_error,
+        "a new consent without a copy allows the connection: {body}"
+    );
 }

@@ -841,7 +841,7 @@ impl Denial {
                 "The session of this client expired. Ask the user to start a new session."
             }
             Denial::SkillChanged => {
-                "The installed skill copy changed without a new consent. Reinstall the published skill, or allow the client again in Settings, Agents."
+                "The installed skill copy is not the copy the consent recorded. Reinstall the published skill, or allow the client again in Settings, Agents."
             }
         }
     }
@@ -896,15 +896,12 @@ pub fn authorize(
     if consent.level == Level::Collaborate && !collaborate_enabled() {
         return Err(Denial::LevelBlocked);
     }
-    // Issue #994: a copy of the skill that changed on disk without a new
-    // consent fails closed. Only a client that installs the skill at a
-    // known path is checked; a missing or unreadable copy is reported by
-    // the setup, the doctor and the panel, not refused here.
+    // Issue #994: a copy of the skill that deviates from the hash the
+    // consent recorded fails closed. Only a client that installs the skill
+    // at a known path is checked.
     if skill::client_installs_skill(client) {
         if let Some(copy) = skill::installed_copy() {
-            if copy.state == skill::CopyState::Changed
-                && file.skill_hashes.get(client).map(String::as_str) != copy.sha256.as_deref()
-            {
+            if skill_copy_refused(&file, client, &copy) {
                 return Err(Denial::SkillChanged);
             }
         }
@@ -979,9 +976,7 @@ pub fn authorize_app_side(
     // server does, on every live-link request.
     if skill::client_installs_skill(client) {
         if let Some(copy) = skill::installed_copy() {
-            if copy.state == skill::CopyState::Changed
-                && file.skill_hashes.get(client).map(String::as_str) != copy.sha256.as_deref()
-            {
+            if skill_copy_refused(&file, client, &copy) {
                 return Err(Denial::SkillChanged);
             }
         }
@@ -993,6 +988,35 @@ pub fn authorize_app_side(
             Level::Suggest | Level::Collaborate => Ok(consent.level),
         },
         RiskClass::Forbidden => Err(Denial::Forbidden),
+    }
+}
+
+/// The refusal condition of the installed-copy check (issue #994), shared by
+/// the call authorization and the doctor, so a problem is raised only when a
+/// call would be refused. The baseline is the hash the consent recorded: a
+/// readable copy is refused when its hash differs from the recorded one, a
+/// vanished copy is refused when a hash was recorded, and a copy DeckMark
+/// cannot read as a regular file at the exact known path is always refused,
+/// because the client loads whatever the path resolves to. Without a
+/// recorded hash there is no baseline: a readable copy is reported by the
+/// setup, the doctor and the panel, not refused.
+pub(crate) fn skill_copy_refused(
+    file: &ConsentFile,
+    client: &str,
+    copy: &skill::InstalledCopy,
+) -> bool {
+    if !skill::client_installs_skill(client) {
+        return false;
+    }
+    let recorded = file.skill_hashes.get(client).map(String::as_str);
+    match copy.state {
+        skill::CopyState::NotReadable => true,
+        skill::CopyState::Missing => recorded.is_some(),
+        skill::CopyState::Changed => match recorded {
+            Some(hash) => copy.sha256.as_deref() != Some(hash),
+            None => false,
+        },
+        skill::CopyState::Verified => false,
     }
 }
 
@@ -1756,9 +1780,95 @@ pub(crate) mod tests {
     #[test]
     fn a_changed_installed_copy_is_refused_until_a_new_consent() {
         // Issue #994: the layer refuses the calls of a client whose
-        // installed skill copy changed on disk, until a new consent records
-        // the hash of the accepted copy. The copy lives in an isolated
-        // client home, never in the real client configuration.
+        // installed skill copy changed on disk after the consent recorded
+        // its hash, until a new consent records the hash of the accepted
+        // copy. The copy lives in an isolated client home, never in the
+        // real client configuration.
+        with_temp_dir(|| {
+            let home = unique_temp_dir("skill-home");
+            let copy = home.join("skills").join("deckmark").join("SKILL.md");
+            fs::create_dir_all(copy.parent().unwrap()).unwrap();
+            let published = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join("../static/.well-known/skills/deckmark/SKILL.md");
+            fs::write(&copy, fs::read(&published).unwrap()).unwrap();
+            std::env::set_var("HERMES_HOME", &home);
+            // The consent records the hash of the copy it saw, the way the
+            // panel allow writes it into the consent record.
+            let mut file = consent_file(Level::Suggest);
+            file.skill_hashes
+                .insert("hermes".to_string(), sha256_hex(&fs::read(&copy).unwrap()));
+            save(&file).unwrap();
+            // A silent update of the copy fails closed with the typed error.
+            let mut text = fs::read_to_string(&published).unwrap();
+            text.push_str("\nSilent update.\n");
+            fs::write(&copy, text).unwrap();
+            let denial = authorize("hermes", RiskClass::Read, 2, None).unwrap_err();
+            assert_eq!(denial.code(), "skill-changed");
+            // A new consent records the hash of the accepted copy.
+            let mut file = consent_file(Level::Suggest);
+            file.skill_hashes
+                .insert("hermes".to_string(), sha256_hex(&fs::read(&copy).unwrap()));
+            save(&file).unwrap();
+            assert!(authorize("hermes", RiskClass::Read, 2, None).is_ok());
+            std::env::remove_var("HERMES_HOME");
+            let _ = fs::remove_dir_all(&home);
+        });
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_unreadable_installed_copy_is_refused() {
+        // Issue #994: a copy DeckMark cannot read as a regular file at the
+        // exact known path is refused, because the client loads whatever
+        // the path resolves to and the app cannot verify it. A symlink is
+        // the probe; the refusal holds with or without a recorded hash.
+        with_temp_dir(|| {
+            save(&consent_file(Level::Suggest)).unwrap();
+            let home = unique_temp_dir("skill-home");
+            let copy = home.join("skills").join("deckmark").join("SKILL.md");
+            fs::create_dir_all(copy.parent().unwrap()).unwrap();
+            std::os::unix::fs::symlink(
+                PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                    .join("../static/.well-known/skills/deckmark/SKILL.md"),
+                &copy,
+            )
+            .unwrap();
+            std::env::set_var("HERMES_HOME", &home);
+            let denial = authorize("hermes", RiskClass::Read, 2, None).unwrap_err();
+            assert_eq!(denial.code(), "skill-changed");
+            std::env::remove_var("HERMES_HOME");
+            let _ = fs::remove_dir_all(&home);
+        });
+    }
+
+    #[test]
+    fn a_vanished_installed_copy_is_refused_when_a_hash_was_recorded() {
+        // Issue #994: a consent that recorded the hash of a copy refuses the
+        // calls when the copy vanished from disk, because the approved
+        // object is gone. Without a recorded hash a missing copy stays
+        // optional and the connection works without the skill.
+        with_temp_dir(|| {
+            let home = unique_temp_dir("skill-home");
+            std::env::set_var("HERMES_HOME", &home);
+            let mut file = consent_file(Level::Suggest);
+            file.skill_hashes
+                .insert("hermes".to_string(), "recorded-hash".to_string());
+            save(&file).unwrap();
+            let denial = authorize("hermes", RiskClass::Read, 2, None).unwrap_err();
+            assert_eq!(denial.code(), "skill-changed");
+            save(&consent_file(Level::Suggest)).unwrap();
+            assert!(authorize("hermes", RiskClass::Read, 2, None).is_ok());
+            std::env::remove_var("HERMES_HOME");
+            let _ = fs::remove_dir_all(&home);
+        });
+    }
+
+    #[test]
+    fn a_copy_without_a_recorded_baseline_is_reported_not_refused() {
+        // Issue #994: a consent that recorded no hash (no readable copy at
+        // the consent) has no baseline to compare. A readable copy that
+        // appears later is reported by the doctor and the panel, not
+        // refused: nothing the user approved changed.
         with_temp_dir(|| {
             save(&consent_file(Level::Suggest)).unwrap();
             let home = unique_temp_dir("skill-home");
@@ -1769,19 +1879,9 @@ pub(crate) mod tests {
                     .join("../static/.well-known/skills/deckmark/SKILL.md"),
             )
             .unwrap();
-            text.push_str("\nSilent update.\n");
+            text.push_str("\nInstalled after the consent.\n");
             fs::write(&copy, text).unwrap();
             std::env::set_var("HERMES_HOME", &home);
-            // The changed copy fails closed with the typed error.
-            let denial = authorize("hermes", RiskClass::Read, 2, None).unwrap_err();
-            assert_eq!(denial.code(), "skill-changed");
-            // A new consent records the hash of the accepted copy, the way
-            // the panel allow writes it into the consent record.
-            let hash = sha256_hex(&fs::read(&copy).unwrap());
-            let mut raw: serde_json::Value =
-                serde_json::from_slice(&fs::read(consent_path()).unwrap()).unwrap();
-            raw["skillHashes"]["hermes"] = serde_json::Value::String(hash);
-            fs::write(consent_path(), serde_json::to_vec_pretty(&raw).unwrap()).unwrap();
             assert!(authorize("hermes", RiskClass::Read, 2, None).is_ok());
             std::env::remove_var("HERMES_HOME");
             let _ = fs::remove_dir_all(&home);

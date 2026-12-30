@@ -347,11 +347,18 @@ pub fn agent_set_allow(allow: bool) -> Result<(), String> {
 /// Sets the level of one client. The Collaborate level stays refused while
 /// the security review is blocked.
 /// Records the hash of the installed skill copy the user just consented
-/// to, so a copy that changed later fails closed until the next consent
-/// (issue #994). A missing or unreadable copy records nothing.
+/// to, so a copy that deviates later fails closed until the next consent
+/// (issue #994). The consent records the baseline exactly as it is now: a
+/// readable copy records its hash, and no readable copy clears the recorded
+/// hash, so allowing the client again is always a way back.
 fn record_skill_hash(file: &mut consent::ConsentFile, client: &str) {
-    if let Some(hash) = skill::installed_copy().and_then(|copy| copy.sha256) {
-        file.skill_hashes.insert(client.to_string(), hash);
+    match skill::installed_copy().and_then(|copy| copy.sha256) {
+        Some(hash) => {
+            file.skill_hashes.insert(client.to_string(), hash);
+        }
+        None => {
+            file.skill_hashes.remove(client);
+        }
     }
 }
 

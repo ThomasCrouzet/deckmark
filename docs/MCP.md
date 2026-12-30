@@ -110,8 +110,9 @@ DeckMark mcp link [--print]
   report (`skill`: the index entry and, next to it, the version, the hash
   and one state of the copy the client installed), and the
   problems. Each problem has a stable code and a suggested action. The exit
-  code is 1 when a problem needs the user. A copy that changed on disk
-  raises the problem `skill-changed`.
+  code is 1 when a problem needs the user. A copy that deviates from the
+  hash the consent recorded raises the problem `skill-changed`, and only
+  then: the doctor raises no skill problem when no call would be refused.
 - `setup` prints or runs the one-step connection of a client. The output
   starts with the version and the SHA-256 of the agent skill, read from the
   index embedded in the binary, so the user can compare them with what the
@@ -141,12 +142,17 @@ DeckMark mcp link [--print]
   against the index embedded in the installed binary. A mismatch fails
   closed, so a silent skill update never applies. The caller cannot choose
   another index: `--index` is refused outside the test build. The same
-  index decides the state of the installed copy: a copy that changed
-  without a new consent fails closed, and the layer refuses the calls of
-  the client that loads it with the typed error `skill-changed` until the
-  user reinstalls the published skill or allows the client again in
-  Settings, Agents (the allow records the hash of the accepted copy in the
-  consent file, `skillHashes`).
+  index decides the state of the installed copy. The consent records the
+  SHA-256 of the copy it saw in the consent file (`skillHashes`), and a
+  copy that deviates from that record fails closed: the layer refuses the
+  calls of the client that loads it with the typed error `skill-changed`
+  until the user reinstalls the published skill or allows the client again
+  in Settings, Agents. An unreadable copy (a symlink, a non-regular file,
+  an oversized file) is always refused. A missing copy is refused only when
+  a hash was recorded; without one the skill is optional. A readable copy
+  without a recorded hash is reported, not refused: there is no baseline to
+  compare. A new consent records the baseline as it is now, so allowing the
+  client again is always a way back.
 - `link` creates the optional `~/.local/bin/deckmark` symbolic link to the
   running binary (macOS and Linux). The explicit run is the consent. `--print`
   prints the target path and creates nothing. The command never overwrites a

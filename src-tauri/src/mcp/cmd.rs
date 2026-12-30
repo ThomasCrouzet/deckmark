@@ -491,19 +491,34 @@ pub fn doctor_report(client: Option<&str>) -> Value {
         break;
     }
     // Issue #994: the report carries the index entry and the state of the
-    // copy the client installed. A copy that changed on disk without a new
-    // consent is a problem with a stable code and a repair action.
+    // copy the client installed. A copy that deviates from the hash the
+    // consent recorded is a problem with a stable code and a repair action.
+    // The problem is raised only when a call would be refused, and the
+    // message names the side that changed.
     let skill_report = skill::skill_report();
-    if skill_report
-        .as_ref()
-        .and_then(|report| report["installed"]["state"].as_str())
-        == Some("changed")
-    {
-        problems.push(Problem {
-            code: "skill-changed",
-            message: "The installed skill copy changed on disk.".to_string(),
-            action: "Reinstall the published skill, or allow the client again in Settings, Agents.",
-        });
+    if let Some(copy) = skill::installed_copy() {
+        for name in file.clients.keys() {
+            if !consent::skill_copy_refused(&file, name, &copy) {
+                continue;
+            }
+            let message = match copy.state {
+                skill::CopyState::NotReadable => format!(
+                    "The installed skill copy of {name} is not a regular file DeckMark can read."
+                ),
+                skill::CopyState::Missing => {
+                    format!("The installed skill copy of {name} vanished from disk.")
+                }
+                _ => {
+                    format!("The installed skill copy of {name} changed on disk since the consent.")
+                }
+            };
+            problems.push(Problem {
+                code: "skill-changed",
+                message,
+                action:
+                    "Reinstall the published skill, or allow the client again in Settings, Agents.",
+            });
+        }
     }
     let mut report = json!({
         "appPath": app_path().to_string_lossy(),
@@ -1989,8 +2004,10 @@ mod tests {
     fn doctor_reports_the_installed_copy_state() {
         // Issue #994: the doctor computes the hash of the copy the client
         // installed, compares it with the embedded index, and reports the
-        // version, the hash and one state. The copy lives in an isolated
-        // client home, never in the real client configuration.
+        // version, the hash and one state. The skill problem is raised only
+        // when a call would be refused: a copy that deviates from the hash
+        // the consent recorded. The copy lives in an isolated client home,
+        // never in the real client configuration.
         with_temp_dir(|_| {
             let home = unique_temp_dir("skill-home");
             let copy = home.join("skills").join("deckmark").join("SKILL.md");
@@ -2003,12 +2020,38 @@ mod tests {
                     .map(|problem| problem["code"].as_str().unwrap().to_string())
                     .collect()
             };
-            // No copy: missing.
+            // A consented client, the way the panel allow writes it, with
+            // or without the recorded hash of the copy.
+            let write_consent = |skill_hash: Option<String>| {
+                let mut consent = json!({
+                    "version": 1,
+                    "allowAgents": true,
+                    "clients": {
+                        "hermes": { "level": "suggest", "consentedAt": 1, "revoked": false, "scopes": [], "session": Value::Null }
+                    },
+                    "folders": [],
+                    "log": [],
+                });
+                if let Some(hash) = skill_hash {
+                    consent["skillHashes"] = json!({ "hermes": hash });
+                }
+                fs::write(
+                    consent::consent_path(),
+                    serde_json::to_vec_pretty(&consent).unwrap(),
+                )
+                .unwrap();
+            };
+            write_consent(None);
+            // No copy: missing, and no skill problem without a baseline.
             let report = doctor_report(Some("hermes"));
             assert_eq!(
                 report["skill"]["installed"]["state"].as_str(),
                 Some("missing"),
                 "the doctor reports the missing state: {report}"
+            );
+            assert!(
+                !codes(&report).contains(&"skill-changed".to_string()),
+                "a missing copy without a baseline raises no skill problem: {report}"
             );
             // The published bytes: verified, with the copy hash next to the
             // index hash, and no skill problem.
@@ -2030,7 +2073,8 @@ mod tests {
                 !codes(&report).contains(&"skill-changed".to_string()),
                 "a verified copy raises no skill problem: {report}"
             );
-            // A tampered copy: changed, and the doctor raises the problem.
+            // A tampered copy without a recorded baseline: the state is
+            // reported, but no call is refused, so no problem is raised.
             let mut text = fs::read_to_string(published_skill()).unwrap();
             text.push_str("\nSilent update.\n");
             fs::write(&copy, text).unwrap();
@@ -2041,11 +2085,41 @@ mod tests {
                 "the doctor reports the changed state: {report}"
             );
             assert!(
-                codes(&report).contains(&"skill-changed".to_string()),
-                "a changed copy raises the skill-changed problem: {report}"
+                !codes(&report).contains(&"skill-changed".to_string()),
+                "a changed copy without a baseline raises no skill problem: {report}"
             );
-            // A symlink at the exact known path is not readable: the report
-            // names the command that checks the copy.
+            // The consent records the hash of the published copy: the
+            // tampered copy now deviates from the baseline, so the doctor
+            // raises the problem and names the side that changed.
+            write_consent(Some(consent::sha256_hex(
+                &fs::read(published_skill()).unwrap(),
+            )));
+            let report = doctor_report(Some("hermes"));
+            assert!(
+                codes(&report).contains(&"skill-changed".to_string()),
+                "a copy that deviates from the recorded hash raises the problem: {report}"
+            );
+            let message = report["problems"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|problem| problem["code"].as_str() == Some("skill-changed"))
+                .map(|problem| problem["message"].as_str().unwrap_or("").to_string())
+                .unwrap_or_default();
+            assert!(
+                message.contains("changed on disk since the consent"),
+                "the problem names the side that changed: {message}"
+            );
+            // A new consent records the hash of the accepted copy: the copy
+            // matches the baseline again, so no problem is raised.
+            write_consent(Some(consent::sha256_hex(&fs::read(&copy).unwrap())));
+            let report = doctor_report(Some("hermes"));
+            assert!(
+                !codes(&report).contains(&"skill-changed".to_string()),
+                "a copy that matches the recorded hash raises no problem: {report}"
+            );
+            // A symlink at the exact known path is not readable: the copy
+            // is refused, and the report names the command that checks it.
             #[cfg(unix)]
             {
                 fs::remove_file(&copy).unwrap();

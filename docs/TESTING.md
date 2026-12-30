@@ -5009,8 +5009,11 @@ Retained failure risks:
   no test reads the real client configuration of the host. A run against a
   real home reports the state of the copy that exists there: missing when
   no copy is installed, changed when the copy differs from the index embedded
-  in the binary, and the layer then refuses the calls of the client with
-  `skill-changed` until a new consent.
+  in the binary. The layer refuses the calls with `skill-changed` only when
+  the copy deviates from the hash the consent recorded (`skillHashes`): a
+  changed or vanished copy with a recorded hash, and an unreadable copy
+  always. A readable copy without a recorded hash is reported, not refused,
+  until a new consent records it.
 - The removal of a token file after the store lock is released has a short
   race window with a concurrent session start. The direction is fail closed: a
   new file can be removed, and the next call then refuses the session. No test
