@@ -321,6 +321,7 @@ fn save_unlocked(file: &ConsentFile) -> Result<(), PathError> {
     let directory = data_dir();
     fs::create_dir_all(&directory)
         .map_err(|error| PathError::new("consent-store", error.to_string()))?;
+    purge_stale_tmp_files(&directory);
     let path = consent_path();
     let sequence = TEMP_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     let temporary = directory.join(format!(
@@ -461,6 +462,7 @@ pub fn append_log(client: &str, action: &str, result: &str) -> Result<(), PathEr
     let directory = data_dir();
     fs::create_dir_all(&directory)
         .map_err(|error| PathError::new("consent-store", error.to_string()))?;
+    purge_stale_tmp_files(&directory);
     let path = directory.join(LOG_FILE);
     let entry = LogEntry {
         at: now_seconds(),
@@ -541,6 +543,7 @@ pub fn request_consent(client: &str) -> Result<(), PathError> {
     let directory = pending_dir();
     fs::create_dir_all(&directory)
         .map_err(|error| PathError::new("consent-store", error.to_string()))?;
+    purge_stale_tmp_files(&directory);
     // The client name becomes one file name. Keep it to safe characters so a
     // name cannot escape the directory.
     let safe: String = client
@@ -650,6 +653,60 @@ pub fn confirm_timeout_secs() -> u64 {
         }
     }
     120
+}
+
+/// The environment override of the stale temporary file age, for the tests
+/// only. Compiled into debug builds only, like its use, so a release build
+/// stays warning-free.
+#[cfg(debug_assertions)]
+pub const TMP_SECS_ENV: &str = "MDSH_AGENT_TMP_SECS";
+
+/// The age in seconds after which a temporary file of an interrupted write
+/// counts as stale. A write and its rename take milliseconds, so five
+/// minutes is generous even on a loaded host. The tests lower the age with
+/// `MDSH_AGENT_TMP_SECS`; the override is compiled out of release builds.
+fn stale_tmp_secs() -> u64 {
+    #[cfg(debug_assertions)]
+    if let Some(value) = std::env::var_os(TMP_SECS_ENV) {
+        if let Ok(seconds) = value.to_string_lossy().parse::<u64>() {
+            return seconds;
+        }
+    }
+    300
+}
+
+/// Removes the temporary files an interrupted write left in one directory.
+/// A crash between the write and the rename leaves the file behind, and
+/// nothing counted or removed it. Only files at least as old as the stale
+/// threshold go, so a live writer between its write and its rename keeps
+/// its file. The purge reads the directory entries without following a
+/// symlink and removes regular files only.
+fn purge_stale_tmp_files(directory: &std::path::Path) {
+    let Ok(entries) = fs::read_dir(directory) else {
+        return;
+    };
+    let threshold = stale_tmp_secs();
+    let now = now_seconds();
+    for entry in entries.flatten() {
+        if !entry.file_name().to_string_lossy().ends_with(".tmp") {
+            continue;
+        }
+        let Ok(metadata) = entry.metadata() else {
+            continue;
+        };
+        if !metadata.is_file() {
+            continue;
+        }
+        let modified = metadata
+            .modified()
+            .ok()
+            .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|duration| duration.as_secs())
+            .unwrap_or(now);
+        if now.saturating_sub(modified) >= threshold {
+            let _ = fs::remove_file(entry.path());
+        }
+    }
 }
 
 /// Checks that a request id is safe to use as one file name.
@@ -1020,6 +1077,7 @@ fn save_roots(roots: &RootsFile) -> Result<(), PathError> {
     let directory = data_dir();
     fs::create_dir_all(&directory)
         .map_err(|error| PathError::new("consent-store", error.to_string()))?;
+    purge_stale_tmp_files(&directory);
     let sequence = TEMP_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     let temporary = directory.join(format!(
         "{ROOTS_FILE}.{}.{sequence}.tmp",
@@ -1135,6 +1193,7 @@ pub fn write_client_token(client: &str, token: &str) -> Result<PathBuf, PathErro
         .ok_or_else(|| PathError::new("consent-store", "the token file has no parent"))?;
     fs::create_dir_all(directory)
         .map_err(|error| PathError::new("consent-store", error.to_string()))?;
+    purge_stale_tmp_files(directory);
     // A unique temporary name with create_new: a leftover file can never be
     // truncated by accident, and two writers never share a temporary name.
     let temporary = directory.join(format!(
@@ -1683,6 +1742,47 @@ pub(crate) mod tests {
             assert!(authorize("hermes", RiskClass::Read, 2, None).is_ok());
             std::env::remove_var("HERMES_HOME");
             let _ = fs::remove_dir_all(&home);
+        });
+    }
+
+    #[test]
+    fn an_interrupted_write_leaves_no_stale_temporary_file() {
+        // A crash between the write and the rename leaves a temporary file
+        // behind, and no code removed it. The next write removes the stale
+        // ones. The age threshold override is a debug-only environment
+        // variable, like the confirmation wait; the test sets it to zero so
+        // every existing temporary file counts as stale.
+        with_temp_dir(|| {
+            std::env::set_var("MDSH_AGENT_TMP_SECS", "0");
+            // A stale temporary file of a pending consent request.
+            let pending = pending_dir();
+            fs::create_dir_all(&pending).unwrap();
+            let stale_request = pending.join(".hermes.deadbeef.0.tmp");
+            fs::write(&stale_request, b"partial").unwrap();
+            request_consent("hermes").unwrap();
+            assert!(
+                !stale_request.exists(),
+                "the stale request temporary file is removed"
+            );
+            // A stale temporary file of a session token.
+            let tokens = data_dir().join("agent-tokens");
+            fs::create_dir_all(&tokens).unwrap();
+            let stale_token = tokens.join(".token.1.deadbeef.tmp");
+            fs::write(&stale_token, b"partial").unwrap();
+            write_client_token("hermes", "tok-abc").unwrap();
+            assert!(
+                !stale_token.exists(),
+                "the stale token temporary file is removed"
+            );
+            // A stale temporary file of the consent store.
+            let stale_store = data_dir().join(format!("{CONSENT_FILE}.1.0.tmp"));
+            fs::write(&stale_store, b"partial").unwrap();
+            save(&consent_file(Level::Suggest)).unwrap();
+            assert!(
+                !stale_store.exists(),
+                "the stale store temporary file is removed"
+            );
+            std::env::remove_var("MDSH_AGENT_TMP_SECS");
         });
     }
 
