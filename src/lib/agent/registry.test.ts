@@ -470,7 +470,6 @@ describe('agent action registry', () => {
 		expect(stale).toEqual([]);
 	});
 
-
 	it('classifies the notes panel toggle like its local view siblings', () => {
 		// A review finding: the toggle shows or hides a panel, a local view
 		// state and not a document change, so it carries the risk class of
