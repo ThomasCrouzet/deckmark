@@ -385,6 +385,56 @@ pub fn update(mutator: impl FnOnce(&mut ConsentFile)) -> Result<(), PathError> {
     Ok(())
 }
 
+/// Purges the sessions expired at `now` on a read path: the record clears
+/// and the token file goes with it, like the purge of `update`, so an
+/// expired bearer secret does not stay on disk until the next store write
+/// and the panel never shows a dead session. The store
+/// is written only when a record changed. A lock, load or save failure
+/// leaves the store untouched and returns the plain load. The caller keeps
+/// its own pre-purge snapshot for the decision, so a purge never changes
+/// the answer of the call that triggered it.
+pub fn purge_expired_sessions(now: u64) -> ConsentFile {
+    let Ok(_guard) = lock_store() else {
+        return load();
+    };
+    let Ok(mut file) = load_for_update() else {
+        return ConsentFile::default();
+    };
+    let expired: Vec<String> = file
+        .clients
+        .iter()
+        .filter(|(_, record)| {
+            record
+                .session
+                .as_ref()
+                .is_some_and(|session| session.expires_at <= now)
+        })
+        .map(|(name, _)| name.clone())
+        .collect();
+    if expired.is_empty() {
+        return file;
+    }
+    for name in &expired {
+        if let Some(record) = file.clients.get_mut(name) {
+            record.session = None;
+        }
+    }
+    if save_unlocked(&file).is_err() {
+        return load();
+    }
+    for name in &expired {
+        let has_session = file
+            .clients
+            .get(name)
+            .and_then(|record| record.session.as_ref())
+            .is_some();
+        if !has_session {
+            remove_client_token(name);
+        }
+    }
+    file
+}
+
 /// The maximum length of one log field, so an impostor app cannot inflate the
 /// log with an unbounded error text.
 pub const MAX_LOG_FIELD_CHARS: usize = 200;
@@ -756,6 +806,12 @@ pub fn authorize(
     }
     if let Some(session) = &consent.session {
         if now >= session.expires_at {
+            // The session ended at this call: purge the expired records and
+            // their token files so no bearer secret outlives its session.
+            // The decision used the pre-purge snapshot, so this call still
+            // answers session-expired. A wrong token never reaches this
+            // branch, so an impostor cannot end a live session.
+            purge_expired_sessions(now);
             return Err(Denial::SessionExpired);
         }
         // The session token binds the connection. A
@@ -814,6 +870,10 @@ pub fn authorize_app_side(
     }
     if let Some(session) = &consent.session {
         if now >= session.expires_at {
+            // The app side purges the ended session like the server side:
+            // the record clears and the token file goes with it, and this
+            // call still answers session-expired.
+            purge_expired_sessions(now);
             return Err(Denial::SessionExpired);
         }
         // The app checks the session token itself: a request without the
@@ -1853,6 +1913,54 @@ pub(crate) mod tests {
                 "the expired session is cleared"
             );
             assert!(!token_file.exists(), "the expired token file is removed");
+        });
+    }
+
+    #[test]
+    fn an_expired_session_is_purged_on_the_authorize_read() {
+        // The purge lived only in update (a store write),
+        // so an expired session kept its token file on disk until some panel
+        // action wrote the store. The authorize read purges it at the call
+        // that finds the session expired, and that call still answers
+        // session-expired.
+        with_temp_dir(|| {
+            let mut file = consent_file(Level::Suggest);
+            file.clients.insert(
+                "hermes".to_string(),
+                ClientConsent {
+                    level: Level::Suggest,
+                    consented_at: 1,
+                    revoked: false,
+                    scopes: Vec::new(),
+                    session: Some(Session {
+                        token_hash: sha256_hex(b"expired-token"),
+                        expires_at: now_seconds().saturating_sub(1),
+                    }),
+                },
+            );
+            save(&file).unwrap();
+            write_client_token("hermes", "expired-token").unwrap();
+            let token_file = client_token_file("hermes");
+            assert!(token_file.exists(), "the token file exists before the call");
+            let now = now_seconds();
+            assert_eq!(
+                authorize(
+                    "hermes",
+                    crate::mcp::registry::RiskClass::Read,
+                    now,
+                    Some("expired-token")
+                ),
+                Err(Denial::SessionExpired),
+                "the expired session is still refused at the call"
+            );
+            assert!(
+                !token_file.exists(),
+                "the expired token file is removed at the authorize read"
+            );
+            assert!(
+                load().clients["hermes"].session.is_none(),
+                "the expired record is cleared at the authorize read"
+            );
         });
     }
 

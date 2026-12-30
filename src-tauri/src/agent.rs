@@ -300,7 +300,9 @@ pub fn agent_stop_state(stop: tauri::State<'_, Arc<StopState>>) -> bool {
 /// Returns the consent file as JSON for the panel.
 #[tauri::command]
 pub fn agent_consent_get() -> Value {
-    let file = consent::load();
+    // The load purges the sessions expired by now, so the panel never shows
+    // a dead session and no token file outlives its session.
+    let file = consent::purge_expired_sessions(consent::now_seconds());
     json!({
         "allowAgents": file.allow_agents,
         "clients": file.clients.iter().map(|(name, consent)| {
@@ -648,13 +650,12 @@ pub fn agent_skill_info() -> Result<Value, String> {
 pub fn agent_setup_preview(client: String) -> Result<Value, String> {
     let preview = cmd::setup_preview(&client, None)?;
     let mut value = json!({ "kind": preview.kind, "text": preview.text });
-    // A session without its token file would produce a configuration that
-    // references an absent file; the panel names the repair next to the
-    // preview instead.
+    // A session without a token file the reader accepts would produce a
+    // configuration that references an unusable file. The payload carries
+    // the condition only; the panel renders the sentence from its message
+    // catalogs, so every locale shows its own text.
     if cmd::session_lacks_token_file(&client) {
-        value["hint"] = Value::String(format!(
-            "The session of {client} has no token file. Start a new session in Settings, Agents, then connect again."
-        ));
+        value["sessionTokenMissing"] = Value::Bool(true);
     }
     Ok(value)
 }
@@ -1009,5 +1010,83 @@ mod tests {
         );
         // The map is empty after the drain: a late answer finds no sender.
         assert!(!pending.complete("query-1", json!({})));
+    }
+
+    #[test]
+    fn the_panel_purges_an_expired_session_on_load() {
+        // The panel kept hasSession true for a dead
+        // record, and the token file stayed on disk until a store write.
+        // The panel load purges the expired session and its token file.
+        let _guard = ENV_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+        let directory = unique_temp_dir("agent-test");
+        std::env::set_var(consent::DATA_DIR_ENV, &directory);
+        agent_set_allow(true).expect("the master switch is on");
+        agent_set_level("hermes".to_string(), "suggest".to_string()).expect("the level is set");
+        let session = agent_start_session("hermes".to_string(), 3600).expect("the session starts");
+        let token_file = session["tokenFile"]
+            .as_str()
+            .expect("the token file path")
+            .to_string();
+        // Move the expiry into the past. The purge of update ran on the
+        // state before this mutator, so the record keeps the past expiry.
+        consent::update(|file| {
+            if let Some(record) = file.clients.get_mut("hermes") {
+                if let Some(session) = record.session.as_mut() {
+                    session.expires_at = consent::now_seconds().saturating_sub(1);
+                }
+            }
+        })
+        .expect("the expiry moves into the past");
+        assert!(
+            std::path::Path::new(&token_file).exists(),
+            "the token file exists before the panel load"
+        );
+        let panel = agent_consent_get();
+        let clients = panel["clients"]
+            .as_array()
+            .expect("the panel lists the clients");
+        let hermes = clients
+            .iter()
+            .find(|client| client["name"].as_str() == Some("hermes"))
+            .expect("the client is listed");
+        assert_eq!(
+            hermes["hasSession"], false,
+            "the panel shows no dead session: {panel}"
+        );
+        assert!(
+            !std::path::Path::new(&token_file).exists(),
+            "the token file is removed at the panel load"
+        );
+        std::env::remove_var(consent::DATA_DIR_ENV);
+        let _ = fs::remove_dir_all(&directory);
+    }
+
+    #[test]
+    fn the_setup_preview_carries_the_condition_not_an_english_sentence() {
+        // The panel rendered a hint string built in Rust,
+        // so the French interface showed English. The payload carries the
+        // condition; the text lives in the message catalogs.
+        let _guard = ENV_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+        let directory = unique_temp_dir("agent-test");
+        std::env::set_var(consent::DATA_DIR_ENV, &directory);
+        agent_set_allow(true).expect("the master switch is on");
+        agent_set_level("hermes".to_string(), "suggest".to_string()).expect("the level is set");
+        let session = agent_start_session("hermes".to_string(), 3600).expect("the session starts");
+        let token_file = session["tokenFile"]
+            .as_str()
+            .expect("the token file path")
+            .to_string();
+        fs::remove_file(&token_file).expect("the token file is removed");
+        let preview = agent_setup_preview("hermes".to_string()).expect("the preview answers");
+        assert_eq!(
+            preview["sessionTokenMissing"], true,
+            "the payload carries the condition: {preview}"
+        );
+        assert!(
+            preview.get("hint").is_none(),
+            "no interface sentence is built in Rust: {preview}"
+        );
+        std::env::remove_var(consent::DATA_DIR_ENV);
+        let _ = fs::remove_dir_all(&directory);
     }
 }

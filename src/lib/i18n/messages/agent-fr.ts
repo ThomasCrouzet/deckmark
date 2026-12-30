@@ -74,6 +74,8 @@ export const agentFr: Record<AgentMessageKey, string> = {
 	'agent.scopePlaceholder': 'Chemin du dossier',
 	'agent.removeScope': 'Retirer la portée {name}',
 	'agent.startSession': 'Démarrer une session',
+	'agent.sessionTokenMissingHint':
+		'La session de {client} n’a pas de fichier de jeton utilisable. Démarrez une nouvelle session dans Réglages, Agents, puis reconnectez. Un fichier de jeton écrit à la main doit être un fichier ordinaire que vous possédez, avec le mode 0600.',
 	'agent.sessionTokenHint':
 		'Jeton pour {client} (affiché une fois) : {token}. La commande Connect référence le fichier de jeton {file} ; une configuration écrite à la main définit DECKMARK_CLIENT_TOKEN avec le jeton.',
 	'agent.sessionExpiry': 'Expire le {date}',

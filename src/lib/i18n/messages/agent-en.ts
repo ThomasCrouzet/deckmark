@@ -70,6 +70,8 @@ export const agentEn = {
 	'agent.scopePlaceholder': 'Folder path',
 	'agent.removeScope': 'Remove scope {name}',
 	'agent.startSession': 'Start session',
+	'agent.sessionTokenMissingHint':
+		'The session of {client} has no usable token file. Start a new session in Settings, Agents, then connect again. A hand-written token file must be a regular file you own with mode 0600.',
 	'agent.sessionTokenHint':
 		'Token for {client} (shown once): {token}. The Connect command references the token file {file}; a hand-written configuration sets DECKMARK_CLIENT_TOKEN to the token.',
 	'agent.sessionExpiry': 'Expires {date}',

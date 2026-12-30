@@ -51,7 +51,9 @@ export interface AgentConfirmationRequest {
 export interface AgentSetupPreview {
 	kind: 'command' | 'json' | 'link' | 'diff';
 	text: string;
-	hint?: string;
+	// The condition only: the panel renders the sentence from its message
+	// catalogs, so every locale shows its own text.
+	sessionTokenMissing?: boolean;
 }
 
 export interface AgentDoctorReport {

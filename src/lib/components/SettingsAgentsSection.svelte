@@ -404,8 +404,10 @@
 			{/if}
 		</div>
 		<pre class="set-pre" data-testid="agent-preview-text">{preview.text}</pre>
-		{#if preview.hint}
-			<p class="set-note set-note--warning" data-testid="agent-preview-hint">{preview.hint}</p>
+		{#if preview.sessionTokenMissing}
+			<p class="set-note set-note--warning" data-testid="agent-preview-hint">
+				{td('agent.sessionTokenMissingHint', { client: previewClient })}
+			</p>
 		{/if}
 	{/if}
 
