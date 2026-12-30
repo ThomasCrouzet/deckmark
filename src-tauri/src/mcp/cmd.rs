@@ -191,7 +191,7 @@ fn skill_line() -> Option<String> {
     let version = entry.get("version")?.as_str()?;
     let hash = entry.get("sha256")?.as_str()?;
     Some(format!(
-        "Agent skill: deckmark version {version}, sha256 {hash}. The app verifies a downloaded skill against this index. Check an installed copy with: deckmark mcp skill verify --file <SKILL.md>."
+        "Agent skill: deckmark version {version}, sha256 {hash}. The app reads this index only; verify a downloaded copy with: deckmark mcp skill verify --file <SKILL.md>."
     ))
 }
 
