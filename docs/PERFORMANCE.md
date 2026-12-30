@@ -1507,6 +1507,36 @@ older `scripts/benchmark-local.mjs` value on that source is 16.4 / 21.9 ms.
 Crouzet (maintainer). The main remaining costs are the first Markdown parse, one
 Vue application per table, and the first layout.
 
+A current run on 2026-12-29, source `02fd0dd`, Apple M4 (arm64, 10 logical
+processors, 16 GB), macOS 27.3.1 (Darwin kernel 27.3.0), Node 22.24.0, headless Chromium
+160.0.8195.19, 20 samples per interaction, corpus `library-900` version 1
+(SHA-256 `f3ddc93ee83c83134eb3869b616319821e224a1b6fc870cc42b5a4d5e3e14580`,
+unchanged). The machine class is `unclassified`: the reviewed class requires an
+x64 host with no other load, and this Mac shares its cores with other work. The
+overall budget status is `invalid` (`machine-class-without-budget`) by design.
+Every interaction still measured under its limit:
+
+| Interaction | frame p50 / p95 (ms) | Limit p95 (ms) | Status |
+| --- | ---: | ---: | --- |
+| `documentSwitch` | 37.7 / 40.8 | 100 | ok |
+| `documentFirstOpen` | 32.3 / 39.4 | 100 | ok |
+| `largeDocumentOpen` | 31.6 / 38.5 | 100 | ok |
+| `search` | 164.9 / 177.3 | 300 | ok |
+| `modeSwitchRead` | 48.6 / 52.7 | 300 | ok |
+| `modeSwitchEdit` | 56.4 / 84.7 | 300 | ok |
+| `modeSwitchReadLarge` | 337.7 / 361.4 | 1000 | ok |
+| `modeSwitchEditLarge` | 661.4 / 726.3 | 1000 | ok |
+
+Raw report: `docs/evidence/quality-993/interactions-head.json`
+(`deckmark-interactions/1`). The 900-document switch is idle-bound on this
+head: a Chromium CPU profile of 12 switches
+(`docs/evidence/quality-993/switch-head.cpuprofile`) spent 3600.8 ms of
+3709.9 ms idle and named no backlink or path-resolution cost in its top 30
+functions. The dominant cost of the historical 2239.6 ms report, the backlink
+scan of issue #268, stays fixed. `modeSwitchEditLarge` also measures under its
+limit on this faster machine; the class-constrained comparison stays with the
+table above.
+
 ### Changes and rejected hypotheses
 
 The profile of six 240 KB Edit mounts named these costs. Each comparison below
@@ -1561,21 +1591,36 @@ fewer than 20 samples never gives `ok`.
 
 ### Manual device matrix
 
-No row below has a run. An empty cell means **not tested**. Do not copy a desktop
-browser value into it. For each row, import the same corpus, use an optimized
-build, record 20 samples per interaction and write the exact identities.
+No row below has a run that follows this protocol. Every result cell says
+**not measured** and every row is **NEEDS-LIVE**: a real device, an installed
+PWA or a native client is necessary. Do not copy a desktop browser value into
+a cell. For each row, import the same corpus, use an optimized build, record
+20 samples per interaction and write the exact identities. For the macOS
+WKWebView row the commands are:
 
-| Target | Device model | OS version | Browser or WebView version | Build (version, commit) | Installed PWA | `documentSwitch` p95 | `largeDocumentOpen` p95 | `search` p95 | `modeSwitchReadLarge` p95 | `modeSwitchEditLarge` p95 | Date, tester |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| iPadOS, Safari | | | | | no | | | | | | |
-| iPadOS, Home Screen app | | | | | yes | | | | | | |
-| Android, Chrome | | | | | no | | | | | | |
-| Android, installed app | | | | | yes | | | | | | |
-| Windows, WebView2 | | | | | not applicable | | | | | | |
-| Windows, installed PWA | | | | | yes | | | | | | |
-| Linux, WebKitGTK | | | | | not applicable | | | | | | |
-| macOS, WKWebView | | | | | not applicable | | | | | | |
-| macOS, installed PWA | | | | | yes | | | | | | |
+```sh
+npm run tauri -- build --features native-smoke --no-bundle \
+  --config src-tauri/tauri.smoke.conf.json
+NATIVE_BINARY=src-tauri/target/release/deckmark \
+  node scripts/benchmark-local.mjs --target native --build-mode release \
+  --runs 20 --output <evidence-dir>/native-wkwebview.json
+```
+
+An optimized build and the interaction clock of
+`scripts/benchmark-interactions.mjs` are still necessary before a value can
+enter the row; the native runner measures its own interaction set.
+
+| Target | Device model | OS version | Browser or WebView version | Build (version, commit) | Installed PWA | `documentSwitch` p95 | `largeDocumentOpen` p95 | `search` p95 | `modeSwitchReadLarge` p95 | `modeSwitchEditLarge` p95 | Date, tester | Status |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| iPadOS, Safari | | | | | no | not measured | not measured | not measured | not measured | not measured | | NEEDS-LIVE |
+| iPadOS, Home Screen app | | | | | yes | not measured | not measured | not measured | not measured | not measured | | NEEDS-LIVE |
+| Android, Chrome | | | | | no | not measured | not measured | not measured | not measured | not measured | | NEEDS-LIVE |
+| Android, installed app | | | | | yes | not measured | not measured | not measured | not measured | not measured | | NEEDS-LIVE |
+| Windows, WebView2 | | | | | not applicable | not measured | not measured | not measured | not measured | not measured | | NEEDS-LIVE |
+| Windows, installed PWA | | | | | yes | not measured | not measured | not measured | not measured | not measured | | NEEDS-LIVE |
+| Linux, WebKitGTK | | | | | not applicable | not measured | not measured | not measured | not measured | not measured | | NEEDS-LIVE |
+| macOS, WKWebView | | | | | not applicable | not measured | not measured | not measured | not measured | not measured | | NEEDS-LIVE |
+| macOS, installed PWA | | | | | yes | not measured | not measured | not measured | not measured | not measured | | NEEDS-LIVE |
 
 Limits of the present evidence:
 
@@ -1583,6 +1628,16 @@ Limits of the present evidence:
   install a PWA and does not measure its start, storage or lifecycle.
 - The native CI benchmark uses a debug binary and a different clock. It is not
   a result for this matrix.
+- A real macOS WKWebView run exists outside the matrix, with those limits
+  stated: 2026-12-29, source `02fd0dd`, Apple M4 (arm64, 10 logical
+  processors, 16 GB), macOS 27.3.1 (Darwin kernel 27.3.0), debug binary with the `native-smoke`
+  feature (SHA-256 `7435cb54c068eb56e075b448f34c272815b8e5ea8aa3cb3da5f76be4193362a1`),
+  app version 4.2.0, driven through the embedded test WebDriver.
+  `documentSwitch` p95 20.7 ms over 20 runs, `largeDocumentOpen` p95 27.6 ms
+  over 5 runs, read-mode switch p95 808.1 ms over 5 runs, cold startup 322.3 ms.
+  Raw report: `docs/evidence/quality-993/native-wkwebview.json`. It uses a
+  debug binary, the WebDriver clock and the native interaction set, so the
+  macOS WKWebView row above stays NEEDS-LIVE.
 - Firefox and WebKit have no budget in this section. The runner accepts them,
   but no result is recorded.
 - There is no in-app tool for these samples. A manual run needs the developer

@@ -258,6 +258,57 @@ test('imports a report it exported itself and rejects a foreign schema', async (
 	await page.keyboard.press('Escape');
 });
 
+test('imports a real benchmark report and shows its corpus version', async ({ page }) => {
+	await resetAppState(page);
+	await createFirstFile(page);
+	// Local samples exist, so the panel shows the local table next to the import.
+	await openPerformanceSection(page);
+	await page.getByTestId('performance-toggle').click();
+	await page.keyboard.press('Escape');
+	await page.locator('button[data-mode="read"]').click();
+	await expect(page.locator('.mdsh-preview')).toBeVisible();
+	await expect.poll(() => countSamples(page, 'modeSwitch'), { timeout: 10_000 }).toBeGreaterThan(0);
+
+	// The fixture is a real report written by scripts/benchmark-interactions.mjs
+	// on the library-900 corpus (see the README next to the fixture).
+	const report = readFileSync(
+		new URL('./fixtures/performance/benchmark-interactions.json', import.meta.url)
+	);
+	await openPerformanceSection(page);
+	await page.getByTestId('performance-import-input').setInputFiles({
+		name: 'benchmark-interactions.json',
+		mimeType: 'application/json',
+		buffer: report
+	});
+	const detail = page.getByTestId('performance-import-detail');
+	await expect(detail).toBeVisible();
+	// The corpus id and version of the imported report are shown.
+	const corpus = page.getByTestId('performance-import-corpus');
+	await expect(corpus).toContainText('library-900');
+	await expect(corpus).toContainText('version 1');
+	// The machine class and browser of the imported report are shown.
+	const environment = page.getByTestId('performance-import-environment');
+	await expect(environment).toContainText('unclassified');
+	await expect(environment).toContainText('chromium');
+	// The library-900 corpus is not the local library: the verdict says not to
+	// compare the values, and the reason is recorded on the detail element.
+	await expect(detail).toHaveAttribute('data-reason', 'corpus-sha256');
+	await expect(page.getByTestId('performance-import-result')).toContainText(
+		'Ne comparez pas les valeurs'
+	);
+	// The imported values are listed in the panel next to the local table.
+	const row = page.getByTestId('performance-import-row-documentSwitch-frameMs');
+	await expect(row).toBeVisible();
+	const cells = row.locator('td');
+	await expect(cells.nth(0)).toHaveText('frameMs');
+	await expect(cells.nth(1)).not.toHaveText('0');
+	await expect(cells.nth(2)).not.toHaveText('');
+	await expect(cells.nth(3)).not.toHaveText('');
+	// The local samples table is still there for the comparison.
+	await expect(page.getByTestId('performance-row-modeSwitch')).toBeVisible();
+	await page.keyboard.press('Escape');
+});
+
 test('records a long task as its own series, not as a frame gap', async ({ page }) => {
 	await resetAppState(page);
 	await createFirstFile(page);

@@ -1,0 +1,1430 @@
+{
+	"schema": "deckmark-interactions/1",
+	"environmentClass": "desktop-browser",
+	"machineClass": "unclassified",
+	"device": null,
+	"command": [
+		"node",
+		"scripts/benchmark-interactions.mjs",
+		"--runs",
+		"20",
+		"--output",
+		"artifacts/interactions-head.json"
+	],
+	"corpus": {
+		"id": "library-900",
+		"version": 1,
+		"documents": 903,
+		"openDocuments": 304,
+		"bytes": 8214929,
+		"sha256": "f3ddc93ee83c83134eb3869b616319821e224a1b6fc870cc42b5a4d5e3e14580",
+		"features": [
+			"large-library",
+			"long-documents",
+			"tables",
+			"images",
+			"mermaid",
+			"katex"
+		]
+	},
+	"build": {
+		"mode": "production-static",
+		"edition": "web",
+		"version": "4.2.0",
+		"source": "02fd0dd63c49a1e8c7ec592510bb0fad5a68e9df",
+		"files": 491,
+		"sha256": "f04b7f74dd31102a05b652f0d300cb719eab263542b3ce141c70314097e73057"
+	},
+	"browser": {
+		"name": "chromium",
+		"version": "160.0.8195.19",
+		"headless": true
+	},
+	"environment": {
+		"capturedAt": "2026-12-29T21:20:38.627Z",
+		"node": "v22.24.0",
+		"os": {
+			"platform": "darwin",
+			"release": "27.3.0",
+			"version": "Darwin Kernel Version 27.3.0: Sat Nov 14 16:56:10 PST 2026; root:xnu-13432.61.2~6/RELEASE_ARM64_T8132",
+			"arch": "arm64"
+		},
+		"cpu": {
+			"model": "Apple M4",
+			"logicalProcessors": 10
+		},
+		"totalMemoryBytes": 17179869184,
+		"ci": {
+			"active": false,
+			"runnerOs": null,
+			"runnerArch": null,
+			"runnerName": null
+		}
+	},
+	"summary": {
+		"documentSwitch": {
+			"syncMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 0.2,
+				"p95": 0.4,
+				"min": 0.1,
+				"max": 0.4
+			},
+			"contentMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 18.5,
+				"p95": 28.1,
+				"min": 9.3,
+				"max": 30
+			},
+			"frameMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 37.7,
+				"p95": 40.8,
+				"min": 25.8,
+				"max": 40.8
+			},
+			"mainThreadMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 22.16,
+				"p95": 28.477,
+				"min": 10.554,
+				"max": 36.793
+			}
+		},
+		"documentFirstOpen": {
+			"syncMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 0.2,
+				"p95": 0.5,
+				"min": 0.1,
+				"max": 0.6
+			},
+			"contentMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 17.3,
+				"p95": 23.4,
+				"min": 8.7,
+				"max": 24.9
+			},
+			"frameMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 32.3,
+				"p95": 39.4,
+				"min": 22.4,
+				"max": 40.7
+			},
+			"mainThreadMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 20.247,
+				"p95": 29.65,
+				"min": 10.335,
+				"max": 39.083
+			}
+		},
+		"largeDocumentOpen": {
+			"syncMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 0.4,
+				"p95": 0.5,
+				"min": 0.1,
+				"max": 0.7
+			},
+			"contentMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 19.7,
+				"p95": 27.2,
+				"min": 10,
+				"max": 28.7
+			},
+			"frameMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 31.6,
+				"p95": 38.5,
+				"min": 25.4,
+				"max": 42.8
+			},
+			"mainThreadMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 43.421,
+				"p95": 56.749,
+				"min": 21.626,
+				"max": 67.976
+			}
+		},
+		"search": {
+			"syncMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 0.2,
+				"p95": 0.3,
+				"min": 0.1,
+				"max": 0.3
+			},
+			"contentMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 151.4,
+				"p95": 159.9,
+				"min": 142.8,
+				"max": 161.2
+			},
+			"frameMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 164.9,
+				"p95": 177.3,
+				"min": 157.2,
+				"max": 181.4
+			},
+			"mainThreadMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 16.913,
+				"p95": 18.453,
+				"min": 7.378,
+				"max": 19.78
+			}
+		},
+		"modeSwitchRead": {
+			"syncMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 0.3,
+				"p95": 0.5,
+				"min": 0.1,
+				"max": 0.5
+			},
+			"contentMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 46.7,
+				"p95": 51,
+				"min": 24,
+				"max": 51.6
+			},
+			"frameMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 48.6,
+				"p95": 52.7,
+				"min": 25.5,
+				"max": 53.9
+			},
+			"mainThreadMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 69.963,
+				"p95": 74.645,
+				"min": 41.711,
+				"max": 74.658
+			}
+		},
+		"modeSwitchEdit": {
+			"syncMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 0.2,
+				"p95": 0.3,
+				"min": 0,
+				"max": 0.3
+			},
+			"contentMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 41.7,
+				"p95": 65.7,
+				"min": 34.3,
+				"max": 69.1
+			},
+			"frameMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 56.4,
+				"p95": 84.7,
+				"min": 37.1,
+				"max": 89.5
+			},
+			"mainThreadMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 115.134,
+				"p95": 145.537,
+				"min": 105.2,
+				"max": 163.495
+			}
+		},
+		"modeSwitchReadLarge": {
+			"syncMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 0.1,
+				"p95": 0.3,
+				"min": 0,
+				"max": 0.4
+			},
+			"contentMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 326.8,
+				"p95": 343.2,
+				"min": 307.6,
+				"max": 348.2
+			},
+			"frameMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 337.7,
+				"p95": 361.4,
+				"min": 316.3,
+				"max": 364.7
+			},
+			"mainThreadMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 514.87,
+				"p95": 576.91,
+				"min": 497.146,
+				"max": 583.278
+			}
+		},
+		"modeSwitchEditLarge": {
+			"syncMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 0.2,
+				"p95": 0.3,
+				"min": 0.1,
+				"max": 0.3
+			},
+			"contentMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 490.4,
+				"p95": 506.1,
+				"min": 470.8,
+				"max": 514.5
+			},
+			"frameMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 661.4,
+				"p95": 726.3,
+				"min": 629.4,
+				"max": 736.2
+			},
+			"mainThreadMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 984.403,
+				"p95": 1036.057,
+				"min": 922.3,
+				"max": 1055.149
+			}
+		}
+	},
+	"samples": {
+		"documentSwitch": [
+			{
+				"syncMs": 0.3,
+				"contentMs": 18.3,
+				"frameMs": 37.8,
+				"mainThreadMs": 15.277
+			},
+			{
+				"syncMs": 0.2,
+				"contentMs": 18.2,
+				"frameMs": 34.2,
+				"mainThreadMs": 11.638
+			},
+			{
+				"syncMs": 0.3,
+				"contentMs": 16.2,
+				"frameMs": 37.7,
+				"mainThreadMs": 36.793
+			},
+			{
+				"syncMs": 0.4,
+				"contentMs": 22.7,
+				"frameMs": 34.8,
+				"mainThreadMs": 21.318
+			},
+			{
+				"syncMs": 0.4,
+				"contentMs": 18.2,
+				"frameMs": 40.8,
+				"mainThreadMs": 22.16
+			},
+			{
+				"syncMs": 0.2,
+				"contentMs": 24.7,
+				"frameMs": 38.1,
+				"mainThreadMs": 27.192
+			},
+			{
+				"syncMs": 0.2,
+				"contentMs": 13.6,
+				"frameMs": 25.8,
+				"mainThreadMs": 19.925
+			},
+			{
+				"syncMs": 0.1,
+				"contentMs": 18.5,
+				"frameMs": 40.7,
+				"mainThreadMs": 19.734
+			},
+			{
+				"syncMs": 0.2,
+				"contentMs": 14.7,
+				"frameMs": 37.9,
+				"mainThreadMs": 20.318
+			},
+			{
+				"syncMs": 0.3,
+				"contentMs": 14.4,
+				"frameMs": 37.4,
+				"mainThreadMs": 22.745
+			},
+			{
+				"syncMs": 0.2,
+				"contentMs": 14.3,
+				"frameMs": 34,
+				"mainThreadMs": 23.122
+			},
+			{
+				"syncMs": 0.2,
+				"contentMs": 30,
+				"frameMs": 40.6,
+				"mainThreadMs": 25.157
+			},
+			{
+				"syncMs": 0.2,
+				"contentMs": 20.1,
+				"frameMs": 38.4,
+				"mainThreadMs": 10.554
+			},
+			{
+				"syncMs": 0.1,
+				"contentMs": 23.7,
+				"frameMs": 40.1,
+				"mainThreadMs": 28.477
+			},
+			{
+				"syncMs": 0.3,
+				"contentMs": 27.7,
+				"frameMs": 40.8,
+				"mainThreadMs": 23.511
+			},
+			{
+				"syncMs": 0.2,
+				"contentMs": 28.1,
+				"frameMs": 38.2,
+				"mainThreadMs": 26.139
+			},
+			{
+				"syncMs": 0.2,
+				"contentMs": 20.1,
+				"frameMs": 31.4,
+				"mainThreadMs": 23.173
+			},
+			{
+				"syncMs": 0.1,
+				"contentMs": 9.3,
+				"frameMs": 27.8,
+				"mainThreadMs": 10.842
+			},
+			{
+				"syncMs": 0.2,
+				"contentMs": 20.6,
+				"frameMs": 32.8,
+				"mainThreadMs": 22.734
+			},
+			{
+				"syncMs": 0.2,
+				"contentMs": 19.1,
+				"frameMs": 32.6,
+				"mainThreadMs": 20.777
+			}
+		],
+		"documentFirstOpen": [
+			{
+				"syncMs": 0.3,
+				"contentMs": 19,
+				"frameMs": 31.3,
+				"mainThreadMs": 22.016
+			},
+			{
+				"syncMs": 0.2,
+				"contentMs": 23.4,
+				"frameMs": 39.4,
+				"mainThreadMs": 24.233
+			},
+			{
+				"syncMs": 0.3,
+				"contentMs": 15.2,
+				"frameMs": 31.1,
+				"mainThreadMs": 20.247
+			},
+			{
+				"syncMs": 0.5,
+				"contentMs": 19.7,
+				"frameMs": 35.4,
+				"mainThreadMs": 29.65
+			},
+			{
+				"syncMs": 0.1,
+				"contentMs": 23.4,
+				"frameMs": 35.3,
+				"mainThreadMs": 11.201
+			},
+			{
+				"syncMs": 0.5,
+				"contentMs": 20.3,
+				"frameMs": 34.8,
+				"mainThreadMs": 28.653
+			},
+			{
+				"syncMs": 0.4,
+				"contentMs": 20.6,
+				"frameMs": 37.1,
+				"mainThreadMs": 27.963
+			},
+			{
+				"syncMs": 0.5,
+				"contentMs": 19.3,
+				"frameMs": 31.3,
+				"mainThreadMs": 25.573
+			},
+			{
+				"syncMs": 0.6,
+				"contentMs": 14.6,
+				"frameMs": 30,
+				"mainThreadMs": 39.083
+			},
+			{
+				"syncMs": 0.2,
+				"contentMs": 15.7,
+				"frameMs": 37.9,
+				"mainThreadMs": 10.693
+			},
+			{
+				"syncMs": 0.5,
+				"contentMs": 19.5,
+				"frameMs": 32.3,
+				"mainThreadMs": 27.297
+			},
+			{
+				"syncMs": 0.2,
+				"contentMs": 13.4,
+				"frameMs": 28.9,
+				"mainThreadMs": 18.319
+			},
+			{
+				"syncMs": 0.1,
+				"contentMs": 10.1,
+				"frameMs": 30.6,
+				"mainThreadMs": 10.34
+			},
+			{
+				"syncMs": 0.2,
+				"contentMs": 13.4,
+				"frameMs": 34.5,
+				"mainThreadMs": 10.335
+			},
+			{
+				"syncMs": 0.2,
+				"contentMs": 8.7,
+				"frameMs": 22.4,
+				"mainThreadMs": 12.351
+			},
+			{
+				"syncMs": 0.1,
+				"contentMs": 12.1,
+				"frameMs": 28.7,
+				"mainThreadMs": 10.747
+			},
+			{
+				"syncMs": 0.1,
+				"contentMs": 15.9,
+				"frameMs": 32.5,
+				"mainThreadMs": 14.091
+			},
+			{
+				"syncMs": 0.5,
+				"contentMs": 21.6,
+				"frameMs": 30.2,
+				"mainThreadMs": 29.581
+			},
+			{
+				"syncMs": 0.5,
+				"contentMs": 24.9,
+				"frameMs": 40.7,
+				"mainThreadMs": 29.598
+			},
+			{
+				"syncMs": 0.1,
+				"contentMs": 17.3,
+				"frameMs": 38.7,
+				"mainThreadMs": 11.634
+			}
+		],
+		"largeDocumentOpen": [
+			{
+				"syncMs": 0.7,
+				"contentMs": 25.1,
+				"frameMs": 33.2,
+				"mainThreadMs": 53.772
+			},
+			{
+				"syncMs": 0.3,
+				"contentMs": 17.3,
+				"frameMs": 32.6,
+				"mainThreadMs": 43.421
+			},
+			{
+				"syncMs": 0.4,
+				"contentMs": 24.2,
+				"frameMs": 36.1,
+				"mainThreadMs": 67.976
+			},
+			{
+				"syncMs": 0.5,
+				"contentMs": 19.7,
+				"frameMs": 25.4,
+				"mainThreadMs": 48.292
+			},
+			{
+				"syncMs": 0.4,
+				"contentMs": 20.5,
+				"frameMs": 31,
+				"mainThreadMs": 48.506
+			},
+			{
+				"syncMs": 0.3,
+				"contentMs": 23.9,
+				"frameMs": 35.8,
+				"mainThreadMs": 29.172
+			},
+			{
+				"syncMs": 0.2,
+				"contentMs": 17.4,
+				"frameMs": 38.5,
+				"mainThreadMs": 24.155
+			},
+			{
+				"syncMs": 0.5,
+				"contentMs": 23.9,
+				"frameMs": 29.9,
+				"mainThreadMs": 51.844
+			},
+			{
+				"syncMs": 0.1,
+				"contentMs": 10.9,
+				"frameMs": 31.6,
+				"mainThreadMs": 22.664
+			},
+			{
+				"syncMs": 0.3,
+				"contentMs": 16.4,
+				"frameMs": 34.1,
+				"mainThreadMs": 41.483
+			},
+			{
+				"syncMs": 0.1,
+				"contentMs": 10,
+				"frameMs": 30.3,
+				"mainThreadMs": 21.626
+			},
+			{
+				"syncMs": 0.4,
+				"contentMs": 19.8,
+				"frameMs": 33.1,
+				"mainThreadMs": 52.269
+			},
+			{
+				"syncMs": 0.4,
+				"contentMs": 18.3,
+				"frameMs": 25.8,
+				"mainThreadMs": 31.252
+			},
+			{
+				"syncMs": 0.1,
+				"contentMs": 10.9,
+				"frameMs": 27.7,
+				"mainThreadMs": 27.515
+			},
+			{
+				"syncMs": 0.4,
+				"contentMs": 27.2,
+				"frameMs": 31.3,
+				"mainThreadMs": 52.668
+			},
+			{
+				"syncMs": 0.2,
+				"contentMs": 19.4,
+				"frameMs": 37.9,
+				"mainThreadMs": 25.561
+			},
+			{
+				"syncMs": 0.4,
+				"contentMs": 28.7,
+				"frameMs": 42.8,
+				"mainThreadMs": 56.749
+			},
+			{
+				"syncMs": 0.1,
+				"contentMs": 15.2,
+				"frameMs": 31.3,
+				"mainThreadMs": 21.663
+			},
+			{
+				"syncMs": 0.4,
+				"contentMs": 21.9,
+				"frameMs": 25.6,
+				"mainThreadMs": 45.617
+			},
+			{
+				"syncMs": 0.5,
+				"contentMs": 21.1,
+				"frameMs": 31.7,
+				"mainThreadMs": 46.217
+			}
+		],
+		"search": [
+			{
+				"syncMs": 0.2,
+				"contentMs": 148.2,
+				"frameMs": 160.3,
+				"mainThreadMs": 15.542
+			},
+			{
+				"syncMs": 0.1,
+				"contentMs": 142.8,
+				"frameMs": 163.8,
+				"mainThreadMs": 7.378
+			},
+			{
+				"syncMs": 0.1,
+				"contentMs": 161.2,
+				"frameMs": 181.4,
+				"mainThreadMs": 17.992
+			},
+			{
+				"syncMs": 0.1,
+				"contentMs": 152.7,
+				"frameMs": 170.2,
+				"mainThreadMs": 16.053
+			},
+			{
+				"syncMs": 0.1,
+				"contentMs": 153.4,
+				"frameMs": 164.9,
+				"mainThreadMs": 7.592
+			},
+			{
+				"syncMs": 0.2,
+				"contentMs": 153.8,
+				"frameMs": 168.6,
+				"mainThreadMs": 19.78
+			},
+			{
+				"syncMs": 0.3,
+				"contentMs": 157.6,
+				"frameMs": 170.6,
+				"mainThreadMs": 18.453
+			},
+			{
+				"syncMs": 0.2,
+				"contentMs": 148.2,
+				"frameMs": 164,
+				"mainThreadMs": 16.913
+			},
+			{
+				"syncMs": 0.2,
+				"contentMs": 151.4,
+				"frameMs": 163.3,
+				"mainThreadMs": 18.027
+			},
+			{
+				"syncMs": 0.1,
+				"contentMs": 151.2,
+				"frameMs": 164,
+				"mainThreadMs": 17.446
+			},
+			{
+				"syncMs": 0.3,
+				"contentMs": 150.8,
+				"frameMs": 163.7,
+				"mainThreadMs": 16.995
+			},
+			{
+				"syncMs": 0.2,
+				"contentMs": 158.4,
+				"frameMs": 174.1,
+				"mainThreadMs": 16.201
+			},
+			{
+				"syncMs": 0.2,
+				"contentMs": 154,
+				"frameMs": 169.2,
+				"mainThreadMs": 17.987
+			},
+			{
+				"syncMs": 0.1,
+				"contentMs": 159.9,
+				"frameMs": 177.3,
+				"mainThreadMs": 17.028
+			},
+			{
+				"syncMs": 0.1,
+				"contentMs": 150.7,
+				"frameMs": 162.8,
+				"mainThreadMs": 17.998
+			},
+			{
+				"syncMs": 0.3,
+				"contentMs": 149,
+				"frameMs": 165.3,
+				"mainThreadMs": 17.169
+			},
+			{
+				"syncMs": 0.3,
+				"contentMs": 143.1,
+				"frameMs": 157.2,
+				"mainThreadMs": 15.34
+			},
+			{
+				"syncMs": 0.2,
+				"contentMs": 147,
+				"frameMs": 157.2,
+				"mainThreadMs": 16.202
+			},
+			{
+				"syncMs": 0.2,
+				"contentMs": 152.9,
+				"frameMs": 169.3,
+				"mainThreadMs": 16.476
+			},
+			{
+				"syncMs": 0.3,
+				"contentMs": 159.1,
+				"frameMs": 175,
+				"mainThreadMs": 16.36
+			}
+		],
+		"modeSwitchRead": [
+			{
+				"syncMs": 0.5,
+				"contentMs": 51,
+				"frameMs": 52.7,
+				"mainThreadMs": 73.832
+			},
+			{
+				"syncMs": 0.3,
+				"contentMs": 46.7,
+				"frameMs": 48.7,
+				"mainThreadMs": 69.963
+			},
+			{
+				"syncMs": 0.2,
+				"contentMs": 36.6,
+				"frameMs": 38.3,
+				"mainThreadMs": 59.028
+			},
+			{
+				"syncMs": 0.5,
+				"contentMs": 50.4,
+				"frameMs": 52.2,
+				"mainThreadMs": 73.539
+			},
+			{
+				"syncMs": 0.4,
+				"contentMs": 51.6,
+				"frameMs": 53.9,
+				"mainThreadMs": 74.645
+			},
+			{
+				"syncMs": 0.3,
+				"contentMs": 41.3,
+				"frameMs": 43.2,
+				"mainThreadMs": 65.614
+			},
+			{
+				"syncMs": 0.2,
+				"contentMs": 32.4,
+				"frameMs": 34.2,
+				"mainThreadMs": 55.041
+			},
+			{
+				"syncMs": 0.3,
+				"contentMs": 49,
+				"frameMs": 51.2,
+				"mainThreadMs": 73.22
+			},
+			{
+				"syncMs": 0.3,
+				"contentMs": 50.5,
+				"frameMs": 52.5,
+				"mainThreadMs": 73.871
+			},
+			{
+				"syncMs": 0.3,
+				"contentMs": 44.9,
+				"frameMs": 46.6,
+				"mainThreadMs": 69.593
+			},
+			{
+				"syncMs": 0.4,
+				"contentMs": 49.6,
+				"frameMs": 51.5,
+				"mainThreadMs": 74.658
+			},
+			{
+				"syncMs": 0.2,
+				"contentMs": 46.9,
+				"frameMs": 48.6,
+				"mainThreadMs": 70.026
+			},
+			{
+				"syncMs": 0.2,
+				"contentMs": 49.2,
+				"frameMs": 51.1,
+				"mainThreadMs": 72.971
+			},
+			{
+				"syncMs": 0.3,
+				"contentMs": 50.1,
+				"frameMs": 51.9,
+				"mainThreadMs": 73.45
+			},
+			{
+				"syncMs": 0.5,
+				"contentMs": 48.9,
+				"frameMs": 50.7,
+				"mainThreadMs": 72.366
+			},
+			{
+				"syncMs": 0.3,
+				"contentMs": 41.5,
+				"frameMs": 43.4,
+				"mainThreadMs": 66.79
+			},
+			{
+				"syncMs": 0.1,
+				"contentMs": 36.8,
+				"frameMs": 38.4,
+				"mainThreadMs": 41.711
+			},
+			{
+				"syncMs": 0.1,
+				"contentMs": 25.8,
+				"frameMs": 27.3,
+				"mainThreadMs": 47.206
+			},
+			{
+				"syncMs": 0.1,
+				"contentMs": 24.7,
+				"frameMs": 26.1,
+				"mainThreadMs": 43.515
+			},
+			{
+				"syncMs": 0.1,
+				"contentMs": 24,
+				"frameMs": 25.5,
+				"mainThreadMs": 42.851
+			}
+		],
+		"modeSwitchEdit": [
+			{
+				"syncMs": 0.3,
+				"contentMs": 69.1,
+				"frameMs": 89.5,
+				"mainThreadMs": 145.537
+			},
+			{
+				"syncMs": 0.3,
+				"contentMs": 65.7,
+				"frameMs": 84.7,
+				"mainThreadMs": 138.926
+			},
+			{
+				"syncMs": 0.3,
+				"contentMs": 53.2,
+				"frameMs": 73.6,
+				"mainThreadMs": 125.922
+			},
+			{
+				"syncMs": 0.3,
+				"contentMs": 64.3,
+				"frameMs": 83.5,
+				"mainThreadMs": 136.418
+			},
+			{
+				"syncMs": 0.3,
+				"contentMs": 63.2,
+				"frameMs": 83.6,
+				"mainThreadMs": 136.42
+			},
+			{
+				"syncMs": 0.1,
+				"contentMs": 37.2,
+				"frameMs": 40.6,
+				"mainThreadMs": 111.212
+			},
+			{
+				"syncMs": 0.1,
+				"contentMs": 41.7,
+				"frameMs": 44.9,
+				"mainThreadMs": 113.7
+			},
+			{
+				"syncMs": 0.1,
+				"contentMs": 36.4,
+				"frameMs": 56.4,
+				"mainThreadMs": 109.176
+			},
+			{
+				"syncMs": 0.3,
+				"contentMs": 63.2,
+				"frameMs": 82.6,
+				"mainThreadMs": 163.495
+			},
+			{
+				"syncMs": 0.2,
+				"contentMs": 35.8,
+				"frameMs": 54.3,
+				"mainThreadMs": 108.098
+			},
+			{
+				"syncMs": 0.1,
+				"contentMs": 35.3,
+				"frameMs": 54.1,
+				"mainThreadMs": 107.05
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 35.7,
+				"frameMs": 38.7,
+				"mainThreadMs": 108.146
+			},
+			{
+				"syncMs": 0.3,
+				"contentMs": 51.9,
+				"frameMs": 72.5,
+				"mainThreadMs": 124.698
+			},
+			{
+				"syncMs": 0.2,
+				"contentMs": 47.9,
+				"frameMs": 51.2,
+				"mainThreadMs": 121.838
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 34.5,
+				"frameMs": 54.4,
+				"mainThreadMs": 105.621
+			},
+			{
+				"syncMs": 0.1,
+				"contentMs": 34.3,
+				"frameMs": 37.1,
+				"mainThreadMs": 105.2
+			},
+			{
+				"syncMs": 0.3,
+				"contentMs": 61.9,
+				"frameMs": 81.7,
+				"mainThreadMs": 134.677
+			},
+			{
+				"syncMs": 0.2,
+				"contentMs": 34.9,
+				"frameMs": 54,
+				"mainThreadMs": 136.295
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 39.9,
+				"frameMs": 59.6,
+				"mainThreadMs": 113.629
+			},
+			{
+				"syncMs": 0.1,
+				"contentMs": 43.4,
+				"frameMs": 62.6,
+				"mainThreadMs": 115.134
+			}
+		],
+		"modeSwitchReadLarge": [
+			{
+				"syncMs": 0.1,
+				"contentMs": 312.3,
+				"frameMs": 322.8,
+				"mainThreadMs": 499.28
+			},
+			{
+				"syncMs": 0.1,
+				"contentMs": 311.3,
+				"frameMs": 322.3,
+				"mainThreadMs": 497.552
+			},
+			{
+				"syncMs": 0.1,
+				"contentMs": 334,
+				"frameMs": 350.3,
+				"mainThreadMs": 553.331
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 307.6,
+				"frameMs": 316.3,
+				"mainThreadMs": 497.146
+			},
+			{
+				"syncMs": 0.3,
+				"contentMs": 336.9,
+				"frameMs": 347.2,
+				"mainThreadMs": 514.87
+			},
+			{
+				"syncMs": 0.2,
+				"contentMs": 338.6,
+				"frameMs": 346.8,
+				"mainThreadMs": 510.631
+			},
+			{
+				"syncMs": 0.3,
+				"contentMs": 348.2,
+				"frameMs": 364.7,
+				"mainThreadMs": 565.88
+			},
+			{
+				"syncMs": 0.3,
+				"contentMs": 339.5,
+				"frameMs": 349.2,
+				"mainThreadMs": 518.182
+			},
+			{
+				"syncMs": 0.2,
+				"contentMs": 323.5,
+				"frameMs": 332.6,
+				"mainThreadMs": 511.818
+			},
+			{
+				"syncMs": 0.1,
+				"contentMs": 318.9,
+				"frameMs": 330.3,
+				"mainThreadMs": 512.646
+			},
+			{
+				"syncMs": 0.1,
+				"contentMs": 332.4,
+				"frameMs": 349.4,
+				"mainThreadMs": 568.511
+			},
+			{
+				"syncMs": 0.1,
+				"contentMs": 318.2,
+				"frameMs": 327.2,
+				"mainThreadMs": 500.834
+			},
+			{
+				"syncMs": 0.4,
+				"contentMs": 321.9,
+				"frameMs": 331.3,
+				"mainThreadMs": 505.153
+			},
+			{
+				"syncMs": 0.1,
+				"contentMs": 326.8,
+				"frameMs": 337.2,
+				"mainThreadMs": 513.865
+			},
+			{
+				"syncMs": 0.1,
+				"contentMs": 343.2,
+				"frameMs": 361.4,
+				"mainThreadMs": 583.278
+			},
+			{
+				"syncMs": 0.2,
+				"contentMs": 326.8,
+				"frameMs": 337.7,
+				"mainThreadMs": 515.083
+			},
+			{
+				"syncMs": 0.2,
+				"contentMs": 321.9,
+				"frameMs": 332.9,
+				"mainThreadMs": 515.616
+			},
+			{
+				"syncMs": 0.1,
+				"contentMs": 328.8,
+				"frameMs": 340.8,
+				"mainThreadMs": 526.897
+			},
+			{
+				"syncMs": 0.1,
+				"contentMs": 327,
+				"frameMs": 352.7,
+				"mainThreadMs": 576.91
+			},
+			{
+				"syncMs": 0.2,
+				"contentMs": 326.8,
+				"frameMs": 338.3,
+				"mainThreadMs": 517.606
+			}
+		],
+		"modeSwitchEditLarge": [
+			{
+				"syncMs": 0.3,
+				"contentMs": 498.8,
+				"frameMs": 726.3,
+				"mainThreadMs": 987.119
+			},
+			{
+				"syncMs": 0.1,
+				"contentMs": 490.4,
+				"frameMs": 660.2,
+				"mainThreadMs": 987.24
+			},
+			{
+				"syncMs": 0.2,
+				"contentMs": 495.8,
+				"frameMs": 714.4,
+				"mainThreadMs": 993.188
+			},
+			{
+				"syncMs": 0.3,
+				"contentMs": 474.2,
+				"frameMs": 629.4,
+				"mainThreadMs": 972.498
+			},
+			{
+				"syncMs": 0.2,
+				"contentMs": 503.6,
+				"frameMs": 736.2,
+				"mainThreadMs": 1036.057
+			},
+			{
+				"syncMs": 0.1,
+				"contentMs": 488.8,
+				"frameMs": 648.1,
+				"mainThreadMs": 992.328
+			},
+			{
+				"syncMs": 0.2,
+				"contentMs": 514.5,
+				"frameMs": 678.1,
+				"mainThreadMs": 1055.149
+			},
+			{
+				"syncMs": 0.1,
+				"contentMs": 489.3,
+				"frameMs": 641.8,
+				"mainThreadMs": 974.237
+			},
+			{
+				"syncMs": 0.2,
+				"contentMs": 480.7,
+				"frameMs": 704.6,
+				"mainThreadMs": 960.578
+			},
+			{
+				"syncMs": 0.2,
+				"contentMs": 488,
+				"frameMs": 647.1,
+				"mainThreadMs": 984.568
+			},
+			{
+				"syncMs": 0.2,
+				"contentMs": 485.8,
+				"frameMs": 717.7,
+				"mainThreadMs": 986.428
+			},
+			{
+				"syncMs": 0.3,
+				"contentMs": 492.3,
+				"frameMs": 646.8,
+				"mainThreadMs": 961.07
+			},
+			{
+				"syncMs": 0.3,
+				"contentMs": 490.5,
+				"frameMs": 699.1,
+				"mainThreadMs": 952.137
+			},
+			{
+				"syncMs": 0.3,
+				"contentMs": 492.3,
+				"frameMs": 654.1,
+				"mainThreadMs": 984.403
+			},
+			{
+				"syncMs": 0.3,
+				"contentMs": 470.8,
+				"frameMs": 678.4,
+				"mainThreadMs": 922.3
+			},
+			{
+				"syncMs": 0.2,
+				"contentMs": 503.8,
+				"frameMs": 658.9,
+				"mainThreadMs": 999.271
+			},
+			{
+				"syncMs": 0.3,
+				"contentMs": 481.7,
+				"frameMs": 688.7,
+				"mainThreadMs": 927.777
+			},
+			{
+				"syncMs": 0.3,
+				"contentMs": 497.4,
+				"frameMs": 661.4,
+				"mainThreadMs": 1025.833
+			},
+			{
+				"syncMs": 0.3,
+				"contentMs": 506.1,
+				"frameMs": 715.7,
+				"mainThreadMs": 977.148
+			},
+			{
+				"syncMs": 0.1,
+				"contentMs": 475,
+				"frameMs": 630.8,
+				"mainThreadMs": 958.879
+			}
+		]
+	},
+	"budget": {
+		"status": "invalid",
+		"problems": [
+			"machine-class-without-budget"
+		],
+		"metric": "frameMs",
+		"statistic": "p95",
+		"interactions": {
+			"documentSwitch": {
+				"limit": 100,
+				"value": 40.8,
+				"status": "ok"
+			},
+			"documentFirstOpen": {
+				"limit": 100,
+				"value": 39.4,
+				"status": "ok"
+			},
+			"largeDocumentOpen": {
+				"limit": 100,
+				"value": 38.5,
+				"status": "ok"
+			},
+			"search": {
+				"limit": 300,
+				"value": 177.3,
+				"status": "ok"
+			},
+			"modeSwitchRead": {
+				"limit": 300,
+				"value": 52.7,
+				"status": "ok"
+			},
+			"modeSwitchEdit": {
+				"limit": 300,
+				"value": 84.7,
+				"status": "ok"
+			},
+			"modeSwitchReadLarge": {
+				"limit": 1000,
+				"value": 361.4,
+				"status": "ok"
+			},
+			"modeSwitchEditLarge": {
+				"limit": 1000,
+				"value": 726.3,
+				"status": "ok"
+			}
+		}
+	}
+}
