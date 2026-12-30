@@ -1278,7 +1278,9 @@ pub fn remove_client_token(client: &str) {
 /// channel claims: the file must be a regular file (symlink_metadata does
 /// not follow links, so a symlink is refused), owned by the current user,
 /// and on Unix carry no group or other permission bits, like the 0600 file
-/// the panel writes.
+/// the panel writes. Windows has no mode bits and the reader checks no
+/// access list there; the owner-only property of the file comes from the
+/// per-user data directory it lives in.
 pub fn read_client_token_file(path: &std::path::Path) -> Option<String> {
     let metadata = fs::symlink_metadata(path).ok()?;
     if !metadata.file_type().is_file() {

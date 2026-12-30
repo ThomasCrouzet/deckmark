@@ -1445,7 +1445,10 @@ mod tests {
         // The report tools tested path.exists(), so a
         // group-readable token file was announced as a working channel
         // while the reader refuses it and the client cannot start. The
-        // doctor must name the repair instead of the dead channel.
+        // doctor must name the repair instead of the dead channel. The
+        // refused state is the group-readable mode on Unix; Windows has no
+        // mode bits, so the test there uses a non-regular file at the token
+        // path, which the reader refuses on every platform.
         with_temp_dir(|_| {
             let mut file = consent::ConsentFile {
                 allow_agents: true,
@@ -1467,12 +1470,14 @@ mod tests {
             consent::save(&file).unwrap();
             let token_file = consent::client_token_file("hermes");
             fs::create_dir_all(token_file.parent().unwrap()).unwrap();
-            fs::write(&token_file, "tok-abc").unwrap();
             #[cfg(unix)]
             {
+                fs::write(&token_file, "tok-abc").unwrap();
                 use std::os::unix::fs::PermissionsExt;
                 fs::set_permissions(&token_file, fs::Permissions::from_mode(0o644)).unwrap();
             }
+            #[cfg(not(unix))]
+            fs::create_dir(&token_file).unwrap();
             let report = doctor_report(Some("hermes"));
             let problems = report
                 .get("problems")
@@ -1498,8 +1503,11 @@ mod tests {
     #[test]
     fn setup_omits_a_token_file_the_reader_refuses() {
         // The generated configuration must not reference
-        // a token file the reader refuses, here a symlink to an owner-only
-        // file. The setup names the repair instead of the dead reference.
+        // a token file the reader refuses. On Unix the refused state is a
+        // symlink to an owner-only file; Windows has no mode bits, so the
+        // test there uses a non-regular file at the token path, which the
+        // reader refuses on every platform. The setup names the repair
+        // instead of the dead reference.
         with_temp_dir(|directory| {
             let mut file = consent::ConsentFile {
                 allow_agents: true,
@@ -1531,7 +1539,7 @@ mod tests {
             #[cfg(unix)]
             std::os::unix::fs::symlink(&real, &token_file).unwrap();
             #[cfg(not(unix))]
-            fs::write(&token_file, "tok-abc").unwrap();
+            fs::create_dir(&token_file).unwrap();
             assert_eq!(
                 session_token_file("hermes"),
                 None,
