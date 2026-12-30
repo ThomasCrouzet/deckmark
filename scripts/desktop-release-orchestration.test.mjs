@@ -352,6 +352,63 @@ test('the notes command refuses a removed format and an incomplete table', () =>
 	assert.match(noIdentity.stderr, /--identity is required/);
 });
 
+test('the notes command renders the packaging table without CLI archives', () => {
+	// A packaging-only run never builds the CLI and MCP archives, so its
+	// checksum file lists the four installers only. The strict command keeps
+	// refusing that file, and the packaging option renders the table of the
+	// four installers without the CLI section.
+	const directory = mkdtempSync(join(tmpdir(), 'desktop-notes-packaging-'));
+	const sums = join(directory, 'SHA256SUMS');
+	writeFileSync(
+		sums,
+		[
+			`${'a'.repeat(64)}  deckmark_2.5.3_macOS_Apple-Silicon.dmg`,
+			`${'b'.repeat(64)}  deckmark_2.5.3_amd64.deb`,
+			`${'c'.repeat(64)}  deckmark_2.5.3_amd64.AppImage`,
+			`${'d'.repeat(64)}  deckmark_2.5.3_x64-setup.exe`
+		].join('\n') + '\n'
+	);
+	const base = [
+		moduleUrl.pathname,
+		'notes',
+		'--tag',
+		'v2.5.3',
+		'--sha',
+		sha,
+		'--repository',
+		'ThomasCrouzet/deckmark',
+		'--identity',
+		IDENTITY,
+		'--sums',
+		sums
+	];
+	const strict = spawnSync(process.execPath, [...base, '--output', join(directory, 'strict.md')], {
+		encoding: 'utf8'
+	});
+	assert.notEqual(strict.status, 0);
+	assert.match(strict.stderr, /Missing CLI archive format: cli-linux-x64/);
+	const packaging = spawnSync(
+		process.execPath,
+		[...base, '--without-cli-archives', '--output', join(directory, 'packaging.md')],
+		{ encoding: 'utf8' }
+	);
+	assert.equal(packaging.status, 0, packaging.stderr);
+	const notes = readFileSync(join(directory, 'packaging.md'), 'utf8');
+	assert.equal((notes.match(/^\| `deckmark/gm) ?? []).length, 4);
+	assert.match(notes, /^## DeckMark 2\.5\.3 desktop installers$/m);
+	assert.doesNotMatch(notes, /CLI and MCP archives/);
+	assert.doesNotMatch(notes, /deckmark-cli-/);
+	// A missing installer still fails the packaging table.
+	writeFileSync(sums, `${'a'.repeat(64)}  deckmark_2.5.3_amd64.deb\n`);
+	const missing = spawnSync(
+		process.execPath,
+		[...base, '--without-cli-archives', '--output', join(directory, 'missing.md')],
+		{ encoding: 'utf8' }
+	);
+	assert.notEqual(missing.status, 0);
+	assert.match(missing.stderr, /Missing installer format/);
+});
+
 test('the upload plan command refuses an unknown tag and writes the upload list', () => {
 	const directory = mkdtempSync(join(tmpdir(), 'desktop-plan-'));
 	const sums = join(directory, 'SHA256SUMS');

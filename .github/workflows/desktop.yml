@@ -1595,6 +1595,7 @@ jobs:
           node scripts/desktop-release-orchestration.mjs notes \
             --tag "$RELEASE_TAG" --sha "$SOURCE_SHA" --repository "$GH_REPO" \
             --identity "$IDENTITY" --sums release-assets/SHA256SUMS \
+            --without-cli-archives \
             --output desktop-notes.md
           cat release-assets/SHA256SUMS
           cat desktop-notes.md
