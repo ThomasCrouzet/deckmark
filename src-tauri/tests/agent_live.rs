@@ -1,0 +1,497 @@
+//! The live link tests of issue #976.
+//!
+//! A mock app listens on the local socket with owner-only permissions, and
+//! the real binary connects to it with `--mcp --client hermes`. The tests
+//! prove the dispatch chain: the registry decision, the level enforcement,
+//! the socket transport, and the observation and action answers. The socket
+//! is a Unix domain socket in a temporary directory; no network port exists.
+
+#![cfg(unix)]
+
+use serde_json::{json, Value};
+use std::fs;
+use std::io::{BufRead, BufReader, Write};
+use std::os::unix::net::UnixListener;
+use std::path::PathBuf;
+use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+
+static COUNTER: AtomicUsize = AtomicUsize::new(0);
+
+/// Writes the pin file the panel writes at approval time, next to the
+/// consent file: the consent approves the folder object, not the path
+/// text. The identity fields mirror the serialization of the Rust pin
+/// store (the pin format test in consent.rs pins the field names).
+fn write_pin(dir: &std::path::Path, folder: &std::path::Path) {
+    use std::os::unix::fs::MetadataExt;
+    let canonical = fs::canonicalize(folder).unwrap();
+    let metadata = fs::metadata(&canonical).unwrap();
+    let pin = json!({
+        "folder": folder.to_string_lossy(),
+        "path": canonical.to_string_lossy(),
+        "device": metadata.dev(),
+        "inode": metadata.ino(),
+    });
+    let roots = json!({ "roots": [pin] });
+    fs::write(
+        dir.join("agent-roots.json"),
+        serde_json::to_string_pretty(&roots).unwrap(),
+    )
+    .unwrap();
+}
+
+/// How the mock app answers a `confirm` request.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ConfirmMode {
+    Approve,
+    Refuse,
+    /// Answers approved only after the confirmation expiry.
+    Late,
+}
+
+struct MockApp {
+    dir: PathBuf,
+    socket: PathBuf,
+    handle: Option<std::thread::JoinHandle<()>>,
+    /// Every method the mock app saw, in order.
+    methods: Arc<Mutex<Vec<String>>>,
+}
+
+impl MockApp {
+    /// Starts a mock app that answers observation and action requests.
+    fn start(level: &str) -> Self {
+        Self::start_with_confirm(level, ConfirmMode::Approve)
+    }
+
+    fn start_with_confirm(level: &str, confirm_mode: ConfirmMode) -> Self {
+        let sequence = COUNTER.fetch_add(1, Ordering::SeqCst);
+        let dir =
+            std::env::temp_dir().join(format!("deckmark-live-{}-{sequence}", std::process::id()));
+        let root = dir.join("root");
+        fs::create_dir_all(&root).unwrap();
+        fs::write(root.join("note.md"), "# Hello\n").unwrap();
+        let socket = dir.join("agent.sock");
+        let consent = json!({
+            "version": 1,
+            "allowAgents": true,
+            "clients": {
+                "hermes": {
+                    "level": level,
+                    "consentedAt": 1,
+                    "revoked": false,
+                    "scopes": [],
+                    "session": Value::Null,
+                }
+            },
+            "folders": [root.to_string_lossy()],
+            "log": [],
+        });
+        fs::write(
+            dir.join("agent-consent.json"),
+            serde_json::to_string_pretty(&consent).unwrap(),
+        )
+        .unwrap();
+        write_pin(&dir, &root);
+        // The mock app writes the per-run secret like the real app does at
+        // bind time; the client presents it in every
+        // request.
+        fs::write(dir.join("agent-app.secret"), "mock-app-secret").unwrap();
+        let methods = Arc::new(Mutex::new(Vec::new()));
+        let seen = Arc::clone(&methods);
+        let listener = UnixListener::bind(&socket).unwrap();
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&socket, fs::Permissions::from_mode(0o600)).unwrap();
+        let handle = std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let Ok(stream) = stream else { break };
+                let mut writer = match stream.try_clone() {
+                    Ok(writer) => writer,
+                    Err(_) => continue,
+                };
+                let mut reader = BufReader::new(stream);
+                let mut line = String::new();
+                loop {
+                    line.clear();
+                    match reader.read_line(&mut line) {
+                        Ok(0) | Err(_) => break,
+                        Ok(_) => {}
+                    }
+                    let Ok(request) = serde_json::from_str::<Value>(line.trim()) else {
+                        continue;
+                    };
+                    let id = request.get("id").cloned().unwrap_or(json!(0));
+                    let method = request
+                        .get("method")
+                        .and_then(Value::as_str)
+                        .unwrap_or_default()
+                        .to_string();
+                    seen.lock().unwrap().push(method.clone());
+                    let response = match method.as_str() {
+                        "observation" => {
+                            let tool = request
+                                .get("params")
+                                .and_then(|params| params.get("tool"))
+                                .and_then(Value::as_str)
+                                .unwrap_or_default();
+                            json!({
+                                "id": id,
+                                "result": {
+                                    "tool": tool,
+                                    "content": "# Mock document",
+                                    "mode": "wysiwyg",
+                                }
+                            })
+                        }
+                        "action" => {
+                            let action = request
+                                .get("params")
+                                .and_then(|params| params.get("action"))
+                                .and_then(Value::as_str)
+                                .unwrap_or_default();
+                            json!({ "id": id, "result": { "applied": true, "action": action } })
+                        }
+                        "confirm" => match confirm_mode {
+                            ConfirmMode::Approve => {
+                                json!({ "id": id, "result": { "answer": "approved" } })
+                            }
+                            ConfirmMode::Refuse => {
+                                json!({ "id": id, "result": { "answer": "refused" } })
+                            }
+                            ConfirmMode::Late => {
+                                // Answer after a one-second confirmation expiry.
+                                std::thread::sleep(std::time::Duration::from_secs(2));
+                                json!({ "id": id, "result": { "answer": "approved" } })
+                            }
+                        },
+                        _ => json!({ "id": id, "error": "unknown-method" }),
+                    };
+                    if writer
+                        .write_all(format!("{response}\n").as_bytes())
+                        .is_err()
+                    {
+                        break;
+                    }
+                    let _ = writer.flush();
+                }
+            }
+        });
+        Self {
+            dir,
+            socket,
+            handle: Some(handle),
+            methods,
+        }
+    }
+
+    /// The methods the mock app saw, in order.
+    fn seen(&self) -> Vec<String> {
+        self.methods.lock().unwrap().clone()
+    }
+
+    /// Runs one tool call through the real binary against the mock app.
+    fn call(&self, tool: &str, arguments: Value) -> (String, bool) {
+        self.call_env(tool, arguments, &[])
+    }
+
+    /// Runs one tool call with extra environment for the child process.
+    fn call_env(&self, tool: &str, arguments: Value, extra_env: &[(&str, &str)]) -> (String, bool) {
+        let request = json!({
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": { "name": tool, "arguments": arguments },
+        });
+        let mut command = Command::new(env!("CARGO_BIN_EXE_deckmark"));
+        command
+            .arg("--mcp")
+            .arg("--client")
+            .arg("hermes")
+            .env("MDSH_AGENT_DATA_DIR", &self.dir)
+            .env("MDSH_AGENT_SOCKET", &self.socket)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null());
+        for (key, value) in extra_env {
+            command.env(key, value);
+        }
+        let mut child = command.spawn().expect("the binary spawns");
+        child
+            .stdin
+            .as_mut()
+            .unwrap()
+            .write_all(format!("{request}\n").as_bytes())
+            .unwrap();
+        let output = child.wait_with_output().expect("the server answers");
+        let text = String::from_utf8_lossy(&output.stdout);
+        for line in text.lines() {
+            let Ok(value) = serde_json::from_str::<Value>(line) else {
+                continue;
+            };
+            if value.get("id").and_then(Value::as_u64) != Some(1) {
+                continue;
+            }
+            let result = value.get("result").cloned().unwrap_or(Value::Null);
+            let is_error = result
+                .get("isError")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            let body = result
+                .get("content")
+                .and_then(Value::as_array)
+                .and_then(|content| content.first())
+                .and_then(|entry| entry.get("text"))
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string();
+            return (body, is_error);
+        }
+        panic!("no response for {tool}: {text}");
+    }
+}
+
+impl Drop for MockApp {
+    fn drop(&mut self) {
+        if let Some(handle) = self.handle.take() {
+            drop(handle);
+        }
+        let _ = fs::remove_file(&self.socket);
+        let _ = fs::remove_dir_all(&self.dir);
+    }
+}
+
+#[test]
+fn an_observation_tool_answers_through_the_socket() {
+    let app = MockApp::start("read");
+    let (body, is_error) = app.call("current_document", json!({}));
+    assert!(!is_error, "the observation must work: {body}");
+    assert!(body.contains("# Mock document"), "unexpected: {body}");
+    assert!(body.contains("current_document"), "unexpected: {body}");
+}
+
+#[test]
+fn the_collaborate_answer_follows_the_build_feature() {
+    // The gate is closed in a build without the test feature and open in a
+    // build that enables it; the answer follows the build. The constant of
+    // the layer stays false, so the feature alone decides.
+    let app = MockApp::start("collaborate");
+    let (body, is_error) = app.call("edit-text", json!({ "before": "Hello", "after": "Bye" }));
+    if cfg!(feature = "agent-collaborate-test") {
+        assert!(!is_error, "the open gate applies the action: {body}");
+    } else {
+        assert!(is_error, "the collaborate level must be blocked: {body}");
+        assert!(body.contains("level-blocked"), "unexpected: {body}");
+    }
+}
+
+#[test]
+fn an_action_is_refused_at_the_read_level_before_the_socket() {
+    let app = MockApp::start("read");
+    let (body, is_error) = app.call("edit-text", json!({ "before": "a", "after": "b" }));
+    assert!(is_error, "the read level must refuse the write");
+    assert!(body.contains("level-denied"), "unexpected: {body}");
+    assert!(
+        app.seen().is_empty(),
+        "a refused call must not reach the app: {:?}",
+        app.seen()
+    );
+}
+
+#[test]
+fn an_always_confirm_action_runs_after_the_user_approves() {
+    // The call waits for the in-app answer, then runs.
+    let app = MockApp::start_with_confirm("suggest", ConfirmMode::Approve);
+    let (body, is_error) = app.call("git-commit", json!({ "message": "x" }));
+    assert!(!is_error, "an approved commit must run: {body}");
+    assert!(body.contains("applied"), "unexpected: {body}");
+    let seen = app.seen();
+    assert_eq!(
+        seen,
+        vec!["confirm".to_string(), "action".to_string()],
+        "the app must see the confirm request before the action: {seen:?}"
+    );
+}
+
+#[test]
+fn an_always_confirm_action_returns_a_typed_refusal_when_the_user_refuses() {
+    // A refusal is a typed error and the action never runs.
+    let app = MockApp::start_with_confirm("suggest", ConfirmMode::Refuse);
+    let (body, is_error) = app.call("git-commit", json!({ "message": "x" }));
+    assert!(is_error, "a refused commit must not run: {body}");
+    assert!(body.contains("confirmation-refused"), "unexpected: {body}");
+    assert_eq!(
+        app.seen(),
+        vec!["confirm".to_string()],
+        "a refused action must not reach the app: {:?}",
+        app.seen()
+    );
+}
+
+#[test]
+fn an_always_confirm_action_times_out_as_a_refusal() {
+    // A timeout is a refusal. The mock app answers after
+    // the one-second expiry, so the approval arrives too late.
+    let app = MockApp::start_with_confirm("suggest", ConfirmMode::Late);
+    let (body, is_error) = app.call_env(
+        "git-commit",
+        json!({ "message": "x" }),
+        &[("MDSH_AGENT_CONFIRM_SECS", "1")],
+    );
+    assert!(is_error, "a late approval must not run the action: {body}");
+    assert!(body.contains("confirmation-timeout"), "unexpected: {body}");
+    assert_eq!(
+        app.seen(),
+        vec!["confirm".to_string()],
+        "a timed-out action must not reach the app: {:?}",
+        app.seen()
+    );
+}
+
+#[test]
+fn an_always_confirm_action_without_the_app_returns_app_closed() {
+    // The confirmation needs the running app; without it the error is typed.
+    let sequence = COUNTER.fetch_add(1, Ordering::SeqCst);
+    let dir = std::env::temp_dir().join(format!(
+        "deckmark-live-confirm-closed-{}-{sequence}",
+        std::process::id()
+    ));
+    let root = dir.join("root");
+    fs::create_dir_all(&root).unwrap();
+    let consent = json!({
+        "version": 1,
+        "allowAgents": true,
+        "clients": {
+            "hermes": { "level": "suggest", "consentedAt": 1, "revoked": false, "scopes": [], "session": Value::Null }
+        },
+        "folders": [root.to_string_lossy()],
+        "log": [],
+    });
+    fs::write(
+        dir.join("agent-consent.json"),
+        serde_json::to_string_pretty(&consent).unwrap(),
+    )
+    .unwrap();
+    write_pin(&dir, &root);
+    let request = json!({
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "tools/call",
+        "params": { "name": "git-commit", "arguments": { "message": "x" } },
+    });
+    let mut child = Command::new(env!("CARGO_BIN_EXE_deckmark"))
+        .arg("--mcp")
+        .arg("--client")
+        .arg("hermes")
+        .env("MDSH_AGENT_DATA_DIR", &dir)
+        .env("MDSH_AGENT_SOCKET", dir.join("absent.sock"))
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("the binary spawns");
+    child
+        .stdin
+        .as_mut()
+        .unwrap()
+        .write_all(format!("{request}\n").as_bytes())
+        .unwrap();
+    let output = child.wait_with_output().expect("the server answers");
+    let text = String::from_utf8_lossy(&output.stdout);
+    assert!(text.contains("app-closed"), "unexpected: {text}");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_settings_change_of_the_agent_keys_is_forbidden() {
+    // Settings-set must not reach the Agents settings.
+    for level in ["read", "suggest"] {
+        let app = MockApp::start(level);
+        let (body, is_error) = app.call(
+            "settings-set",
+            json!({ "key": "agents.level", "value": "collaborate" }),
+        );
+        assert!(is_error, "agents keys must be refused at {level}: {body}");
+        assert!(body.contains("forbidden"), "unexpected: {body}");
+        assert!(
+            app.seen().is_empty(),
+            "a forbidden call must not reach the app: {:?}",
+            app.seen()
+        );
+    }
+}
+
+#[test]
+fn a_registry_action_without_the_mcp_surface_is_not_callable() {
+    // The dispatch must refuse actions the MCP surface does not expose.
+    let app = MockApp::start("suggest");
+    let (body, is_error) = app.call("export-md", json!({}));
+    assert!(is_error, "export-md is not an MCP tool: {body}");
+    assert!(body.contains("unknown-tool"), "unexpected: {body}");
+    assert!(
+        app.seen().is_empty(),
+        "a non-exposed action must not reach the app: {:?}",
+        app.seen()
+    );
+}
+
+#[test]
+fn a_closed_app_returns_the_typed_app_closed_error() {
+    let sequence = COUNTER.fetch_add(1, Ordering::SeqCst);
+    let dir = std::env::temp_dir().join(format!(
+        "deckmark-live-closed-{}-{sequence}",
+        std::process::id()
+    ));
+    let root = dir.join("root");
+    fs::create_dir_all(&root).unwrap();
+    fs::write(root.join("note.md"), "# Hello\n").unwrap();
+    let consent = json!({
+        "version": 1,
+        "allowAgents": true,
+        "clients": {
+            "hermes": { "level": "suggest", "consentedAt": 1, "revoked": false, "scopes": [], "session": Value::Null }
+        },
+        "folders": [root.to_string_lossy()],
+        "log": [],
+    });
+    fs::write(
+        dir.join("agent-consent.json"),
+        serde_json::to_string_pretty(&consent).unwrap(),
+    )
+    .unwrap();
+    write_pin(&dir, &root);
+    let request = json!({
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "tools/call",
+        "params": { "name": "current_document", "arguments": {} },
+    });
+    let mut child = Command::new(env!("CARGO_BIN_EXE_deckmark"))
+        .arg("--mcp")
+        .arg("--client")
+        .arg("hermes")
+        .env("MDSH_AGENT_DATA_DIR", &dir)
+        .env("MDSH_AGENT_SOCKET", dir.join("absent.sock"))
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("the binary spawns");
+    child
+        .stdin
+        .as_mut()
+        .unwrap()
+        .write_all(format!("{request}\n").as_bytes())
+        .unwrap();
+    let output = child.wait_with_output().expect("the server answers");
+    let text = String::from_utf8_lossy(&output.stdout);
+    assert!(text.contains("app-closed"), "unexpected: {text}");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_socket_file_is_owner_only() {
+    let app = MockApp::start("read");
+    use std::os::unix::fs::PermissionsExt;
+    let mode = fs::metadata(&app.socket).unwrap().permissions().mode() & 0o777;
+    assert_eq!(mode, 0o600, "the socket must be owner-only");
+}
