@@ -1,3 +1,4 @@
+mod agent;
 mod ai;
 mod audience;
 mod backup;
@@ -8,6 +9,7 @@ mod disk_gate;
 mod git;
 #[cfg(any(feature = "updater", test))]
 mod http_body;
+mod mcp;
 mod native_error;
 mod printing;
 mod projects;
@@ -25,6 +27,16 @@ const WINDOW_COMMAND_DENIED: &str = "This window cannot call native commands.";
 /// Returns true when a window label owns the application commands.
 fn command_allowed_for_window(label: &str) -> bool {
     label == "main" || label == capture::CAPTURE_LABEL
+}
+
+/// Returns true when the window label may call the given command. The agent
+/// commands answer to the main window only: the capture window must not set
+/// levels or grant consent.
+fn command_allowed_for(label: &str, command: &str) -> bool {
+    if command.starts_with("agent_") {
+        return label == "main";
+    }
+    command_allowed_for_window(label)
 }
 
 /// Returns the minimum size to apply after a display scale change.
@@ -64,6 +76,11 @@ fn queue_open_paths(app: &tauri::AppHandle, paths: Vec<String>) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // The MCP mode returns before any builder code runs: no window, no
+    // single-instance lock, and stdout carries JSON-RPC only.
+    if let Some(code) = mcp::run_from_args(&mcp::process_arguments()) {
+        std::process::exit(code);
+    }
     #[cfg(feature = "native-smoke")]
     let started = std::time::Instant::now();
     let pending = PendingOpenPaths::default();
@@ -181,6 +198,26 @@ pub fn run() {
                 vault::vault_delete,
                 ai::ai_chat,
                 ai::ai_cancel,
+                agent::agent_consent_get,
+                agent::agent_set_allow,
+                agent::agent_set_level,
+                agent::agent_revoke,
+                agent::agent_set_folders,
+                agent::agent_set_scopes,
+                agent::agent_start_session,
+                agent::agent_log,
+                agent::agent_pending,
+                agent::agent_resolve_pending,
+                agent::agent_doctor,
+                agent::agent_skill_info,
+                agent::agent_setup_preview,
+                agent::agent_setup_write_claude,
+                agent::agent_test_connection,
+                agent::agent_answer,
+                agent::agent_confirmation_answer,
+                agent::agent_stop,
+                agent::agent_resume,
+                agent::agent_stop_state,
                 audience::desktop_audience_show,
                 audience::desktop_audience_hide,
                 audience::desktop_audience_second_display,
@@ -197,7 +234,10 @@ pub fn run() {
                 window_geometry::desktop_smoke_show_timeout,
             ];
             move |invoke: tauri::ipc::Invoke<tauri::Wry>| {
-                if command_allowed_for_window(invoke.message.webview().label()) {
+                if command_allowed_for(
+                    invoke.message.webview().label(),
+                    invoke.message.command(),
+                ) {
                     command_handler(invoke)
                 } else {
                     invoke.resolver.reject(WINDOW_COMMAND_DENIED);
@@ -206,6 +246,109 @@ pub fn run() {
             }
         })
         .setup(move |app| {
+            // The app lock proves to the MCP server that the app is running.
+            // The handle stays in the app state for the whole lifetime.
+            if let Some(lock) = mcp::consent::take_app_lock() {
+                app.manage(mcp::consent::AppLock(lock));
+                // The live link: the local socket of the running app. Only
+                // the instance that holds the lock binds it.
+                let pending = std::sync::Arc::new(agent::PendingQueries::default());
+                let stop = std::sync::Arc::new(agent::StopState::default());
+                app.manage(pending.clone());
+                app.manage(stop.clone());
+                #[cfg(any(unix, windows))]
+                {
+                    match mcp::socket::AppListener::bind() {
+                        Ok(listener) => {
+                            let responder = std::sync::Arc::new(agent::WebviewResponder::new(
+                                app.handle().clone(),
+                                pending,
+                                stop,
+                            ));
+                            listener.run(responder);
+                        }
+                        Err(error) => {
+                            eprintln!("[mdsh-agent] the live link socket failed: {error}");
+                        }
+                    }
+                }
+                // Watch the pending consent directory and emit
+                // `agent-consent-request` for each new request (protocol
+                // section 2). The MCP server writes the pending file in its
+                // own process; the app polls the directory and emits the
+                // event so the web view shows the dialog without waiting for
+                // its own poll interval.
+                {
+                    let handle = app.handle().clone();
+                    std::thread::spawn(move || {
+                        let mut seen: std::collections::HashSet<String> =
+                            std::collections::HashSet::new();
+                        loop {
+                            std::thread::sleep(std::time::Duration::from_millis(500));
+                            let directory = mcp::consent::pending_dir();
+                            let Ok(entries) = std::fs::read_dir(&directory) else {
+                                continue;
+                            };
+                            for entry in entries.flatten() {
+                                let path = entry.path();
+                                if path.extension().and_then(|e| e.to_str()) != Some("json") {
+                                    continue;
+                                }
+                                let Ok(bytes) = std::fs::read(&path) else {
+                                    continue;
+                                };
+                                let Ok(value) =
+                                    serde_json::from_slice::<serde_json::Value>(&bytes)
+                                else {
+                                    continue;
+                                };
+                                let Some(request_id) =
+                                    value.get("requestId").and_then(|v| v.as_str())
+                                else {
+                                    continue;
+                                };
+                                // An expired request is not emitted; the poll
+                                // of the panel removes its file.
+                                let expired = value
+                                    .get("expiresAt")
+                                    .and_then(|v| v.as_u64())
+                                    .map(|expires| mcp::consent::now_seconds() >= expires)
+                                    .unwrap_or(false);
+                                if expired {
+                                    continue;
+                                }
+                                if seen.contains(request_id) {
+                                    continue;
+                                }
+                                seen.insert(request_id.to_string());
+                                let _ = handle.emit_to(
+                                    "main",
+                                    "agent-consent-request",
+                                    value.clone(),
+                                );
+                            }
+                            // Keep the seen set bounded: a resolved request
+                            // file is removed, so drop ids whose file is gone.
+                            if seen.len() > 256 {
+                                let directory = mcp::consent::pending_dir();
+                                seen.retain(|id| {
+                                    let pattern = format!(".{id}.json");
+                                    std::fs::read_dir(&directory)
+                                        .map(|entries| {
+                                            entries.flatten().any(|entry| {
+                                                entry
+                                                    .file_name()
+                                                    .to_string_lossy()
+                                                    .ends_with(&pattern)
+                                            })
+                                        })
+                                        .unwrap_or(false)
+                                });
+                            }
+                        }
+                    });
+                }
+            }
             app.state::<CapabilityStore>()
                 .set_registry(app.path().app_data_dir()?.join("disk-access.json"))?;
             app.state::<backup::BackupRoots>()
@@ -343,6 +486,25 @@ mod tests {
         assert!(!command_allowed_for_window(audience::AUDIENCE_LABEL));
         assert!(!command_allowed_for_window(""));
         assert!(!command_allowed_for_window("unknown"));
+    }
+
+    #[test]
+    fn agent_commands_answer_to_the_main_window_only() {
+        // The capture window must not call the agent
+        // commands, and the main window keeps every command.
+        assert!(command_allowed_for("main", "agent_set_level"));
+        assert!(!command_allowed_for(
+            capture::CAPTURE_LABEL,
+            "agent_set_level"
+        ));
+        assert!(!command_allowed_for(capture::CAPTURE_LABEL, "agent_revoke"));
+        assert!(!command_allowed_for(
+            audience::AUDIENCE_LABEL,
+            "agent_set_allow"
+        ));
+        // Ordinary commands keep the standing rule.
+        assert!(command_allowed_for(capture::CAPTURE_LABEL, "disk_read"));
+        assert!(!command_allowed_for(audience::AUDIENCE_LABEL, "disk_read"));
     }
 
     #[test]

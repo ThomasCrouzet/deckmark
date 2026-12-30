@@ -1,0 +1,1520 @@
+//! The local socket of the live collaboration link (issue #976).
+//!
+//! The running app listens on a Unix domain socket (macOS, Linux) limited to
+//! the current user. `DeckMark --mcp` connects to it when the app is open.
+//! No network port exists at any time; there is no listener on any interface.
+//! Windows uses a named pipe (see APP_PIPE_NAME in consent.rs); the pipe
+//! client lands with the Windows CI run.
+//!
+//! The protocol is newline-delimited JSON over the socket: the client writes
+//! one request `{"id":1,"method":...,"params":...}`, the app answers one line
+//! `{"id":1,"result":...}` or `{"id":1,"error":"..."}`.
+
+use serde_json::{json, Value};
+#[cfg(unix)]
+use std::io::{BufRead, BufReader, Write};
+use std::path::PathBuf;
+use std::time::Duration;
+
+#[cfg(unix)]
+use std::os::unix::net::{UnixListener, UnixStream};
+
+/// The environment override of the socket path. The tests use it.
+pub const SOCKET_ENV: &str = "MDSH_AGENT_SOCKET";
+
+/// The file that holds the per-run secret of the running app.
+/// The app writes it when the live link binds and removes it when the
+/// listener stops; the client reads it and presents the secret in every
+/// request, and the app refuses a request without the current secret.
+pub const SECRET_FILE: &str = "agent-app.secret";
+
+/// Generates and writes the per-run secret of the running app, with
+/// owner-only permissions on Unix. The secret changes on every run, so a
+/// client of a previous run cannot talk to a new one.
+/// Writes the per-run secret of this app run. On Windows the file also
+/// carries the pipe name on a second line, so the client finds the random
+/// pipe of this run; the file mode limits it to the current user.
+#[cfg(unix)]
+fn write_app_secret() -> Result<(), String> {
+    let secret = format!(
+        "{}{}",
+        uuid::Uuid::new_v4().simple(),
+        uuid::Uuid::new_v4().simple()
+    );
+    write_secret_file(&secret)
+}
+
+/// The Windows writer: the secret on the first line, the pipe name of this
+/// run on the second line.
+#[cfg(windows)]
+fn write_app_secret(pipe_name: &str) -> Result<(), String> {
+    let secret = format!(
+        "{}{}",
+        uuid::Uuid::new_v4().simple(),
+        uuid::Uuid::new_v4().simple()
+    );
+    write_secret_file(&format!("{secret}\n{pipe_name}"))
+}
+
+fn write_secret_file(contents: &str) -> Result<(), String> {
+    let path = crate::mcp::consent::data_dir().join(SECRET_FILE);
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+    }
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    use std::io::Write;
+    let mut handle = options.open(&path).map_err(|error| error.to_string())?;
+    handle
+        .write_all(contents.as_bytes())
+        .map_err(|error| error.to_string())
+}
+
+/// Reads the per-run secret of the running app, the first line of the
+/// secret file. A missing file means no app is listening.
+pub fn app_secret() -> Option<String> {
+    std::fs::read_to_string(crate::mcp::consent::data_dir().join(SECRET_FILE))
+        .ok()
+        .and_then(|text| text.lines().next().map(|line| line.trim().to_string()))
+        .filter(|text| !text.is_empty())
+}
+
+/// Reads the pipe name of the running app, the second line of the secret
+/// file. Only Windows publishes a pipe name; a missing line means the file
+/// was written before the name was published.
+#[cfg(windows)]
+pub fn app_pipe_name() -> Option<String> {
+    std::fs::read_to_string(crate::mcp::consent::data_dir().join(SECRET_FILE))
+        .ok()
+        .and_then(|text| text.lines().nth(1).map(|line| line.trim().to_string()))
+        .filter(|text| !text.is_empty())
+}
+
+/// Removes the secret file when the listener stops.
+fn remove_app_secret() {
+    let _ = std::fs::remove_file(crate::mcp::consent::data_dir().join(SECRET_FILE));
+}
+
+/// Returns true when a secret file exists but no listener answers on the
+/// live link: the app that wrote the secret is gone, and a signal did not
+/// run the cleanup of the listener thread. The next start removes both
+/// files. A missing secret means no app has listened yet, which is not a
+/// stale link.
+#[cfg(unix)]
+pub fn stale_live_link() -> bool {
+    if app_secret().is_none() {
+        return false;
+    }
+    UnixStream::connect(socket_path()).is_err()
+}
+
+/// The Windows counterpart of stale_live_link: the published pipe cannot be
+/// opened. A secret file without a published name predates the publication
+/// and counts as stale.
+#[cfg(windows)]
+pub fn stale_live_link() -> bool {
+    if app_secret().is_none() {
+        return false;
+    }
+    let Some(name) = app_pipe_name() else {
+        return true;
+    };
+    std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(name)
+        .is_err()
+}
+
+/// Returns the socket path of the live link. The path is stable for one
+/// user across GUI and SSH sessions: it never depends on
+/// TMPDIR, which a GUI app has and an SSH session usually does not. The
+/// environment override serves the tests and is compiled out of release
+/// builds.
+#[cfg(unix)]
+pub fn socket_path() -> PathBuf {
+    #[cfg(debug_assertions)]
+    if let Some(override_path) = std::env::var_os(SOCKET_ENV) {
+        return PathBuf::from(override_path);
+    }
+    // One stable per-user path: the directory of the user runtime, with the
+    // user id in the name. The file mode limits the socket to the user.
+    let uid = unsafe { libc::getuid() };
+    #[cfg(target_os = "macos")]
+    {
+        // confstr(_CS_DARWIN_USER_TEMP_DIR) is the per-user temporary
+        // directory. Unlike std::env::temp_dir() it does not read TMPDIR, so
+        // a GUI app and an SSH session compute the same path.
+        let mut buffer = vec![0u8; 1024];
+        let length = unsafe {
+            libc::confstr(
+                libc::_CS_DARWIN_USER_TEMP_DIR,
+                buffer.as_mut_ptr() as *mut libc::c_char,
+                buffer.len(),
+            )
+        };
+        if length > 0 && length <= buffer.len() {
+            let end = buffer
+                .iter()
+                .position(|byte| *byte == 0)
+                .unwrap_or(buffer.len());
+            let dir = String::from_utf8_lossy(&buffer[..end]).into_owned();
+            PathBuf::from(dir).join(format!("deckmark-agent-{uid}.sock"))
+        } else {
+            std::env::temp_dir().join(format!("deckmark-agent-{uid}.sock"))
+        }
+    }
+    #[cfg(target_os = "linux")]
+    {
+        if let Some(runtime) = std::env::var_os("XDG_RUNTIME_DIR") {
+            PathBuf::from(runtime).join(format!("deckmark-agent-{uid}.sock"))
+        } else {
+            std::env::temp_dir().join(format!("deckmark-agent-{uid}.sock"))
+        }
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+    {
+        std::env::temp_dir().join(format!("deckmark-agent-{uid}.sock"))
+    }
+}
+
+#[cfg(windows)]
+pub fn socket_path() -> PathBuf {
+    PathBuf::from(pipe_name())
+}
+
+/// The named pipe name of the Windows live link. The name is random for
+/// each app start, so a process cannot guess it or squat it first; the bind
+/// publishes the name in the secret file, which only the user can read, and
+/// the first-instance flag refuses a second creator of the same name. The
+/// environment override serves the tests and is compiled out of release
+/// builds.
+#[cfg(windows)]
+pub fn pipe_name() -> String {
+    #[cfg(debug_assertions)]
+    if let Some(override_path) = std::env::var_os(SOCKET_ENV) {
+        return override_path.to_string_lossy().to_string();
+    }
+    format!(
+        r#"\\.\pipe\deckmark-agent-{}"#,
+        uuid::Uuid::new_v4().simple()
+    )
+}
+
+/// Returns the SID string of the current user, for the pipe name and the
+/// security descriptor.
+#[cfg(windows)]
+fn current_user_sid() -> Option<String> {
+    use windows_sys::Win32::Foundation::{CloseHandle, LocalFree, HANDLE};
+    use windows_sys::Win32::Security::Authorization::ConvertSidToStringSidA;
+    use windows_sys::Win32::Security::{GetTokenInformation, TokenUser, TOKEN_QUERY, TOKEN_USER};
+    use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
+
+    unsafe {
+        let mut token: HANDLE = std::ptr::null_mut();
+        if OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token) == 0 {
+            return None;
+        }
+        let result = (|| {
+            let mut size: u32 = 0;
+            GetTokenInformation(token, TokenUser, std::ptr::null_mut(), 0, &mut size);
+            if size == 0 {
+                return None;
+            }
+            let mut buffer = vec![0u8; size as usize];
+            if GetTokenInformation(
+                token,
+                TokenUser,
+                buffer.as_mut_ptr() as *mut core::ffi::c_void,
+                size,
+                &mut size,
+            ) == 0
+            {
+                return None;
+            }
+            let user = &*(buffer.as_ptr() as *const TOKEN_USER);
+            let mut sid_string: windows_sys::core::PSTR = std::ptr::null_mut();
+            if ConvertSidToStringSidA(user.User.Sid, &mut sid_string) == 0 {
+                return None;
+            }
+            let c_str = std::ffi::CStr::from_ptr(sid_string as *const i8);
+            let result = c_str.to_string_lossy().to_string();
+            LocalFree(sid_string as windows_sys::Win32::Foundation::HLOCAL);
+            Some(result)
+        })();
+        CloseHandle(token);
+        result
+    }
+}
+
+/// The security attributes of the pipe and the descriptor they point to.
+/// CreateNamedPipeW copies the descriptor during the call, so the guard
+/// frees it when it drops.
+#[cfg(windows)]
+struct PipeSecurity {
+    attributes: windows_sys::Win32::Security::SECURITY_ATTRIBUTES,
+    descriptor: windows_sys::Win32::Security::PSECURITY_DESCRIPTOR,
+}
+
+#[cfg(windows)]
+impl Drop for PipeSecurity {
+    fn drop(&mut self) {
+        use windows_sys::Win32::Foundation::LocalFree;
+        unsafe {
+            LocalFree(self.descriptor as windows_sys::Win32::Foundation::HLOCAL);
+        }
+    }
+}
+
+/// Builds the security attributes of the pipe: the DACL grants access to the
+/// current user only. Another user on the same machine cannot connect.
+#[cfg(windows)]
+fn pipe_security_attributes() -> Option<PipeSecurity> {
+    use windows_sys::Win32::Security::Authorization::{
+        ConvertStringSecurityDescriptorToSecurityDescriptorA, SDDL_REVISION_1,
+    };
+    let sid = current_user_sid()?;
+    // SDDL: protected DACL, grant full access to the current user SID only.
+    let sddl = format!("D:P(A;OICI;GA;;;{sid})\0");
+    unsafe {
+        let mut descriptor: windows_sys::Win32::Security::PSECURITY_DESCRIPTOR =
+            std::ptr::null_mut();
+        if ConvertStringSecurityDescriptorToSecurityDescriptorA(
+            sddl.as_ptr() as windows_sys::core::PCSTR,
+            SDDL_REVISION_1,
+            &mut descriptor,
+            std::ptr::null_mut(),
+        ) == 0
+        {
+            return None;
+        }
+        Some(PipeSecurity {
+            attributes: windows_sys::Win32::Security::SECURITY_ATTRIBUTES {
+                nLength: std::mem::size_of::<windows_sys::Win32::Security::SECURITY_ATTRIBUTES>()
+                    as u32,
+                lpSecurityDescriptor: descriptor,
+                bInheritHandle: 0,
+            },
+            descriptor,
+        })
+    }
+}
+
+/// The responder of the app side: one method call, one answer. The app
+/// passes the webview round trip; the tests pass a mock.
+pub trait Responder: Send + Sync {
+    fn respond(&self, method: &str, params: &Value) -> Result<Value, String>;
+}
+
+/// Returns true when the peer of the socket is the same user as the app
+///. macOS uses getpeereid, Linux uses SO_PEERCRED.
+#[cfg(target_os = "macos")]
+fn same_user_peer(stream: &UnixStream) -> bool {
+    use std::os::unix::io::AsRawFd;
+    let mut uid: libc::uid_t = 0;
+    let mut gid: libc::gid_t = 0;
+    let result = unsafe { libc::getpeereid(stream.as_raw_fd(), &mut uid, &mut gid) };
+    result == 0 && uid == unsafe { libc::getuid() }
+}
+
+/// Returns true when the peer of the socket is the same user as the app
+///. Linux reads the peer credentials with SO_PEERCRED.
+#[cfg(target_os = "linux")]
+fn same_user_peer(stream: &UnixStream) -> bool {
+    use std::os::unix::io::AsRawFd;
+    let mut cred: libc::ucred = unsafe { std::mem::zeroed() };
+    let mut length = std::mem::size_of::<libc::ucred>() as libc::socklen_t;
+    let result = unsafe {
+        libc::getsockopt(
+            stream.as_raw_fd(),
+            libc::SOL_SOCKET,
+            libc::SO_PEERCRED,
+            &mut cred as *mut libc::ucred as *mut core::ffi::c_void,
+            &mut length,
+        )
+    };
+    result == 0 && cred.uid == unsafe { libc::getuid() }
+}
+
+/// On other Unix targets there is no peer credential API; the owner-only
+/// socket file in the per-user directory remains the boundary. The threat
+/// model states this limit.
+#[cfg(all(unix, not(any(target_os = "macos", target_os = "linux"))))]
+fn same_user_peer(_stream: &UnixStream) -> bool {
+    true
+}
+
+/// Serves one accepted connection until the peer closes it. Each request line
+/// gets one response line, in order.
+#[cfg(unix)]
+fn serve_connection<R: Responder>(stream: UnixStream, responder: &R) {
+    // The peer user check: a different user never reaches
+    // the responder.
+    if !same_user_peer(&stream) {
+        return;
+    }
+    let expected_secret = app_secret();
+    let mut writer = match stream.try_clone() {
+        Ok(writer) => writer,
+        Err(_) => return,
+    };
+    let mut reader = BufReader::new(stream);
+    let mut line = String::new();
+    loop {
+        line.clear();
+        let read = match reader.read_line(&mut line) {
+            Ok(read) => read,
+            Err(_) => return,
+        };
+        if read == 0 {
+            return;
+        }
+        // The socket line has a cap, like the stdio
+        // protocol, so one peer cannot make the app read without bound.
+        if line.len() > crate::mcp::paths::MAX_REQUEST_BYTES {
+            let _ = writer.write_all(b"{\"id\":null,\"error\":\"too-large\"}\n");
+            let _ = writer.flush();
+            line.clear();
+            continue;
+        }
+        let request: Value = match serde_json::from_str(line.trim()) {
+            Ok(request) => request,
+            Err(_) => {
+                let _ = writer.write_all(b"{\"id\":null,\"error\":\"parse\"}\n");
+                continue;
+            }
+        };
+        let id = request.get("id").and_then(Value::as_u64).unwrap_or(0);
+        // The per-run secret: a request without the
+        // current secret of the running app is refused and the connection
+        // closes.
+        let presented = request
+            .get("secret")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        let authorized = match &expected_secret {
+            Some(secret) => presented == secret,
+            None => false,
+        };
+        if !authorized {
+            let _ = writer
+                .write_all(format!("{{\"id\":{id},\"error\":\"unauthorized\"}}\n").as_bytes());
+            let _ = writer.flush();
+            return;
+        }
+        let method = request
+            .get("method")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_string();
+        let params = request.get("params").cloned().unwrap_or(Value::Null);
+        let response = match responder.respond(&method, &params) {
+            Ok(result) => json!({ "id": id, "result": result }),
+            Err(error) => json!({ "id": id, "error": error }),
+        };
+        if writer
+            .write_all(format!("{response}\n").as_bytes())
+            .is_err()
+        {
+            return;
+        }
+        let _ = writer.flush();
+    }
+}
+
+/// The app-side listener. Binds the socket with owner-only permissions and
+/// serves each connection on its own thread.
+#[cfg(unix)]
+pub struct AppListener {
+    listener: UnixListener,
+    path: PathBuf,
+}
+
+#[cfg(unix)]
+impl AppListener {
+    /// Binds the socket. A stale socket file of a previous run is removed
+    /// first, but a live socket is never taken over: a
+    /// connect probe decides. The file mode limits the socket to the current
+    /// user, and the bind writes the per-run secret of this app run.
+    pub fn bind() -> Result<Self, String> {
+        let path = socket_path();
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+        }
+        if path.exists() {
+            match UnixStream::connect(&path) {
+                Ok(_) => {
+                    return Err("the live link socket is already in use".to_string());
+                }
+                Err(_) => {
+                    // Nothing answers: the file is stale and may be removed.
+                    std::fs::remove_file(&path).map_err(|error| error.to_string())?;
+                }
+            }
+        }
+        let listener = UnixListener::bind(&path).map_err(|error| error.to_string())?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))
+                .map_err(|error| error.to_string())?;
+        }
+        // A secret file of a previous run is stale once this instance binds:
+        // remove it before the new secret is written, so no reader picks up
+        // the old secret of a gone app.
+        remove_app_secret();
+        write_app_secret()?;
+        Ok(Self { listener, path })
+    }
+
+    /// Serves the connections until the listener is dropped. Each connection
+    /// runs on its own thread with the shared responder.
+    pub fn run<R: Responder + 'static>(
+        self,
+        responder: std::sync::Arc<R>,
+    ) -> std::thread::JoinHandle<()> {
+        std::thread::spawn(move || {
+            for stream in self.listener.incoming() {
+                match stream {
+                    Ok(stream) => {
+                        let responder = std::sync::Arc::clone(&responder);
+                        std::thread::spawn(move || serve_connection(stream, responder.as_ref()));
+                    }
+                    Err(_) => break,
+                }
+            }
+            let _ = std::fs::remove_file(&self.path);
+            remove_app_secret();
+        })
+    }
+}
+
+/// Asks the running app one question over the socket. Returns the result
+/// value, or the error when the app is closed or the call fails. The client
+/// presents the per-run secret of the running app; without
+/// the secret file there is no running app to ask.
+#[cfg(unix)]
+pub fn query_app(method: &str, params: &Value, timeout: Duration) -> Result<Value, String> {
+    let Some(secret) = app_secret() else {
+        return Err("app-closed".to_string());
+    };
+    let path = socket_path();
+    let stream = UnixStream::connect(&path).map_err(|_| "app-closed".to_string())?;
+    stream
+        .set_read_timeout(Some(timeout))
+        .map_err(|error| error.to_string())?;
+    stream
+        .set_write_timeout(Some(timeout))
+        .map_err(|error| error.to_string())?;
+    let mut writer = stream.try_clone().map_err(|error| error.to_string())?;
+    let request = json!({ "id": 1, "method": method, "params": params, "secret": secret });
+    writer
+        .write_all(format!("{request}\n").as_bytes())
+        .map_err(|error| error.to_string())?;
+    let mut reader = BufReader::new(stream);
+    let mut line = String::new();
+    let read = reader.read_line(&mut line).map_err(|error| {
+        if matches!(
+            error.kind(),
+            std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+        ) {
+            "app-timeout".to_string()
+        } else {
+            error.to_string()
+        }
+    })?;
+    if read == 0 {
+        return Err("app-closed".to_string());
+    }
+    if line.len() > crate::mcp::paths::MAX_REQUEST_BYTES {
+        return Err("app-error".to_string());
+    }
+    let response: Value = serde_json::from_str(line.trim()).map_err(|error| error.to_string())?;
+    if let Some(error) = response.get("error").and_then(Value::as_str) {
+        return Err(error.to_string());
+    }
+    Ok(response.get("result").cloned().unwrap_or(Value::Null))
+}
+
+/// A pipe handle that moves to the connection thread. The handle stays valid
+/// until that thread closes it.
+#[cfg(windows)]
+struct SendHandle(windows_sys::Win32::Foundation::HANDLE);
+
+#[cfg(windows)]
+unsafe impl Send for SendHandle {}
+
+/// Serves one pipe connection on its own thread, then closes the handle. The
+/// wrapper crosses the thread boundary as a whole value: a field access inside
+/// the closure would capture only the raw pointer, without the Send impl.
+#[cfg(windows)]
+fn serve_pipe_thread<R: Responder + 'static>(handle: SendHandle, responder: std::sync::Arc<R>) {
+    use windows_sys::Win32::Foundation::CloseHandle;
+    use windows_sys::Win32::System::Pipes::DisconnectNamedPipe;
+    let SendHandle(raw) = handle;
+    serve_pipe_connection(raw, responder.as_ref());
+    unsafe {
+        DisconnectNamedPipe(raw);
+        CloseHandle(raw);
+    }
+}
+
+/// Returns true when the client of a connected pipe instance is the same user
+/// as the app. The app impersonates the pipe client and
+/// compares the token user SID with its own.
+#[cfg(windows)]
+fn pipe_client_is_same_user(handle: windows_sys::Win32::Foundation::HANDLE) -> bool {
+    use windows_sys::Win32::Foundation::{CloseHandle, LocalFree, HANDLE, HLOCAL};
+    use windows_sys::Win32::Security::Authorization::ConvertSidToStringSidA;
+    use windows_sys::Win32::Security::{
+        GetTokenInformation, RevertToSelf, TokenUser, TOKEN_QUERY, TOKEN_USER,
+    };
+    use windows_sys::Win32::System::Pipes::ImpersonateNamedPipeClient;
+    use windows_sys::Win32::System::Threading::{GetCurrentThread, OpenThreadToken};
+    unsafe {
+        if ImpersonateNamedPipeClient(handle) == 0 {
+            return false;
+        }
+        let result = (|| {
+            let mut token: HANDLE = std::ptr::null_mut();
+            if OpenThreadToken(GetCurrentThread(), TOKEN_QUERY, 1, &mut token) == 0 {
+                return false;
+            }
+            let checked = (|| {
+                let mut size: u32 = 0;
+                GetTokenInformation(token, TokenUser, std::ptr::null_mut(), 0, &mut size);
+                if size == 0 {
+                    return false;
+                }
+                let mut buffer = vec![0u8; size as usize];
+                if GetTokenInformation(
+                    token,
+                    TokenUser,
+                    buffer.as_mut_ptr() as *mut core::ffi::c_void,
+                    size,
+                    &mut size,
+                ) == 0
+                {
+                    return false;
+                }
+                let user = &*(buffer.as_ptr() as *const TOKEN_USER);
+                let mut sid_string: windows_sys::core::PSTR = std::ptr::null_mut();
+                if ConvertSidToStringSidA(user.User.Sid, &mut sid_string) == 0 {
+                    return false;
+                }
+                let text = std::ffi::CStr::from_ptr(sid_string as *const i8)
+                    .to_string_lossy()
+                    .to_string();
+                LocalFree(sid_string as HLOCAL);
+                Some(text) == current_user_sid()
+            })();
+            CloseHandle(token);
+            checked
+        })();
+        RevertToSelf();
+        result
+    }
+}
+
+/// Returns true when the process that owns the pipe server runs as the same
+/// user as the client. The client reads the server process id from the pipe,
+/// opens its token, and compares the user SID with its own, so a pipe of a
+/// different user never answers a call.
+#[cfg(windows)]
+fn pipe_server_is_same_user(handle: windows_sys::Win32::Foundation::HANDLE) -> bool {
+    use windows_sys::Win32::Foundation::{CloseHandle, LocalFree, HANDLE, HLOCAL};
+    use windows_sys::Win32::Security::Authorization::ConvertSidToStringSidA;
+    use windows_sys::Win32::Security::{GetTokenInformation, TokenUser, TOKEN_QUERY, TOKEN_USER};
+    use windows_sys::Win32::System::Pipes::GetNamedPipeServerProcessId;
+    use windows_sys::Win32::System::Threading::{
+        OpenProcess, OpenProcessToken, PROCESS_QUERY_LIMITED_INFORMATION,
+    };
+    unsafe {
+        let mut process_id: u32 = 0;
+        if GetNamedPipeServerProcessId(handle, &mut process_id) == 0 || process_id == 0 {
+            return false;
+        }
+        let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, process_id);
+        if process.is_null() {
+            return false;
+        }
+        let result = (|| {
+            let mut token: HANDLE = std::ptr::null_mut();
+            if OpenProcessToken(process, TOKEN_QUERY, &mut token) == 0 {
+                return false;
+            }
+            let checked = (|| {
+                let mut size: u32 = 0;
+                GetTokenInformation(token, TokenUser, std::ptr::null_mut(), 0, &mut size);
+                if size == 0 {
+                    return false;
+                }
+                let mut buffer = vec![0u8; size as usize];
+                if GetTokenInformation(
+                    token,
+                    TokenUser,
+                    buffer.as_mut_ptr() as *mut core::ffi::c_void,
+                    size,
+                    &mut size,
+                ) == 0
+                {
+                    return false;
+                }
+                let user = &*(buffer.as_ptr() as *const TOKEN_USER);
+                let mut sid_string: windows_sys::core::PSTR = std::ptr::null_mut();
+                if ConvertSidToStringSidA(user.User.Sid, &mut sid_string) == 0 {
+                    return false;
+                }
+                let text = std::ffi::CStr::from_ptr(sid_string as *const i8)
+                    .to_string_lossy()
+                    .to_string();
+                LocalFree(sid_string as HLOCAL);
+                Some(text) == current_user_sid()
+            })();
+            CloseHandle(token);
+            checked
+        })();
+        CloseHandle(process);
+        result
+    }
+}
+
+/// The app-side listener on Windows: a named pipe limited to the current
+/// user. Binds the pipe with a security descriptor that grants access to the
+/// current user SID only; no network listener exists at any time.
+#[cfg(windows)]
+pub struct AppListener {
+    pipe_name: String,
+}
+
+#[cfg(windows)]
+impl AppListener {
+    /// Creates the first pipe instance. The name is random for this run and
+    /// published in the secret file; the security descriptor limits the pipe
+    /// to the current user, and the first-instance flag refuses a second
+    /// creator of the same name. The operating system removes the pipe when
+    /// the last handle closes, so a stale pipe of a previous run cannot
+    /// exist. The bind writes the per-run secret of this app run.
+    pub fn bind() -> Result<Self, String> {
+        let name = pipe_name();
+        let wide_name: Vec<u16> = name.encode_utf16().chain(std::iter::once(0)).collect();
+        let mut security = pipe_security_attributes();
+        let security_ptr = match security.as_mut() {
+            Some(s) => &mut s.attributes as *mut windows_sys::Win32::Security::SECURITY_ATTRIBUTES,
+            None => std::ptr::null_mut(),
+        };
+        use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
+        use windows_sys::Win32::Storage::FileSystem::{
+            FILE_FLAG_FIRST_PIPE_INSTANCE, PIPE_ACCESS_DUPLEX,
+        };
+        use windows_sys::Win32::System::Pipes::{
+            CreateNamedPipeW, PIPE_READMODE_BYTE, PIPE_TYPE_BYTE, PIPE_WAIT,
+        };
+        unsafe {
+            let handle = CreateNamedPipeW(
+                wide_name.as_ptr(),
+                PIPE_ACCESS_DUPLEX | FILE_FLAG_FIRST_PIPE_INSTANCE,
+                PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT,
+                1,
+                65536,
+                65536,
+                0,
+                security_ptr,
+            );
+            if handle == INVALID_HANDLE_VALUE {
+                return Err(format!(
+                    "the named pipe failed: {}",
+                    std::io::Error::last_os_error()
+                ));
+            }
+            CloseHandle(handle);
+        }
+        // A secret file of a previous run is stale once this instance binds:
+        // remove it before the new secret is written.
+        remove_app_secret();
+        write_app_secret(&name)?;
+        Ok(Self { pipe_name: name })
+    }
+
+    /// Serves the connections until the listener is dropped. Each connection
+    /// runs on its own thread with the shared responder.
+    pub fn run<R: Responder + 'static>(
+        self,
+        responder: std::sync::Arc<R>,
+    ) -> std::thread::JoinHandle<()> {
+        std::thread::spawn(move || {
+            use windows_sys::Win32::Foundation::{
+                CloseHandle, GetLastError, ERROR_PIPE_CONNECTED, INVALID_HANDLE_VALUE,
+            };
+            use windows_sys::Win32::Storage::FileSystem::PIPE_ACCESS_DUPLEX;
+            use windows_sys::Win32::System::Pipes::{
+                ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe, PIPE_READMODE_BYTE,
+                PIPE_TYPE_BYTE, PIPE_WAIT,
+            };
+            let wide_name: Vec<u16> = self
+                .pipe_name
+                .encode_utf16()
+                .chain(std::iter::once(0))
+                .collect();
+            loop {
+                let mut security = pipe_security_attributes();
+                let security_ptr = match security.as_mut() {
+                    Some(s) => {
+                        &mut s.attributes as *mut windows_sys::Win32::Security::SECURITY_ATTRIBUTES
+                    }
+                    None => std::ptr::null_mut(),
+                };
+                unsafe {
+                    let handle = CreateNamedPipeW(
+                        wide_name.as_ptr(),
+                        PIPE_ACCESS_DUPLEX,
+                        PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT,
+                        16,
+                        65536,
+                        65536,
+                        0,
+                        security_ptr,
+                    );
+                    if handle == INVALID_HANDLE_VALUE {
+                        break;
+                    }
+                    if ConnectNamedPipe(handle, std::ptr::null_mut()) == 0
+                        && GetLastError() != ERROR_PIPE_CONNECTED
+                    {
+                        CloseHandle(handle);
+                        break;
+                    }
+                    // The pipe client token check: a
+                    // different user never reaches the responder.
+                    if !pipe_client_is_same_user(handle) {
+                        DisconnectNamedPipe(handle);
+                        CloseHandle(handle);
+                        continue;
+                    }
+                    let responder = std::sync::Arc::clone(&responder);
+                    let handle = SendHandle(handle);
+                    std::thread::spawn(move || serve_pipe_thread(handle, responder));
+                }
+            }
+            remove_app_secret();
+        })
+    }
+}
+
+/// Writes one response line to the pipe. Returns false when the write fails.
+#[cfg(windows)]
+fn write_pipe_line(handle: windows_sys::Win32::Foundation::HANDLE, bytes: &[u8]) -> bool {
+    use windows_sys::Win32::Storage::FileSystem::WriteFile;
+    let mut written: u32 = 0;
+    let ok = unsafe {
+        WriteFile(
+            handle,
+            bytes.as_ptr(),
+            bytes.len() as u32,
+            &mut written,
+            std::ptr::null_mut(),
+        )
+    };
+    ok != 0 && written as usize == bytes.len()
+}
+
+/// Serves one Windows pipe connection until the peer closes it. The protocol
+/// is the same newline-delimited JSON as the Unix socket, with the same line
+/// cap.
+#[cfg(windows)]
+fn serve_pipe_connection<R: Responder>(
+    handle: windows_sys::Win32::Foundation::HANDLE,
+    responder: &R,
+) {
+    use windows_sys::Win32::Storage::FileSystem::ReadFile;
+    let expected_secret = app_secret();
+    let mut pending: Vec<u8> = Vec::new();
+    loop {
+        let mut buffer = [0u8; 65536];
+        let mut read: u32 = 0;
+        let ok = unsafe {
+            ReadFile(
+                handle,
+                buffer.as_mut_ptr(),
+                buffer.len() as u32,
+                &mut read,
+                std::ptr::null_mut(),
+            )
+        };
+        if ok == 0 || read == 0 {
+            return;
+        }
+        pending.extend_from_slice(&buffer[..read as usize]);
+        // Answer every complete line, in order.
+        while let Some(newline) = pending.iter().position(|byte| *byte == b'\n') {
+            let line: Vec<u8> = pending.drain(..=newline).collect();
+            if line.len() > crate::mcp::paths::MAX_REQUEST_BYTES {
+                if !write_pipe_line(handle, b"{\"id\":null,\"error\":\"too-large\"}\n") {
+                    return;
+                }
+                continue;
+            }
+            let text = String::from_utf8_lossy(&line);
+            let request: Value = match serde_json::from_str(text.trim()) {
+                Ok(request) => request,
+                Err(_) => {
+                    if !write_pipe_line(handle, b"{\"id\":null,\"error\":\"parse\"}\n") {
+                        return;
+                    }
+                    continue;
+                }
+            };
+            let id = request.get("id").and_then(Value::as_u64).unwrap_or(0);
+            // The per-run secret: a request without the
+            // current secret of the running app is refused and the connection
+            // closes.
+            let presented = request
+                .get("secret")
+                .and_then(Value::as_str)
+                .unwrap_or_default();
+            let authorized = match &expected_secret {
+                Some(secret) => presented == secret,
+                None => false,
+            };
+            if !authorized {
+                let _ = write_pipe_line(
+                    handle,
+                    format!("{{\"id\":{id},\"error\":\"unauthorized\"}}\n").as_bytes(),
+                );
+                return;
+            }
+            let method = request
+                .get("method")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_string();
+            let params = request.get("params").cloned().unwrap_or(Value::Null);
+            let response = match responder.respond(&method, &params) {
+                Ok(result) => json!({ "id": id, "result": result }),
+                Err(error) => json!({ "id": id, "error": error }),
+            };
+            if !write_pipe_line(handle, format!("{response}\n").as_bytes()) {
+                return;
+            }
+        }
+        // A peer that never sends a newline cannot grow the buffer without
+        // bound.
+        if pending.len() > crate::mcp::paths::MAX_REQUEST_BYTES {
+            if !write_pipe_line(handle, b"{\"id\":null,\"error\":\"too-large\"}\n") {
+                return;
+            }
+            pending.clear();
+        }
+    }
+}
+
+/// Asks the running app one question over the Windows named pipe. Returns the
+/// result value, or the error when the app is closed or the call fails. The
+/// client presents the per-run secret of the running app.
+#[cfg(windows)]
+pub fn query_app(method: &str, params: &Value, timeout: Duration) -> Result<Value, String> {
+    use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
+    use windows_sys::Win32::Storage::FileSystem::{
+        CreateFileW, ReadFile, WriteFile, FILE_GENERIC_READ, FILE_GENERIC_WRITE, OPEN_EXISTING,
+    };
+
+    let Some(secret) = app_secret() else {
+        return Err("app-closed".to_string());
+    };
+    // The pipe name of this run is published in the secret file: it is
+    // random per app start, so the client cannot compute it.
+    let Some(name) = app_pipe_name() else {
+        return Err("app-closed".to_string());
+    };
+    let wide_name: Vec<u16> = name.encode_utf16().chain(std::iter::once(0)).collect();
+    let request = json!({ "id": 1, "method": method, "params": params, "secret": secret });
+    let bytes = format!("{request}\n");
+
+    unsafe {
+        // The pipe instance of a just-started app may not exist yet, and a
+        // busy pipe refuses a new client; retry the connect until the timeout
+        // elapses.
+        let start = std::time::Instant::now();
+        let handle = loop {
+            let handle = CreateFileW(
+                wide_name.as_ptr(),
+                FILE_GENERIC_READ | FILE_GENERIC_WRITE,
+                0,
+                std::ptr::null(),
+                OPEN_EXISTING,
+                0,
+                std::ptr::null_mut(),
+            );
+            if handle != INVALID_HANDLE_VALUE {
+                break handle;
+            }
+            if start.elapsed() >= timeout {
+                return Err("app-closed".to_string());
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        };
+        // The client authenticates the app: the process that owns the pipe
+        // server must run as the same user. A pipe a same-user process
+        // squatted with a guessed name fails here.
+        if !pipe_server_is_same_user(handle) {
+            CloseHandle(handle);
+            return Err("unauthorized".to_string());
+        }
+        let result = (|| {
+            let mut written: u32 = 0;
+            if WriteFile(
+                handle,
+                bytes.as_ptr(),
+                bytes.len() as u32,
+                &mut written,
+                std::ptr::null_mut(),
+            ) == 0
+            {
+                return Err("app-closed".to_string());
+            }
+            // Read the answer until the newline, like the Unix client reads
+            // a full line.
+            let mut answer: Vec<u8> = Vec::new();
+            loop {
+                let mut buffer = [0u8; 65536];
+                let mut read: u32 = 0;
+                if ReadFile(
+                    handle,
+                    buffer.as_mut_ptr(),
+                    buffer.len() as u32,
+                    &mut read,
+                    std::ptr::null_mut(),
+                ) == 0
+                    || read == 0
+                {
+                    return Err("app-closed".to_string());
+                }
+                answer.extend_from_slice(&buffer[..read as usize]);
+                if answer.contains(&b'\n') {
+                    break;
+                }
+            }
+            let line = String::from_utf8_lossy(&answer);
+            let response: Value =
+                serde_json::from_str(line.trim()).map_err(|error| error.to_string())?;
+            if let Some(error) = response.get("error").and_then(Value::as_str) {
+                return Err(error.to_string());
+            }
+            Ok(response.get("result").cloned().unwrap_or(Value::Null))
+        })();
+        CloseHandle(handle);
+        result
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+    use std::sync::Arc;
+
+    struct Mock;
+    impl Responder for Mock {
+        fn respond(&self, method: &str, params: &Value) -> Result<Value, String> {
+            match method {
+                "observation" => Ok(json!({
+                    "tool": params.get("tool").cloned().unwrap_or(Value::Null),
+                    "content": "# Mock document",
+                })),
+                "action" => Ok(json!({ "applied": true })),
+                _ => Err("unknown-method".to_string()),
+            }
+        }
+    }
+
+    fn with_socket(test: impl FnOnce()) {
+        let sequence = crate::mcp::consent::tests::unique_temp_dir("socket");
+        std::fs::create_dir_all(&sequence).unwrap();
+        std::env::set_var(SOCKET_ENV, sequence.join("agent.sock"));
+        // The secret file and the store live in the data directory; keep them
+        // in the temporary directory, never in the real one.
+        std::env::set_var(crate::mcp::consent::DATA_DIR_ENV, &sequence);
+        test();
+        std::env::remove_var(SOCKET_ENV);
+        std::env::remove_var(crate::mcp::consent::DATA_DIR_ENV);
+        let _ = std::fs::remove_dir_all(sequence);
+    }
+
+    #[test]
+    fn the_client_reaches_the_app_over_the_socket() {
+        let _guard = crate::mcp::consent::tests::ENV_LOCK
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        with_socket(|| {
+            let listener = AppListener::bind().expect("the socket binds");
+            let path = socket_path();
+            let handle = listener.run(Arc::new(Mock));
+            let result = query_app(
+                "observation",
+                &json!({ "tool": "current_document" }),
+                Duration::from_secs(5),
+            )
+            .expect("the app answers");
+            assert_eq!(result["content"].as_str(), Some("# Mock document"));
+            assert_eq!(result["tool"].as_str(), Some("current_document"));
+            let action = query_app(
+                "action",
+                &json!({ "action": "edit-text" }),
+                Duration::from_secs(5),
+            )
+            .expect("the action answers");
+            assert_eq!(action["applied"].as_bool(), Some(true));
+            drop(handle);
+            let _ = std::fs::remove_file(&path);
+        });
+    }
+
+    #[test]
+    fn a_closed_app_returns_the_typed_error() {
+        let _guard = crate::mcp::consent::tests::ENV_LOCK
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        with_socket(|| {
+            let result = query_app("observation", &json!({}), Duration::from_secs(1));
+            assert_eq!(result.unwrap_err(), "app-closed");
+        });
+    }
+
+    #[test]
+    fn the_socket_file_is_limited_to_the_current_user() {
+        let _guard = crate::mcp::consent::tests::ENV_LOCK
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        with_socket(|| {
+            let listener = AppListener::bind().expect("the socket binds");
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(socket_path())
+                .unwrap()
+                .permissions()
+                .mode()
+                & 0o777;
+            assert_eq!(mode, 0o600, "the socket must be owner-only");
+            drop(listener);
+            let _ = std::fs::remove_file(socket_path());
+        });
+    }
+
+    #[test]
+    fn an_unknown_method_returns_the_error() {
+        let _guard = crate::mcp::consent::tests::ENV_LOCK
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        with_socket(|| {
+            let listener = AppListener::bind().expect("the socket binds");
+            let handle = listener.run(Arc::new(Mock));
+            let result = query_app("nope", &json!({}), Duration::from_secs(5));
+            assert_eq!(result.unwrap_err(), "unknown-method");
+            drop(handle);
+            let _ = std::fs::remove_file(socket_path());
+        });
+    }
+
+    /// Sends one raw request line over the socket and reads one answer line.
+    fn raw_exchange(request: &str) -> String {
+        use std::io::{BufRead, BufReader, Write};
+        let stream = UnixStream::connect(socket_path()).expect("the socket connects");
+        stream
+            .set_read_timeout(Some(Duration::from_secs(5)))
+            .unwrap();
+        let mut writer = stream.try_clone().unwrap();
+        writer.write_all(request.as_bytes()).unwrap();
+        writer.write_all(b"\n").unwrap();
+        let mut reader = BufReader::new(stream);
+        let mut line = String::new();
+        reader.read_line(&mut line).unwrap();
+        line
+    }
+
+    #[test]
+    fn a_request_without_the_secret_is_refused() {
+        // The app must not answer a client that did not
+        // present the per-run secret of the running app.
+        let _guard = crate::mcp::consent::tests::ENV_LOCK
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        with_socket(|| {
+            let listener = AppListener::bind().expect("the socket binds");
+            let _handle = listener.run(Arc::new(Mock));
+            let answer = raw_exchange(
+                "{\"id\":1,\"method\":\"observation\",\"params\":{\"tool\":\"current_document\"}}",
+            );
+            assert!(
+                answer.contains("unauthorized"),
+                "a request without the secret must be refused: {answer}"
+            );
+        });
+    }
+
+    #[test]
+    fn a_request_with_the_wrong_secret_is_refused() {
+        let _guard = crate::mcp::consent::tests::ENV_LOCK
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        with_socket(|| {
+            let listener = AppListener::bind().expect("the socket binds");
+            let _handle = listener.run(Arc::new(Mock));
+            let answer = raw_exchange(
+                "{\"id\":1,\"method\":\"observation\",\"params\":{\"tool\":\"current_document\"},\"secret\":\"wrong\"}",
+            );
+            assert!(
+                answer.contains("unauthorized"),
+                "a wrong secret must be refused: {answer}"
+            );
+        });
+    }
+
+    #[test]
+    fn a_client_without_the_secret_file_gets_app_closed() {
+        // The client reads the per-run secret of the
+        // running app; without the file there is no running app to talk to.
+        let _guard = crate::mcp::consent::tests::ENV_LOCK
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        with_socket(|| {
+            // A listener that never wrote a secret file (an impostor or a
+            // stale socket): the client must not talk to it.
+            let path = socket_path();
+            let listener = UnixListener::bind(&path).expect("the raw socket binds");
+            let _handle = std::thread::spawn(move || {
+                for stream in listener.incoming() {
+                    let Ok(mut stream) = stream else { break };
+                    use std::io::Write;
+                    let _ = stream.write_all(b"{\"id\":1,\"result\":{\"applied\":true}}\n");
+                }
+            });
+            let result = query_app(
+                "action",
+                &json!({"action": "edit-text"}),
+                Duration::from_secs(2),
+            );
+            assert_eq!(
+                result.unwrap_err(),
+                "app-closed",
+                "a client without the secret file must not reach an impostor"
+            );
+        });
+    }
+
+    #[test]
+    fn a_second_bind_does_not_take_over_a_live_socket() {
+        // Nobody removes a live socket. A second bind
+        // while the first listener runs must fail, not replace it.
+        let _guard = crate::mcp::consent::tests::ENV_LOCK
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        with_socket(|| {
+            let listener = AppListener::bind().expect("the first bind works");
+            let _handle = listener.run(Arc::new(Mock));
+            // Give the listener thread a moment to start serving.
+            std::thread::sleep(Duration::from_millis(50));
+            let second = AppListener::bind();
+            assert!(
+                second.is_err(),
+                "a second bind must not take over a live socket"
+            );
+            // The first listener still answers.
+            let result = query_app(
+                "observation",
+                &json!({ "tool": "current_document" }),
+                Duration::from_secs(5),
+            );
+            assert!(result.is_ok(), "the first listener must still serve");
+        });
+    }
+
+    #[test]
+    fn a_stale_socket_file_is_replaced() {
+        // A socket file that nothing listens on is stale and may be removed.
+        let _guard = crate::mcp::consent::tests::ENV_LOCK
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        with_socket(|| {
+            let path = socket_path();
+            std::fs::write(&path, b"stale").unwrap();
+            let listener = AppListener::bind().expect("a stale file is replaced");
+            drop(listener);
+            let _ = std::fs::remove_file(&path);
+        });
+    }
+
+    #[test]
+    fn an_oversized_socket_line_is_refused() {
+        // The socket line has a cap, like the stdio
+        // protocol. A peer that sends without bound gets a typed error.
+        let _guard = crate::mcp::consent::tests::ENV_LOCK
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        with_socket(|| {
+            let listener = AppListener::bind().expect("the socket binds");
+            let _handle = listener.run(Arc::new(Mock));
+            let secret = app_secret().expect("the app wrote its secret");
+            let huge = format!(
+                "{{\"id\":1,\"method\":\"observation\",\"params\":{{\"tool\":\"x\",\"pad\":\"{}\"}},\"secret\":\"{secret}\"}}",
+                "A".repeat(crate::mcp::paths::MAX_REQUEST_BYTES)
+            );
+            let answer = raw_exchange(&huge);
+            assert!(
+                answer.contains("too-large"),
+                "an oversized line must be refused: {}",
+                &answer[..answer.len().min(200)]
+            );
+        });
+    }
+
+    #[test]
+    fn the_socket_path_ignores_tmpdir() {
+        // A GUI app has TMPDIR, an SSH session usually does
+        // not; both must compute the same socket path. The alternate TMPDIR
+        // is an existing directory so concurrent tests that read temp_dir()
+        // keep working while this test holds the environment lock.
+        let _guard = crate::mcp::consent::tests::ENV_LOCK
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        let alternate = crate::mcp::consent::tests::unique_temp_dir("tmpdir-probe");
+        std::fs::create_dir_all(&alternate).unwrap();
+        let original = std::env::var_os("TMPDIR");
+        let before = socket_path();
+        std::env::set_var("TMPDIR", &alternate);
+        let during = socket_path();
+        match &original {
+            Some(value) => std::env::set_var("TMPDIR", value),
+            None => std::env::remove_var("TMPDIR"),
+        }
+        let after = socket_path();
+        let _ = std::fs::remove_dir_all(&alternate);
+        assert_eq!(before, during, "the socket path must not depend on TMPDIR");
+        assert_eq!(before, after, "the socket path must not depend on TMPDIR");
+    }
+}
+
+#[cfg(all(test, windows))]
+mod pipe_tests {
+    use super::*;
+    use std::sync::Arc;
+
+    struct Mock;
+    impl Responder for Mock {
+        fn respond(&self, method: &str, params: &Value) -> Result<Value, String> {
+            match method {
+                "observation" => Ok(json!({
+                    "tool": params.get("tool").cloned().unwrap_or(Value::Null),
+                    "content": "# Mock document",
+                })),
+                _ => Err("unknown-method".to_string()),
+            }
+        }
+    }
+
+    /// Runs a test with a unique pipe name and a temporary data directory.
+    /// The environment overrides are process-global, so the tests serialize
+    /// on the shared lock. A unique pipe name per test keeps the listener
+    /// thread of a previous test from answering.
+    fn with_pipe(test: impl FnOnce()) {
+        let _guard = crate::mcp::consent::tests::ENV_LOCK
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        let sequence = crate::mcp::consent::tests::unique_temp_dir("pipe");
+        std::fs::create_dir_all(&sequence).unwrap();
+        let tag = sequence
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_else(|| "deckmark-pipe-test".to_string());
+        std::env::set_var(SOCKET_ENV, format!(r"\\.\pipe\{tag}"));
+        std::env::set_var(crate::mcp::consent::DATA_DIR_ENV, &sequence);
+        test();
+        std::env::remove_var(SOCKET_ENV);
+        std::env::remove_var(crate::mcp::consent::DATA_DIR_ENV);
+        let _ = std::fs::remove_dir_all(sequence);
+    }
+
+    /// Connects to the pipe of the test and exchanges one raw request line,
+    /// without the helper that presents the secret.
+    fn raw_pipe_request(line: &str) -> String {
+        use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
+        use windows_sys::Win32::Storage::FileSystem::{
+            CreateFileW, ReadFile, WriteFile, FILE_GENERIC_READ, FILE_GENERIC_WRITE, OPEN_EXISTING,
+        };
+        let wide_name: Vec<u16> = pipe_name()
+            .encode_utf16()
+            .chain(std::iter::once(0))
+            .collect();
+        unsafe {
+            let mut handle = INVALID_HANDLE_VALUE;
+            for _ in 0..100 {
+                handle = CreateFileW(
+                    wide_name.as_ptr(),
+                    FILE_GENERIC_READ | FILE_GENERIC_WRITE,
+                    0,
+                    std::ptr::null(),
+                    OPEN_EXISTING,
+                    0,
+                    std::ptr::null_mut(),
+                );
+                if handle != INVALID_HANDLE_VALUE {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            assert_ne!(handle, INVALID_HANDLE_VALUE, "the pipe accepts a client");
+            let bytes = format!("{line}\n");
+            let mut written: u32 = 0;
+            WriteFile(
+                handle,
+                bytes.as_ptr(),
+                bytes.len() as u32,
+                &mut written,
+                std::ptr::null_mut(),
+            );
+            let mut buffer = [0u8; 65536];
+            let mut read: u32 = 0;
+            ReadFile(
+                handle,
+                buffer.as_mut_ptr(),
+                buffer.len() as u32,
+                &mut read,
+                std::ptr::null_mut(),
+            );
+            CloseHandle(handle);
+            String::from_utf8_lossy(&buffer[..read as usize]).into_owned()
+        }
+    }
+
+    #[test]
+    fn the_client_reaches_the_app_over_the_pipe() {
+        with_pipe(|| {
+            let listener = AppListener::bind().expect("the pipe binds");
+            let _handle = listener.run(Arc::new(Mock));
+            let result = query_app(
+                "observation",
+                &json!({ "tool": "current_document" }),
+                Duration::from_secs(5),
+            )
+            .expect("the app answers");
+            assert_eq!(result["content"].as_str(), Some("# Mock document"));
+            assert_eq!(result["tool"].as_str(), Some("current_document"));
+        });
+    }
+
+    #[test]
+    fn a_request_without_the_secret_is_refused() {
+        with_pipe(|| {
+            let listener = AppListener::bind().expect("the pipe binds");
+            let _handle = listener.run(Arc::new(Mock));
+            let response = raw_pipe_request(r#"{"id":1,"method":"observation","params":{}}"#);
+            assert!(
+                response.contains("unauthorized"),
+                "a request without the secret must be refused: {response}"
+            );
+        });
+    }
+
+    #[test]
+    fn the_pipe_peer_of_the_same_user_is_accepted() {
+        with_pipe(|| {
+            use windows_sys::Win32::Foundation::{
+                CloseHandle, GetLastError, ERROR_PIPE_CONNECTED, INVALID_HANDLE_VALUE,
+            };
+            use windows_sys::Win32::Storage::FileSystem::{
+                CreateFileW, FILE_GENERIC_READ, FILE_GENERIC_WRITE, OPEN_EXISTING,
+                PIPE_ACCESS_DUPLEX,
+            };
+            use windows_sys::Win32::System::Pipes::{
+                ConnectNamedPipe, CreateNamedPipeW, PIPE_READMODE_BYTE, PIPE_TYPE_BYTE, PIPE_WAIT,
+            };
+            let wide_name: Vec<u16> = pipe_name()
+                .encode_utf16()
+                .chain(std::iter::once(0))
+                .collect();
+            unsafe {
+                let mut security = pipe_security_attributes();
+                let security_ptr = match security.as_mut() {
+                    Some(s) => {
+                        &mut s.attributes as *mut windows_sys::Win32::Security::SECURITY_ATTRIBUTES
+                    }
+                    None => std::ptr::null_mut(),
+                };
+                let server = CreateNamedPipeW(
+                    wide_name.as_ptr(),
+                    PIPE_ACCESS_DUPLEX,
+                    PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT,
+                    1,
+                    65536,
+                    65536,
+                    0,
+                    security_ptr,
+                );
+                assert_ne!(server, INVALID_HANDLE_VALUE, "the server pipe exists");
+                let client = CreateFileW(
+                    wide_name.as_ptr(),
+                    FILE_GENERIC_READ | FILE_GENERIC_WRITE,
+                    0,
+                    std::ptr::null(),
+                    OPEN_EXISTING,
+                    0,
+                    std::ptr::null_mut(),
+                );
+                assert_ne!(client, INVALID_HANDLE_VALUE, "the client connects");
+                let connected = ConnectNamedPipe(server, std::ptr::null_mut());
+                assert!(
+                    connected != 0 || GetLastError() == ERROR_PIPE_CONNECTED,
+                    "the server sees the connection"
+                );
+                // The impersonated client token of this
+                // process carries the same user SID as the app.
+                assert!(
+                    pipe_client_is_same_user(server),
+                    "the same-user client must pass the token check"
+                );
+                CloseHandle(client);
+                CloseHandle(server);
+            }
+        });
+    }
+
+    #[test]
+    fn the_pipe_name_is_random_and_published_with_the_secret() {
+        // The name is random per call without the override, so a squatter
+        // cannot guess it; the bind publishes the bound name in the secret
+        // file, where the client reads it.
+        let _guard = crate::mcp::consent::tests::ENV_LOCK
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        let sequence = crate::mcp::consent::tests::unique_temp_dir("pipe");
+        std::fs::create_dir_all(&sequence).unwrap();
+        std::env::set_var(crate::mcp::consent::DATA_DIR_ENV, &sequence);
+        std::env::remove_var(SOCKET_ENV);
+        let first = pipe_name();
+        let second = pipe_name();
+        assert_ne!(first, second, "the pipe name is random per app start");
+        assert!(
+            first.starts_with(r#"\\.\pipe\deckmark-agent-"#),
+            "unexpected pipe name: {first}"
+        );
+        // With the override, the bind publishes the bound name.
+        let tag = sequence
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_else(|| "deckmark-pipe-test".to_string());
+        std::env::set_var(SOCKET_ENV, format!(r#"\\.\pipe\{tag}"#));
+        let listener = AppListener::bind().expect("the pipe binds");
+        assert_eq!(
+            app_pipe_name().as_deref(),
+            Some(pipe_name().as_str()),
+            "the bind publishes the bound pipe name"
+        );
+        assert!(app_secret().is_some(), "the bind writes the secret");
+        drop(listener);
+        std::env::remove_var(SOCKET_ENV);
+        std::env::remove_var(crate::mcp::consent::DATA_DIR_ENV);
+        let _ = std::fs::remove_dir_all(&sequence);
+    }
+}
