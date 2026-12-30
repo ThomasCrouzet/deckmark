@@ -621,17 +621,101 @@ fn serve_pipe_thread<R: Responder + 'static>(handle: SendHandle, responder: std:
     }
 }
 
-/// Returns true when the process with this id runs as the current user. The
-/// check opens the process token and compares the token user SID with the
-/// SID of the current user; a failed API call or a missing token refuses.
-/// Process id reuse between the read of the id and the open cannot cross the
-/// user boundary: a reused id either fails the open (refused) or names a
-/// process of the same user, which the same-user limit already accepts, and
-/// the pipe instance of a dead client answers reads with a broken pipe, so
-/// no request is handled.
+/// The cause of a refused pipe peer check. The public answer stays
+/// `unauthorized` (or `app-closed` when the pipe is already disconnected);
+/// the cause names the failed step for the assert messages of the tests on
+/// the Windows runner, with no user data: only the Windows error code of the
+/// failed call.
 #[cfg(windows)]
-fn process_runs_as_current_user(process_id: u32) -> bool {
-    use windows_sys::Win32::Foundation::{CloseHandle, LocalFree, HANDLE, HLOCAL};
+#[derive(Debug)]
+pub(crate) enum PipePeerCause {
+    /// The process id call on the pipe handle failed.
+    ProcessIdCall(u32),
+    /// The pipe was already disconnected when the check ran.
+    Disconnected(u32),
+    /// OpenProcess on the peer process failed.
+    ProcessOpen(u32),
+    /// OpenProcessToken on the peer process failed.
+    TokenOpen(u32),
+    /// The token user query failed.
+    TokenQuery(u32),
+    /// The peer token user SID differs from the current user SID.
+    SidDiffers,
+    /// The current user SID could not be read.
+    NoCurrentSid,
+}
+
+#[cfg(windows)]
+impl PipePeerCause {
+    /// The cause text for the test assert messages. No user data: only the
+    /// error code of the failed call.
+    pub(crate) fn detail(&self) -> String {
+        match self {
+            Self::ProcessIdCall(code) => {
+                format!("the process id call failed (GetLastError {code})")
+            }
+            Self::Disconnected(code) => {
+                format!("the pipe was already disconnected (GetLastError {code})")
+            }
+            Self::ProcessOpen(code) => format!("the process did not open ({code})"),
+            Self::TokenOpen(code) => format!("the token did not open ({code})"),
+            Self::TokenQuery(code) => {
+                format!("the token query failed (GetLastError {code})")
+            }
+            Self::SidDiffers => "the SID differs".to_string(),
+            Self::NoCurrentSid => "no current SID".to_string(),
+        }
+    }
+
+    /// The public answer of a failed check. A pipe that is already
+    /// disconnected answers `app-closed`; every other refusal answers
+    /// `unauthorized`.
+    pub(crate) fn public_answer(&self) -> &'static str {
+        match self {
+            Self::Disconnected(_) => "app-closed",
+            _ => "unauthorized",
+        }
+    }
+}
+
+/// The public answer of a refused server check. A debug build appends the
+/// cause, so the assert messages of the tests on the Windows runner print
+/// the failed step; the release answer stays the plain public word.
+#[cfg(windows)]
+fn server_refusal_answer(cause: &PipePeerCause) -> String {
+    #[cfg(debug_assertions)]
+    {
+        format!("{} ({})", cause.public_answer(), cause.detail())
+    }
+    #[cfg(not(debug_assertions))]
+    {
+        cause.public_answer().to_string()
+    }
+}
+
+/// True when the error of a pipe call means the other end is gone.
+#[cfg(windows)]
+fn pipe_disconnected_error(code: u32) -> bool {
+    use windows_sys::Win32::Foundation::{
+        ERROR_BROKEN_PIPE, ERROR_NO_DATA, ERROR_PIPE_NOT_CONNECTED,
+    };
+    matches!(
+        code,
+        ERROR_BROKEN_PIPE | ERROR_NO_DATA | ERROR_PIPE_NOT_CONNECTED
+    )
+}
+
+/// Returns the cause when the process with this id does not run as the
+/// current user, and Ok(()) when it does. The check opens the process token
+/// and compares the token user SID with the SID of the current user; a
+/// failed API call or a missing token refuses. Process id reuse between the
+/// read of the id and the open cannot cross the user boundary: a reused id
+/// either fails the open (refused) or names a process of the same user,
+/// which the same-user limit already accepts, and the pipe instance of a
+/// dead client answers reads with a broken pipe, so no request is handled.
+#[cfg(windows)]
+fn process_runs_as_current_user(process_id: u32) -> Result<(), PipePeerCause> {
+    use windows_sys::Win32::Foundation::{CloseHandle, GetLastError, LocalFree, HANDLE, HLOCAL};
     use windows_sys::Win32::Security::Authorization::ConvertSidToStringSidA;
     use windows_sys::Win32::Security::{GetTokenInformation, TokenUser, TOKEN_QUERY, TOKEN_USER};
     use windows_sys::Win32::System::Threading::{
@@ -640,18 +724,18 @@ fn process_runs_as_current_user(process_id: u32) -> bool {
     unsafe {
         let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, process_id);
         if process.is_null() {
-            return false;
+            return Err(PipePeerCause::ProcessOpen(GetLastError()));
         }
         let result = (|| {
             let mut token: HANDLE = std::ptr::null_mut();
             if OpenProcessToken(process, TOKEN_QUERY, &mut token) == 0 {
-                return false;
+                return Err(PipePeerCause::TokenOpen(GetLastError()));
             }
             let checked = (|| {
                 let mut size: u32 = 0;
                 GetTokenInformation(token, TokenUser, std::ptr::null_mut(), 0, &mut size);
                 if size == 0 {
-                    return false;
+                    return Err(PipePeerCause::TokenQuery(GetLastError()));
                 }
                 let mut buffer = vec![0u8; size as usize];
                 if GetTokenInformation(
@@ -662,18 +746,24 @@ fn process_runs_as_current_user(process_id: u32) -> bool {
                     &mut size,
                 ) == 0
                 {
-                    return false;
+                    return Err(PipePeerCause::TokenQuery(GetLastError()));
                 }
                 let user = &*(buffer.as_ptr() as *const TOKEN_USER);
                 let mut sid_string: windows_sys::core::PSTR = std::ptr::null_mut();
                 if ConvertSidToStringSidA(user.User.Sid, &mut sid_string) == 0 {
-                    return false;
+                    return Err(PipePeerCause::TokenQuery(GetLastError()));
                 }
                 let text = std::ffi::CStr::from_ptr(sid_string as *const i8)
                     .to_string_lossy()
                     .to_string();
                 LocalFree(sid_string as HLOCAL);
-                Some(text) == current_user_sid()
+                let Some(current) = current_user_sid() else {
+                    return Err(PipePeerCause::NoCurrentSid);
+                };
+                if text != current {
+                    return Err(PipePeerCause::SidDiffers);
+                }
+                Ok(())
             })();
             CloseHandle(token);
             checked
@@ -683,39 +773,66 @@ fn process_runs_as_current_user(process_id: u32) -> bool {
     }
 }
 
-/// Returns true when the client of a connected pipe instance is the same user
-/// as the app. The check reads the client process id from the pipe and
-/// compares the token of that process with the current user, before any read.
-/// It does not impersonate: ImpersonateNamedPipeClient impersonates the
-/// security context of the last message READ from the pipe, so a check before
-/// the first read fails with ERROR_CANNOT_IMPERSONATE and refuses every
-/// client. The process token answers the same question without a read, and no
-/// request is handled before this check and the secret. The pipe mode refuses
-/// remote clients at connect, so the process id always names a local process;
-/// the security descriptor refuses a different user before this check runs.
+/// The server-side check of the client: the client of a connected pipe
+/// instance must run as the same user as the app, before any read. The check
+/// reads the client process id from the pipe and compares the token of that
+/// process with the current user. It does not impersonate:
+/// ImpersonateNamedPipeClient impersonates the security context of the last
+/// message READ from the pipe, so a check before the first read fails with
+/// ERROR_CANNOT_IMPERSONATE and refuses every client. The process token
+/// answers the same question without a read, and no request is handled
+/// before this check and the secret. The pipe mode refuses remote clients at
+/// connect, so the process id always names a local process; the security
+/// descriptor refuses a different user before this check runs.
 #[cfg(windows)]
-fn pipe_client_is_same_user(handle: windows_sys::Win32::Foundation::HANDLE) -> bool {
+fn pipe_client_check(handle: windows_sys::Win32::Foundation::HANDLE) -> Result<(), PipePeerCause> {
+    use windows_sys::Win32::Foundation::GetLastError;
     use windows_sys::Win32::System::Pipes::GetNamedPipeClientProcessId;
     unsafe {
         let mut process_id: u32 = 0;
-        if GetNamedPipeClientProcessId(handle, &mut process_id) == 0 || process_id == 0 {
-            return false;
+        if GetNamedPipeClientProcessId(handle, &mut process_id) == 0 {
+            let code = GetLastError();
+            return Err(if pipe_disconnected_error(code) {
+                PipePeerCause::Disconnected(code)
+            } else {
+                PipePeerCause::ProcessIdCall(code)
+            });
+        }
+        if process_id == 0 {
+            return Err(PipePeerCause::ProcessIdCall(0));
         }
         process_runs_as_current_user(process_id)
     }
 }
 
-/// Returns true when the process that owns the pipe server runs as the same
-/// user as the client. The client reads the server process id from the pipe,
-/// opens its token, and compares the user SID with its own, so a pipe of a
-/// different user never answers a call.
+/// Returns true when the client of a connected pipe instance is the same
+/// user as the app.
 #[cfg(windows)]
-fn pipe_server_is_same_user(handle: windows_sys::Win32::Foundation::HANDLE) -> bool {
+fn pipe_client_is_same_user(handle: windows_sys::Win32::Foundation::HANDLE) -> bool {
+    pipe_client_check(handle).is_ok()
+}
+
+/// The client-side check of the app: the process that owns the pipe server
+/// must run as the same user as the client, so a pipe of a different user
+/// never answers a call. The check keeps GetNamedPipeServerProcessId on the
+/// client handle; the cause of a refusal names the failed step, and a pipe
+/// that is already disconnected answers `app-closed`, not `unauthorized`.
+#[cfg(windows)]
+fn pipe_server_check(handle: windows_sys::Win32::Foundation::HANDLE) -> Result<(), PipePeerCause> {
+    use windows_sys::Win32::Foundation::GetLastError;
     use windows_sys::Win32::System::Pipes::GetNamedPipeServerProcessId;
     unsafe {
         let mut process_id: u32 = 0;
-        if GetNamedPipeServerProcessId(handle, &mut process_id) == 0 || process_id == 0 {
-            return false;
+        if GetNamedPipeServerProcessId(handle, &mut process_id) == 0 {
+            let code = GetLastError();
+            return Err(if pipe_disconnected_error(code) {
+                PipePeerCause::Disconnected(code)
+            } else {
+                PipePeerCause::ProcessIdCall(code)
+            });
+        }
+        if process_id == 0 {
+            return Err(PipePeerCause::ProcessIdCall(0));
         }
         process_runs_as_current_user(process_id)
     }
@@ -1029,10 +1146,13 @@ pub fn query_app(method: &str, params: &Value, timeout: Duration) -> Result<Valu
         };
         // The client authenticates the app: the process that owns the pipe
         // server must run as the same user. A pipe a same-user process
-        // squatted with a guessed name fails here.
-        if !pipe_server_is_same_user(handle) {
+        // squatted with a guessed name fails here. The public answer stays
+        // "unauthorized", or "app-closed" when the pipe is already
+        // disconnected; a debug build appends the cause, which the assert
+        // messages of the tests on the Windows runner print.
+        if let Err(cause) = pipe_server_check(handle) {
             CloseHandle(handle);
-            return Err("unauthorized".to_string());
+            return Err(server_refusal_answer(&cause));
         }
         let result = (|| {
             let mut written: u32 = 0;
@@ -1594,11 +1714,14 @@ mod pipe_tests {
                 );
                 // The client process token of this
                 // process carries the same user SID as the app, and the
-                // check answers before any read.
-                assert!(
-                    pipe_client_is_same_user(server),
-                    "the same-user client must pass the token check"
-                );
+                // check answers before any read. A refusal prints the cause
+                // of the failed step.
+                if let Err(cause) = pipe_client_check(server) {
+                    panic!(
+                        "the same-user client must pass the token check: {}",
+                        cause.detail()
+                    );
+                }
                 CloseHandle(client);
                 CloseHandle(server);
             }
@@ -1606,10 +1729,68 @@ mod pipe_tests {
     }
 
     #[test]
-    fn the_pipe_name_is_random_and_published_with_the_secret() {
-        // The name is random per call without the override, so a squatter
-        // cannot guess it; the bind publishes the bound name in the secret
-        // file, where the client reads it.
+    fn a_disconnected_pipe_answers_app_closed() {
+        // The public answer of each cause: a pipe that is already
+        // disconnected answers app-closed, and every other refusal answers
+        // unauthorized. The cause texts name the failed step, with no user
+        // data. Wine answers the process id call on a disconnected handle
+        // with the server pid, so the integration path of the disconnect is
+        // proven on the Windows runner, where the assert messages print the
+        // cause; the mapping itself is pure and proven here.
+        assert_eq!(
+            PipePeerCause::Disconnected(109).public_answer(),
+            "app-closed"
+        );
+        assert_eq!(
+            PipePeerCause::ProcessIdCall(6).public_answer(),
+            "unauthorized"
+        );
+        assert_eq!(
+            PipePeerCause::ProcessOpen(5).public_answer(),
+            "unauthorized"
+        );
+        assert_eq!(PipePeerCause::TokenOpen(5).public_answer(), "unauthorized");
+        assert_eq!(PipePeerCause::TokenQuery(5).public_answer(), "unauthorized");
+        assert_eq!(PipePeerCause::SidDiffers.public_answer(), "unauthorized");
+        assert_eq!(PipePeerCause::NoCurrentSid.public_answer(), "unauthorized");
+        assert_eq!(
+            PipePeerCause::ProcessIdCall(6).detail(),
+            "the process id call failed (GetLastError 6)"
+        );
+        assert_eq!(
+            PipePeerCause::Disconnected(109).detail(),
+            "the pipe was already disconnected (GetLastError 109)"
+        );
+        assert_eq!(
+            PipePeerCause::ProcessOpen(5).detail(),
+            "the process did not open (5)"
+        );
+        assert_eq!(
+            PipePeerCause::TokenOpen(5).detail(),
+            "the token did not open (5)"
+        );
+        assert_eq!(PipePeerCause::SidDiffers.detail(), "the SID differs");
+        assert_eq!(PipePeerCause::NoCurrentSid.detail(), "no current SID");
+        // The debug answer carries the cause for the runner assert messages.
+        #[cfg(debug_assertions)]
+        {
+            assert_eq!(
+                server_refusal_answer(&PipePeerCause::SidDiffers),
+                "unauthorized (the SID differs)"
+            );
+            assert_eq!(
+                server_refusal_answer(&PipePeerCause::Disconnected(233)),
+                "app-closed (the pipe was already disconnected (GetLastError 233))"
+            );
+        }
+    }
+
+    #[test]
+    fn the_pipe_name_is_stable_per_run_and_published_with_the_secret() {
+        // Without the override the name is random per app start (one
+        // process) and stable across the calls of the run, so the bind, the
+        // doctor probe and the client all use the name the secret file
+        // publishes. The bind below runs without the override.
         let _guard = crate::mcp::consent::tests::ENV_LOCK
             .lock()
             .unwrap_or_else(|error| error.into_inner());
