@@ -84,8 +84,8 @@ is not run.
 ![The confirmation dialog that names the agent and the action](agent-confirmation.webp)
 
 **Stop the agent**: the status bar shows a **Stop the agent** button while an
-agent works. Stop interrupts the current action and refuses the calls that
-wait in the queue.
+agent works. Stop refuses the calls that did not start and stops waiting for
+the one that runs; that call can still take effect.
 
 ## 5. Call log
 

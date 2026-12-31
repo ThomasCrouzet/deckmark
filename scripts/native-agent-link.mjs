@@ -3,7 +3,7 @@
 // The script runs against the real WebView with the native-smoke build, the
 // smoke identity and an isolated data directory. It proves the complete agent
 // path from a real `--mcp` client process through the local socket to the web
-// view and back. Each check names the protocol section it proves.
+// view and back. Each check names the document section that holds the rule it proves.
 //
 // Build the test app first:
 //   npm run tauri -- build --debug --features "native-smoke,agent-collaborate-test" \
@@ -449,8 +449,9 @@ class McpClient {
 }
 
 /**
- * A direct live-link client: speaks the socket protocol of protocol section 1
- * with the per-run secret, the same path the MCP server uses for the exposed
+ * A direct live-link client: speaks the socket protocol with the per-run
+ * secret (docs/AGENT-THREAT-MODEL.md, mechanisms table, per-run secret row),
+ * the same path the MCP server uses for the exposed
  * tools. The audit rows use it for the registry-exposed actions that are not
  * MCP tools, which the server refuses with unknown-tool.
  */
@@ -683,7 +684,7 @@ async function ensureNote() {
 async function run() {
 	assert.equal(process.platform, 'darwin', 'This check runs on macOS only.');
 
-	// --- 1. Agents off by default (protocol: consent is off until granted) --
+	// --- 1. Agents off by default (docs/MCP.md, Levels and consent) -----------
 	const consentPath = join(agentDataDir, 'agent-consent.json');
 	assert.equal(existsSync(consentPath), false, 'the consent file exists before any action');
 	evidence.agentsOffByDefault = true;
@@ -702,7 +703,7 @@ async function run() {
 	evidence.toolsCount = tools.tools.length;
 	passed('a real --mcp client process connects and lists tools');
 
-	// --- 3. Consent dialog on first call (protocol section 2) ---------------
+	// --- 3. Consent dialog on first call (docs/MCP.md, Levels and consent) ----
 	const consentCallPromise = client.callTool('current_document');
 	await waitForTestId('agent-consent-dialog', 15_000);
 	evidence.consentDialogAppeared = true;
@@ -716,7 +717,7 @@ async function run() {
 	evidence.firstCallRefused = toolText(consentResult);
 	passed('the first call is refused with the typed consent-required error');
 
-	// --- 4. Allow at Suggest (protocol section 2) ---------------------------
+	// --- 4. Allow at Suggest (docs/MCP.md, Levels and consent) ---------------
 	const levelValue = await execute(
 		`return document.querySelector('[data-testid="agent-consent-level"]')?.value;`
 	);
@@ -736,7 +737,7 @@ async function run() {
 	evidence.currentDocument = docText;
 	passed('current_document returns the open document');
 
-	// --- 6. Suggestion flow with Accept and one undo (protocol section 4) ---
+	// --- 6. Suggestion flow with Accept and one undo (docs/CONNECT-YOUR-AGENT.md, section 4) ---
 	// At Suggest a write returns a proposal record; nothing is applied yet.
 	const editResult = await client.callTool('edit-text', {
 		before: '',
@@ -783,7 +784,7 @@ async function run() {
 	evidence.documentAfterUndo = toolText(docAfterUndo);
 	passed('one undo removes the accepted suggestion');
 
-	// --- 7. Reject (protocol section 4) -------------------------------------
+	// --- 7. Reject (docs/CONNECT-YOUR-AGENT.md, section 4) -------------------
 	const rejectEditResult = await client.callTool('edit-text', {
 		before: '',
 		after: 'REJECTED CONTENT',
@@ -805,7 +806,7 @@ async function run() {
 	evidence.documentAfterReject = afterRejectText;
 	passed('Reject leaves the document unchanged');
 
-	// --- 8. A stale suggestion is refused (protocol section 5) ---------------
+	// --- 8. A stale suggestion is refused (docs/CONNECT-YOUR-AGENT.md, section 4) ---
 	const staleResult = await client.callTool('edit-text', {
 		before: '',
 		after: 'STALE CONTENT',
@@ -816,7 +817,7 @@ async function run() {
 	evidence.staleResult = staleText;
 	passed('a stale base hash is refused with the typed stale status');
 
-	// --- 9. Always-confirm: refusal and approval (protocol section 3) --------
+	// --- 9. Always-confirm: refusal and approval (docs/MCP.md, Levels and consent) ---
 	// git-commit is an always-confirm tool. The server runs the confirmation
 	// round trip first; the app shows the dialog; the answer maps to a typed
 	// result. With no active project the approved action answers its own
@@ -855,7 +856,7 @@ async function run() {
 	evidence.confirmApproved = approveText;
 	passed('approval lets the action run (the action own answer returns)');
 
-	// --- 10. Stop rejects a queued call (protocol section 6) -----------------
+	// --- 10. Stop rejects a queued call (docs/AGENT-THREAT-MODEL.md, Stop row) ---
 	// A git-commit call waits for the in-app answer: it is the queued call.
 	// Stop answers it without the user, and every new call answers stopped.
 	const queuedPromise = client.callTool('git-commit', { message: 'native link check' });
@@ -890,7 +891,7 @@ async function run() {
 	}
 	passed('resume clears the stop state');
 
-	// --- 11. App closed returns the typed error (protocol section 1) --------
+	// --- 11. App closed returns the typed error (docs/MCP.md, Tools) ---------
 	// The consent of the client is still valid here, so the refusal comes from
 	// the closed app, not from the consent check.
 	await stopApp();
@@ -914,7 +915,7 @@ async function run() {
 	evidence.restartedResult = toolText(restartedResult);
 	passed('the same client process works again after an app restart');
 
-	// --- 13. Revoke during the session (protocol section 7) ------------------
+	// --- 13. Revoke during the session (docs/MCP.md, Levels and consent) -----
 	// The same client process keeps running; the revocation takes effect on
 	// its next call because the server re-reads the consent file per call.
 	await invoke('agent_revoke', { client: 'native-link-test' });

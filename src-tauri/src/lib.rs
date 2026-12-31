@@ -273,8 +273,8 @@ pub fn run() {
                     }
                 }
                 // Watch the pending consent directory and emit
-                // `agent-consent-request` for each new request (protocol
-                // section 2). The MCP server writes the pending file in its
+                // `agent-consent-request` for each new request (docs/MCP.md,
+                // Levels and consent). The MCP server writes the pending file in its
                 // own process; the app polls the directory and emits the
                 // event so the web view shows the dialog without waiting for
                 // its own poll interval.

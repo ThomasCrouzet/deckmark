@@ -1,11 +1,12 @@
 <script lang="ts">
 	// The Stop button of the live collaboration link (issue #976,
 	// docs/AGENT-THREAT-MODEL.md, Stop row). It sits in the status bar area while an
-	// agent session is active. One click interrupts the current agent action
+	// agent session is active. One click refuses the calls that did not start
 	// and rejects every queued call: the local state rejects the pending
 	// suggestions and the native command agent_stop sets the server flag, so
-	// every new call answers stopped. The button is keyboard reachable and
-	// carries an aria label for screen readers.
+	// every new call answers stopped. A call already running can still take
+	// effect; its answer says that the outcome is unknown. The button is
+	// keyboard reachable and carries an aria label for screen readers.
 	import { i18n } from '#lib/i18n/index.js';
 	import { agentEn, type AgentMessageKey } from '#lib/i18n/messages/agent-en.js';
 	import { agentFr } from '#lib/i18n/messages/agent-fr.js';

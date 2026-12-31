@@ -66,10 +66,11 @@ time, the call returns a typed `app-timeout` error. The app did not refuse the
 call: a write can still be applied after the timeout, so its outcome is
 unknown. Read the document again before a retry. A read can be repeated.
 When the user presses Stop, a call that did not start answers the typed
-`stopped` error and did not run. A call that was already with the app when
-Stop landed can still take effect (a commit cannot stop), so its `stopped`
-answer says that the outcome is unknown: read the document again before a
-retry. The call log records the stop, never `ok`.
+`stopped` error and did not run. An always-confirm action that Stop refuses
+answers `confirmation-refused` instead; that action did not run either. A call
+that was already with the app when Stop landed can still take effect (a commit
+cannot stop), so its `stopped` answer says that the outcome is unknown: read
+the document again before a retry. The call log records the stop, never `ok`.
 
 ## Levels and consent
 

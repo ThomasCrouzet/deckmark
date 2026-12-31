@@ -518,8 +518,8 @@ registerActionHandler('version-restore', async (params) => {
 });
 
 // ---------------------------------------------------------------------------
-// The Stop control (issue #976). Interrupts the current agent action and
-// rejects every queued call.
+// The Stop control (issue #976). Refuses the calls that did not start and
+// rejects every queued call; a call already running can still take effect.
 // ---------------------------------------------------------------------------
 
 registerActionHandler('agent-stop', () => {
