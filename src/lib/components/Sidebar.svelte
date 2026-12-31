@@ -1171,7 +1171,25 @@
 		flex: none;
 		flex-wrap: wrap;
 		gap: 4px;
-		padding: 0 12px 8px;
+		/* The scroll box clips its content: keep 4 px for the focus ring of the
+		   first row, with no change to its position. */
+		margin-top: -4px;
+		padding: 4px 12px 8px;
+		/* Many tags must not push the library below the viewport. */
+		max-height: min(12rem, 25vh);
+		overflow-y: auto;
+	}
+
+	.mdsh-tag {
+		max-width: 100%;
+	}
+	.mdsh-tag > :global(svg) {
+		flex: none;
+	}
+	.mdsh-tag > span {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 
 	.mdsh-sidebar-library {

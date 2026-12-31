@@ -107,3 +107,73 @@ for (const touch of [false, true]) {
 		});
 	});
 }
+
+test.describe('Tag filter', () => {
+	test.use({ viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce' });
+
+	test('keeps the documents reachable below 100 tags', async ({ page }) => {
+		await resetAppState(page);
+		await page.evaluate(async () => {
+			await new Promise<void>((resolve, reject) => {
+				const request = indexedDB.open('mdsh');
+				request.onerror = () => reject(request.error);
+				request.onsuccess = () => {
+					const database = request.result;
+					const transaction = database.transaction('drafts', 'readwrite');
+					for (let index = 0; index < 100; index++) {
+						const tag = index === 0 ? 'long-'.repeat(30) + 'tag' : `topic-${index}`;
+						transaction.objectStore('drafts').put({
+							id: `tagged-${index}`,
+							name: `Tagged ${String(index).padStart(3, '0')}.md`,
+							content: `---\ntags: [${tag}]\n---\n\nA local draft.`,
+							createdAt: 1,
+							updatedAt: 1,
+							order: index,
+							open: true
+						});
+					}
+					transaction.oncomplete = () => {
+						database.close();
+						resolve();
+					};
+					transaction.onabort = () => {
+						database.close();
+						reject(transaction.error);
+					};
+				};
+			});
+			localStorage.setItem('mdsh:activeId', 'tagged-0');
+		});
+		await page.reload();
+		const sidebar = page.locator('#files-panel');
+		const tags = sidebar.locator('.mdsh-sidebar-tags');
+		await expect(tags.getByRole('button')).toHaveCount(101);
+
+		// The library keeps most of the panel, and its last row can be used.
+		const library = sidebar.locator('.mdsh-sidebar-library');
+		expect(await library.evaluate((element) => element.clientHeight)).toBeGreaterThan(240);
+		await library.evaluate((element) => {
+			element.scrollTop = element.scrollHeight;
+		});
+		const last = sidebar.locator('[data-file-id="tagged-99"]');
+		await expect(last).toBeInViewport({ ratio: 1 });
+		await last.click();
+
+		// Each tag stays reachable, and the scroll box does not cut the focus ring.
+		const first = tags.getByRole('button').first();
+		await first.focus();
+		const [box, chip] = [await tags.boundingBox(), await first.boundingBox()];
+		expect(chip!.y - box!.y).toBeGreaterThan(3.5);
+		const lastTag = tags.getByRole('button', { name: 'topic-99' });
+		await lastTag.click();
+		await expect(lastTag).toHaveAttribute('aria-pressed', 'true');
+		// A long tag is cut, not wider than the block.
+		expect(await tags.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
+
+		// A short window still shows documents.
+		await page.setViewportSize({ width: 1280, height: 400 });
+		await expect
+			.poll(() => library.evaluate((element) => element.clientHeight))
+			.toBeGreaterThan(64);
+	});
+});
