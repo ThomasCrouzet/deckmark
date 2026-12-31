@@ -17,9 +17,10 @@ import { testSource } from '../scripts/test-source.mjs';
 // scripts/interaction-budgets.json: desktop-browser-4core means a host with no
 // other load. A shared host inflates the tail of every wall-clock sample, so
 // this spec measures first, attaches its evidence, and then enforces the
-// budgets only when the load at the start leaves at least half of the logical
-// processors to this run. On a host that cannot claim the class it skips with
-// the measured load in the reason, and the benchmark runner keeps the gate.
+// budgets only when the load at the start is at most 6 and leaves at least
+// half of the logical processors to this run. On a host that cannot claim the
+// class it skips with the measured load in the reason, and the benchmark
+// runner keeps the gate.
 // modeSwitchReadLarge (p95 800 ms of its 1000 ms limit in the published series
 // of this host class) and modeSwitchEditLarge (over its 1000 ms limit) stay
 // with the benchmark runner in every case. This spec does not replace that
@@ -302,9 +303,12 @@ test('the held interaction budgets stay inside their p95 limits', async ({ page 
 	const loadAtEnd = loadavg();
 	const logicalProcessors = cpus().length;
 	const load1AtStart = loadAtStart[0] ?? 0;
-	// desktop-browser-4core is a host with no other load. Half of the logical
-	// processors still free is the most loaded host this test claims.
-	const classClaimed = load1AtStart <= logicalProcessors / 2;
+	// desktop-browser-4core is a host with no other load. The published series
+	// of this host class claimed it at load1 6.7 and passed every held budget,
+	// while a clean benchmark series at load1 8.9 already failed search and
+	// modeSwitchRead on the load alone. The test therefore claims the class
+	// only at load1 at most 6 and at most half of the logical processors.
+	const classClaimed = load1AtStart <= Math.min(logicalProcessors / 2, 6);
 	const rows = HELD.map((name) => {
 		const values = (samples[name] ?? []).map((row) => row.frameMs);
 		const limit = budgetFile.budgets[name];
@@ -349,7 +353,7 @@ test('the held interaction budgets stay inside their p95 limits', async ({ page 
 					logicalProcessors,
 					machineClass: {
 						claimed: classClaimed,
-						rule: 'load1 at start at most half of the logical processors',
+						rule: 'load1 at start at most 6 and at most half of the logical processors',
 						load1AtStart
 					}
 				},
@@ -366,7 +370,8 @@ test('the held interaction budgets stay inside their p95 limits', async ({ page 
 		test.skip(
 			true,
 			`load1 ${load1AtStart} on ${logicalProcessors} logical processors cannot claim the` +
-				' desktop-browser-4core machine class (a host with no other load). The' +
+				' desktop-browser-4core machine class (a host with no other load: load1 at' +
+				' start at most 6 and at most half of the logical processors). The' +
 				' measurements are attached; the benchmark runner holds these budgets on a' +
 				' class-claiming host.'
 		);
