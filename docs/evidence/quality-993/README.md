@@ -26,3 +26,33 @@ They are evidence for the quoted tables, not current budget results.
   table in `docs/PERFORMANCE.md`; `run3` started under load1 2.24 and its tail
   is not published. A first series that started at load1 5.81 and ended at
   30.41 was repeated and is not committed.
+
+- `interactions-993-base-a4f0998b.json` and
+  `interactions-993-head-3657dd76.json`: output of
+  `scripts/benchmark-interactions.mjs` (`--runs 20`, machine class
+  `desktop-browser-4core`, interaction `modeSwitchEditLarge`) on the
+  `library-900` corpus, web edition production builds of origin/main
+  `a4f0998b` and of head `3657dd76`, headless Chromium 161.0.8219.4 on the
+  same Lenovo laptop with Linux and Node 22.23.4, produced on 2026-12-31.
+  Twenty sequential runs per build, build A then build B inside one hold of
+  the shared browser lock; load1 3.57 to 6.74 during the runs. These two
+  reports are the budget numbers of the last row of the changes table in
+  `docs/PERFORMANCE.md`.
+- `samples-993-pair0.jsonl`, `samples-993-pair1.jsonl` and
+  `samples-993-pair2.jsonl`: raw samples of the three interleaved mode-switch
+  pairs (AB, BA, AB, 10 samples per half, both halves of a pair inside one
+  lock hold) between the same two builds, produced on 2026-12-31 with the
+  harness of the first measurement lane; load1 1.34 to 2.77 during the runs.
+  Each line records the TaskDuration delta around one Source-to-Edit switch
+  up to the settled containment state, the in-page `frameMs`, the class state
+  at the connect and load1.
+- `heights-993.jsonl`: raw height records of the five proof fixtures
+  (bench-large, tall-tables, long-prose, period-30, images-lists), two samples
+  per fixture and build, in normal mode and in real mode (containment
+  overridden off), produced on 2026-12-31 with the same harness; load1 5.27
+  to 12.04 during the runs.
+- `first-frame-993.jsonl`: scroll height of the editor host on the first frame
+  after the ProseMirror root connects and once the containment state has
+  settled, on the bench-large note of the same two builds, produced on
+  2026-12-31; the probe ran at load1 17.7 to 18.0, so its millisecond timings
+  are load-affected and the heights are not.

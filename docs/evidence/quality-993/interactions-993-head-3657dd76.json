@@ -1,0 +1,298 @@
+{
+	"schema": "deckmark-interactions/1",
+	"environmentClass": "desktop-browser",
+	"machineClass": "desktop-browser-4core",
+	"device": null,
+	"command": [
+		"node",
+		"scripts/benchmark-interactions.mjs",
+		"--build",
+		"/srv/dev/cache/worktrees/deckmark/edit-large/build",
+		"--interactions",
+		"modeSwitchEditLarge",
+		"--runs",
+		"20",
+		"--machine-class",
+		"desktop-browser-4core",
+		"--output",
+		"/srv/dev/cache/tmp/deckmark-993-fix/interactions-B.json"
+	],
+	"corpus": {
+		"id": "library-900",
+		"version": 1,
+		"documents": 903,
+		"openDocuments": 304,
+		"bytes": 8214929,
+		"sha256": "f3ddc93ee83c83134eb3869b616319821e224a1b6fc870cc42b5a4d5e3e14580",
+		"features": [
+			"large-library",
+			"long-documents",
+			"tables",
+			"images",
+			"mermaid",
+			"katex"
+		]
+	},
+	"build": {
+		"mode": "production-static",
+		"edition": "web",
+		"version": "4.3.0",
+		"source": "3657dd76e5ae615442c0a4144c55949610cd782f",
+		"files": 500,
+		"sha256": "7c0c108780fc0c9f56ecf071fe3010ca571214155d1b9eacf02683fb64251793"
+	},
+	"browser": {
+		"name": "chromium",
+		"version": "161.0.8219.4",
+		"headless": true
+	},
+	"environment": {
+		"capturedAt": "2026-12-31T23:16:50.994Z",
+		"node": "v22.23.4",
+		"os": {
+			"platform": "linux",
+			"release": "6.12.123+deb13-amd64",
+			"version": "#1 SMP PREEMPT_DYNAMIC Debian 6.12.123-1 (2026-12-29)",
+			"arch": "x64"
+		},
+		"cpu": {
+			"model": "AMD Ryzen 7 5800H with Radeon Graphics",
+			"logicalProcessors": 16
+		},
+		"totalMemoryBytes": 33504305152,
+		"ci": {
+			"active": false,
+			"runnerOs": null,
+			"runnerArch": null,
+			"runnerName": null
+		},
+		"loadAverage": {
+			"atStart": [
+				3.58,
+				2.2,
+				1.83
+			],
+			"atEnd": [
+				6.74,
+				3.22,
+				2.2
+			]
+		}
+	},
+	"summary": {
+		"modeSwitchEditLarge": {
+			"syncMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 0.2,
+				"p95": 0.3,
+				"min": 0.1,
+				"max": 0.3
+			},
+			"contentMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 901.5,
+				"p95": 1083.8,
+				"min": 730.7,
+				"max": 1119.2
+			},
+			"frameMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 1087.8,
+				"p95": 1249.7,
+				"min": 868.6,
+				"max": 1306.3
+			},
+			"mainThreadMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 1864.732,
+				"p95": 2387.331,
+				"min": 1564.446,
+				"max": 2489.239
+			}
+		}
+	},
+	"samples": {
+		"modeSwitchEditLarge": [
+			{
+				"syncMs": 0.2,
+				"contentMs": 935.7,
+				"frameMs": 1087.8,
+				"mainThreadMs": 1864.732
+			},
+			{
+				"syncMs": 0.2,
+				"contentMs": 871.6,
+				"frameMs": 1090.8,
+				"mainThreadMs": 1852.39
+			},
+			{
+				"syncMs": 0.2,
+				"contentMs": 857.2,
+				"frameMs": 1014,
+				"mainThreadMs": 1718.733
+			},
+			{
+				"syncMs": 0.3,
+				"contentMs": 1083.8,
+				"frameMs": 1248.8,
+				"mainThreadMs": 2172.863
+			},
+			{
+				"syncMs": 0.2,
+				"contentMs": 992.2,
+				"frameMs": 1166.4,
+				"mainThreadMs": 2040.641
+			},
+			{
+				"syncMs": 0.2,
+				"contentMs": 831.4,
+				"frameMs": 965.1,
+				"mainThreadMs": 1720.887
+			},
+			{
+				"syncMs": 0.2,
+				"contentMs": 756.1,
+				"frameMs": 900.8,
+				"mainThreadMs": 1564.446
+			},
+			{
+				"syncMs": 0.3,
+				"contentMs": 1056.4,
+				"frameMs": 1206.4,
+				"mainThreadMs": 1999.024
+			},
+			{
+				"syncMs": 0.2,
+				"contentMs": 954.1,
+				"frameMs": 1147.4,
+				"mainThreadMs": 2078.225
+			},
+			{
+				"syncMs": 0.2,
+				"contentMs": 824.9,
+				"frameMs": 968.2,
+				"mainThreadMs": 1750.681
+			},
+			{
+				"syncMs": 0.2,
+				"contentMs": 1080.1,
+				"frameMs": 1220.1,
+				"mainThreadMs": 1940.926
+			},
+			{
+				"syncMs": 0.2,
+				"contentMs": 924.3,
+				"frameMs": 1210.6,
+				"mainThreadMs": 2489.239
+			},
+			{
+				"syncMs": 0.2,
+				"contentMs": 837,
+				"frameMs": 970.1,
+				"mainThreadMs": 2107.596
+			},
+			{
+				"syncMs": 0.1,
+				"contentMs": 901.5,
+				"frameMs": 1037.5,
+				"mainThreadMs": 1657.133
+			},
+			{
+				"syncMs": 0.1,
+				"contentMs": 880.1,
+				"frameMs": 1114.9,
+				"mainThreadMs": 2196.02
+			},
+			{
+				"syncMs": 0.2,
+				"contentMs": 730.7,
+				"frameMs": 868.6,
+				"mainThreadMs": 1650.15
+			},
+			{
+				"syncMs": 0.2,
+				"contentMs": 910.8,
+				"frameMs": 1067.1,
+				"mainThreadMs": 1820.704
+			},
+			{
+				"syncMs": 0.3,
+				"contentMs": 1057.9,
+				"frameMs": 1249.7,
+				"mainThreadMs": 2387.331
+			},
+			{
+				"syncMs": 0.1,
+				"contentMs": 1119.2,
+				"frameMs": 1306.3,
+				"mainThreadMs": 2204.055
+			},
+			{
+				"syncMs": 0.2,
+				"contentMs": 890.8,
+				"frameMs": 1066.1,
+				"mainThreadMs": 1836.627
+			}
+		]
+	},
+	"budget": {
+		"status": "over-budget",
+		"problems": [],
+		"metric": "frameMs",
+		"statistic": "p95",
+		"interactions": {
+			"documentSwitch": {
+				"limit": 100,
+				"value": null,
+				"status": "not-selected"
+			},
+			"documentFirstOpen": {
+				"limit": 100,
+				"value": null,
+				"status": "not-selected"
+			},
+			"largeDocumentOpen": {
+				"limit": 100,
+				"value": null,
+				"status": "not-selected"
+			},
+			"search": {
+				"limit": 300,
+				"value": null,
+				"status": "not-selected"
+			},
+			"modeSwitchRead": {
+				"limit": 300,
+				"value": null,
+				"status": "not-selected"
+			},
+			"modeSwitchEdit": {
+				"limit": 300,
+				"value": null,
+				"status": "not-selected"
+			},
+			"modeSwitchReadLarge": {
+				"limit": 1000,
+				"value": null,
+				"status": "not-selected"
+			},
+			"modeSwitchEditLarge": {
+				"limit": 1000,
+				"value": 1249.7,
+				"status": "over-budget"
+			}
+		}
+	}
+}

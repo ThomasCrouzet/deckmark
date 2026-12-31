@@ -1582,19 +1582,26 @@ dominant cause appears that a small change can remove.
 
 ### Changes and rejected hypotheses
 
-The profile of six 240 KB Edit mounts named these costs. Each comparison below
-uses 2 x 10 interleaved samples per build on the machine above.
+The profile of six 240 KB Edit mounts named these costs. The first three
+comparisons below use 2 x 10 interleaved samples per build on the machine
+above; the last row states its own protocol.
 
 | Hypothesis | Before p50 / p95 (ms) | After p50 / p95 (ms) | Decision |
 | --- | ---: | ---: | --- |
 | Sanitize each constant table icon one time (`DOMPurify.sanitize`, about 286 ms per mount) | 2050.1 / 2226.4 | 1462.5 / 1530.0 | Kept |
 | Parse the source restore state after the first paint (`SourceFidelity`, about 266 ms per mount) | 1510.6 / 1671.9 | 1228.0 / 1428.1 | Kept |
 | Skip the empty transaction of the first locale refresh (`getCursorRect`, about 130 ms per mount) | 1276.3 / 1612.0 | 1306.2 / 1386.8 | Rejected: the layout moves to the next read |
-| Set the long-document class before the editor connects, with per-kind fallbacks from a length-spread sample | 2346.3 / 2678.2 | 937.7 / 1533.7 | Kept |
+| Set the long-document class before the editor connects, with per-kind fallbacks from a length-spread sample | 1611.8 / 1882.2 | 1087.8 / 1249.7 | Kept |
 
 The last row is the early containment gate of issue #993 with a corrected
-height estimate, measured on 2026-12-31 on this host (20 runs per build,
-`frameMs`, load1 6.8 to 10.1 during the runs, corpus `library-900` version 1).
+height estimate, re-measured on 2026-12-31 on this host after the sample pass
+was corrected to run with the ProseMirror DOM observer stopped. The row
+compares origin/main `a4f0998b` with head `3657dd76`, both production builds.
+The budget numbers are 20 sequential runs per build (`frameMs`, build A then
+build B inside one hold of the shared browser lock, load1 3.57 to 6.74 during
+the runs, corpus `library-900` version 1); the raw reports are
+`docs/evidence/quality-993/interactions-993-base-a4f0998b.json` and
+`docs/evidence/quality-993/interactions-993-head-3657dd76.json`.
 The gate sets the class before the ProseMirror root connects, from one linear
 scan of the source. The per-kind fallback lengths come from a bounded sample of
 16 blocks per kind. The sample spreads over the blocks sorted by text length,
@@ -1605,17 +1612,27 @@ the blocks in the note. The first candidate sampled 16 blocks at a fixed
 interval. On the 240 KB note those 16 paragraphs have a mean length of 205.7
 characters against 172.2 for all 1149 paragraphs (+19.5 %), and their real mean
 height is 84.12 px against 70.33 px (+19.6 %). The fonts were loaded at the
-measurement and had no part. With the corrected estimate the total scroll height
-stays within 0.15 % of the real height on the 240 KB note and within 1.94 % on
-a note with a different regular pattern, against 0.13 % and 0.12 % for the full
-measurement, and the switch to Edit keeps a median TaskDuration gain of 36.4 %
-over three interleaved pairs (36.4 %, 27.3 %, 39.5 %).
+measurement and had no part. With the corrected estimate the settled total
+scroll height stays within 0.13 % of the real height on the 240 KB note and
+within 1.94 % on a note with a different regular pattern, against 0.13 % and
+0.12 % for the full measurement on origin/main (raw heights:
+`docs/evidence/quality-993/heights-993.jsonl`, load1 5.27 to 12.04 during the
+runs). At the first frame after the connect, before the generated sheet
+arrives, the 240 KB note measures 186 869 px against 174 272 px real
+(+7.2 %); the sheet arrives 422 ms later and the settled height returns to
+within 0.13 % (`docs/evidence/quality-993/first-frame-993.jsonl`). The switch
+to Edit keeps a median TaskDuration gain of 32.6 % over three interleaved
+pairs (32.6 %, 31.2 %, 32.9 %; AB, BA, AB, 10 samples per half, both halves of
+a pair inside one lock hold, load1 1.34 to 2.77; raw samples:
+`docs/evidence/quality-993/samples-993-pair0.jsonl`,
+`docs/evidence/quality-993/samples-993-pair1.jsonl`,
+`docs/evidence/quality-993/samples-993-pair2.jsonl`).
 
 `modeSwitchEditLarge` has a p95 budget of 1000 ms on corpus `library-900`
 version 1 and machine class `desktop-browser-4core`. The corrected build
-measures 937.7 / 1533.7 ms (p50 / p95) on this host, so the p50 meets the budget
-and the p95 does not. The gain is kept and the row stays open while the p95
-stays over 1000 ms.
+measures 1087.8 / 1249.7 ms (p50 / p95) on this host, so the p95 stays over the
+budget. The gain is kept and the row stays open while the p95 stays over
+1000 ms.
 
 The second change moves work. It does not remove it: main-thread p50 is 1883 ms
 before and 1942 ms after. An edit in the first idle period can wait for that
