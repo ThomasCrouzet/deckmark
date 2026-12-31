@@ -1590,6 +1590,32 @@ uses 2 x 10 interleaved samples per build on the machine above.
 | Sanitize each constant table icon one time (`DOMPurify.sanitize`, about 286 ms per mount) | 2050.1 / 2226.4 | 1462.5 / 1530.0 | Kept |
 | Parse the source restore state after the first paint (`SourceFidelity`, about 266 ms per mount) | 1510.6 / 1671.9 | 1228.0 / 1428.1 | Kept |
 | Skip the empty transaction of the first locale refresh (`getCursorRect`, about 130 ms per mount) | 1276.3 / 1612.0 | 1306.2 / 1386.8 | Rejected: the layout moves to the next read |
+| Set the long-document class before the editor connects, with per-kind fallbacks from a length-spread sample | 2346.3 / 2678.2 | 937.7 / 1533.7 | Kept |
+
+The last row is the early containment gate of issue #993 with a corrected
+height estimate, measured on 2026-12-31 on this host (20 runs per build,
+`frameMs`, load1 6.8 to 10.1 during the runs, corpus `library-900` version 1).
+The gate sets the class before the ProseMirror root connects, from one linear
+scan of the source. The per-kind fallback lengths come from a bounded sample of
+16 blocks per kind. The sample spreads over the blocks sorted by text length,
+and a least squares line of height against length, fitted on the sample, gives
+the mean height at the mean length of the whole kind. The text length of every
+block is read without a layout, so the estimate does not depend on the order of
+the blocks in the note. The first candidate sampled 16 blocks at a fixed
+interval. On the 240 KB note those 16 paragraphs have a mean length of 205.7
+characters against 172.2 for all 1149 paragraphs (+19.5 %), and their real mean
+height is 84.12 px against 70.33 px (+19.6 %). The fonts were loaded at the
+measurement and had no part. With the corrected estimate the total scroll height
+stays within 0.15 % of the real height on the 240 KB note and within 1.94 % on
+a note with a different regular pattern, against 0.13 % and 0.12 % for the full
+measurement, and the switch to Edit keeps a median TaskDuration gain of 36.4 %
+over three interleaved pairs (36.4 %, 27.3 %, 39.5 %).
+
+`modeSwitchEditLarge` has a p95 budget of 1000 ms on corpus `library-900`
+version 1 and machine class `desktop-browser-4core`. The corrected build
+measures 937.7 / 1533.7 ms (p50 / p95) on this host, so the p50 meets the budget
+and the p95 does not. The gain is kept and the row stays open while the p95
+stays over 1000 ms.
 
 The second change moves work. It does not remove it: main-thread p50 is 1883 ms
 before and 1942 ms after. An edit in the first idle period can wait for that

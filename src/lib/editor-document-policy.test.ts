@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
 	LONG_DOCUMENT_CHARS,
 	editorDocumentPolicy,
-	interactionCharacterCount
+	estimateMeanHeightFromLengths,
+	interactionCharacterCount,
+	lengthSpreadSampleIndices
 } from './editor-document-policy';
 
 function embeddedNote(payloadLength: number, text = 'Short note.\n'): string {
@@ -60,5 +62,83 @@ describe('editorDocumentPolicy', () => {
 			`${prose}\n\n\`\`\`\n${'data:image/png;base64,AAAA'}\n\`\`\``
 		);
 		expect(policy.longDocument).toBe(true);
+	});
+});
+
+describe('containment height estimate', () => {
+	// A deterministic height model of one paragraph: a fixed padding plus one
+	// line per started chunk of 88 characters, at least one line. The model
+	// stands in for the layout the browser would do; the estimate under test
+	// never sees it outside the sample.
+	const heightOf = (length: number) => 22 + 17 * Math.max(1, Math.ceil(length / 88));
+	const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
+
+	// The estimate of the new selection, the full mean over every block, and
+	// the mean of the old fixed-interval selection, all on the same note.
+	const evaluate = (lengths: number[]) => {
+		const heights = lengths.map(heightOf);
+		const count = Math.min(16, lengths.length);
+		const indices = lengthSpreadSampleIndices(lengths, 16);
+		const sample = indices.map((index) => ({
+			length: lengths[index]!,
+			height: heights[index]!
+		}));
+		const estimate = estimateMeanHeightFromLengths(sample, mean(lengths));
+		const fullMean = mean(heights);
+		const oldIndices = Array.from({ length: count }, (_, index) =>
+			Math.floor((index * lengths.length) / count)
+		);
+		const oldMean = mean(oldIndices.map((index) => heights[index]!));
+		return { estimate, fullMean, oldMean };
+	};
+	const errorOf = (estimate: number, fullMean: number) => Math.abs(estimate - fullMean) / fullMean;
+
+	it('stays within 2 percent on a note whose period agrees with the old interval', () => {
+		// 1152 paragraphs and a period of 72: the old interval of 1152 / 16 is
+		// exactly 72, so the old selection reads only the long paragraphs.
+		const lengths = Array.from({ length: 1152 }, (_, index) =>
+			index % 72 === 0 ? 400 + ((index * 13) % 41) - 20 : 160 + ((index * 37) % 61) - 30
+		);
+		const { estimate, fullMean, oldMean } = evaluate(lengths);
+		expect(errorOf(estimate, fullMean)).toBeLessThanOrEqual(0.02);
+		// The old selection must fail the same bound on this note.
+		expect(errorOf(oldMean, fullMean)).toBeGreaterThan(0.02);
+	});
+
+	it('stays within 2 percent with one very long paragraph', () => {
+		const lengths = Array.from({ length: 200 }, (_, index) =>
+			index === 199 ? 20000 : 100 + ((index * 7) % 100)
+		);
+		const { estimate, fullMean } = evaluate(lengths);
+		expect(errorOf(estimate, fullMean)).toBeLessThanOrEqual(0.02);
+	});
+
+	it('reads a single block of a kind exactly', () => {
+		const { estimate, fullMean } = evaluate([170]);
+		expect(estimate).toBe(fullMean);
+		expect(errorOf(estimate, fullMean)).toBe(0);
+	});
+
+	it('stays within 2 percent with empty paragraphs', () => {
+		const lengths = Array.from({ length: 1000 }, (_, index) =>
+			index % 2 === 0 ? 0 : 140 + ((index * 11) % 60)
+		);
+		const { estimate, fullMean } = evaluate(lengths);
+		expect(errorOf(estimate, fullMean)).toBeLessThanOrEqual(0.02);
+	});
+
+	it('reads a kind of empty paragraphs exactly', () => {
+		const { estimate, fullMean } = evaluate(Array.from({ length: 300 }, () => 0));
+		expect(estimate).toBe(fullMean);
+	});
+
+	it('gives the same sample for the same note twice', () => {
+		const lengths = Array.from({ length: 500 }, (_, index) => (index * 37) % 220);
+		expect(lengthSpreadSampleIndices(lengths, 16)).toEqual(lengthSpreadSampleIndices(lengths, 16));
+	});
+
+	it('takes every block when the count covers the kind', () => {
+		expect(lengthSpreadSampleIndices([5, 1, 9], 16).sort()).toEqual([0, 1, 2]);
+		expect(lengthSpreadSampleIndices([], 16)).toEqual([]);
 	});
 });

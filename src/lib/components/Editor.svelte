@@ -48,7 +48,14 @@
 	import { isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import { consumeEditorFocus } from '#lib/ui/editor-focus.js';
 	import { documentKind } from '#lib/document-kind.js';
-	import { editorDocumentPolicy, structureNeedsContainment } from '#lib/editor-document-policy.js';
+	import {
+		editorDocumentPolicy,
+		estimateMeanHeightFromLengths,
+		lengthSpreadSampleIndices,
+		scanSourceStructure,
+		sourceNeedsContainment,
+		structureNeedsContainment
+	} from '#lib/editor-document-policy.js';
 	import { measureEditorStage, recordEditorCounter, recordEditorEdit } from '#lib/editor-perf.js';
 	import { createSourceEdit, type SourceEdit } from '#lib/source-edit.js';
 	import {
@@ -318,7 +325,15 @@
 	// The flag is sticky for one mount, because shrinking the tree back under
 	// the budget must not reshape the scroll region under the caret.
 	let structuralContainment = $state(false);
-	const paintContainment = $derived(documentPolicy.longDocument || structuralContainment);
+	// The early gate sets the class before the editor connects, from a linear
+	// source scan that needs no layout. The rendered check after the mount
+	// stays the authority and reverts the class when the scan over-estimated
+	// the tree. Gecko and WebKit keep the present engine policy, and a note
+	// over the character gate already carries the class before the connect.
+	let earlyContainment = $state(false);
+	const paintContainment = $derived(
+		documentPolicy.longDocument || structuralContainment || earlyContainment
+	);
 	// One small generated style sheet carries a measured fallback length per
 	// block kind. It is written once per mount and never rewritten: a style
 	// sheet change invalidates every element, and a sheet with one rule per
@@ -382,6 +397,96 @@
 		return measured;
 	}
 
+	/**
+	 * Blocks sampled per kind when the class is already on. The contained
+	 * blocks show their fallback length, so the full measurement would read
+	 * estimates instead of heights.
+	 */
+	const CONTAINMENT_SAMPLE_PER_KIND = 16;
+
+	/**
+	 * Mean content-box height of each block kind from a bounded sample. The
+	 * text length of every block is read without a layout, so the estimate
+	 * uses the whole kind: the sample spreads over the blocks sorted by
+	 * length, and a least squares line of height against length, fitted on
+	 * the sample, is applied to the mean length of the kind. The estimate
+	 * does not depend on the order of the blocks in the note. Only the sample
+	 * blocks are forced to render with an inline `content-visibility: visible`,
+	 * read in one pass with all writes before all reads, and only that property
+	 * is removed. The layout cost stays bound to the sample and not to the
+	 * document. The image code sets its own inline `contain-intrinsic-size`
+	 * on image blocks; this measurement never removes it.
+	 */
+	function measureContainmentSample(
+		root: HTMLElement
+	): Array<{ selector: string; height: number }> {
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local measurement pass, never rendered
+		const byKind = new Map<string, HTMLElement[]>();
+		for (const child of root.children) {
+			const element = child as HTMLElement;
+			const selector = CONTAINMENT_KINDS.find((kind) => element.matches(kind));
+			if (!selector) continue;
+			const group = byKind.get(selector);
+			if (group) group.push(element);
+			else byKind.set(selector, [element]);
+		}
+		// The sample of each kind, spread over the blocks sorted by text length.
+		const sample: Array<{ element: HTMLElement; selector: string; length: number }> = [];
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local measurement pass, never rendered
+		const kindLengths = new Map<string, number[]>();
+		for (const [selector, elements] of byKind) {
+			const lengths = elements.map((element) => (element.textContent ?? '').length);
+			kindLengths.set(selector, lengths);
+			for (const index of lengthSpreadSampleIndices(lengths, CONTAINMENT_SAMPLE_PER_KIND)) {
+				// invariant: index stays below elements.length.
+				sample.push({ element: elements[index]!, selector, length: lengths[index]! });
+			}
+		}
+		// All writes before all reads: one forced layout for the whole sample.
+		for (const entry of sample) {
+			entry.element.style.setProperty('content-visibility', 'visible');
+		}
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local measurement pass, never rendered
+		const points = new Map<string, Array<{ length: number; height: number }>>();
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local measurement pass, never rendered
+		const edges = new Map<string, number>();
+		for (const entry of sample) {
+			const height = entry.element.getBoundingClientRect().height;
+			if (!(height > 0)) continue;
+			const known = points.get(entry.selector);
+			if (known) {
+				known.push({ length: entry.length, height });
+				continue;
+			}
+			const style = getComputedStyle(entry.element);
+			// `contain-intrinsic-size` sizes the content box, so the block padding
+			// and border are removed from the measured border box, as in the full
+			// measurement. The padding is a style constant of a kind.
+			const edge =
+				Number.parseFloat(style.paddingTop) +
+				Number.parseFloat(style.paddingBottom) +
+				Number.parseFloat(style.borderTopWidth) +
+				Number.parseFloat(style.borderBottomWidth);
+			edges.set(entry.selector, Number.isFinite(edge) ? edge : 0);
+			points.set(entry.selector, [{ length: entry.length, height }]);
+		}
+		for (const entry of sample) {
+			entry.element.style.removeProperty('content-visibility');
+		}
+		const measured: Array<{ selector: string; height: number }> = [];
+		for (const [selector, kindPoints] of points) {
+			const lengths = kindLengths.get(selector) ?? [];
+			const meanLength =
+				lengths.reduce((sum, length) => sum + length, 0) / Math.max(1, lengths.length);
+			// The fit reads border boxes; the padding and border of the kind are
+			// removed once, as in the full measurement.
+			const height =
+				estimateMeanHeightFromLengths(kindPoints, meanLength) - (edges.get(selector) ?? 0);
+			if (height > 0) measured.push({ selector, height });
+		}
+		return measured;
+	}
+
 	/** Writes the measured fallback lengths into the generated style sheet. */
 	function writeContainmentStyle(
 		fallbacks: ReadonlyArray<{ selector: string; height: number }>
@@ -412,14 +517,26 @@
 			topLevelBlocks: root.children.length,
 			elements: root.getElementsByTagName('*').length
 		};
-		if (!structureNeedsContainment(structure)) return;
+		const renderedNeedsContainment = structureNeedsContainment(structure);
+		// The rendered tree is the authority when the early gate was wrong: the
+		// class comes off again and the present short-document policy applies.
+		if (earlyContainment && !renderedNeedsContainment) {
+			earlyContainment = false;
+			return;
+		}
+		if (!renderedNeedsContainment) return;
 		// Gecko keeps the character gate alone and receives no class from the
 		// measured structure, so it pays no mount cost.
 		if (geckoEngine) return;
 		// Apple WebKit never applies the containment rules, and the source-size
 		// rule keeps its historical fallback-only behaviour. Both need no sheet.
 		if (!webkitEngine && !documentPolicy.longDocument) {
-			const fallbacks = measureContainmentFallbacks(root);
+			// With the early class already on, the contained blocks show their
+			// fallback length, so the means come from a bounded forced sample.
+			// Without it, every block has rendered and the full measurement runs.
+			const fallbacks = earlyContainment
+				? measureContainmentSample(root)
+				: measureContainmentFallbacks(root);
 			// A hidden or not yet laid out container reports zero heights. Skipping
 			// activation lets the caller retry after the first layout.
 			if (!fallbacks.length) return;
@@ -506,6 +623,15 @@
 		if (hasMath(initial)) ensureKatexCss();
 		loadError = false;
 		structuralContainment = false;
+		// The early gate decides from the source scan before the first await, so
+		// the class reaches the host element before the ProseMirror root connects
+		// and builds its tree. The rendered check after the mount stays the
+		// authority and reverts the class when the scan over-estimated the tree.
+		earlyContainment =
+			!geckoEngine &&
+			!webkitEngine &&
+			!editorDocumentPolicy(initial).longDocument &&
+			sourceNeedsContainment(scanSourceStructure(stripFrontmatter(initial).content));
 		// One sheet per mount. It carries the measured fallback lengths and lives
 		// outside the editor DOM, where the ProseMirror observer cannot see it.
 		containmentStyle?.remove();
