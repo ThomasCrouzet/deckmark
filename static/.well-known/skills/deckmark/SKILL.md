@@ -74,7 +74,7 @@ Tool errors carry a stable code before the message: `code: message`.
 - `app-closed`: the app is not running. File tools still work on the approved
   roots. Open the app for app tools.
 - `app-timeout`: the app did not answer in time. It did not refuse the call. The
-  outcome is unknown: a change can still arrive. Read the document again before
+  outcome is unknown: the call can still take effect. Read the document again before
   a retry. A read can be repeated.
 - `consent-required`: no consent yet. The app shows the dialog.
 - `consent-queue-full`: too many consent requests wait in the app. Answer them in Settings, Agents, or wait for them to expire. Do not open more clients.
