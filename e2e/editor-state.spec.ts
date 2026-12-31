@@ -791,7 +791,166 @@ test.describe('Editor state isolation and restoration', () => {
 			.poll(() => page.locator('.mdsh-read').evaluate((element) => element.scrollTop))
 			.toBeGreaterThan(100);
 	});
+
+	test('keeps the source view at the top after a Read visit and restores the stored scroll', async ({
+		page
+	}) => {
+		await resetAppState(page, { mode: 'source' });
+		await createFirstFile(page);
+		await renameActiveFile(page, 'Source jump.md');
+		const note = `# Top title\n\n${Array.from({ length: 80 }, (_, index) => `Paragraph ${index + 1}.`).join('\n\n')}\n\nTHE_END\n`;
+		await writeSourceContent(page, note);
+		const scroller = page.locator('.cm-scroller:not(.milkdown *)').first();
+		const scrollTop = () => scroller.evaluate((element) => element.scrollTop);
+		const mode = (name: string) => page.locator(`button[data-mode="${name}"]`).click();
+		const noteName = (await page.locator('header input').first().inputValue()).replace(
+			/\.[a-z0-9]{1,10}$/i,
+			''
+		);
+
+		// Issue #1020, step 1: the note opens in Source mode with no stored
+		// position and the view shows the top. Clear the stored position and
+		// reload in Edit mode, then select Source.
+		await page.addInitScript(() => {
+			if (sessionStorage.getItem('dm1020-cleared')) return;
+			sessionStorage.setItem('dm1020-cleared', '1');
+			localStorage.removeItem('mdsh:editor-view-state');
+			sessionStorage.removeItem('mdsh:editor-view-state');
+			localStorage.setItem('mdsh:mode', 'wysiwyg');
+		});
+		await page.reload();
+		await expect(page.locator('.ProseMirror').first()).toBeVisible({ timeout: 20_000 });
+		await mode('source');
+		await expect(page.locator('.cm-content').first()).toBeVisible();
+		await expect.poll(scrollTop).toBe(0);
+
+		// Steps 2 and 3: select Read, then Source. The view stays at the top.
+		await mode('read');
+		await expect(page.locator('.mdsh-read')).toBeVisible();
+		await mode('source');
+		await expect(page.locator('.cm-content').first()).toBeVisible();
+		// Let the mount and its first measure settle before sampling.
+		await page.waitForTimeout(800);
+		expect(await scrollTop()).toBe(0);
+
+		// A stored scroll comes back with its caret and selection. Scroll the
+		// view, then place the caret inside the scrolled viewport.
+		await scroller.hover();
+		await page.mouse.wheel(0, 600);
+		await expect.poll(scrollTop).toBeGreaterThan(100);
+		await scroller.click({ position: { x: 120, y: 120 } });
+		await expect.poll(scrollTop).toBeGreaterThan(100);
+		await expect
+			.poll(async () => {
+				const position = await storedSourcePosition(page);
+				const selection = await sourceSelection(page);
+				if (!position || !selection || position.scrollTop <= 100) return false;
+				return (
+					position.anchor === selection.anchor &&
+					position.head === selection.head &&
+					Math.abs(position.scrollTop - (await scrollTop())) <= 2
+				);
+			})
+			.toBe(true);
+		const stored = (await storedSourcePosition(page))!;
+
+		await mode('read');
+		await expect(page.locator('.mdsh-read')).toBeVisible();
+		await mode('source');
+		await expect(page.locator('.cm-content').first()).toBeVisible();
+		await expect.poll(async () => Math.abs((await scrollTop()) - stored.scrollTop) <= 2).toBe(true);
+		const restored = await sourceSelection(page);
+		expect(restored?.anchor).toBe(stored.anchor);
+		expect(restored?.head).toBe(stored.head);
+		// The first key press keeps the caret visible in the restored view.
+		await page.keyboard.press('ArrowRight');
+		await expect
+			.poll(() =>
+				page.evaluate(() => {
+					const view = document
+						.querySelector('.cm-scroller:not(.milkdown *)')
+						?.getBoundingClientRect();
+					const line = document.querySelector('.cm-activeLine')?.getBoundingClientRect();
+					if (!view || !line) return false;
+					return line.top >= view.top - 1 && line.bottom <= view.bottom + 1;
+				})
+			)
+			.toBe(true);
+
+		// A caret the user placed at the end, with the view at the end, comes
+		// back at the end: after a mode cycle, a document switch and a reload.
+		await page.keyboard.press('ControlOrMeta+End');
+		await expect.poll(scrollTop).toBeGreaterThan(100);
+		await expect
+			.poll(async () => {
+				const position = await storedSourcePosition(page);
+				const selection = await sourceSelection(page);
+				if (!position || !selection || position.scrollTop <= 100) return false;
+				return (
+					position.anchor === selection.anchor &&
+					position.head === selection.head &&
+					Math.abs(position.scrollTop - (await scrollTop())) <= 2
+				);
+			})
+			.toBe(true);
+		const atEnd = (await storedSourcePosition(page))!;
+		expect(atEnd.head).toBe(note.length);
+
+		await mode('read');
+		await expect(page.locator('.mdsh-read')).toBeVisible();
+		await mode('source');
+		await expect(page.locator('.cm-content').first()).toBeVisible();
+		await expect.poll(async () => Math.abs((await scrollTop()) - atEnd.scrollTop) <= 2).toBe(true);
+		expect((await sourceSelection(page))?.head).toBe(atEnd.head);
+
+		// A document switch keeps the end position.
+		await page.locator('aside button[aria-label^="Nouveau fichier"]').first().click();
+		await page.getByTestId('create-note').click();
+		await expect(page.locator('input[aria-label^="Nom du fichier"]')).toBeVisible();
+		await mode('source');
+		await expect(page.locator('.cm-content').first()).toBeVisible();
+		await page.locator('button[data-file-id]').filter({ hasText: noteName }).first().click();
+		await expect(page.locator('.cm-content').first()).toBeVisible();
+		await expect.poll(async () => Math.abs((await scrollTop()) - atEnd.scrollTop) <= 2).toBe(true);
+		expect((await sourceSelection(page))?.head).toBe(atEnd.head);
+
+		// A page reload keeps the end position.
+		await page.reload();
+		await expect(page.locator('.cm-content').first()).toBeVisible({ timeout: 20_000 });
+		await expect.poll(async () => Math.abs((await scrollTop()) - atEnd.scrollTop) <= 2).toBe(true);
+		expect((await sourceSelection(page))?.head).toBe(atEnd.head);
+	});
 });
+
+async function storedSourcePosition(
+	page: Page
+): Promise<{ anchor: number; head: number; scrollTop: number } | null> {
+	return page.evaluate(() => {
+		const raw = sessionStorage.getItem('mdsh:editor-view-state');
+		if (!raw) return null;
+		const active = document
+			.querySelector('aside button[data-file-id][aria-current="true"]')
+			?.getAttribute('data-file-id');
+		const entries = JSON.parse(raw) as {
+			fileId: string;
+			positions?: { source?: { anchor: number; head: number; scrollTop: number } };
+		}[];
+		return entries.find((entry) => entry.fileId === active)?.positions?.source ?? null;
+	});
+}
+
+async function sourceSelection(page: Page): Promise<{ anchor: number; head: number } | null> {
+	return page.evaluate(() => {
+		type CMView = { state: { selection: { main: { anchor: number; head: number } } } };
+		const content = document.querySelector('.cm-content') as
+			| (HTMLElement & {
+					cmTile?: { root?: { view?: CMView } };
+			  })
+			| null;
+		const main = content?.cmTile?.root?.view?.state.selection.main;
+		return main ? { anchor: main.anchor, head: main.head } : null;
+	});
+}
 
 async function storedByName(page: Page, name: string): Promise<string> {
 	return page.evaluate(
