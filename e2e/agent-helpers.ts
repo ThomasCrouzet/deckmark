@@ -1,5 +1,5 @@
 // The contract-faithful Tauri bridge mock of the agent feature, which
-// follows the agent protocol contract. Serve a Desktop build
+// follows the contract of docs/MCP.md. Serve a Desktop build
 // (`npm run build:desktop`) and set AGENT_DESKTOP=1 to run the specs that use
 // this helper. The page mocks the native commands and events with a browser
 // window, so a pass proves the frontend behavior against the exact contract,
@@ -51,9 +51,9 @@ export interface AgentMock {
 	/** Replaces the mutable mock state. */
 	setState: (state: Partial<AgentMockState>) => Promise<void>;
 	/**
-	 * Delivers one action like the Rust server would (contract sections 3
-	 * and 4): always-confirm actions wait for the confirmation answer first.
-	 * Resolves with the recorded agent_answer result.
+	 * Delivers one action like the Rust server would (docs/MCP.md, Levels
+	 * and consent): always-confirm actions wait for the confirmation answer
+	 * first. Resolves with the recorded agent_answer result.
 	 */
 	deliverAction: (
 		action: string,
@@ -244,6 +244,9 @@ export async function mockAgentBridge(
 				if (command === 'agent_stop') {
 					state.stopped = true;
 					sessionStorage.setItem('__agentStopped', '1');
+					// Like the app: Stop answers each confirmation that waits.
+					for (const waiter of confirmWaiters.values()) waiter('stopped');
+					confirmWaiters.clear();
 					return null;
 				}
 				if (command === 'agent_resume') {
@@ -256,9 +259,12 @@ export async function mockAgentBridge(
 					const requestId = String(args.requestId ?? '');
 					const answer = String(args.answer ?? 'refused');
 					confirmationAnswers.push({ requestId, answer });
-					confirmWaiters.get(requestId)?.(answer);
+					if (answer !== 'approved' && answer !== 'refused') return false;
+					// Like the app: false when nothing waits for this answer.
+					const waiter = confirmWaiters.get(requestId);
 					confirmWaiters.delete(requestId);
-					return null;
+					waiter?.(answer);
+					return waiter !== undefined;
 				}
 				if (command === 'agent_answer') {
 					const queryId = String(args.queryId ?? '');
@@ -333,9 +339,11 @@ export async function mockAgentBridge(
 			}): Promise<unknown> => {
 				const client = request.client ?? 'hermes';
 				const level = request.level ?? 'suggest';
-				if (state.stopped) return { status: 'stopped' };
-				// Contract section 3: an always-confirm action waits for the
-				// in-app confirmation before the action is delivered.
+				// The event reaches the web view even while the app reports
+				// stopped: the guard of live.ts answers the call before the
+				// dispatch (docs/AGENT-THREAT-MODEL.md, mechanisms table, Stop row).
+				// An always-confirm action waits for the in-app confirmation
+				// before the action is delivered (docs/MCP.md, Levels and consent).
 				if (request.kind === 'action' && alwaysConfirmSet.has(request.name)) {
 					const requestId = `confirm-${nextId++}`;
 					const answered = new Promise<string>((resolve) => {

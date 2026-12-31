@@ -14,7 +14,7 @@
 
 use serde_json::{json, Value};
 #[cfg(unix)]
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -482,6 +482,33 @@ fn same_user_peer(_stream: &UnixStream) -> bool {
     true
 }
 
+/// Discards the rest of one oversized line up to and including its newline.
+/// The read stays bounded (a fixed window of the buffer, never a growing
+/// allocation), and the bytes after the newline stay in the buffer, so the
+/// next request of a correct peer still works on the connection.
+#[cfg(unix)]
+fn discard_line(reader: &mut impl BufRead) {
+    loop {
+        let (found, length) = {
+            let buffer = match reader.fill_buf() {
+                Ok(buffer) => buffer,
+                Err(_) => return,
+            };
+            if buffer.is_empty() {
+                return;
+            }
+            match buffer.iter().position(|byte| *byte == b'\n') {
+                Some(newline) => (true, newline + 1),
+                None => (false, buffer.len()),
+            }
+        };
+        reader.consume(length);
+        if found {
+            return;
+        }
+    }
+}
+
 /// Serves one accepted connection until the peer closes it. Each request line
 /// gets one response line, in order.
 #[cfg(unix)]
@@ -497,25 +524,40 @@ fn serve_connection<R: Responder>(stream: UnixStream, responder: &R) {
         Err(_) => return,
     };
     let mut reader = BufReader::new(stream);
-    let mut line = String::new();
+    let mut line: Vec<u8> = Vec::new();
     loop {
         line.clear();
-        let read = match reader.read_line(&mut line) {
+        // The read is bounded, like the stdio protocol: a peer that writes
+        // past the cap without a newline gets the too-large answer inside
+        // the bound, and the app never allocates the whole line.
+        let read = match reader
+            .by_ref()
+            .take(crate::mcp::paths::MAX_REQUEST_BYTES as u64 + 1)
+            .read_until(b'\n', &mut line)
+        {
             Ok(read) => read,
             Err(_) => return,
         };
         if read == 0 {
             return;
         }
-        // The socket line has a cap, like the stdio
-        // protocol, so one peer cannot make the app read without bound.
+        // The socket line has a cap, like the stdio protocol. The bound is
+        // reached exactly when the line grew past the cap, with or without
+        // its newline; a shorter line without a newline is the final line
+        // of a peer that closed, and it is parsed like before.
         if line.len() > crate::mcp::paths::MAX_REQUEST_BYTES {
             let _ = writer.write_all(b"{\"id\":null,\"error\":\"too-large\"}\n");
             let _ = writer.flush();
+            // Discard the rest of the oversized line up to its newline,
+            // so the next request of a correct peer still works on this
+            // connection.
+            if !line.ends_with(b"\n") {
+                discard_line(&mut reader);
+            }
             line.clear();
             continue;
         }
-        let request: Value = match serde_json::from_str(line.trim()) {
+        let request: Value = match serde_json::from_slice(&line) {
             Ok(request) => request,
             Err(_) => {
                 let _ = writer.write_all(b"{\"id\":null,\"error\":\"parse\"}\n");
@@ -1404,6 +1446,9 @@ fn serve_pipe_connection<R: Responder>(
 ) {
     let expected_secret = app_secret();
     let mut pending: Vec<u8> = Vec::new();
+    // True while the rest of a refused oversized line still arrives. That
+    // rest gets no second answer, so the next request stays in step.
+    let mut discarding = false;
     // The deadline of the wait for the next complete request. An answered
     // request starts a new idle wait with its own bound.
     let mut deadline = std::time::Instant::now() + first_request_bound();
@@ -1427,6 +1472,9 @@ fn serve_pipe_connection<R: Responder>(
         // Answer every complete line, in order.
         while let Some(newline) = pending.iter().position(|byte| *byte == b'\n') {
             let line: Vec<u8> = pending.drain(..=newline).collect();
+            if std::mem::take(&mut discarding) {
+                continue;
+            }
             if line.len() > crate::mcp::paths::MAX_REQUEST_BYTES {
                 if !write_pipe_line(handle, b"{\"id\":null,\"error\":\"too-large\"}\n") {
                     return;
@@ -1492,9 +1540,10 @@ fn serve_pipe_connection<R: Responder>(
         // A peer that never sends a newline cannot grow the buffer without
         // bound.
         if pending.len() > crate::mcp::paths::MAX_REQUEST_BYTES {
-            if !write_pipe_line(handle, b"{\"id\":null,\"error\":\"too-large\"}\n") {
+            if !discarding && !write_pipe_line(handle, b"{\"id\":null,\"error\":\"too-large\"}\n") {
                 return;
             }
+            discarding = true;
             pending.clear();
         }
     }
@@ -1885,6 +1934,55 @@ mod tests {
     }
 
     #[test]
+    fn an_oversized_line_without_a_newline_is_answered_within_the_bound() {
+        // A peer that writes past the cap without a newline must get the
+        // too-large answer while the read stays bounded: the app must not
+        // wait for a newline that never comes and must not allocate the
+        // whole line. The next request of a correct peer must still work on
+        // the same connection.
+        let _guard = crate::mcp::consent::tests::ENV_LOCK
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        with_socket(|| {
+            let listener = AppListener::bind().expect("the socket binds");
+            let _handle = listener.run(Arc::new(Mock));
+            let secret = app_secret().expect("the app wrote its secret");
+            let stream = UnixStream::connect(socket_path()).expect("the socket connects");
+            stream
+                .set_read_timeout(Some(Duration::from_secs(2)))
+                .unwrap();
+            let mut writer = stream.try_clone().unwrap();
+            // Past the cap, no newline, and the connection stays open.
+            writer
+                .write_all(&vec![b'A'; crate::mcp::paths::MAX_REQUEST_BYTES + 1])
+                .unwrap();
+            let mut reader = BufReader::new(stream);
+            let mut line = String::new();
+            // The answer must arrive inside the read timeout: the read is
+            // bounded, so it does not wait for the missing newline.
+            reader
+                .read_line(&mut line)
+                .expect("the too-large answer arrives within the bound");
+            assert!(line.contains("too-large"), "unexpected: {line}");
+            // A correct peer terminates its oversized line and retries: the
+            // next request on the same connection must still work.
+            writer.write_all(b"\n").unwrap();
+            let request = format!(
+                "{{\"id\":1,\"method\":\"observation\",\"params\":{{\"tool\":\"current_document\"}},\"secret\":\"{secret}\"}}\n"
+            );
+            writer.write_all(request.as_bytes()).unwrap();
+            line.clear();
+            reader
+                .read_line(&mut line)
+                .expect("the next request is answered");
+            assert!(
+                line.contains("# Mock document"),
+                "the next request of a correct peer must work: {line}"
+            );
+        });
+    }
+
+    #[test]
     fn the_socket_path_ignores_tmpdir() {
         // A GUI app has TMPDIR, an SSH session usually does
         // not; both must compute the same socket path. The alternate TMPDIR
@@ -2111,6 +2209,65 @@ mod pipe_tests {
             let ok = GetOverlappedResult(handle, &io.overlapped, &mut transferred, 0) != 0;
             (true, ok, transferred)
         }
+    }
+
+    #[test]
+    fn the_rest_of_an_oversized_line_gets_no_second_answer() {
+        use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
+        use windows_sys::Win32::Storage::FileSystem::{ReadFile, WriteFile};
+        with_pipe(|| {
+            let listener = AppListener::bind().expect("the pipe binds");
+            let _handle = listener.run(Arc::new(Mock));
+            let secret = app_secret().expect("the app wrote its secret");
+            let handle = connect_client_handle(100);
+            assert_ne!(handle, INVALID_HANDLE_VALUE, "the client connects");
+            let write = |bytes: &[u8]| unsafe {
+                let mut written = 0u32;
+                let ok = WriteFile(
+                    handle,
+                    bytes.as_ptr(),
+                    bytes.len() as u32,
+                    &mut written,
+                    std::ptr::null_mut(),
+                );
+                assert_ne!(ok, 0, "the client writes");
+                assert_eq!(written as usize, bytes.len());
+            };
+            let read = || unsafe {
+                let mut buffer = [0u8; 1024];
+                let mut length = 0u32;
+                let ok = ReadFile(
+                    handle,
+                    buffer.as_mut_ptr(),
+                    buffer.len() as u32,
+                    &mut length,
+                    std::ptr::null_mut(),
+                );
+                assert_ne!(ok, 0, "the client reads");
+                String::from_utf8_lossy(&buffer[..length as usize]).into_owned()
+            };
+            write(&vec![b'A'; crate::mcp::paths::MAX_REQUEST_BYTES + 1]);
+            let refused = read();
+            assert_eq!(refused.trim_end(), r#"{"id":null,"error":"too-large"}"#);
+            // The rest of the line ends, then a correct request follows.
+            let request = json!({
+                "id": 1,
+                "method": "observation",
+                "params": { "tool": "current_document" },
+                "secret": secret,
+            });
+            write(format!("AAAA\n{request}\n").as_bytes());
+            let answer = read();
+            assert!(answer.contains("# Mock document"), "unexpected: {answer}");
+            // One read can carry two answers, so the text above is not enough.
+            assert!(
+                !answer.contains(r#""id":null"#),
+                "a second answer: {answer}"
+            );
+            unsafe {
+                CloseHandle(handle);
+            }
+        });
     }
 
     #[test]

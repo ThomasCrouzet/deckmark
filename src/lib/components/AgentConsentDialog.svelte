@@ -33,7 +33,7 @@
 	let dialogEl = $state<HTMLDivElement | null>(null);
 	let refuseBtn = $state<HTMLButtonElement | null>(null);
 	// The identities of the requests already shown, keyed by requestId: a new
-	// call from a refused client is a new request (agent-protocol.md section 2).
+	// call from a refused client is a new request (docs/MCP.md, Levels and consent).
 	let seen = new SvelteSet<string>();
 
 	// The displayed text is capped and stripped of control and bidi
@@ -79,7 +79,7 @@
 		void poll();
 		const timer = setInterval(() => void poll(), POLL_MS);
 		// The event is the immediate path; the poll above is the fallback
-		// (agent-protocol.md section 2 lists both).
+		// (docs/MCP.md, Levels and consent lists both).
 		let unlisten: (() => void) | undefined;
 		void import('@tauri-apps/api/event').then(({ listen }) =>
 			listen<AgentPendingRequest>('agent-consent-request', (event) => show(event.payload)).then(

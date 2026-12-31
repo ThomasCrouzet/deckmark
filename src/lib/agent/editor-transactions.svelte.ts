@@ -1,5 +1,5 @@
 // The attributed editor transactions of the live collaboration link (issue
-// #976, agent-protocol.md sections 4 and 5).
+// #976, docs/CONNECT-YOUR-AGENT.md, sections 4 and 5).
 //
 // An agent edit applies as one editor transaction on the live document
 // through the editor bridge (editor-bridge.ts), so the user keeps typing at
@@ -9,15 +9,18 @@
 // log. At the Suggest level the change waits as an inline suggestion with
 // Accept and Reject; Accept applies it as one undo step. A suggestion whose
 // base hash no longer matches is marked stale and cannot be applied. The
-// Stop control interrupts the current action and rejects every queued call.
+// Stop control refuses the calls that did not start and rejects the
+// suggestions that wait; a call already running can still take effect.
 //
 // The base hash is the SHA-256 of the live document content, hex-encoded.
 // The Rust MCP layer enforces the consent level before a call reaches this
 // module; this module owns the in-app suggestion flow, the attribution, the
-// stale base detection and the call log. The answer shapes are the contract
-// of agent-protocol.md section 4.
+// stale base detection and the call log. The tool schema is
+// src-tauri/src/mcp/registry.json; the stopped answer follows
+// docs/AGENT-THREAT-MODEL.md, mechanisms table, Stop row.
 
 import { filesStore } from '#lib/files.svelte.js';
+import { refusePendingConfirmations } from './confirmations.svelte.js';
 import { agentEditorFor } from './editor-bridge';
 
 /** One agent edit request, as the MCP tool parameters carry it. */
@@ -63,7 +66,7 @@ export const agentEditState = $state({
 	suggestions: [] as AgentSuggestion[],
 	/** The number of suggestions waiting for Accept or Reject. */
 	pendingCount: 0,
-	/** True after the Stop control interrupted the agent. */
+	/** True while the Stop control is active. */
 	stopped: false,
 	/** The call log, oldest first. */
 	log: [] as AgentLogEntry[],
@@ -84,7 +87,7 @@ const ANNOUNCE_KEYS: Record<AgentLogEntry['result'], string> = {
 	error: ''
 };
 
-/** The SHA-256 of the content, hex-encoded (agent-protocol.md section 5). */
+/** The SHA-256 of the content, hex-encoded. */
 export async function hashContent(content: string): Promise<string> {
 	const bytes = new TextEncoder().encode(content);
 	const digest = await crypto.subtle.digest('SHA-256', bytes);
@@ -153,7 +156,7 @@ function mergedContent(live: string, before: string, after: string): string | nu
 export async function applyAgentEdit(request: AgentEditRequest): Promise<Record<string, unknown>> {
 	if (agentEditState.stopped) {
 		addLogEntry(request.action, request.documentId, 'stopped', 'the Stop control is active');
-		return { status: 'stopped' };
+		return { status: 'stopped', started: false };
 	}
 	const found = findDocument(request.documentId);
 	if ('error' in found) {
@@ -213,7 +216,7 @@ export async function applyAgentEditDirect(
 ): Promise<Record<string, unknown>> {
 	if (agentEditState.stopped) {
 		addLogEntry(request.action, request.documentId, 'stopped', 'the Stop control is active');
-		return { status: 'stopped' };
+		return { status: 'stopped', started: false };
 	}
 	const found = findDocument(request.documentId);
 	if ('error' in found) {
@@ -314,10 +317,12 @@ export function rejectSuggestion(id: string): boolean {
 }
 
 /**
- * The Stop control: interrupts the current agent action and rejects every
- * queued call. The agent receives a typed `stopped` answer on its next call
- * (agent-protocol.md section 6); the native command agent_stop sets the
- * server flag, called by the Stop button.
+ * The Stop control: refuses every call that did not start, closes the open
+ * confirmations as refused and rejects the suggestions that wait. A call already running can still take effect; its
+ * answer says that the outcome is unknown. The agent receives a typed
+ * `stopped` answer on its next call (docs/AGENT-THREAT-MODEL.md, Stop row);
+ * the native command agent_stop sets the server flag, called by the Stop
+ * button.
  */
 export function rejectQueuedAgentCalls(): void {
 	agentEditState.stopped = true;
@@ -327,6 +332,7 @@ export function rejectQueuedAgentCalls(): void {
 			addLogEntry(suggestion.action, suggestion.documentId, 'stopped');
 		}
 	}
+	refusePendingConfirmations();
 	refreshPendingCount();
 }
 

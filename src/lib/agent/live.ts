@@ -14,6 +14,7 @@
 import { isDesktop } from '#lib/desktop.js';
 import { ActionUnavailableError, dispatchAction } from '#lib/ui/dispatcher.js';
 import { receiveAgentConfirmation } from '#lib/agent/confirmations.svelte.js';
+import { agentEditState } from '#lib/agent/editor-transactions.svelte.js';
 import { agentLevelRules, getAction } from '#lib/agent/registry.js';
 
 interface AgentQuery {
@@ -31,6 +32,12 @@ interface AgentQuery {
 }
 
 async function answer(query: AgentQuery): Promise<unknown> {
+	// Stop rejects a call that did not start yet: while the Stop control is
+	// active the dispatch never runs, and the answer says that the call did
+	// not start (docs/AGENT-THREAT-MODEL.md, mechanisms table, Stop row).
+	if (agentEditState.stopped) {
+		return { status: 'stopped', started: false };
+	}
 	// Both observation and action queries dispatch by registry action name.
 	// The Rust server sends the tool name for observation and the action name
 	// for action queries; both are registry action names. The client name and
@@ -82,8 +89,11 @@ export async function startAgentBridge(): Promise<() => void> {
 			invoke('agent_answer', { queryId: event.payload.queryId, result }).catch(() => {})
 		);
 	});
-	// The always-confirm round trip (agent-protocol.md section 3): the app
+	// The always-confirm round trip (docs/MCP.md, Levels and consent): the app
 	// emits the request, the dialog answers through agent_confirmation_answer.
+	// A request that arrives while Stop is active was already answered as a
+	// refusal by the drain of Stop, so the bridge records it as refused and
+	// no dialog opens with live buttons.
 	const unlistenConfirm = await listen<{
 		requestId: string;
 		client: string;
@@ -91,7 +101,7 @@ export async function startAgentBridge(): Promise<() => void> {
 		summary: string;
 		expiresAt: number;
 	}>('agent-confirmation', (event) => {
-		receiveAgentConfirmation(event.payload);
+		receiveAgentConfirmation(event.payload, agentEditState.stopped);
 	});
 	return () => {
 		unlisten();

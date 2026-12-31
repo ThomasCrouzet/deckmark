@@ -122,7 +122,7 @@ export function registerAppActionHandlers(h: AppActionHandlers): void {
 		const id = (params?.id as string | undefined) ?? h.filesStore.activeId;
 		if (!id) return;
 		// The agent path arrives only after the server confirmation round trip
-		// (agent-protocol.md section 3), so it deletes without a second prompt;
+		// (docs/MCP.md, Levels and consent), so it deletes without a second prompt;
 		// the user path keeps its own confirmation prompt.
 		const agentPath = Boolean(params?._agentClient);
 		void h.handleDeleteFile(id, { confirmed: agentPath });

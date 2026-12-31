@@ -88,11 +88,14 @@ test('imports a folder as a project with its paths, assets and links', async ({ 
 test('a selection stays unused when the Projects panel cannot load', async ({ page }) => {
 	// B-9: a failed panel load must not keep the selection for the next open.
 	await resetAppState(page);
+	// The browser can ask for the chunk two times: the preload link and then the
+	// import. Each request fails until the app shows the failure.
+	let blocking = true;
 	let blocked = false;
 	await page.route('**/_app/immutable/**/*.js', async (route) => {
 		const response = await route.fetch();
 		const body = await response.text();
-		if (!blocked && body.includes('migration-report')) {
+		if (blocking && body.includes('migration-report')) {
 			blocked = true;
 			await route.abort();
 			return;
@@ -108,6 +111,7 @@ test('a selection stays unused when the Projects panel cannot load', async ({ pa
 	const failure = page.getByRole('alert').filter({ hasText: 'Fermer' });
 	await expect(failure).toBeVisible();
 	expect(blocked).toBe(true);
+	blocking = false;
 	await failure.getByRole('button').click();
 
 	await page.getByTestId('projects-open').click();

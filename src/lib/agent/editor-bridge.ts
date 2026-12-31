@@ -1,5 +1,5 @@
 // The editor bridge of the live collaboration link (issue #976,
-// agent-protocol.md sections 4 and 5).
+// docs/CONNECT-YOUR-AGENT.md).
 //
 // The active editor registers one adapter here when it mounts (Edit mode:
 // ProseMirror in Editor.svelte, Source mode: CodeMirror in

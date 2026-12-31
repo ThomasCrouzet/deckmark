@@ -27,7 +27,7 @@ export interface AgentLogEntry {
 }
 
 export interface AgentPendingRequest {
-	/** The unique id of the request (agent-protocol.md section 2). */
+	/** The unique id of the request (docs/MCP.md, Levels and consent). */
 	requestId: string;
 	client: string;
 	at: number;
@@ -37,7 +37,7 @@ export interface AgentPendingRequest {
 	binary?: string;
 }
 
-/** One incoming always-confirm request (agent-protocol.md section 3). */
+/** One incoming always-confirm request (docs/MCP.md, Levels and consent). */
 export interface AgentConfirmationRequest {
 	requestId: string;
 	client: string;
@@ -122,11 +122,15 @@ export const agentPanel = {
 	resolvePending(requestId: string, client: string, level: string, allow: boolean): Promise<void> {
 		return invoke<void>('agent_resolve_pending', { requestId, client, level, allow });
 	},
-	/** Answers one always-confirm request (agent-protocol.md section 3). */
-	confirmationAnswer(requestId: string, answer: 'approved' | 'refused'): Promise<void> {
-		return invoke<void>('agent_confirmation_answer', { requestId, answer });
+	/**
+	 * Answers one always-confirm request (docs/MCP.md, Levels and consent).
+	 * Returns false when the app no longer holds the request, for example
+	 * after Stop answered it.
+	 */
+	confirmationAnswer(requestId: string, answer: 'approved' | 'refused'): Promise<boolean> {
+		return invoke<boolean>('agent_confirmation_answer', { requestId, answer });
 	},
-	/** The Stop control (agent-protocol.md section 6). */
+	/** The Stop control (docs/AGENT-THREAT-MODEL.md, Stop row). */
 	stop(): Promise<void> {
 		return invoke<void>('agent_stop');
 	},
@@ -138,11 +142,11 @@ export const agentPanel = {
 	stopState(): Promise<boolean> {
 		return invoke<boolean>('agent_stop_state');
 	},
-	/** Per-project scopes of one client (agent-protocol.md section 8). */
+	/** Per-project scopes of one client (docs/AGENT-THREAT-MODEL.md, Enforcement rules). */
 	setScopes(client: string, scopes: string[]): Promise<void> {
 		return invoke<void>('agent_set_scopes', { client, scopes });
 	},
-	/** Starts a session; the token shows once (agent-protocol.md section 8). */
+	/** Starts a session; the token shows once (docs/AGENT-THREAT-MODEL.md, Enforcement rules). */
 	startSession(
 		client: string,
 		ttlSeconds: number

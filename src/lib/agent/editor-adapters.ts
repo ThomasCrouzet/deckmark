@@ -1,5 +1,5 @@
 // The editor adapters of the live collaboration link (issue #976,
-// agent-protocol.md section 5).
+// docs/CONNECT-YOUR-AGENT.md).
 //
 // Each adapter applies one agent edit as ONE editor transaction with its own
 // undo step, attributed to the agent: the applied range stays selected (the
