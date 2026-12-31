@@ -15,7 +15,7 @@ use std::fs;
 use std::sync::{Arc, Mutex};
 use tauri::Emitter;
 
-/// The stop state of the live link (protocol section 6). The Stop button sets
+/// The stop state of the live link (docs/AGENT-THREAT-MODEL.md, Stop row). The Stop button sets
 /// it; every new request is rejected while it is set, and the pending queries
 /// are answered with the stop result (queue rejection).
 #[derive(Default)]
@@ -70,17 +70,34 @@ impl PendingQueries {
 
     /// Waits for the answer of one query. A wait that elapses drops the
     /// query and answers `app-timeout`. The web view can still apply the
-    /// call; its late answer finds no sender.
+    /// call; its late answer finds no sender. A stop answer is the typed
+    /// error, never a success value, so the agent learns that the call did
+    /// not run and the call log does not say ok. The drain of Stop carries
+    /// no `started` field, because the call was already emitted to the web
+    /// view and an action that runs cannot stop: its outcome is unknown. A
+    /// web view that refused the call before it started answers
+    /// `started: false`, and that call did not run.
     fn wait(
         &self,
         query_id: &str,
         receiver: &std::sync::mpsc::Receiver<Value>,
         timeout: std::time::Duration,
     ) -> Result<Value, String> {
-        receiver.recv_timeout(timeout).map_err(|_| {
-            self.cancel(query_id);
-            "app-timeout".to_string()
-        })
+        match receiver.recv_timeout(timeout) {
+            Ok(value) => {
+                if value.get("status").and_then(Value::as_str) == Some("stopped") {
+                    if value.get("started").and_then(Value::as_bool) == Some(false) {
+                        return Err("stopped".to_string());
+                    }
+                    return Err("stopped-unknown".to_string());
+                }
+                Ok(value)
+            }
+            Err(_) => {
+                self.cancel(query_id);
+                Err("app-timeout".to_string())
+            }
+        }
     }
 
     /// Drops a pending query without an answer, so a timed-out wait does not
@@ -92,7 +109,7 @@ impl PendingQueries {
     }
 
     /// Answers every pending query with the same value and clears the map
-    /// (queue rejection on Stop, protocol section 6).
+    /// (queue rejection on Stop, docs/AGENT-THREAT-MODEL.md, Stop row).
     fn drain_with(&self, value: Value) {
         let senders: Vec<std::sync::mpsc::Sender<Value>> = match self.map.lock() {
             Ok(mut map) => map.drain().map(|(_, sender)| sender).collect(),
@@ -173,8 +190,7 @@ impl WebviewResponder {
 
 /// The risk class of one live-link method. The class comes from the
 /// registry, never from the request text. An unknown method answers the
-/// protocol error unknown-method before any consent check (protocol
-/// section 1 lists the code among the live-link errors).
+/// protocol error unknown-method before any consent check.
 fn method_risk(method: &str, action_name: &str) -> Result<crate::mcp::registry::RiskClass, String> {
     match method {
         "observation" | "action" | "confirm" => Ok(crate::mcp::registry::get(action_name)
@@ -186,7 +202,7 @@ fn method_risk(method: &str, action_name: &str) -> Result<crate::mcp::registry::
 
 /// The live-link answer of one confirm request. Stop drains the pending
 /// queries with the stop status: the confirm answers stopped, and the
-/// server maps that answer to confirmation-refused (protocol section 6).
+/// server maps that answer to confirmation-refused (docs/MCP.md, Levels and consent).
 /// A value without an answer field is a refusal.
 fn confirm_answer(value: &Value) -> Result<String, String> {
     if value.get("status").and_then(Value::as_str) == Some("stopped") {
@@ -202,7 +218,7 @@ fn confirm_answer(value: &Value) -> Result<String, String> {
 impl Responder for WebviewResponder {
     fn respond(&self, method: &str, params: &Value) -> Result<Value, String> {
         // Stop rejects every new request before it reaches the web view
-        // (protocol section 6).
+        // (docs/AGENT-THREAT-MODEL.md, Stop row).
         if self.stop.is_stopped() {
             return Err("stopped".to_string());
         }
@@ -285,7 +301,7 @@ pub fn agent_confirmation_answer(
     pending.complete(&request_id, json!({ "answer": answer }))
 }
 
-/// The Stop button (protocol section 6): sets the stop state and answers every
+/// The Stop button (docs/AGENT-THREAT-MODEL.md, Stop row): sets the stop state and answers every
 /// pending query with the stop result (queue rejection).
 #[tauri::command]
 pub fn agent_stop(
@@ -297,7 +313,7 @@ pub fn agent_stop(
     true
 }
 
-/// Clears the stop state (protocol section 6).
+/// Clears the stop state (docs/AGENT-THREAT-MODEL.md, Stop row).
 #[tauri::command]
 pub fn agent_resume(stop: tauri::State<'_, Arc<StopState>>) -> bool {
     stop.resume();
@@ -722,7 +738,7 @@ mod tests {
 
     #[test]
     fn a_stopped_confirm_answers_the_protocol_stop_error() {
-        // Protocol section 6: Stop answers a pending confirm with stopped,
+        // docs/MCP.md, Levels and consent: Stop answers a pending confirm with stopped,
         // and the server maps that answer to confirmation-refused.
         assert_eq!(
             confirm_answer(&json!({ "status": "stopped" })),
@@ -737,8 +753,7 @@ mod tests {
 
     #[test]
     fn an_unknown_live_link_method_returns_the_protocol_error() {
-        // Protocol section 1 lists unknown-method among the live-link error
-        // codes: a method the app does not know is refused with that code,
+        // A method the app does not know is refused with the typed code,
         // not with a consent or risk answer.
         assert_eq!(method_risk("bogus", ""), Err("unknown-method".to_string()));
         assert_eq!(
@@ -1104,7 +1119,7 @@ mod tests {
 
     #[test]
     fn stop_rejects_new_requests_and_drains_the_queue() {
-        // Protocol section 6: Stop sets the flag and answers every pending
+        // docs/AGENT-THREAT-MODEL.md, Stop row: Stop sets the flag and answers every pending
         // query with the stop result.
         let stop = StopState::default();
         assert!(!stop.is_stopped());
@@ -1135,6 +1150,37 @@ mod tests {
         assert_eq!(result.unwrap_err(), "app-timeout");
         assert!(pending.map.lock().unwrap().is_empty());
         assert!(!pending.complete("query-1", json!({})));
+    }
+
+    #[test]
+    fn a_stopped_call_answers_the_typed_error_not_a_success_value() {
+        // Stop during a call: the wait of the respond must answer the typed
+        // error stopped, never a success value that carries the stop status,
+        // so the agent learns that the call did not run and the call log does
+        // not say ok. The drain of Stop carries no started field, because the
+        // call was already emitted to the web view and an action that runs
+        // cannot stop: its outcome is unknown. A web view that refused the
+        // call before it started answers started: false, and that call did
+        // not run.
+        let pending = PendingQueries::default();
+        let receiver = pending.register("query-1");
+        pending.drain_with(json!({ "status": "stopped" }));
+        let result = pending.wait("query-1", &receiver, std::time::Duration::from_secs(1));
+        assert_eq!(
+            result.unwrap_err(),
+            "stopped-unknown",
+            "the drain of Stop must answer a typed error, not a success value"
+        );
+
+        let pending = PendingQueries::default();
+        let receiver = pending.register("query-2");
+        pending.complete("query-2", json!({ "status": "stopped", "started": false }));
+        let result = pending.wait("query-2", &receiver, std::time::Duration::from_secs(1));
+        assert_eq!(
+            result.unwrap_err(),
+            "stopped",
+            "a call the web view refused before it started did not run"
+        );
     }
 
     #[test]

@@ -210,6 +210,11 @@ fn log_call(client: &str, action: &str, result: &str) {
 /// side can answer at the expiry edge.
 const CONFIRM_GRACE_SECS: u64 = 5;
 
+/// The answer of a call that Stop interrupted after the app had received
+/// it. An action that already runs cannot stop (a commit), so the answer
+/// must say that its outcome is unknown, not that it did not run.
+const STOPPED_UNKNOWN_MESSAGE: &str = "The user pressed Stop in DeckMark. The outcome is unknown: the call can still take effect. Read the document again before a retry.";
+
 /// Runs the in-app confirmation round trip of one always-confirm action
 ///. Returns Ok when the user approved before the expiry;
 /// otherwise the typed refusal to return to the agent. A timeout is a
@@ -464,13 +469,27 @@ fn dispatch(context: &ServerContext, name: &str, arguments: &Map<String, Value>)
         };
         match crate::mcp::socket::query_app(method, &params, std::time::Duration::from_secs(10)) {
             Ok(result) => {
+                // A stop value that still arrives as a result (an app that
+                // answers the drain of Stop with a success value) is the
+                // typed error stopped, never an ok call: the agent must
+                // learn that the call did not run, and the call log must not
+                // say ok. The call was already with the app, so an action
+                // that runs cannot stop: its outcome is unknown.
+                if result.get("status").and_then(Value::as_str) == Some("stopped") {
+                    log_call(&client, name, "stopped-unknown");
+                    return tool_result_value(ToolOutput::error(&PathError::new(
+                        "stopped",
+                        STOPPED_UNKNOWN_MESSAGE,
+                    )));
+                }
                 log_call(&client, name, "ok");
                 return tool_result_value(ToolOutput::value(result));
             }
             Err(error) => {
                 log_call(&client, name, &error);
                 // Stop answers every request with `stopped` while the flag is
-                // set (protocol section 6); the agent gets a typed error.
+                // set; the agent gets a typed error (docs/AGENT-THREAT-MODEL.md,
+                // mechanisms table, Stop row).
                 let (code, message) = match error.as_str() {
                     "app-closed" => (
                         "app-closed",
@@ -479,10 +498,16 @@ fn dispatch(context: &ServerContext, name: &str, arguments: &Map<String, Value>)
                             action.name
                         ),
                     ),
+                    // The request never reached the web view, or the web view
+                    // refused it before it started: the action did not run.
                     "stopped" => (
                         "stopped",
                         "The user pressed Stop in DeckMark. The action did not run.".to_string(),
                     ),
+                    // The call was already emitted to the web view when Stop
+                    // landed: an action that runs cannot stop, so its outcome
+                    // is unknown.
+                    "stopped-unknown" => ("stopped", STOPPED_UNKNOWN_MESSAGE.to_string()),
                     // A timeout is not a refusal. The app can still apply the
                     // call after the wait elapses, because nothing stops the
                     // dispatch of the web view. The wait is not named: the

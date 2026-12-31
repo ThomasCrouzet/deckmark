@@ -93,6 +93,10 @@ enum MockAnswer {
     /// Answers every request with this error string, like the real app
     /// answers `app-timeout` when its own wait for the web view elapses.
     Error(String),
+    /// Answers every request with this result value, like an app that
+    /// answers the drain of Stop with a success value that carries the stop
+    /// status.
+    Value(Value),
     /// Accepts the connection and never answers, like an app that does not
     /// answer in time.
     Silent,
@@ -192,6 +196,7 @@ impl MockApp {
                     let response = match &answer {
                         MockAnswer::Silent => continue,
                         MockAnswer::Error(error) => json!({ "id": id, "error": error }),
+                        MockAnswer::Value(value) => json!({ "id": id, "result": value }),
                         MockAnswer::Respond(confirm_mode) => match method.as_str() {
                             "observation" => {
                                 let tool = request
@@ -601,6 +606,48 @@ fn an_app_timeout_answer_for_a_write_says_the_outcome_is_unknown() {
         "unexpected: {body}"
     );
     assert!(!body.contains("refused"), "unexpected: {body}");
+}
+
+#[test]
+fn a_stop_value_that_arrives_as_a_result_is_not_an_ok_call() {
+    // An app that answers the drain of Stop with a success value that
+    // carries the stop status must not produce an ok call: the agent gets
+    // the typed error stopped, and the call log records the stop, not ok.
+    let app = MockApp::start_with("suggest", MockAnswer::Value(json!({ "status": "stopped" })));
+    let (body, is_error) = app.call("edit-text", json!({ "before": "a", "after": "b" }));
+    assert!(is_error, "a stop value is an error, not a success: {body}");
+    assert!(body.starts_with("stopped"), "unexpected: {body}");
+    // The call log lives in the data directory of the mock app; the last
+    // line of one call is its outcome.
+    let log = fs::read_to_string(app.dir.join("agent-log.jsonl")).expect("the call log exists");
+    let last = log.lines().last().unwrap_or("");
+    assert!(
+        last.contains("stopped"),
+        "the log must record the stop: {last}"
+    );
+    assert!(
+        !last.contains("\"ok\""),
+        "the log must not say ok for a stopped call: {last}"
+    );
+}
+
+#[test]
+fn a_stopped_call_that_may_still_run_says_the_outcome_is_unknown() {
+    // Stop during a call that was already emitted to the app: an action
+    // that runs cannot stop (a commit), so the answer must say that its
+    // outcome is unknown, not that it did not run.
+    let app = MockApp::start_answering_error("suggest", "stopped-unknown");
+    let (body, is_error) = app.call("edit-text", json!({ "before": "a", "after": "b" }));
+    assert!(is_error, "a stopped call is an error: {body}");
+    assert!(body.starts_with("stopped"), "unexpected: {body}");
+    assert!(
+        body.contains("outcome is unknown"),
+        "the answer must say that the outcome is unknown: {body}"
+    );
+    assert!(
+        !body.contains("did not run"),
+        "the answer must not claim that the action did not run: {body}"
+    );
 }
 
 #[test]
