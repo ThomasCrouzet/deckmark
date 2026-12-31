@@ -22,6 +22,8 @@ const healthy = {
 	TIER: 'full',
 	CLASS: 'full',
 	CLASS_REASON: 'full:non-documentation',
+	BODY_VALID: 'true',
+	BODY_REASON: 'valid',
 	BUILD_RESULT: 'success',
 	SHARD_RESULT: 'success',
 	MANIFEST_RESULT: 'success'
@@ -374,6 +376,8 @@ function runCheck(overrides = {}) {
 			REUSE: 'false',
 			PROOF_RUN: '',
 			REPOSITORY: 'owner/repo',
+			BODY_VALID: 'true',
+			BODY_REASON: 'valid',
 			TYPECHECK_RESULT: 'success',
 			LINT_RESULT: 'success',
 			UNIT_RESULT: 'success',

@@ -34,6 +34,7 @@ export const META_TESTS = [
 	'scripts/ci-fail-fast.test.mjs',
 	'scripts/ci-tree-proof.test.mjs',
 	'scripts/ci-pr-override.test.mjs',
+	'scripts/ci-pr-body-gate.test.mjs',
 	'scripts/ci-commit-message.test.mjs',
 	'.github/scripts/configure-ubuntu-apt.test.mjs',
 	'scripts/ci-playwright-image.test.mjs',

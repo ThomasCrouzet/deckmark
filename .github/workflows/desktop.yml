@@ -64,6 +64,10 @@ jobs:
       reuse: ${{ steps.proof.outputs.reuse == 'true' && 'true' || 'false' }}
       proof_run: ${{ steps.proof.outputs.proof_run }}
       rust_lock_changed: ${{ steps.lock.outputs.changed }}
+      # true only when the current pull request body carries a valid
+      # release-please override block. Any other value stops the native jobs.
+      body_valid: ${{ steps.body.outputs.body_valid }}
+      body_reason: ${{ steps.body.outputs.body_reason }}
     steps:
       - name: Checkout requested source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -95,6 +99,22 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
         run: node scripts/ci-tier.mjs --event-name "$EVENT_NAME" --event "$GITHUB_EVENT_PATH" >> "$GITHUB_OUTPUT"
+      - name: Check the pull request body
+        # Read the current body from the API, never from the event payload: a
+        # re-run keeps the old event. The script always exits 0 and writes
+        # body_valid; any error fails closed to false, so a missing output can
+        # never start the native jobs. Non-pull-request events and
+        # release-please heads are exempt. The body never reaches a shell script.
+        id: body
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_REF: ${{ github.head_ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          REPOSITORY: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/ci-pr-body-gate.mjs ci --output "$GITHUB_OUTPUT"
       - name: Setup Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
@@ -171,7 +191,8 @@ jobs:
     if: >-
       needs.changes.outputs.required == 'true' &&
       needs.changes.outputs.full == 'true' &&
-      needs.changes.outputs.reuse != 'true'
+      needs.changes.outputs.reuse != 'true' &&
+      needs.changes.outputs.body_valid == 'true'
     strategy:
       fail-fast: true
       matrix:
@@ -312,7 +333,8 @@ jobs:
     if: >-
       needs.changes.outputs.required == 'true' &&
       needs.changes.outputs.full == 'true' &&
-      needs.changes.outputs.reuse != 'true'
+      needs.changes.outputs.reuse != 'true' &&
+      needs.changes.outputs.body_valid == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -358,7 +380,8 @@ jobs:
     if: >-
       needs.changes.outputs.required == 'true' &&
       needs.changes.outputs.full == 'true' &&
-      needs.changes.outputs.reuse != 'true'
+      needs.changes.outputs.reuse != 'true' &&
+      needs.changes.outputs.body_valid == 'true'
     strategy:
       fail-fast: true
       matrix:
@@ -446,7 +469,8 @@ jobs:
     if: >-
       needs.changes.outputs.required == 'true' &&
       needs.changes.outputs.full == 'true' &&
-      needs.changes.outputs.reuse != 'true'
+      needs.changes.outputs.reuse != 'true' &&
+      needs.changes.outputs.body_valid == 'true'
     strategy:
       fail-fast: true
       matrix:
@@ -559,7 +583,8 @@ jobs:
     if: >-
       needs.changes.outputs.required == 'true' &&
       needs.changes.outputs.full == 'true' &&
-      needs.changes.outputs.reuse != 'true'
+      needs.changes.outputs.reuse != 'true' &&
+      needs.changes.outputs.body_valid == 'true'
     strategy:
       fail-fast: true
       matrix:
@@ -668,6 +693,8 @@ jobs:
           REUSE: ${{ needs.changes.outputs.reuse }}
           PROOF_RUN: ${{ needs.changes.outputs.proof_run }}
           REPOSITORY: ${{ github.repository }}
+          BODY_VALID: ${{ needs.changes.outputs.body_valid }}
+          BODY_REASON: ${{ needs.changes.outputs.body_reason }}
           VALIDATE_RESULT: ${{ needs.validate-desktop.result }}
           NATIVE_SMOKE_RESULT: ${{ needs.native-smoke.result }}
           NATIVE_BENCHMARK_RESULT: ${{ needs.native-benchmark.result }}

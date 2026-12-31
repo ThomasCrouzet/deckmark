@@ -194,7 +194,7 @@ test('the pull request template carries one block that the check refuses until e
 	assert.notDeepEqual(checkOverride(template, []), [], 'the placeholder is not a valid entry');
 });
 
-test('the pr-body workflow reads the body from the environment and skips release pull requests', async () => {
+test('the pr-body workflow reads the current body from the API and skips release pull requests', async () => {
 	const { load } = await import('js-yaml');
 	const workflow = load(
 		readFileSync(new URL('../.github/workflows/pr-body.yml', import.meta.url), 'utf8')
@@ -203,12 +203,14 @@ test('the pr-body workflow reads the body from the environment and skips release
 	for (const type of ['opened', 'edited', 'synchronize', 'reopened', 'ready_for_review']) {
 		assert.ok(workflow.on.pull_request.types.includes(type), type);
 	}
-	assert.deepEqual(workflow.permissions, { contents: 'read' });
+	assert.deepEqual(workflow.permissions, { contents: 'read', 'pull-requests': 'read' });
 	const job = workflow.jobs['pr-body'];
 	assert.match(job.if, /!startsWith\(github\.head_ref, 'release-please--'\)/);
-	const check = job.steps.find((step) => /ci-pr-override\.mjs check/.test(step.run ?? ''));
-	assert.equal(check.env.PR_BODY, '${{ github.event.pull_request.body }}');
+	const check = job.steps.find((step) => /ci-pr-body-gate\.mjs check/.test(step.run ?? ''));
+	assert.ok(check, 'the check step runs the body gate');
+	assert.equal(check.env.GH_TOKEN, '${{ github.token }}');
 	assert.doesNotMatch(check.run, /github\.event/, 'no event text inside the run script');
 	const text = JSON.stringify(job.steps);
+	assert.doesNotMatch(text, /github\.event\.pull_request\.body/, 'the body comes from the API');
 	assert.doesNotMatch(text, /npm (ci|install)/, 'the check installs no dependency');
 });

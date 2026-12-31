@@ -63,6 +63,10 @@ jobs:
       # validation.
       reuse: ${{ steps.proof.outputs.reuse == 'true' && 'true' || 'false' }}
       proof_run: ${{ steps.proof.outputs.proof_run }}
+      # true only when the current pull request body carries a valid
+      # release-please override block. Any other value stops the heavy jobs.
+      body_valid: ${{ steps.body.outputs.body_valid }}
+      body_reason: ${{ steps.body.outputs.body_reason }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -83,6 +87,23 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
         run: node scripts/ci-tier.mjs --event-name "$EVENT_NAME" --event "$GITHUB_EVENT_PATH" >> "$GITHUB_OUTPUT"
+
+      - name: Check the pull request body
+        # Read the current body from the API, never from the event payload: a
+        # re-run keeps the old event. The script always exits 0 and writes
+        # body_valid; any error fails closed to false, so a missing output can
+        # never start the heavy jobs. Non-pull-request events and release-please
+        # heads are exempt. The body never reaches a shell script.
+        id: body
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_REF: ${{ github.head_ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          REPOSITORY: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/ci-pr-body-gate.mjs ci --output "$GITHUB_OUTPUT"
 
       - name: Classify the change set
         id: changes
@@ -314,11 +335,20 @@ jobs:
           REUSE: ${{ needs.ci-tier.outputs.reuse }}
           PROOF_RUN: ${{ needs.ci-tier.outputs.proof_run }}
           REPOSITORY: ${{ github.repository }}
+          BODY_VALID: ${{ needs.ci-tier.outputs.body_valid }}
+          BODY_REASON: ${{ needs.ci-tier.outputs.body_reason }}
           TYPECHECK_RESULT: ${{ needs.typecheck.result }}
           LINT_RESULT: ${{ needs.lint.result }}
           UNIT_RESULT: ${{ needs.unit.result }}
         run: |
           test "$TIER_RESULT" = 'success'
+          if [ "$BODY_VALID" != 'true' ]; then
+            # A skipped required check counts as success, so this aggregate
+            # must fail in the open when the body is invalid.
+            echo "::error::The pull request body has no valid release-please override block ($BODY_REASON)."
+            echo 'Run node scripts/ci-pr-override.mjs print, update the pull request body, and re-run this workflow. The re-run reads the current body from the API.'
+            exit 1
+          fi
           if [ "$REUSE" = 'true' ]; then
             # A proven main tree: every fast job must be skipped, not run and
             # ignored, and the proof must name one run.
@@ -338,12 +368,14 @@ jobs:
     # this artifact against its source and inputs before it starts the preview
     # server. The source-fidelity instrumentation is a distinct build input.
     # A documentation-only pull request changes no build input, so the browser
-    # route is not applicable there.
+    # route is not applicable there. An invalid pull request body starts no
+    # browser build at all.
     needs: [ci-tier]
     if: >-
       needs.ci-tier.outputs.full == 'true' &&
       needs.ci-tier.outputs.class == 'full' &&
-      needs.ci-tier.outputs.reuse != 'true'
+      needs.ci-tier.outputs.reuse != 'true' &&
+      needs.ci-tier.outputs.body_valid == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -391,12 +423,14 @@ jobs:
     # Each shard runs in the pinned Playwright container. The image supplies the
     # browsers and their system libraries, so the job does not run APT. The
     # shard still checks out the source, installs the project dependencies and
-    # verifies the artifact before it runs a test.
+    # verifies the artifact before it runs a test. An invalid pull request body
+    # starts no shard.
     needs: [ci-tier, e2e-build]
     if: >-
       needs.ci-tier.outputs.full == 'true' &&
       needs.ci-tier.outputs.class == 'full' &&
-      needs.ci-tier.outputs.reuse != 'true'
+      needs.ci-tier.outputs.reuse != 'true' &&
+      needs.ci-tier.outputs.body_valid == 'true'
     runs-on: ubuntu-24.04
     container:
       image: ${{ needs.ci-tier.outputs.image }}
@@ -542,12 +576,14 @@ jobs:
   e2e-manifest:
     # Prove that the shard lists partition the full test list. Every list stays
     # on this runner. This job proves the partition, not execution; each shard
-    # proves its own execution.
+    # proves its own execution. An invalid pull request body starts no partition
+    # check.
     needs: [ci-tier]
     if: >-
       needs.ci-tier.outputs.full == 'true' &&
       needs.ci-tier.outputs.class == 'full' &&
-      needs.ci-tier.outputs.reuse != 'true'
+      needs.ci-tier.outputs.reuse != 'true' &&
+      needs.ci-tier.outputs.body_valid == 'true'
     runs-on: ubuntu-24.04
     container:
       image: ${{ needs.ci-tier.outputs.image }}
@@ -615,6 +651,8 @@ jobs:
           REUSE: ${{ needs.ci-tier.outputs.reuse }}
           PROOF_RUN: ${{ needs.ci-tier.outputs.proof_run }}
           REPOSITORY: ${{ github.repository }}
+          BODY_VALID: ${{ needs.ci-tier.outputs.body_valid }}
+          BODY_REASON: ${{ needs.ci-tier.outputs.body_reason }}
           BUILD_RESULT: ${{ needs.e2e-build.result }}
           SHARD_RESULT: ${{ needs.e2e-shard.result }}
           MANIFEST_RESULT: ${{ needs.e2e-manifest.result }}
@@ -633,6 +671,13 @@ jobs:
           if [ "$FULL" != true ] || [ "$TIER" != full ]; then
             echo 'Full browser validation is deferred for this draft. This is not a pass.' >&2
             echo 'Mark the pull request ready for review to validate the final head.' >&2
+            exit 1
+          fi
+          if [ "$BODY_VALID" != 'true' ]; then
+            # The heavy jobs were skipped, and a skipped required check counts
+            # as success. This aggregate must fail in the open instead.
+            echo "::error::The pull request body has no valid release-please override block ($BODY_REASON)." >&2
+            echo 'Run node scripts/ci-pr-override.mjs print, update the pull request body, and re-run this workflow. The re-run reads the current body from the API.' >&2
             exit 1
           fi
           case "$CLASS" in
