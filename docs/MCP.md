@@ -61,7 +61,10 @@ an action has no agent decision.
 App tools need the running app. The server asks it over a local socket (Unix
 domain socket on macOS and Linux, current user only; a named pipe on Windows).
 When the app is closed, file tools still work and app tools return a typed
-`app-closed` error with a suggested action. When the app does not answer in
+`app-closed` error with a suggested action. An app that is open but still
+waits for the app lock has no live link yet: while no instance holds the
+link, app tools answer `app-closed` all the same, and the link starts when
+the holder is gone. When the app does not answer in
 time, the call returns a typed `app-timeout` error. The app did not refuse the
 call: a write can still be applied after the timeout, so its outcome is
 unknown. Read the document again before a retry. A read can be repeated.

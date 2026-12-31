@@ -246,22 +246,35 @@ pub fn run() {
             }
         })
         .setup(move |app| {
-            // The app lock proves to the MCP server that the app is running.
-            // The handle stays in the app state for the whole lifetime.
-            if let Some(lock) = mcp::consent::take_app_lock() {
-                app.manage(mcp::consent::AppLock(lock));
+            // The pending queries and the stop state need no lock: the
+            // commands that read them answer from the start, also while
+            // another process holds the app lock.
+            let pending = std::sync::Arc::new(agent::PendingQueries::default());
+            let stop = std::sync::Arc::new(agent::StopState::default());
+            app.manage(pending.clone());
+            app.manage(stop.clone());
+            // The app lock proves to the MCP server that the app is running,
+            // and the live link belongs to the one instance that holds the
+            // lock. The main thread never waits for the lock: when another
+            // process holds it, a helper thread takes it as soon as the
+            // holder is gone and starts the live link and the watcher then.
+            let handle = app.handle().clone();
+            let start_link = move |lock: std::fs::File| {
+                // The handle stays in the app state for the whole lifetime.
+                // start_link runs at most once (take_app_lock_when_free calls
+                // on_acquired once), and manage drops the value when the type
+                // is already managed, which would release the app lock in
+                // silence: the invariant is asserted, not assumed.
+                let managed = handle.manage(mcp::consent::AppLock(lock));
+                debug_assert!(managed, "the app lock is managed once");
                 // The live link: the local socket of the running app. Only
                 // the instance that holds the lock binds it.
-                let pending = std::sync::Arc::new(agent::PendingQueries::default());
-                let stop = std::sync::Arc::new(agent::StopState::default());
-                app.manage(pending.clone());
-                app.manage(stop.clone());
                 #[cfg(any(unix, windows))]
                 {
                     match mcp::socket::AppListener::bind() {
                         Ok(listener) => {
                             let responder = std::sync::Arc::new(agent::WebviewResponder::new(
-                                app.handle().clone(),
+                                handle.clone(),
                                 pending,
                                 stop,
                             ));
@@ -279,7 +292,7 @@ pub fn run() {
                 // event so the web view shows the dialog without waiting for
                 // its own poll interval.
                 {
-                    let handle = app.handle().clone();
+                    let handle = handle.clone();
                     std::thread::spawn(move || {
                         let mut seen: std::collections::HashSet<String> =
                             std::collections::HashSet::new();
@@ -348,6 +361,15 @@ pub fn run() {
                         }
                     });
                 }
+            };
+            #[cfg(unix)]
+            mcp::consent::take_app_lock_when_free(start_link);
+            #[cfg(windows)]
+            if let Some(lock) = mcp::consent::take_app_lock() {
+                // Windows has no lock to wait for: the lock file is a
+                // placeholder and the live link is a named pipe of a per-run
+                // name (docs/MCP.md). One attempt, as before.
+                start_link(lock);
             }
             app.state::<CapabilityStore>()
                 .set_registry(app.path().app_data_dir()?.join("disk-access.json"))?;
