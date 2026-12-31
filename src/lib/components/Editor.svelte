@@ -343,6 +343,18 @@
 	// rendered yet.
 	let containmentStyle: HTMLStyleElement | null = null;
 	let containmentFrame: number | null = null;
+	// The editor view of the current mount, kept for the containment pass that
+	// runs with its DOM observer stopped. Null outside a mount.
+	let containmentView: EditorView | null = null;
+
+	// `domObserver` and `input` are not in the public typings. `flush` reads
+	// pending DOM changes and then the DOM selection, as ProseMirror does at
+	// the start of a composition. `stopped` runs a function with the observer
+	// stopped, so the DOM writes of the function reach no mutation record.
+	type ProseMirrorInternals = {
+		domObserver?: { flush?: () => void; stopped?: <T>(f: () => T) => T };
+		input?: { lastFocus?: number };
+	};
 
 	/**
 	 * Block kinds that receive a measured fallback length. Each kind gets the
@@ -534,9 +546,44 @@
 			// With the early class already on, the contained blocks show their
 			// fallback length, so the means come from a bounded forced sample.
 			// Without it, every block has rendered and the full measurement runs.
-			const fallbacks = earlyContainment
-				? measureContainmentSample(root)
-				: measureContainmentFallbacks(root);
+			let fallbacks: Array<{ selector: string; height: number }>;
+			if (!earlyContainment) {
+				fallbacks = measureContainmentFallbacks(root);
+			} else {
+				// The sample writes inline styles inside the ProseMirror root. Run
+				// it with the DOM observer stopped (DOMObserver.stopped, reached
+				// through the same internals type as domObserver.flush), so the
+				// writes reach no mutation record and ProseMirror does not
+				// re-parse the range between the first and the last sampled
+				// block. stop() moves the records that wait into the observer
+				// queue and flushes them 20 ms later, so a letter typed a moment
+				// earlier is not lost; the writes of the pass itself happen while
+				// the observer is disconnected and reach no record.
+				const view = containmentView;
+				const observer = (view as unknown as ProseMirrorInternals | null)?.domObserver;
+				if (view?.composing) {
+					// Do not stop the observer during a composition: the IME writes
+					// of the pass window would reach no record. The caller retries
+					// on the next frame.
+					return;
+				}
+				if (!observer || typeof observer.stopped !== 'function') {
+					// No view or no stopped method: keep the generic fallback
+					// lengths of milkdown.css and write nothing inside the root.
+					structuralContainment = true;
+					return;
+				}
+				try {
+					// Call stopped as a method, so it keeps its receiver.
+					fallbacks = observer.stopped(() => measureContainmentSample(root));
+				} catch (error) {
+					// The mount must not fail on a measurement error: keep the
+					// generic fallback lengths and the class.
+					reportError('containment sample', error);
+					structuralContainment = true;
+					return;
+				}
+			}
 			// A hidden or not yet laid out container reports zero heights. Skipping
 			// activation lets the caller retry after the first layout.
 			if (!fallbacks.length) return;
@@ -1383,13 +1430,6 @@
 		//    that a script or a native action set just before. ProseMirror writes
 		//    its own selection over such a DOM selection about 20 ms after the focus
 		//    event, because the selectionchange event is still queued.
-		// `domObserver` and `input` are not in the public typings. `flush` reads
-		// pending DOM changes and then the DOM selection, as ProseMirror does at the
-		// start of a composition.
-		type ProseMirrorInternals = {
-			domObserver?: { flush?: () => void };
-			input?: { lastFocus?: number };
-		};
 		// ProseMirror treats a collapsed caret at the document start within 200 ms of
 		// a focus event as a browser reset and restores the state selection. That
 		// rule is right after a focus event. It is wrong for a key or a text input,
@@ -2137,6 +2177,8 @@
 			imageFrame = 0;
 		};
 		fullImageScan();
+		// The containment pass runs with the DOM observer of this view stopped.
+		containmentView = instance.editor.action((ctx) => ctx.get(editorViewCtx));
 		startContainmentCheck(token);
 		mountedFileId = idForMount;
 		const hadSavedPosition = editorStateCache.getPosition(idForMount, 'wysiwyg') !== null;
@@ -2217,6 +2259,7 @@
 		}
 		containmentStyle?.remove();
 		containmentStyle = null;
+		containmentView = null;
 		if (import.meta.env.VITE_SOURCE_FIDELITY_METRICS === '1') {
 			delete (window as unknown as { __MDSH_EDITOR_VIEW__?: unknown }).__MDSH_EDITOR_VIEW__;
 		}

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { largeNote } from '../scripts/benchmark-fixtures/corpus.mjs';
 import { resetAppState } from './helpers';
 
 // Issue #993: the early gate sets the long-document class from a linear source
@@ -7,6 +8,9 @@ import { resetAppState } from './helpers';
 // itself, with no wall clock: present for a note that needs containment and
 // absent for one that does not. The rendered check after the mount stays the
 // authority, so the class also keeps or loses its place after the connect.
+// Gate scope: Chromium engines only, because the app sets no early class on
+// Gecko and Apple WebKit and the firefox and webkit projects of
+// playwright.config.ts match explicit spec lists that omit this file.
 
 const noteId = 'early-containment';
 
@@ -105,6 +109,115 @@ async function openVisualEditor(page: Page) {
 	});
 }
 
+/** The stored draft row of the seeded note, read back from IndexedDB. */
+interface DraftRow {
+	id: string;
+	content: string;
+	updatedAt: number;
+}
+
+async function readDraft(page: Page, id = noteId): Promise<DraftRow | null> {
+	return page.evaluate(
+		(rowId) =>
+			new Promise<DraftRow | null>((resolve, reject) => {
+				const request = indexedDB.open('mdsh');
+				request.onerror = () => reject(request.error);
+				request.onsuccess = () => {
+					const database = request.result;
+					const get = database.transaction('drafts', 'readonly').objectStore('drafts').get(rowId);
+					get.onsuccess = () => {
+						database.close();
+						resolve((get.result as DraftRow | undefined) ?? null);
+					};
+					get.onerror = () => reject(get.error);
+				};
+			}),
+		id
+	);
+}
+
+/** Waits until the containment pass has written its measured rules. */
+async function waitForContainmentSheet(page: Page): Promise<void> {
+	await expect
+		.poll(
+			() =>
+				page.evaluate(() => {
+					const sheet = document.querySelector('style[data-mdsh-containment]');
+					return sheet?.textContent?.length ?? 0;
+				}),
+			{ timeout: 60_000 }
+		)
+		.toBeGreaterThan(0);
+}
+
+/**
+ * Counts the style records that reach the MutationObserver of ProseMirror.
+ * The init script wraps the constructor before the application scripts run,
+ * so the observer that ProseMirror builds on its root is wrapped too. A
+ * record counts when its old value names `content-visibility`, the property
+ * that the containment sample writes and removes on the sampled blocks.
+ */
+async function watchPassRecords(page: Page): Promise<void> {
+	await page.addInitScript(() => {
+		const state = window as unknown as { __pmStyleRecords: number };
+		state.__pmStyleRecords = 0;
+		const Original = window.MutationObserver;
+		window.MutationObserver = function (callback: MutationCallback) {
+			const observer = new Original((records, instance) => {
+				const target = (instance as unknown as { __mdshTarget?: unknown }).__mdshTarget;
+				if (target instanceof Element && target.classList.contains('ProseMirror')) {
+					for (const record of records) {
+						if (
+							record.type === 'attributes' &&
+							record.attributeName === 'style' &&
+							typeof record.oldValue === 'string' &&
+							record.oldValue.includes('content-visibility')
+						) {
+							state.__pmStyleRecords += 1;
+						}
+					}
+				}
+				callback(records, instance);
+			});
+			const observe = observer.observe.bind(observer);
+			observer.observe = (target: Node, options?: MutationObserverInit) => {
+				(observer as unknown as { __mdshTarget?: unknown }).__mdshTarget = target;
+				observe(target, options);
+			};
+			return observer;
+		} as unknown as typeof MutationObserver;
+		window.MutationObserver.prototype = Original.prototype;
+	});
+}
+
+async function passRecords(page: Page): Promise<number> {
+	return page.evaluate(() => (window as unknown as { __pmStyleRecords: number }).__pmStyleRecords);
+}
+
+/**
+ * Captures the top-level blocks of the ProseMirror root on the first frame
+ * that shows them. The callback re-registers itself every frame, so it was
+ * registered before the mount task that schedules the containment pass and
+ * runs first in its frame: the capture reads the tree before the pass writes
+ * anything.
+ */
+async function watchBlockIdentity(page: Page): Promise<void> {
+	await page.addInitScript(() => {
+		const state = window as unknown as { __blocksBefore: Element[] | null };
+		state.__blocksBefore = null;
+		const capture = () => {
+			if (state.__blocksBefore) return;
+			const root = document.querySelector('.mdsh-editor .ProseMirror');
+			if (!root || root.children.length === 0) {
+				requestAnimationFrame(capture);
+				return;
+			}
+			state.__blocksBefore = Array.from(root.children);
+		};
+		requestAnimationFrame(capture);
+	});
+}
+
 test.describe('early containment gate', () => {
 	test('sets the class before the root connects for a note that needs it', async ({ page }) => {
 		test.setTimeout(240_000);
@@ -137,5 +250,90 @@ test.describe('early containment gate', () => {
 		).toBe(false);
 		await page.waitForTimeout(700);
 		await expect(page.locator('.mdsh-editor')).not.toHaveClass(/mdsh-long-document/);
+	});
+
+	test('delivers no style record of the sample pass to the ProseMirror observer', async ({
+		page
+	}) => {
+		test.setTimeout(240_000);
+		const fixture = manyParagraphs(900);
+		await resetAppState(page, { mode: 'source' });
+		await watchPassRecords(page);
+		await seedNote(page, fixture);
+		await page.reload();
+		await openVisualEditor(page);
+		await waitForContainmentSheet(page);
+		// The pass has run and its observer flush has had its microtask. The
+		// sample writes and removes `content-visibility` on every sampled
+		// block; none of those writes may reach the observer of ProseMirror.
+		expect(
+			await passRecords(page),
+			'the ProseMirror observer sees no style record of the pass'
+		).toBe(0);
+	});
+
+	test('keeps the same block nodes across the containment pass', async ({ page }) => {
+		test.setTimeout(300_000);
+		const fixture = largeNote();
+		await resetAppState(page, { mode: 'source' });
+		await watchBlockIdentity(page);
+		await seedNote(page, fixture);
+		await page.reload();
+		await openVisualEditor(page);
+		const captured = await page.evaluate(
+			() => (window as unknown as { __blocksBefore: Element[] | null }).__blocksBefore?.length ?? 0
+		);
+		expect(captured, 'the block capture ran before the pass').toBeGreaterThan(0);
+		await waitForContainmentSheet(page);
+		const identical = await page.evaluate(() => {
+			const before =
+				(window as unknown as { __blocksBefore: Element[] | null }).__blocksBefore ?? [];
+			const root = document.querySelector('.mdsh-editor .ProseMirror');
+			if (!root || root.children.length !== before.length) return false;
+			return before.every((node, index) => root.children[index] === node);
+		});
+		expect(identical, 'every top-level block keeps its DOM node across the containment pass').toBe(
+			true
+		);
+	});
+
+	test('keeps a letter typed right after the mount in the source', async ({ page }) => {
+		test.setTimeout(240_000);
+		const fixture = manyParagraphs(900);
+		await resetAppState(page, { mode: 'source' });
+		await seedNote(page, fixture);
+		await page.reload();
+		await openVisualEditor(page);
+		// The mount focuses the editor with the caret at the end of the note.
+		await page.keyboard.type('z');
+		// Wait past the 400 ms save delay so the edit reaches the stored row.
+		await page.waitForTimeout(800);
+		const stored = await readDraft(page);
+		expect(stored, 'the note is stored').not.toBeNull();
+		expect(stored?.content.length, 'exactly one letter was added').toBe(fixture.length + 1);
+		expect(stored?.content.replace('z', ''), 'the letter stands in the source').toBe(fixture);
+	});
+
+	test('changes nothing on Ctrl+Z with no edit and leaves the note unmodified', async ({
+		page
+	}) => {
+		test.setTimeout(240_000);
+		const fixture = manyParagraphs(900);
+		await resetAppState(page, { mode: 'source' });
+		await seedNote(page, fixture);
+		await page.reload();
+		await openVisualEditor(page);
+		await waitForContainmentSheet(page);
+		// Wait past the 400 ms save delay: the mount and its pass must not
+		// mark the note modified or start a save.
+		await page.waitForTimeout(800);
+		const before = await readDraft(page);
+		expect(before?.content, 'the mount leaves the stored source untouched').toBe(fixture);
+		expect(before?.updatedAt, 'the mount starts no save').toBe(1_700_000_000_000);
+		await page.keyboard.press('Control+z');
+		await page.waitForTimeout(800);
+		const after = await readDraft(page);
+		expect(after?.content, 'Ctrl+Z with no edit changes nothing').toBe(fixture);
+		expect(after?.updatedAt, 'Ctrl+Z with no edit starts no save').toBe(1_700_000_000_000);
 	});
 });
