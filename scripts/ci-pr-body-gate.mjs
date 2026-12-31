@@ -24,9 +24,10 @@
 //                       and exit 0 always. Used by the cheap policy jobs.
 //   check               Print the problems and exit 1 when the body is invalid.
 //                       Used by the pr-body workflow.
-//   local               Pre-push convenience check. Find the open pull request of
-//                       the current branch and check its body against
-//                       origin/main..HEAD. Skip (exit 0) when there is no pull
+//   local               Pre-push convenience check. Read the pushed refs from
+//                       stdin, find the open pull request of each pushed branch
+//                       and check its body against the pushed commits. Without
+//                       stdin, check the current branch. Skip (exit 0) when there is no pull
 //                       request, when it is a draft, when its base is not main,
 //                       or when the API is unreachable: the local check never
 //                       blocks on uncertainty. Exit 1 when the body is invalid
@@ -35,26 +36,29 @@
 // Environment (ci, check): EVENT_NAME, PR_NUMBER, HEAD_REF, BASE_SHA, HEAD_SHA,
 // REPOSITORY, GH_TOKEN (optional), GITHUB_API_URL (optional).
 import { execFileSync } from 'node:child_process';
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { checkOverride, readCommits, renderOverride } from './ci-pr-override.mjs';
 
 const RELEASE_PLEASE = /^release-please--/;
 const DEPENDABOT_REF = /^dependabot\//;
 const DEPENDABOT_LOGIN = /^dependabot\[bot\]$/;
 
-/** @param {string} text @returns {string} one line, at most 200 characters */
-function oneLine(text) {
+/** @param {string} text @param {number} [limit] @returns {string} one line */
+function oneLine(text, limit = 200) {
 	return String(text ?? '')
-		.replace(/\s*\n\s*/g, ' | ')
-		.slice(0, 200);
+		.replace(/\s*[\r\n]+\s*/g, ' | ')
+		.slice(0, limit);
 }
 
 /**
- * Read one API path. Throws on a transport or HTTP error.
+ * Read one API path. Throws on a transport or HTTP error. A 4xx answer is
+ * final; a transport error or a 5xx answer gets `retries` more attempts.
  * @param {string} base @param {string} token @param {string} path
+ * @param {number} [retries]
  */
-async function apiGet(base, token, path) {
+async function apiGet(base, token, path, retries = 0) {
 	const response = await fetch(`${base}/${path}`, {
 		headers: {
 			accept: 'application/vnd.github+json',
@@ -62,7 +66,14 @@ async function apiGet(base, token, path) {
 			...(token ? { authorization: `Bearer ${token}` } : {})
 		},
 		signal: AbortSignal.timeout(15000)
+	}).catch((error) => {
+		if (retries > 0) return null;
+		throw error;
 	});
+	if (retries > 0 && (response === null || response.status >= 500)) {
+		await sleep(2000);
+		return apiGet(base, token, path, retries - 1);
+	}
 	if (!response.ok) throw new Error(`GET ${path}: HTTP ${response.status}`);
 	return response.json();
 }
@@ -89,7 +100,8 @@ export async function classifyBody(input) {
 		pull = await apiGet(
 			input.base,
 			input.token,
-			`repos/${input.repository}/pulls/${input.prNumber}`
+			`repos/${input.repository}/pulls/${input.prNumber}`,
+			1
 		);
 	} catch (error) {
 		return {
@@ -162,13 +174,13 @@ async function main(argv) {
 		if (!output) throw new Error('Usage: ci-pr-body-gate.mjs ci --output <file>');
 		const result = await classifyBody(common);
 		writeOutputs(output, result.valid ? 'true' : 'false', result.reason);
-		for (const problem of result.problems) console.error(`::error::${problem}`);
+		for (const problem of result.problems) console.error(`::error::${oneLine(problem, 1000)}`);
 		console.log(`pr-body gate: body_valid=${result.valid} (${result.reason})`);
 		return 0;
 	}
 	if (mode === 'check') {
 		const result = await classifyBody(common);
-		for (const problem of result.problems) console.error(`::error::${problem}`);
+		for (const problem of result.problems) console.error(`::error::${oneLine(problem, 1000)}`);
 		if (!result.valid) {
 			console.error(`::error::${result.reason}`);
 			return 1;
@@ -187,21 +199,57 @@ async function main(argv) {
  * @param {string} base
  */
 async function localMode(base) {
+	let targets = pushedBranches();
+	if (targets === null) {
+		try {
+			const branch = execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], {
+				encoding: 'utf8'
+			}).trim();
+			targets = branch === 'HEAD' ? [] : [{ branch, head: 'HEAD' }];
+		} catch {
+			targets = [];
+		}
+	}
+	if (targets.length === 0) console.log('pr-body gate: skipped (no branch to check).');
+	let status = 0;
+	for (const target of targets) status = Math.max(status, await localCheck(base, target));
+	return status;
+}
+
+/**
+ * Read the pre-push lines "<local ref> <local sha> <remote ref> <remote sha>".
+ * A deletion and a tag need no body.
+ * @returns {{ branch: string, head: string }[] | null} null without any line
+ */
+function pushedBranches() {
+	if (process.stdin.isTTY) return null;
+	let text;
+	try {
+		text = readFileSync(0, 'utf8');
+	} catch {
+		return null;
+	}
+	const lines = text.split('\n').filter((line) => line.trim() !== '');
+	if (lines.length === 0) return null;
+	return lines.flatMap((line) => {
+		const [, head = '', remoteRef = ''] = line.trim().split(/\s+/);
+		if (!remoteRef.startsWith('refs/heads/') || !/^[0-9a-f]{40}$/.test(head)) return [];
+		return /^0+$/.test(head) ? [] : [{ branch: remoteRef.slice('refs/heads/'.length), head }];
+	});
+}
+
+/** @param {string} base @param {{ branch: string, head: string }} target */
+async function localCheck(base, { branch, head }) {
 	const skip = (reason) => {
 		console.log(`pr-body gate: skipped (${reason}).`);
 		return 0;
 	};
-	let branch;
 	let remote;
 	try {
-		branch = execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], {
-			encoding: 'utf8'
-		}).trim();
 		remote = execFileSync('git', ['remote', 'get-url', 'origin'], { encoding: 'utf8' }).trim();
 	} catch {
 		return skip('not a git work tree with an origin remote');
 	}
-	if (!branch || branch === 'HEAD') return skip('detached HEAD');
 	const match = /github\.com[:/]([^/]+\/[^/]+?)(?:\.git)?$/.exec(remote);
 	if (!match) return skip('origin is not a GitHub remote');
 	const repository = match[1];
@@ -235,13 +283,13 @@ async function localMode(base) {
 	}
 	let commits;
 	try {
-		commits = readCommits(range, 'HEAD');
+		commits = readCommits(range, head);
 	} catch {
 		return skip('the local commit range is unreadable');
 	}
 	const problems = checkOverride(typeof pull.body === 'string' ? pull.body : '', commits);
 	if (problems.length === 0) {
-		console.log('pr-body gate: the pull request body is valid for origin/main..HEAD.');
+		console.log('pr-body gate: the pull request body is valid for the pushed commits.');
 		return 0;
 	}
 	console.error(

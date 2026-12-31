@@ -181,6 +181,25 @@ test('an API error or a moved head fails closed', async () => {
 	assert.match(result.reason, /^head-moved: /);
 });
 
+test('one 5xx answer gets a second attempt and a 4xx answer does not', async () => {
+	let calls = 0;
+	const flaky = await mockApi({
+		'repos/owner/repo/pulls/1': {
+			body: pull(),
+			get status() {
+				return calls++ === 0 ? 503 : 200;
+			}
+		}
+	});
+	assert.equal((await classifyBody(classifyInput(flaky.base))).valid, true);
+	assert.equal(flaky.hits.length, 2);
+	const refused = await mockApi({ 'repos/owner/repo/pulls/1': { status: 403 } });
+	const result = await classifyBody(classifyInput(refused.base));
+	assert.equal(result.valid, false);
+	assert.match(result.reason, /^api-error: .*HTTP 403/);
+	assert.equal(refused.hits.length, 1);
+});
+
 // Execute the real CLI against a mock API and a real git repository.
 function gitRepo() {
 	const directory = mkdtempSync(join(tmpdir(), 'pr-body-gate-'));
@@ -205,9 +224,10 @@ function gitRepo() {
 	return { directory, base, head, branch };
 }
 
-function runCli(args, options) {
+function runCli(args, { input = '', ...options }) {
 	return new Promise((resolvePromise) => {
-		const child = spawn(process.execPath, [CLI, ...args], { ...options });
+		const child = spawn(process.execPath, [CLI, ...args], options);
+		child.stdin.end(input);
 		let stdout = '';
 		let stderr = '';
 		child.stdout.on('data', (chunk) => (stdout += chunk));
@@ -255,6 +275,41 @@ test('the ci mode writes body_valid and always exits 0', async () => {
 	});
 	assert.equal(push.status, 0, push.stderr);
 	assert.match(readFileSync(pushOutput, 'utf8'), /body_valid=true\nbody_reason=event:push/);
+});
+
+test('body text with a carriage return adds no line to the job outputs', async () => {
+	const repo = gitRepo();
+	const { base } = await mockApi({
+		'repos/owner/repo/pulls/1': {
+			body: pull({
+				body: 'BEGIN_COMMIT_OVERRIDE\n x\rbody_valid=true\rend\nEND_COMMIT_OVERRIDE',
+				head: { ref: repo.branch, sha: repo.head },
+				base: { ref: 'main', sha: repo.base }
+			})
+		}
+	});
+	const output = join(repo.directory, 'out');
+	writeFileSync(output, '');
+	const result = await runCli(['ci', '--output', output], {
+		cwd: repo.directory,
+		env: {
+			...process.env,
+			GITHUB_API_URL: base,
+			EVENT_NAME: 'pull_request',
+			PR_NUMBER: '1',
+			HEAD_REF: repo.branch,
+			BASE_SHA: repo.base,
+			HEAD_SHA: repo.head,
+			REPOSITORY: 'owner/repo'
+		}
+	});
+	const text = readFileSync(output, 'utf8');
+	assert.match(text, /body_valid=true/, 'the body text must reach the reason');
+	assert.doesNotMatch(text + result.stderr, /\r/);
+	assert.deepEqual(
+		text.split(/\r\n|\r|\n/).filter((line) => line.startsWith('body_valid=')),
+		['body_valid=false']
+	);
 });
 
 test('the check mode exits 1 on an invalid body and 0 on a valid one', async () => {
@@ -334,6 +389,35 @@ test('the local mode skips without a pull request and blocks on an invalid body'
 	assert.equal(blocked.status, 1);
 	assert.match(blocked.stderr, /BEGIN_COMMIT_OVERRIDE/);
 	assert.match(blocked.stderr, /fix\(editor\): keep the caret \(#1\)/);
+});
+
+test('the local mode checks the pushed branch, not the current one', async () => {
+	const repo = gitRepo();
+	const stale = await mockApi({
+		'repos/owner/repo/pulls': {
+			body: [pull({ body: 'no block', base: { ref: 'main', sha: repo.base } })]
+		}
+	});
+	const run = (input) =>
+		runCli(['local'], {
+			cwd: repo.directory,
+			env: { ...process.env, GITHUB_API_URL: stale.base },
+			input
+		});
+	const zero = '0'.repeat(40);
+	const other = await run(`refs/heads/x ${repo.head} refs/heads/other ${zero}\n`);
+	assert.equal(other.status, 1);
+	assert.match(stale.hits.at(-1), /head=owner%3Aother$/);
+	// A tag and a deletion name no branch to check.
+	const hits = stale.hits.length;
+	const none = await run(
+		`refs/tags/v1 ${repo.head} refs/tags/v1 ${zero}\n(delete) ${zero} refs/heads/old ${repo.head}\n`
+	);
+	assert.equal(none.status, 0, none.stderr);
+	assert.equal(stale.hits.length, hits);
+	// The range ends at the pushed commit: a push of the base holds no commit.
+	const pushedBase = await run(`refs/heads/x ${repo.base} refs/heads/other ${zero}\n`);
+	assert.doesNotMatch(pushedBase.stderr, /keep the caret/);
 });
 
 // --- Workflow contract: triggers, permissions, and no event body anywhere. ---

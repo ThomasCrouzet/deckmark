@@ -268,8 +268,7 @@ export function evaluateValidationGate(input) {
 		throw new Error(
 			[
 				`The pull request body has no valid release-please override block (${input.bodyReason || 'no reason reported'}).`,
-				'Run node scripts/ci-pr-override.mjs print, update the pull request body, and re-run this workflow.',
-				'The re-run reads the current body from the API.'
+				'Run node scripts/ci-pr-override.mjs print, update the pull request body, and re-run all jobs of this workflow, not only the failed jobs.'
 			].join('\n')
 		);
 	}

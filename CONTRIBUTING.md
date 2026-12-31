@@ -125,17 +125,22 @@ END_COMMIT_OVERRIDE
 The `pr-body` check enforces these rules (`scripts/ci-pr-override.mjs check`). The
 release pull request (`chore(main): release X.Y.Z`) needs no block.
 
-An invalid body stops the heavy jobs. The cheap policy jobs of `deploy.yml` and
-`desktop.yml` read the current body from the GitHub API and start no browser
-shard and no native job while the block is missing or stale; the required
-`check`, `e2e` and `desktop-validation` aggregates fail with the reason. A body
-edit alone starts only the cheap `pr-body` workflow. After you correct the
-body, re-run the whole workflow (not only the failed jobs): a re-run keeps the
-old event payload, so the gate reads the current body from the API. The
-pre-push hook runs the same check locally when an open pull request exists for
-the branch; it skips a first push, a draft, and an unreachable API, and it
-prints the block to paste when the body is stale. A Dependabot pull request is
-not exempt: fold the update into a batch pull request, or add the generated
+An invalid body stops the heavy jobs. The policy jobs of `deploy.yml` and
+`desktop.yml` read the current body from the GitHub API. They start no browser
+shard and no native job while the block is missing or stale. The `check`, `e2e`
+and `desktop-validation` jobs then fail and show the reason. `check` and `e2e`
+are required for a merge.
+
+A body edit starts only the short `pr-body` workflow. After you correct the
+body, use "Re-run all jobs" on `deploy.yml` and `desktop.yml`. "Re-run failed
+jobs" does not run the policy job again, so it keeps the old result.
+
+The pre-push hook runs the same check for each pushed branch that has an open
+pull request. It skips a first push, a draft and an API that does not answer. It
+prints the block to paste when the body is stale.
+
+A Dependabot pull request is not exempt. Fold the update into a batch pull
+request, or add the generated
 block to its body. No workflow writes to a pull request body.
 
 ## Draft pull requests and CI tiers

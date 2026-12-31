@@ -346,7 +346,7 @@ jobs:
             # A skipped required check counts as success, so this aggregate
             # must fail in the open when the body is invalid.
             echo "::error::The pull request body has no valid release-please override block ($BODY_REASON)."
-            echo 'Run node scripts/ci-pr-override.mjs print, update the pull request body, and re-run this workflow. The re-run reads the current body from the API.'
+            echo 'Run node scripts/ci-pr-override.mjs print, update the pull request body, and re-run all jobs of this workflow, not only the failed jobs.'
             exit 1
           fi
           if [ "$REUSE" = 'true' ]; then
@@ -677,7 +677,7 @@ jobs:
             # The heavy jobs were skipped, and a skipped required check counts
             # as success. This aggregate must fail in the open instead.
             echo "::error::The pull request body has no valid release-please override block ($BODY_REASON)." >&2
-            echo 'Run node scripts/ci-pr-override.mjs print, update the pull request body, and re-run this workflow. The re-run reads the current body from the API.' >&2
+            echo 'Run node scripts/ci-pr-override.mjs print, update the pull request body, and re-run all jobs of this workflow, not only the failed jobs.' >&2
             exit 1
           fi
           case "$CLASS" in
