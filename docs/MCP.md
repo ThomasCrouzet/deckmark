@@ -102,9 +102,10 @@ The codes are `agents-disabled`, `consent-required`, `consent-queue-full`,
 `root-changed`, `root-not-pinned`, `stale`, `stopped`, `too-large`, `input`, `deadline`,
 `unknown-tool`.
 
-Every call appends its result to the call log `agent-log.jsonl` in the agent
-data directory. A call that needs the app first appends one line `allowed:` with
-its permission level. The log keeps the newest 500 entries and caps each field. A
+In the app mode, each call of an offered tool appends its result to the call log
+`agent-log.jsonl` in the agent data directory. A call that passes the level
+check first appends one line `allowed:<level>`. A call of an unknown tool, and
+each call in the script mode, appends no line. The log keeps the newest 500 entries and caps each field. A
 stopped call that did not run has the result `stopped` in the log. A stopped
 call that can still take effect has the result `stopped-unknown` in the log. In
 both cases the agent reads the code `stopped`.
