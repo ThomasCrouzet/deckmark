@@ -427,4 +427,104 @@ test.describe('Editor batch fixes', () => {
 		});
 		await expect.poll(() => mermaidStarts()).toBe(beforeRead);
 	});
+
+	test('#1017 a Mermaid block starts with its preview when its CodeMirror starts late', async ({
+		page
+	}) => {
+		// Control the order instead of repeating the run. The code block view
+		// creates its CodeMirror from an IntersectionObserver callback, and the
+		// editor mounts read-only before it becomes editable. Hold that callback
+		// until the editor has left the read-only window: the block then starts
+		// its CodeMirror when the editor is already editable, the order that
+		// made the #922 test fail in CI.
+		await page.addInitScript(() => {
+			const NativeObserver = window.IntersectionObserver;
+			window.IntersectionObserver = class extends NativeObserver {
+				constructor(callback: IntersectionObserverCallback, options?: IntersectionObserverInit) {
+					super((entries, observer) => {
+						const isCodeBlock = entries.some(
+							(entry) =>
+								entry.target instanceof Element && entry.target.closest('.milkdown-code-block')
+						);
+						if (!isCodeBlock) {
+							callback(entries, observer);
+							return;
+						}
+						const release = () => {
+							const editor = document.querySelector('.ProseMirror');
+							if (editor?.getAttribute('contenteditable') === 'true') {
+								callback(entries, observer);
+							} else {
+								setTimeout(release, 20);
+							}
+						};
+						release();
+					}, options);
+				}
+			};
+		});
+		await resetAppState(page, { mode: 'source' });
+		await createFirstFile(page);
+		await writeSourceContent(page, '```mermaid\ngraph LR\nA-->B\n```\n\nNote');
+		await expect
+			.poll(() => savedMarkdown(page))
+			.toEqual(['```mermaid\ngraph LR\nA-->B\n```\n\nNote']);
+		await page.locator('button[data-mode="wysiwyg"]').click();
+		const block = page.locator('.ProseMirror .milkdown-code-block');
+		await expect(block.locator('.mdsh-mermaid-svg svg')).toBeVisible({ timeout: 20_000 });
+		// The preview comes first: the code stays hidden until the user asks for
+		// it, whatever the mount order was.
+		await expect(block.locator('.codemirror-host')).toHaveClass(/hidden/);
+		await block.locator('.preview-toggle-button').click();
+		await expect(block.locator('.cm-content')).toBeVisible();
+	});
+
+	test('#1017 a Mermaid block written in the editor keeps its code visible while the user types', async ({
+		page
+	}) => {
+		// This order was correct before #1017. The test refuses a correction that
+		// starts each block with its preview, also a block that the user adds.
+		await openVisualEditor(page);
+		const editor = page.locator('.ProseMirror');
+		await editor.click();
+		await page.keyboard.type('```mermaid ');
+		const block = editor.locator('.milkdown-code-block');
+		const code = block.locator('.cm-content');
+		await expect(code).toBeVisible();
+		await expect(block.locator('.language-button')).toHaveText(/mermaid/i);
+		await code.click();
+		// The first letter starts the preview, and the pause lets it render.
+		await page.keyboard.type('graph LR');
+		await page.keyboard.press('Enter');
+		await page.keyboard.type('A-->B');
+		await expect(block.locator('.mdsh-mermaid-svg svg')).toBeVisible({ timeout: 20_000 });
+		await expect(code).toBeVisible();
+		await page.keyboard.type('C');
+		await expect.poll(() => savedMarkdown(page)).toEqual(['```mermaid\ngraph LR\nA-->BC\n```']);
+	});
+
+	test('#1017 an empty Mermaid block of an opened note keeps its code visible while the user types', async ({
+		page
+	}) => {
+		await resetAppState(page, { mode: 'source' });
+		await createFirstFile(page);
+		await writeSourceContent(page, '```mermaid\n```\n\nNote');
+		await expect.poll(() => savedMarkdown(page)).toEqual(['```mermaid\n```\n\nNote']);
+		await page.locator('button[data-mode="wysiwyg"]').click();
+		const block = page.locator('.ProseMirror .milkdown-code-block');
+		const code = block.locator('.cm-content');
+		await code.click();
+		await page.keyboard.type('graph LR');
+		await page.keyboard.press('Enter');
+		await page.keyboard.type('A-->B');
+		await expect(block.locator('.mdsh-mermaid-svg svg')).toBeVisible({ timeout: 20_000 });
+		await expect(code).toBeFocused();
+		await expect(code).toBeVisible();
+		// The block goes back to its preview when the caret leaves the code.
+		await page.locator('.ProseMirror > p', { hasText: 'Note' }).click();
+		await expect(code).toBeHidden();
+		await expect
+			.poll(() => savedMarkdown(page))
+			.toEqual(['```mermaid\ngraph LR\nA-->B\n```\n\nNote']);
+	});
 });

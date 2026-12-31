@@ -764,6 +764,18 @@ try {
 	);
 	timings.documentSwitchMs = Number((performance.now() - switchStartedAt).toFixed(1));
 	passed('native built-in template creates a note and the linked note reopens');
+	// A new note opens in Edit mode, and the linked note keeps that mode. Without
+	// this click, the first CodeMirror of the page is the code of its diagram.
+	// The editor can open at its last line and it renders only the visible lines,
+	// so the title is not a valid sign here. The step above proves the document.
+	await click('button[data-mode="source"]');
+	await until(
+		() =>
+			execute(
+				'return !document.querySelector(".ProseMirror") && !!document.querySelector(".cm-content");'
+			),
+		'native source editor after document switch'
+	);
 	sampleMemory('source-editor');
 	if (process.platform === 'darwin') {
 		await execute(
