@@ -66,6 +66,12 @@ describe('editorDocumentPolicy', () => {
 });
 
 describe('containment height estimate', () => {
+	// These unit tests stay beside the end-to-end specs for one failure that
+	// no end-to-end test can show: a note whose block pattern agrees with the
+	// sample interval. The sample then reads the same phase of the pattern on
+	// every rank and the fitted line misses the mean height of the kind, while
+	// every rendered height still looks plausible. Only a deterministic length
+	// model can build that note and check the estimate against the true mean.
 	// A deterministic height model of one paragraph: a fixed padding plus one
 	// line per started chunk of 88 characters, at least one line. The model
 	// stands in for the layout the browser would do; the estimate under test

@@ -70,8 +70,12 @@ export function sourceNeedsContainment(structure: SourceStructure): boolean {
  * counts as one block run plus its cells, a list item as one block plus one
  * item, and a code block as one block plus two elements. Fence content and
  * table delimiter rows add no block, and consecutive plain lines form one
- * paragraph run. The rendered check after the mount stays the authority when
- * the scan and the tree disagree.
+ * paragraph run. A table row can omit the leading pipe: a line with a pipe
+ * opens a table when the next line is a delimiter row with the same cell
+ * count, and inside a table every line with a pipe counts as a row. The
+ * limit: a table whose scanned cells stay under the element budget gets no
+ * early class, and the rendered check after the mount adds it. The rendered
+ * check stays the authority when the scan and the tree disagree.
  */
 export function scanSourceStructure(markdown: string): SourceStructure {
 	let topLevelBlocks = 0;
@@ -82,8 +86,9 @@ export function scanSourceStructure(markdown: string): SourceStructure {
 	let fenceLength = 0;
 	let inTable = false;
 	let inParagraph = false;
-	for (const rawLine of markdown.split('\n')) {
-		const line = rawLine.trim();
+	const lines = markdown.split('\n');
+	for (let index = 0; index < lines.length; index += 1) {
+		const line = lines[index]!.trim();
 		if (fenceChar) {
 			// A closing fence is the same character repeated at least as often as
 			// the opening fence, with nothing else on the line.
@@ -109,6 +114,26 @@ export function scanSourceStructure(markdown: string): SourceStructure {
 			continue;
 		}
 		if (line.startsWith('|')) {
+			if (!inTable) {
+				topLevelBlocks += 1;
+				inTable = true;
+			}
+			inParagraph = false;
+			if (!isDelimiterRow(line)) cells += countTableCells(line);
+			continue;
+		}
+		// A row without a leading pipe: the next line must be a delimiter row
+		// with the same cell count, and the line must not start a list or a
+		// heading. Inside a table, every line with a pipe is a row.
+		const next = index + 1 < lines.length ? lines[index + 1]!.trim() : '';
+		const opensTable =
+			!inTable &&
+			line.includes('|') &&
+			!/^([-*+]|\d{1,9}[.)])\s+/.test(line) &&
+			!/^#{1,6}(\s|$)/.test(line) &&
+			isDelimiterRow(next) &&
+			countTableCells(line) === countTableCells(next);
+		if (line.includes('|') && (inTable || opensTable)) {
 			if (!inTable) {
 				topLevelBlocks += 1;
 				inTable = true;
