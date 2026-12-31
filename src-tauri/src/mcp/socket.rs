@@ -180,6 +180,15 @@ fn remove_app_secret() {
     let _ = std::fs::remove_file(crate::mcp::consent::data_dir().join(SECRET_FILE));
 }
 
+/// Removes the secret file only while it still carries this secret, so a
+/// listener never removes the secret that another run wrote after it.
+#[cfg(windows)]
+fn remove_own_app_secret(secret: &str) {
+    if app_secret().as_deref() == Some(secret) {
+        remove_app_secret();
+    }
+}
+
 /// Returns true when a secret file exists but no listener answers on the
 /// live link: the app that wrote the secret is gone, and a signal did not
 /// run the cleanup of the listener thread. The next start removes both
@@ -1234,9 +1243,7 @@ impl Drop for AppListener {
             }
         }
         if let Some(secret) = self.bind_secret.take() {
-            if app_secret().as_deref() == Some(secret.as_str()) {
-                remove_app_secret();
-            }
+            remove_own_app_secret(&secret);
         }
     }
 }
@@ -1307,7 +1314,7 @@ impl AppListener {
             // never-ran path a second time.
             let pipe_name = std::mem::take(&mut self.pipe_name);
             let mut first = self.first_instance.take();
-            let _ = self.bind_secret.take();
+            let own_secret = self.bind_secret.take();
             let wide_name: Vec<u16> = pipe_name.encode_utf16().chain(std::iter::once(0)).collect();
             loop {
                 let handle = match first.take() {
@@ -1362,7 +1369,9 @@ impl AppListener {
                 let handle = SendHandle(handle);
                 std::thread::spawn(move || serve_pipe_thread(handle, responder));
             }
-            remove_app_secret();
+            if let Some(secret) = own_secret {
+                remove_own_app_secret(&secret);
+            }
         })
     }
 }
@@ -1380,9 +1389,9 @@ fn write_pipe_line(handle: windows_sys::Win32::Foundation::HANDLE, bytes: &[u8])
 /// by FIRST_REQUEST_TIMEOUT, every later one by IDLE_REQUEST_TIMEOUT. A
 /// client that connects and stays silent, or that stays open after an
 /// answered request, holds its thread and instance only until the bound
-/// elapses. The time the responder takes to answer is not idle time: the
-/// bound runs only while a read waits, so a long confirmation dialog is not
-/// cut.
+/// elapses. The bound covers the whole wait for a complete line: the bytes of
+/// an unfinished line do not extend it. The time the responder takes to
+/// answer is outside the bound, so a long confirmation dialog is not cut.
 #[cfg(windows)]
 fn serve_pipe_connection<R: Responder>(
     handle: windows_sys::Win32::Foundation::HANDLE,
@@ -1892,6 +1901,22 @@ mod pipe_tests {
     }
 
     /// Runs a test with a unique pipe name and a temporary data directory.
+    /// Removes the overrides also when an assertion fails, so one failed
+    /// test cannot change the bounds of the next ones.
+    struct EnvReset;
+    impl Drop for EnvReset {
+        fn drop(&mut self) {
+            for name in [
+                SOCKET_ENV,
+                crate::mcp::consent::DATA_DIR_ENV,
+                "MDSH_PIPE_FIRST_REQUEST_MS",
+                "MDSH_PIPE_IDLE_REQUEST_MS",
+            ] {
+                std::env::remove_var(name);
+            }
+        }
+    }
+
     /// The environment overrides are process-global, so the tests serialize
     /// on the shared lock. A unique pipe name per test keeps the listener
     /// thread of a previous test from answering.
@@ -1899,6 +1924,7 @@ mod pipe_tests {
         let _guard = crate::mcp::consent::tests::ENV_LOCK
             .lock()
             .unwrap_or_else(|error| error.into_inner());
+        let _reset = EnvReset;
         let sequence = crate::mcp::consent::tests::unique_temp_dir("pipe");
         std::fs::create_dir_all(&sequence).unwrap();
         let tag = sequence
@@ -1908,8 +1934,6 @@ mod pipe_tests {
         std::env::set_var(SOCKET_ENV, format!(r"\\.\pipe\{tag}"));
         std::env::set_var(crate::mcp::consent::DATA_DIR_ENV, &sequence);
         test();
-        std::env::remove_var(SOCKET_ENV);
-        std::env::remove_var(crate::mcp::consent::DATA_DIR_ENV);
         let _ = std::fs::remove_dir_all(sequence);
     }
 
@@ -2138,7 +2162,6 @@ mod pipe_tests {
                     windows_sys::Win32::Foundation::CloseHandle(handle);
                 }
             }
-            std::env::remove_var("MDSH_PIPE_FIRST_REQUEST_MS");
         });
     }
 
@@ -2379,6 +2402,7 @@ mod pipe_tests {
         let _guard = crate::mcp::consent::tests::ENV_LOCK
             .lock()
             .unwrap_or_else(|error| error.into_inner());
+        let _reset = EnvReset;
         let sequence = crate::mcp::consent::tests::unique_temp_dir("pipe");
         std::fs::create_dir_all(&sequence).unwrap();
         std::env::set_var(crate::mcp::consent::DATA_DIR_ENV, &sequence);
@@ -2524,7 +2548,6 @@ mod pipe_tests {
                     windows_sys::Win32::Foundation::CloseHandle(handle);
                 }
             }
-            std::env::remove_var("MDSH_PIPE_IDLE_REQUEST_MS");
         });
     }
 
@@ -2543,7 +2566,6 @@ mod pipe_tests {
             )
             .expect("the slow answer arrives whole");
             assert_eq!(result["content"].as_str(), Some("# Mock document"));
-            std::env::remove_var("MDSH_PIPE_IDLE_REQUEST_MS");
         });
     }
 
