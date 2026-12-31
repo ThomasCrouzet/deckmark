@@ -694,6 +694,7 @@ fn serve_pipe_thread<R: Responder + 'static>(handle: SendHandle, responder: std:
 /// the Windows runner, with no user data: only the Windows error code of the
 /// failed call.
 #[cfg(windows)]
+#[cfg_attr(not(debug_assertions), allow(dead_code))]
 #[derive(Debug)]
 pub(crate) enum PipePeerCause {
     /// The process id call on the pipe handle failed.
@@ -713,6 +714,7 @@ pub(crate) enum PipePeerCause {
 }
 
 #[cfg(windows)]
+#[cfg_attr(not(debug_assertions), allow(dead_code))]
 impl PipePeerCause {
     /// The cause text for the test assert messages. No user data: only the
     /// error code of the failed call.
@@ -2352,6 +2354,18 @@ mod pipe_tests {
             assert_eq!(
                 server_refusal_answer(&PipePeerCause::Disconnected(233)),
                 "app-closed (the pipe was already disconnected (GetLastError 233))"
+            );
+        }
+        // The release answer stays the plain public word, with no cause.
+        #[cfg(not(debug_assertions))]
+        {
+            assert_eq!(
+                server_refusal_answer(&PipePeerCause::SidDiffers),
+                "unauthorized"
+            );
+            assert_eq!(
+                server_refusal_answer(&PipePeerCause::Disconnected(233)),
+                "app-closed"
             );
         }
     }
