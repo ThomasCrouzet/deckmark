@@ -585,7 +585,10 @@
 			state: startState,
 			parent: host,
 			// Render the restored selection before the first focus or input event.
-			...(savedPosition
+			// A stored scrollTop of 0 keeps the view at the top: the caret can sit
+			// below it on purpose (a mode switch parks it at the end), and scrolling
+			// to the caret here would hide the document head.
+			...(savedPosition?.scrollTop
 				? { scrollTo: cm.EditorView.scrollIntoView(startState.selection.main.head) }
 				: {})
 		});
@@ -616,7 +619,12 @@
 				if (restored || untouched) {
 					view.dispatch({
 						selection: { anchor, head },
-						effects: view.scrollDOM.scrollTop === 0 ? cm.EditorView.scrollIntoView(head) : []
+						// A stored scrollTop of 0 keeps the view at the top even when
+						// the caret sits below it. The first key press reveals the caret.
+						effects:
+							saved.scrollTop > 0 && view.scrollDOM.scrollTop === 0
+								? cm.EditorView.scrollIntoView(head)
+								: []
 					});
 				}
 			}
@@ -766,7 +774,9 @@
 			const head = Math.min(pending.head, length);
 			view.dispatch({
 				selection: { anchor, head },
-				effects: activeCM.EditorView.scrollIntoView(head)
+				// A stored scrollTop of 0 keeps the view at the top even when the
+				// caret sits below it.
+				effects: pending.scrollTop ? activeCM.EditorView.scrollIntoView(head) : []
 			});
 			if (pending.scrollTop) {
 				view.requestMeasure({
