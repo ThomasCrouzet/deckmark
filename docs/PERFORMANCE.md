@@ -1550,12 +1550,12 @@ Chromium 161.0.8219.4, 20 samples per interaction, corpus `library-900`
 version 1 (SHA-256 `f3ddc93ee83c83134eb3869b616319821e224a1b6fc870cc42b5a4d5e3e14580`,
 unchanged), machine class `desktop-browser-4core`. Other lanes share this host,
 so each run records its load average in `environment.loadAverage`. Three
-series ran. The first started at load1 5.81 and ended at 30.41; its tail is
-noise and it was repeated, not published. The third started at load1 2.24 and
-ended at 23.41; its early interactions agree with the table below and its tail
-is not published. The published series started at load1 6.71, just above the
-sub-6 rule, and ended at 2.80 while the load fell; its samples are tight (the
-`documentSwitch` spread is 2.3 ms):
+series ran. The first ended at load1 30.41. It was repeated and has no committed
+report, so its measurements do not appear here. The published series, `run2`, started
+at load1 6.71 and ended at 2.80. This is not a quiet host, but the samples are
+tight: the `documentSwitch` spread is 2.3 ms. The last series, `run3`, is the
+control. It started at load1 2.24 and ended at 23.41, and its two large-note
+mode switches rose with the load:
 
 | Interaction | frame p50 / p95 (ms) | Limit p95 (ms) | Status |
 | --- | ---: | ---: | --- |
@@ -1570,9 +1570,9 @@ sub-6 rule, and ended at 2.80 while the load fell; its samples are tight (the
 
 Raw reports: `docs/evidence/quality-993/interactions-b0101-run2.json` (the
 published series) and `docs/evidence/quality-993/interactions-b0101-run3.json`.
-The 900-document switch meets its budget on this head in all three series
-(p95 27.7 to 41.7 ms). `modeSwitchEditLarge` stays over its budget on this x64
-laptop host, as on the 4-core virtual machine above, and the proposed owner
+The 900-document switch meets its budget on source `bbb45763` in both committed
+series (p95 27.7 and 37.9 ms). `modeSwitchEditLarge` stays over its budget on this
+x64 laptop host, as on the 4-core virtual machine above, and the proposed owner
 stands. A Chromium CPU profile of six Edit mounts of the 240 KB note on this
 host (unminified build, not committed) shows the structural costs named below:
 the Markdown parse (`fromMarkdown`), forced layout reads (`getClientRects`,

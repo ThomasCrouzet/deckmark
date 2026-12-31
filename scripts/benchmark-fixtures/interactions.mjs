@@ -30,8 +30,8 @@ function verifiedFeatures(documents) {
 		'long-documents': bodies.some((body) => body.length >= 200_000),
 		tables: bodies.some((body) => /^\|\s*:?-{3,}/m.test(body)),
 		images: bodies.some((body) => /!\[[^\]]*\]\(data:image\//.test(body)),
-		mermaid: bodies.some((body) => /```mermaid/.test(body)),
-		katex: bodies.some((body) => /\$[^$\n]+\$/.test(body))
+		mermaid: bodies.some((body) => /^```mermaid\s*$/m.test(body)),
+		katex: bodies.some((body) => /\$[^$\n]*[\\_^][^$\n]*\$/.test(body))
 	};
 	const missing = Object.keys(checks).filter((name) => !checks[name]);
 	if (missing.length)
