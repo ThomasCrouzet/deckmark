@@ -477,12 +477,14 @@ measure wall-clock time and heap on a shared runner, so a red result does not
 identify a defect in the change. The desktop `web-benchmark` job still enforces
 the performance budgets.
 
-`.github/workflows/e2e-nightly.yml` sets `E2E_NIGHTLY=1` and runs the full
-Firefox and WebKit selections and the benchmark specs every night at 02:17 UTC,
-and on manual dispatch. It does not block a merge or a release. It sets
-`E2E_MAX_FAILURES=0`, so one run reports every failure. A red nightly run is a
-defect: open an issue under the flaky-test rule, then fix it. Do not rerun it to
-get a green result.
+`.github/workflows/e2e-nightly.yml` sets `E2E_NIGHTLY=1` and runs the full Firefox
+and WebKit selections and the benchmark specs every night at 02:17 UTC, and on
+manual dispatch. It does not block a merge or a release. It sets
+`E2E_MAX_FAILURES=0`, so one run reports every failure. The memory plateau spec has
+its own slice (`benchmarks-memory`) without a retry: it can use its own 30 minute
+timeout, and a hang must not stop the reports of the other benchmark specs. A red
+nightly run is a defect: open an issue under the flaky-test rule, then fix it. Do
+not rerun it to get a green result.
 
 CI retries a failed test once (`retries: 1`). The retry is diagnostic: it separates a
 flake from a hard failure, and it never turns the first failure into a pass. A test
