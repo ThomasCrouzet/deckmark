@@ -103,7 +103,9 @@ The codes are `agents-disabled`, `consent-required`, `consent-queue-full`,
 `unknown-tool`.
 
 Every call appends one line to the call log `agent-log.jsonl` in the agent
-data directory. The log keeps the newest 500 entries and caps each field.
+data directory. The log keeps the newest 500 entries and caps each field. A
+stopped call that can still take effect has the result `stopped-unknown` in the
+log, and the agent reads the code `stopped`.
 
 ## Agent-facing commands
 

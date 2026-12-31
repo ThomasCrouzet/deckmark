@@ -2248,7 +2248,7 @@ mod pipe_tests {
             };
             write(&vec![b'A'; crate::mcp::paths::MAX_REQUEST_BYTES + 1]);
             let refused = read();
-            assert!(refused.contains("too-large"), "unexpected: {refused}");
+            assert_eq!(refused.trim_end(), r#"{"id":null,"error":"too-large"}"#);
             // The rest of the line ends, then a correct request follows.
             let request = json!({
                 "id": 1,
@@ -2259,6 +2259,11 @@ mod pipe_tests {
             write(format!("AAAA\n{request}\n").as_bytes());
             let answer = read();
             assert!(answer.contains("# Mock document"), "unexpected: {answer}");
+            // One read can carry two answers, so the text above is not enough.
+            assert!(
+                !answer.contains(r#""id":null"#),
+                "a second answer: {answer}"
+            );
             unsafe {
                 CloseHandle(handle);
             }

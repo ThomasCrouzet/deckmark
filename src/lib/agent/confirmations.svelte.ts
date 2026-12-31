@@ -106,7 +106,9 @@ export async function answerAgentConfirmation(
 	if (!request || request.status !== 'pending') return;
 	try {
 		const accepted = await agentPanel.confirmationAnswer(requestId, answer);
-		if (request.status === 'pending') request.status = accepted ? answer : 'refused';
+		// The app decides a race with Stop: an approval that it took is a run,
+		// also when Stop marked the request in the meantime.
+		request.status = accepted ? answer : 'refused';
 	} catch (error) {
 		// A failed answer is reported, never swallowed (repository rule).
 		reportError('agent confirmation answer', error);

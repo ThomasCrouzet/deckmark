@@ -244,6 +244,9 @@ export async function mockAgentBridge(
 				if (command === 'agent_stop') {
 					state.stopped = true;
 					sessionStorage.setItem('__agentStopped', '1');
+					// Like the app: Stop answers each confirmation that waits.
+					for (const waiter of confirmWaiters.values()) waiter('stopped');
+					confirmWaiters.clear();
 					return null;
 				}
 				if (command === 'agent_resume') {
@@ -256,6 +259,7 @@ export async function mockAgentBridge(
 					const requestId = String(args.requestId ?? '');
 					const answer = String(args.answer ?? 'refused');
 					confirmationAnswers.push({ requestId, answer });
+					if (answer !== 'approved' && answer !== 'refused') return false;
 					// Like the app: false when nothing waits for this answer.
 					const waiter = confirmWaiters.get(requestId);
 					confirmWaiters.delete(requestId);

@@ -335,6 +335,7 @@ test.describe('agent live link (issue #976)', () => {
 		await page.getByTestId('agent-stop-button').dispatchEvent('click');
 		await expect(page.getByTestId('agent-confirm-dialog')).toBeHidden();
 		expect(await delivered).toMatchObject({ error: 'confirmation-refused' });
+		expect((await mock.confirmationAnswers()).map(({ answer }) => answer)).toEqual(['refused']);
 		expect((await mock.calls()).filter((call) => call.startsWith('git_'))).toEqual([]);
 	});
 
