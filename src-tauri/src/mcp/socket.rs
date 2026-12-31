@@ -14,7 +14,7 @@
 
 use serde_json::{json, Value};
 #[cfg(unix)]
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -482,6 +482,33 @@ fn same_user_peer(_stream: &UnixStream) -> bool {
     true
 }
 
+/// Discards the rest of one oversized line up to and including its newline.
+/// The read stays bounded (a fixed window of the buffer, never a growing
+/// allocation), and the bytes after the newline stay in the buffer, so the
+/// next request of a correct peer still works on the connection.
+#[cfg(unix)]
+fn discard_line(reader: &mut impl BufRead) {
+    loop {
+        let (found, length) = {
+            let buffer = match reader.fill_buf() {
+                Ok(buffer) => buffer,
+                Err(_) => return,
+            };
+            if buffer.is_empty() {
+                return;
+            }
+            match buffer.iter().position(|byte| *byte == b'\n') {
+                Some(newline) => (true, newline + 1),
+                None => (false, buffer.len()),
+            }
+        };
+        reader.consume(length);
+        if found {
+            return;
+        }
+    }
+}
+
 /// Serves one accepted connection until the peer closes it. Each request line
 /// gets one response line, in order.
 #[cfg(unix)]
@@ -497,25 +524,40 @@ fn serve_connection<R: Responder>(stream: UnixStream, responder: &R) {
         Err(_) => return,
     };
     let mut reader = BufReader::new(stream);
-    let mut line = String::new();
+    let mut line: Vec<u8> = Vec::new();
     loop {
         line.clear();
-        let read = match reader.read_line(&mut line) {
+        // The read is bounded, like the stdio protocol: a peer that writes
+        // past the cap without a newline gets the too-large answer inside
+        // the bound, and the app never allocates the whole line.
+        let read = match reader
+            .by_ref()
+            .take(crate::mcp::paths::MAX_REQUEST_BYTES as u64 + 1)
+            .read_until(b'\n', &mut line)
+        {
             Ok(read) => read,
             Err(_) => return,
         };
         if read == 0 {
             return;
         }
-        // The socket line has a cap, like the stdio
-        // protocol, so one peer cannot make the app read without bound.
+        // The socket line has a cap, like the stdio protocol. The bound is
+        // reached exactly when the line grew past the cap, with or without
+        // its newline; a shorter line without a newline is the final line
+        // of a peer that closed, and it is parsed like before.
         if line.len() > crate::mcp::paths::MAX_REQUEST_BYTES {
             let _ = writer.write_all(b"{\"id\":null,\"error\":\"too-large\"}\n");
             let _ = writer.flush();
+            // Discard the rest of the oversized line up to its newline,
+            // so the next request of a correct peer still works on this
+            // connection.
+            if !line.ends_with(b"\n") {
+                discard_line(&mut reader);
+            }
             line.clear();
             continue;
         }
-        let request: Value = match serde_json::from_str(line.trim()) {
+        let request: Value = match serde_json::from_slice(&line) {
             Ok(request) => request,
             Err(_) => {
                 let _ = writer.write_all(b"{\"id\":null,\"error\":\"parse\"}\n");
@@ -1880,6 +1922,55 @@ mod tests {
                 answer.contains("too-large"),
                 "an oversized line must be refused: {}",
                 &answer[..answer.len().min(200)]
+            );
+        });
+    }
+
+    #[test]
+    fn an_oversized_line_without_a_newline_is_answered_within_the_bound() {
+        // A peer that writes past the cap without a newline must get the
+        // too-large answer while the read stays bounded: the app must not
+        // wait for a newline that never comes and must not allocate the
+        // whole line. The next request of a correct peer must still work on
+        // the same connection.
+        let _guard = crate::mcp::consent::tests::ENV_LOCK
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        with_socket(|| {
+            let listener = AppListener::bind().expect("the socket binds");
+            let _handle = listener.run(Arc::new(Mock));
+            let secret = app_secret().expect("the app wrote its secret");
+            let stream = UnixStream::connect(socket_path()).expect("the socket connects");
+            stream
+                .set_read_timeout(Some(Duration::from_secs(2)))
+                .unwrap();
+            let mut writer = stream.try_clone().unwrap();
+            // Past the cap, no newline, and the connection stays open.
+            writer
+                .write_all(&vec![b'A'; crate::mcp::paths::MAX_REQUEST_BYTES + 1])
+                .unwrap();
+            let mut reader = BufReader::new(stream);
+            let mut line = String::new();
+            // The answer must arrive inside the read timeout: the read is
+            // bounded, so it does not wait for the missing newline.
+            reader
+                .read_line(&mut line)
+                .expect("the too-large answer arrives within the bound");
+            assert!(line.contains("too-large"), "unexpected: {line}");
+            // A correct peer terminates its oversized line and retries: the
+            // next request on the same connection must still work.
+            writer.write_all(b"\n").unwrap();
+            let request = format!(
+                "{{\"id\":1,\"method\":\"observation\",\"params\":{{\"tool\":\"current_document\"}},\"secret\":\"{secret}\"}}\n"
+            );
+            writer.write_all(request.as_bytes()).unwrap();
+            line.clear();
+            reader
+                .read_line(&mut line)
+                .expect("the next request is answered");
+            assert!(
+                line.contains("# Mock document"),
+                "the next request of a correct peer must work: {line}"
             );
         });
     }
