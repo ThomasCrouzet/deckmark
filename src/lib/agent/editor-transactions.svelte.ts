@@ -20,6 +20,7 @@
 // docs/AGENT-THREAT-MODEL.md, mechanisms table, Stop row.
 
 import { filesStore } from '#lib/files.svelte.js';
+import { refusePendingConfirmations } from './confirmations.svelte.js';
 import { agentEditorFor } from './editor-bridge';
 
 /** One agent edit request, as the MCP tool parameters carry it. */
@@ -316,8 +317,8 @@ export function rejectSuggestion(id: string): boolean {
 }
 
 /**
- * The Stop control: refuses every call that did not start and rejects the
- * suggestions that wait. A call already running can still take effect; its
+ * The Stop control: refuses every call that did not start, closes the open
+ * confirmations as refused and rejects the suggestions that wait. A call already running can still take effect; its
  * answer says that the outcome is unknown. The agent receives a typed
  * `stopped` answer on its next call (docs/AGENT-THREAT-MODEL.md, Stop row);
  * the native command agent_stop sets the server flag, called by the Stop
@@ -331,6 +332,7 @@ export function rejectQueuedAgentCalls(): void {
 			addLogEntry(suggestion.action, suggestion.documentId, 'stopped');
 		}
 	}
+	refusePendingConfirmations();
 	refreshPendingCount();
 }
 

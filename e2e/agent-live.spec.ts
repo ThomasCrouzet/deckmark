@@ -313,10 +313,29 @@ test.describe('agent live link (issue #976)', () => {
 			summary: 'Summary of git-commit by hermes',
 			expiresAt: Math.floor(Date.now() / 1000) + 120
 		});
-		// No dialog opens with live buttons: Stop already refused the call
-		// (docs/MCP.md, Levels and consent).
-		await page.waitForTimeout(500);
+		// The bridge handled the event and refused it (docs/MCP.md, Levels and
+		// consent). After that answer no dialog with live buttons can open.
+		await expect
+			.poll(() => mock.confirmationAnswers())
+			.toEqual([{ requestId: 'confirm-late', answer: 'refused' }]);
 		await expect(page.getByTestId('agent-confirm-dialog')).toBeHidden();
+	});
+
+	test('Stop closes an open confirmation and the call is refused', async ({ page }) => {
+		const mock = await boot(page);
+		await mock.deliverAction(
+			'edit-text',
+			{ before: 'alpha', after: 'ALPHA' },
+			{ level: 'suggest' }
+		);
+		await expect(page.getByTestId('agent-stop-button')).toBeVisible();
+		const delivered = mock.deliverAction('git-commit', { message: 'test commit' });
+		await expect(page.getByTestId('agent-confirm-dialog')).toBeVisible();
+		// The backdrop covers the control, so the click goes to the element.
+		await page.getByTestId('agent-stop-button').dispatchEvent('click');
+		await expect(page.getByTestId('agent-confirm-dialog')).toBeHidden();
+		expect(await delivered).toMatchObject({ error: 'confirmation-refused' });
+		expect((await mock.calls()).filter((call) => call.startsWith('git_'))).toEqual([]);
 	});
 
 	test('the consent dialog presets Suggest, focuses Refuse and resolves by requestId', async ({

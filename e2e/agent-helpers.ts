@@ -256,9 +256,11 @@ export async function mockAgentBridge(
 					const requestId = String(args.requestId ?? '');
 					const answer = String(args.answer ?? 'refused');
 					confirmationAnswers.push({ requestId, answer });
-					confirmWaiters.get(requestId)?.(answer);
+					// Like the app: false when nothing waits for this answer.
+					const waiter = confirmWaiters.get(requestId);
 					confirmWaiters.delete(requestId);
-					return null;
+					waiter?.(answer);
+					return waiter !== undefined;
 				}
 				if (command === 'agent_answer') {
 					const queryId = String(args.queryId ?? '');

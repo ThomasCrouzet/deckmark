@@ -1446,6 +1446,9 @@ fn serve_pipe_connection<R: Responder>(
 ) {
     let expected_secret = app_secret();
     let mut pending: Vec<u8> = Vec::new();
+    // True while the rest of a refused oversized line still arrives. That
+    // rest gets no second answer, so the next request stays in step.
+    let mut discarding = false;
     // The deadline of the wait for the next complete request. An answered
     // request starts a new idle wait with its own bound.
     let mut deadline = std::time::Instant::now() + first_request_bound();
@@ -1469,6 +1472,9 @@ fn serve_pipe_connection<R: Responder>(
         // Answer every complete line, in order.
         while let Some(newline) = pending.iter().position(|byte| *byte == b'\n') {
             let line: Vec<u8> = pending.drain(..=newline).collect();
+            if std::mem::take(&mut discarding) {
+                continue;
+            }
             if line.len() > crate::mcp::paths::MAX_REQUEST_BYTES {
                 if !write_pipe_line(handle, b"{\"id\":null,\"error\":\"too-large\"}\n") {
                     return;
@@ -1534,9 +1540,10 @@ fn serve_pipe_connection<R: Responder>(
         // A peer that never sends a newline cannot grow the buffer without
         // bound.
         if pending.len() > crate::mcp::paths::MAX_REQUEST_BYTES {
-            if !write_pipe_line(handle, b"{\"id\":null,\"error\":\"too-large\"}\n") {
+            if !discarding && !write_pipe_line(handle, b"{\"id\":null,\"error\":\"too-large\"}\n") {
                 return;
             }
+            discarding = true;
             pending.clear();
         }
     }
@@ -2202,6 +2209,60 @@ mod pipe_tests {
             let ok = GetOverlappedResult(handle, &io.overlapped, &mut transferred, 0) != 0;
             (true, ok, transferred)
         }
+    }
+
+    #[test]
+    fn the_rest_of_an_oversized_line_gets_no_second_answer() {
+        use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
+        use windows_sys::Win32::Storage::FileSystem::{ReadFile, WriteFile};
+        with_pipe(|| {
+            let listener = AppListener::bind().expect("the pipe binds");
+            let _handle = listener.run(Arc::new(Mock));
+            let secret = app_secret().expect("the app wrote its secret");
+            let handle = connect_client_handle(100);
+            assert_ne!(handle, INVALID_HANDLE_VALUE, "the client connects");
+            let write = |bytes: &[u8]| unsafe {
+                let mut written = 0u32;
+                let ok = WriteFile(
+                    handle,
+                    bytes.as_ptr(),
+                    bytes.len() as u32,
+                    &mut written,
+                    std::ptr::null_mut(),
+                );
+                assert_ne!(ok, 0, "the client writes");
+                assert_eq!(written as usize, bytes.len());
+            };
+            let read = || unsafe {
+                let mut buffer = [0u8; 1024];
+                let mut length = 0u32;
+                let ok = ReadFile(
+                    handle,
+                    buffer.as_mut_ptr(),
+                    buffer.len() as u32,
+                    &mut length,
+                    std::ptr::null_mut(),
+                );
+                assert_ne!(ok, 0, "the client reads");
+                String::from_utf8_lossy(&buffer[..length as usize]).into_owned()
+            };
+            write(&vec![b'A'; crate::mcp::paths::MAX_REQUEST_BYTES + 1]);
+            let refused = read();
+            assert!(refused.contains("too-large"), "unexpected: {refused}");
+            // The rest of the line ends, then a correct request follows.
+            let request = json!({
+                "id": 1,
+                "method": "observation",
+                "params": { "tool": "current_document" },
+                "secret": secret,
+            });
+            write(format!("AAAA\n{request}\n").as_bytes());
+            let answer = read();
+            assert!(answer.contains("# Mock document"), "unexpected: {answer}");
+            unsafe {
+                CloseHandle(handle);
+            }
+        });
     }
 
     #[test]

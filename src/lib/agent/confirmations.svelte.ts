@@ -59,6 +59,26 @@ export function receiveAgentConfirmation(
 	if (agentConfirmations.requests.length > 50) {
 		agentConfirmations.requests.splice(0, agentConfirmations.requests.length - 50);
 	}
+	if (refused) sendRefusal(payload.requestId);
+}
+
+/** Sends a refusal for a request that Stop closed. */
+function sendRefusal(requestId: string): void {
+	// The app no longer holds a request that its own Stop answered. It still
+	// holds the request when the native Stop failed, and then this refusal
+	// answers the agent at once instead of at the timeout.
+	agentPanel
+		.confirmationAnswer(requestId, 'refused')
+		.catch((error) => reportError('agent confirmation answer', error));
+}
+
+/** Refuses every open request, so Stop leaves no dialog with live buttons. */
+export function refusePendingConfirmations(): void {
+	for (const request of agentConfirmations.requests) {
+		if (request.status !== 'pending') continue;
+		request.status = 'refused';
+		sendRefusal(request.requestId);
+	}
 }
 
 /**
@@ -74,7 +94,10 @@ export function expireAgentConfirmations(nowSeconds: number): void {
 	}
 }
 
-/** Answers one request through the native command. */
+/**
+ * Answers one request through the native command. An approval that the app no
+ * longer accepts is a refusal: the agent already read one.
+ */
 export async function answerAgentConfirmation(
 	requestId: string,
 	answer: 'approved' | 'refused'
@@ -82,8 +105,8 @@ export async function answerAgentConfirmation(
 	const request = agentConfirmations.requests.find((entry) => entry.requestId === requestId);
 	if (!request || request.status !== 'pending') return;
 	try {
-		await agentPanel.confirmationAnswer(requestId, answer);
-		request.status = answer;
+		const accepted = await agentPanel.confirmationAnswer(requestId, answer);
+		if (request.status === 'pending') request.status = accepted ? answer : 'refused';
 	} catch (error) {
 		// A failed answer is reported, never swallowed (repository rule).
 		reportError('agent confirmation answer', error);

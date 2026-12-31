@@ -122,9 +122,13 @@ export const agentPanel = {
 	resolvePending(requestId: string, client: string, level: string, allow: boolean): Promise<void> {
 		return invoke<void>('agent_resolve_pending', { requestId, client, level, allow });
 	},
-	/** Answers one always-confirm request (docs/MCP.md, Levels and consent). */
-	confirmationAnswer(requestId: string, answer: 'approved' | 'refused'): Promise<void> {
-		return invoke<void>('agent_confirmation_answer', { requestId, answer });
+	/**
+	 * Answers one always-confirm request (docs/MCP.md, Levels and consent).
+	 * Returns false when the app no longer holds the request, for example
+	 * after Stop answered it.
+	 */
+	confirmationAnswer(requestId: string, answer: 'approved' | 'refused'): Promise<boolean> {
+		return invoke<boolean>('agent_confirmation_answer', { requestId, answer });
 	},
 	/** The Stop control (docs/AGENT-THREAT-MODEL.md, Stop row). */
 	stop(): Promise<void> {
