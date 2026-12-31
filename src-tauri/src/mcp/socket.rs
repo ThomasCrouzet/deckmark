@@ -648,19 +648,10 @@ pub fn query_app(method: &str, params: &Value, timeout: Duration) -> Result<Valu
     let request = json!({ "id": 1, "method": method, "params": params, "secret": secret });
     writer
         .write_all(format!("{request}\n").as_bytes())
-        .map_err(|error| error.to_string())?;
+        .map_err(client_io_error)?;
     let mut reader = BufReader::new(stream);
     let mut line = String::new();
-    let read = reader.read_line(&mut line).map_err(|error| {
-        if matches!(
-            error.kind(),
-            std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
-        ) {
-            "app-timeout".to_string()
-        } else {
-            error.to_string()
-        }
-    })?;
+    let read = reader.read_line(&mut line).map_err(client_io_error)?;
     if read == 0 {
         return Err("app-closed".to_string());
     }
@@ -672,6 +663,20 @@ pub fn query_app(method: &str, params: &Value, timeout: Duration) -> Result<Valu
         return Err(error.to_string());
     }
     Ok(response.get("result").cloned().unwrap_or(Value::Null))
+}
+
+/// The public error of a failed client socket operation: a write or a read
+/// whose wait elapsed answers `app-timeout`.
+#[cfg(unix)]
+fn client_io_error(error: std::io::Error) -> String {
+    if matches!(
+        error.kind(),
+        std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+    ) {
+        "app-timeout".to_string()
+    } else {
+        error.to_string()
+    }
 }
 
 /// A pipe handle that moves to the connection thread. The handle stays valid
@@ -1503,7 +1508,9 @@ fn serve_pipe_connection<R: Responder>(
 /// that is gone answers `app-closed`.
 #[cfg(windows)]
 pub fn query_app(method: &str, params: &Value, timeout: Duration) -> Result<Value, String> {
-    use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
+    use windows_sys::Win32::Foundation::{
+        CloseHandle, GetLastError, ERROR_PIPE_BUSY, INVALID_HANDLE_VALUE,
+    };
     use windows_sys::Win32::Storage::FileSystem::{
         CreateFileW, FILE_FLAG_OVERLAPPED, FILE_GENERIC_READ, FILE_GENERIC_WRITE, OPEN_EXISTING,
     };
@@ -1538,8 +1545,12 @@ pub fn query_app(method: &str, params: &Value, timeout: Duration) -> Result<Valu
             if handle != INVALID_HANDLE_VALUE {
                 break handle;
             }
+            // Read the cause before any other call can replace it. A busy
+            // pipe exists, so the app runs and did not answer in time.
+            let busy = GetLastError() == ERROR_PIPE_BUSY;
             if start.elapsed() >= timeout {
-                return Err("app-closed".to_string());
+                let code = if busy { "app-timeout" } else { "app-closed" };
+                return Err(code.to_string());
             }
             std::thread::sleep(Duration::from_millis(10));
         };
@@ -1667,6 +1678,23 @@ mod tests {
         with_socket(|| {
             let result = query_app("observation", &json!({}), Duration::from_secs(1));
             assert_eq!(result.unwrap_err(), "app-closed");
+        });
+    }
+
+    #[test]
+    fn the_client_write_is_bounded_by_the_caller_timeout() {
+        let _guard = crate::mcp::consent::tests::ENV_LOCK
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        with_socket(|| {
+            // A listener that never reads: a request larger than the socket
+            // buffers fills them, and the write wait elapses.
+            let listener = std::os::unix::net::UnixListener::bind(socket_path()).unwrap();
+            write_secret_file("test-secret").expect("the secret file is written");
+            let big = json!({ "pad": "A".repeat(8 * 1024 * 1024) });
+            let result = query_app("observation", &big, Duration::from_millis(300));
+            assert_eq!(result.unwrap_err(), "app-timeout");
+            drop(listener);
         });
     }
 
@@ -2717,6 +2745,22 @@ mod pipe_tests {
                 elapsed < Duration::from_secs(15),
                 "the call returns near its timeout: {elapsed:?}"
             );
+        });
+    }
+
+    #[test]
+    fn a_busy_pipe_answers_app_timeout_and_not_app_closed() {
+        with_pipe(|| {
+            // The only instance is held by another client for the whole wait.
+            raw_silent_server(Duration::from_secs(30));
+            let holder = std::fs::OpenOptions::new()
+                .read(true)
+                .write(true)
+                .open(pipe_name())
+                .expect("the first client holds the instance");
+            let result = query_app("observation", &json!({}), Duration::from_secs(1));
+            assert_eq!(result.unwrap_err(), "app-timeout");
+            drop(holder);
         });
     }
 

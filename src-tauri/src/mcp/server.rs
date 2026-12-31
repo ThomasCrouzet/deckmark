@@ -484,18 +484,15 @@ fn dispatch(context: &ServerContext, name: &str, arguments: &Map<String, Value>)
                         "The user pressed Stop in DeckMark. The action did not run.".to_string(),
                     ),
                     // A timeout is not a refusal. The app can still apply the
-                    // call after the wait elapses: the web view keeps the
-                    // dispatch, and a late answer completes the pending query
-                    // (agent.rs cancels nothing on this path). The sentence
-                    // says the outcome is unknown for a call that can write,
-                    // and that a read can be repeated. The wait is not named:
-                    // the server and the app each set their own bound.
+                    // call after the wait elapses, because nothing stops the
+                    // dispatch of the web view. The wait is not named: the
+                    // server and the app each set their own bound.
                     "app-timeout" => {
                         let message = if method == "observation" {
                             "The DeckMark app did not answer in time. The read can be repeated."
                                 .to_string()
                         } else {
-                            "The DeckMark app did not answer in time. The outcome is unknown: the change can still arrive. Read the document again before a retry."
+                            "The DeckMark app did not answer in time. The outcome is unknown: the call can still take effect. Read the document again before a retry."
                                 .to_string()
                         };
                         ("app-timeout", message)
