@@ -649,15 +649,24 @@ async function stopApp() {
 
 /**
  * Opens a note for the checks. A fresh start shows the welcome screen; a
- * restart can reopen the previous note, in which case the editor is already
- * there and nothing is created.
+ * restart can reopen the previous note, in which case nothing is created.
+ * The editor of a reopened note loads after the page is ready, so for a
+ * moment neither the editor nor the welcome screen is there: wait for one of
+ * the two. The editor wins when both answers are possible.
  */
 async function ensureNote() {
-	const hasEditor = await execute(
-		`return !!document.querySelector('[contenteditable="true"], .cm-content');`
-	);
-	if (hasEditor) return;
-	await click('welcome-new');
+	let state;
+	await until(async () => {
+		state = await execute(
+			`if (document.querySelector('[contenteditable="true"], .cm-content')) return 'editor';
+			const button = document.querySelector('[data-testid="welcome-new"]');
+			if (!button || button.disabled) return null;
+			button.click();
+			return 'welcome';`
+		);
+		return state === 'editor' || state === 'welcome';
+	}, 'editor or welcome screen');
+	if (state === 'editor') return;
 	await waitForTestId('create-note');
 	await click('create-note');
 	await until(
