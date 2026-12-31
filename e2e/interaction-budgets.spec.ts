@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { loadavg } from 'node:os';
+import { cpus, loadavg } from 'node:os';
 import { expect, test, type Page } from '@playwright/test';
 import { interactionCorpus } from '../scripts/benchmark-fixtures/interactions.mjs';
 import { percentile, round } from '../scripts/benchmark-shared.mjs';
@@ -13,13 +13,19 @@ import { testSource } from '../scripts/test-source.mjs';
 // library-900 corpus version 1, the same nearest-rank p95 of frameMs over 20
 // measured samples after unmeasured warmup passes, and no tolerance.
 //
-// A test can hold a budget only when the measured values keep clear headroom
-// on a shared runner. modeSwitchReadLarge (p95 800 ms of its 1000 ms limit in
-// the published series of this host class) and modeSwitchEditLarge (over its
-// 1000 ms limit) stay with the benchmark runner, which records the host load
-// and the machine class of each series. This spec does not replace that gate.
-// It guards the six budgets below against a regression, and it fails closed
-// when the budget file or the corpus changes shape.
+// A test can hold a budget only on a host that can claim the machine class of
+// scripts/interaction-budgets.json: desktop-browser-4core means a host with no
+// other load. A shared host inflates the tail of every wall-clock sample, so
+// this spec measures first, attaches its evidence, and then enforces the
+// budgets only when the load at the start leaves at least half of the logical
+// processors to this run. On a host that cannot claim the class it skips with
+// the measured load in the reason, and the benchmark runner keeps the gate.
+// modeSwitchReadLarge (p95 800 ms of its 1000 ms limit in the published series
+// of this host class) and modeSwitchEditLarge (over its 1000 ms limit) stay
+// with the benchmark runner in every case. This spec does not replace that
+// gate. It guards the six budgets below against a regression on a
+// class-claiming host, and it fails closed when the budget file or the corpus
+// changes shape.
 
 test.use({
 	locale: 'en-US',
@@ -294,6 +300,11 @@ test('the held interaction budgets stay inside their p95 limits', async ({ page 
 	}
 
 	const loadAtEnd = loadavg();
+	const logicalProcessors = cpus().length;
+	const load1AtStart = loadAtStart[0] ?? 0;
+	// desktop-browser-4core is a host with no other load. Half of the logical
+	// processors still free is the most loaded host this test claims.
+	const classClaimed = load1AtStart <= logicalProcessors / 2;
 	const rows = HELD.map((name) => {
 		const values = (samples[name] ?? []).map((row) => row.frameMs);
 		const limit = budgetFile.budgets[name];
@@ -334,7 +345,13 @@ test('the held interaction budgets stay inside their p95 limits', async ({ page 
 				},
 				environment: {
 					node: process.version,
-					loadAverage: { atStart: loadAtStart, atEnd: loadAtEnd }
+					loadAverage: { atStart: loadAtStart, atEnd: loadAtEnd },
+					logicalProcessors,
+					machineClass: {
+						claimed: classClaimed,
+						rule: 'load1 at start at most half of the logical processors',
+						load1AtStart
+					}
 				},
 				rows,
 				samples
@@ -344,6 +361,15 @@ test('the held interaction budgets stay inside their p95 limits', async ({ page 
 		),
 		contentType: 'application/json'
 	});
+
+	if (!classClaimed)
+		test.skip(
+			true,
+			`load1 ${load1AtStart} on ${logicalProcessors} logical processors cannot claim the` +
+				' desktop-browser-4core machine class (a host with no other load). The' +
+				' measurements are attached; the benchmark runner holds these budgets on a' +
+				' class-claiming host.'
+		);
 
 	for (const row of rows) {
 		expect(row.runs, `${row.name} must keep ${RUNS} measured samples`).toBe(RUNS);
