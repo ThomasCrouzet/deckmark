@@ -215,6 +215,11 @@ const CONFIRM_GRACE_SECS: u64 = 5;
 /// must say that its outcome is unknown, not that it did not run.
 const STOPPED_UNKNOWN_MESSAGE: &str = "The user pressed Stop in DeckMark. The outcome is unknown: the call can still take effect. Read the document again before a retry.";
 
+/// The answer of a call that Stop refused before it started: the call did
+/// not run.
+const STOPPED_DID_NOT_RUN_MESSAGE: &str =
+    "The user pressed Stop in DeckMark. The action did not run.";
+
 /// Runs the in-app confirmation round trip of one always-confirm action
 ///. Returns Ok when the user approved before the expiry;
 /// otherwise the typed refusal to return to the agent. A timeout is a
@@ -473,9 +478,19 @@ fn dispatch(context: &ServerContext, name: &str, arguments: &Map<String, Value>)
                 // answers the drain of Stop with a success value) is the
                 // typed error stopped, never an ok call: the agent must
                 // learn that the call did not run, and the call log must not
-                // say ok. The call was already with the app, so an action
-                // that runs cannot stop: its outcome is unknown.
+                // say ok.
                 if result.get("status").and_then(Value::as_str) == Some("stopped") {
+                    // The answer names whether the call started. A call
+                    // that Stop refused before it started did not run; a
+                    // call already with the web view can still take effect
+                    // (a commit cannot stop), so its outcome is unknown.
+                    if result.get("started").and_then(Value::as_bool) == Some(false) {
+                        log_call(&client, name, "stopped");
+                        return tool_result_value(ToolOutput::error(&PathError::new(
+                            "stopped",
+                            STOPPED_DID_NOT_RUN_MESSAGE,
+                        )));
+                    }
                     log_call(&client, name, "stopped-unknown");
                     return tool_result_value(ToolOutput::error(&PathError::new(
                         "stopped",
@@ -500,10 +515,7 @@ fn dispatch(context: &ServerContext, name: &str, arguments: &Map<String, Value>)
                     ),
                     // The request never reached the web view, or the web view
                     // refused it before it started: the action did not run.
-                    "stopped" => (
-                        "stopped",
-                        "The user pressed Stop in DeckMark. The action did not run.".to_string(),
-                    ),
+                    "stopped" => ("stopped", STOPPED_DID_NOT_RUN_MESSAGE.to_string()),
                     // The call was already emitted to the web view when Stop
                     // landed: an action that runs cannot stop, so its outcome
                     // is unknown.
