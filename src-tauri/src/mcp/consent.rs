@@ -1309,6 +1309,9 @@ pub fn read_client_token_file(path: &std::path::Path) -> Option<String> {
 /// The app lock handle, held by the running app for its whole lifetime.
 /// The MCP server probes the same file to know whether the app is running.
 /// The field is never read: the lock lives and dies with the handle.
+/// The descriptor must stay close-on-exec, and nothing may duplicate it or
+/// give it to a child: a child that keeps a copy keeps the lock after the
+/// app quits.
 pub struct AppLock(#[allow(dead_code)] pub fs::File);
 
 /// Opens the lock file. The content is never read, so nothing truncates it.
@@ -2566,6 +2569,72 @@ pub(crate) mod tests {
                 status.success(),
                 "the child took the lock after the release: {status}"
             );
+        });
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_lock_is_released_when_the_holder_process_dies() {
+        // The tests release the lock with LOCK_UN, so none of them covers
+        // the release at the end of the process (issue #976). A child
+        // process takes the lock and holds it until it is killed; the test
+        // kills it and waits for it, then polls the state until the lock is
+        // free, within a bound. No fixed sleep decides the result, and the
+        // guard kills the child when the test fails.
+        if std::env::var_os("MDSH_AGENT_LOCK_HOLD_CHILD").is_some() {
+            // Child role: the data directory comes from the inherited
+            // environment. Take the lock and hold it until the parent kills
+            // the process; the kernel releases it at the death. The child
+            // waits for the lock, because the probe of the parent holds a
+            // shared lock for a moment.
+            let lock = open_app_lock().expect("the child opens the lock file");
+            lock_exclusive(&lock, 0).expect("the child takes the lock");
+            loop {
+                std::thread::park();
+            }
+        }
+        with_temp_dir(|| {
+            fs::create_dir_all(data_dir()).unwrap();
+            let path = app_lock_path();
+            assert!(!app_running(), "no app holds the lock yet");
+            // The child runs this same test in its own process and inherits
+            // the data directory of this test through the environment.
+            let mut command = std::process::Command::new(std::env::current_exe().unwrap());
+            command
+                .arg("--exact")
+                .arg("mcp::consent::tests::the_lock_is_released_when_the_holder_process_dies")
+                .arg("--nocapture")
+                .env("MDSH_AGENT_LOCK_HOLD_CHILD", "1")
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null());
+            let mut child = ChildGuard(command.spawn().expect("the child process starts"));
+            // Poll the state until the child holds the lock.
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+            while !app_running() {
+                assert!(
+                    std::time::Instant::now() < deadline,
+                    "the child took the lock within 5 s, on {path:?}"
+                );
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            // Kill the child and wait for it: the kernel releases the lock
+            // at the death of the process, without any LOCK_UN.
+            child.0.kill().expect("the child is killed");
+            let status = child.wait_bounded(std::time::Duration::from_secs(5));
+            assert!(!status.success(), "the child was killed, not exited");
+            // Poll the state until the lock is free, within a bound.
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+            while app_running() {
+                assert!(
+                    std::time::Instant::now() < deadline,
+                    "the lock is free within 5 s of the death of the child"
+                );
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            // The lock is really free: a new holder can take it.
+            let lock = try_app_lock().expect("the lock is free after the death of the child");
+            release_app_lock(lock);
         });
     }
 
