@@ -123,15 +123,17 @@ fn write_app_secret() -> Result<(), String> {
 }
 
 /// The Windows writer: the secret on the first line, the pipe name of this
-/// run on the second line.
+/// run on the second line. Returns the secret it wrote, so the listener
+/// knows which secret is its own.
 #[cfg(windows)]
-fn write_app_secret(pipe_name: &str) -> Result<(), String> {
+fn write_app_secret(pipe_name: &str) -> Result<String, String> {
     let secret = format!(
         "{}{}",
         uuid::Uuid::new_v4().simple(),
         uuid::Uuid::new_v4().simple()
     );
-    write_secret_file(&format!("{secret}\n{pipe_name}"))
+    write_secret_file(&format!("{secret}\n{pipe_name}"))?;
+    Ok(secret)
 }
 
 fn write_secret_file(contents: &str) -> Result<(), String> {
@@ -1183,8 +1185,34 @@ pub struct AppListener {
     pipe_name: String,
     /// The bind instance, kept so the name is never free between the bind
     /// and the first accept: run() serves it as the first instance of the
-    /// loop.
-    first_instance: SendHandle,
+    /// loop. None once run() took it.
+    first_instance: Option<SendHandle>,
+    /// The secret this bind wrote, so a drop that never ran removes only
+    /// this run's secret, never the secret of another run. None once run()
+    /// took the cleanup over.
+    bind_secret: Option<String>,
+}
+
+#[cfg(windows)]
+impl Drop for AppListener {
+    /// A listener that never ran still holds the bind instance and the
+    /// published secret: close the instance and remove the secret this bind
+    /// wrote. The secret file is removed only when its first line still
+    /// matches this bind, so the drop never removes the secret of another
+    /// run. run() takes the instance and the secret over, so the drop of a
+    /// listener that ran does not trigger this path a second time.
+    fn drop(&mut self) {
+        if let Some(instance) = self.first_instance.take() {
+            unsafe {
+                windows_sys::Win32::Foundation::CloseHandle(instance.0);
+            }
+        }
+        if let Some(secret) = self.bind_secret.take() {
+            if app_secret().as_deref() == Some(secret.as_str()) {
+                remove_app_secret();
+            }
+        }
+    }
 }
 
 #[cfg(windows)]
@@ -1218,15 +1246,19 @@ impl AppListener {
         // A secret file of a previous run is stale once this instance binds:
         // remove it before the new secret is written.
         remove_app_secret();
-        if let Err(error) = write_app_secret(&name) {
-            unsafe {
-                windows_sys::Win32::Foundation::CloseHandle(handle);
+        let secret = match write_app_secret(&name) {
+            Ok(secret) => secret,
+            Err(error) => {
+                unsafe {
+                    windows_sys::Win32::Foundation::CloseHandle(handle);
+                }
+                return Err(error);
             }
-            return Err(error);
-        }
+        };
         Ok(Self {
             pipe_name: name,
-            first_instance: SendHandle(handle),
+            first_instance: Some(SendHandle(handle)),
+            bind_secret: Some(secret),
         })
     }
 
@@ -1238,18 +1270,19 @@ impl AppListener {
     /// close recycles its instance: no connection failure stops the listener
     /// for the life of the app.
     pub fn run<R: Responder + 'static>(
-        self,
+        mut self,
         responder: std::sync::Arc<R>,
     ) -> std::thread::JoinHandle<()> {
         std::thread::spawn(move || {
             use windows_sys::Win32::Foundation::CloseHandle;
             use windows_sys::Win32::System::Pipes::DisconnectNamedPipe;
-            let AppListener {
-                pipe_name,
-                first_instance,
-            } = self;
+            // run() takes the instance and the secret cleanup over, so the
+            // drop of this listener at the end of the loop does not run the
+            // never-ran path a second time.
+            let pipe_name = std::mem::take(&mut self.pipe_name);
+            let mut first = self.first_instance.take();
+            let _ = self.bind_secret.take();
             let wide_name: Vec<u16> = pipe_name.encode_utf16().chain(std::iter::once(0)).collect();
-            let mut first = Some(first_instance);
             loop {
                 let handle = match first.take() {
                     Some(instance) => instance.0,
@@ -2475,6 +2508,84 @@ mod pipe_tests {
             .expect("the slow answer arrives whole");
             assert_eq!(result["content"].as_str(), Some("# Mock document"));
             std::env::remove_var("MDSH_PIPE_IDLE_REQUEST_MS");
+        });
+    }
+
+    #[test]
+    fn a_listener_that_never_runs_gives_back_its_instance_and_secret() {
+        with_pipe(|| {
+            use windows_sys::Win32::Foundation::INVALID_HANDLE_VALUE;
+            use windows_sys::Win32::Storage::FileSystem::{
+                CreateFileW, FILE_GENERIC_READ, FILE_GENERIC_WRITE, OPEN_EXISTING,
+            };
+            let listener = AppListener::bind().expect("the pipe binds");
+            assert!(app_secret().is_some(), "the bind writes the secret");
+            let name = app_pipe_name().expect("the bind publishes the pipe name");
+            let wide: Vec<u16> = name.encode_utf16().chain(std::iter::once(0)).collect();
+            // The listener never runs: the drop must close the bind
+            // instance and remove the secret this bind wrote.
+            drop(listener);
+            assert!(
+                app_secret().is_none(),
+                "the drop of a listener that never ran removes its secret"
+            );
+            // The instance is closed: no client can connect to the name
+            // any more.
+            let handle = unsafe {
+                CreateFileW(
+                    wide.as_ptr(),
+                    FILE_GENERIC_READ | FILE_GENERIC_WRITE,
+                    0,
+                    std::ptr::null(),
+                    OPEN_EXISTING,
+                    0,
+                    std::ptr::null_mut(),
+                )
+            };
+            assert_eq!(
+                handle, INVALID_HANDLE_VALUE,
+                "the drop closes the bind instance"
+            );
+        });
+    }
+
+    #[test]
+    fn a_listener_drop_never_removes_the_secret_of_another_run() {
+        with_pipe(|| {
+            let listener = AppListener::bind().expect("the pipe binds");
+            // Another run wrote its own secret file after this bind.
+            write_secret_file("another-run-secret\n\\\\.\\pipe\\another-run-pipe")
+                .expect("the other run writes its secret");
+            drop(listener);
+            assert_eq!(
+                app_secret().as_deref(),
+                Some("another-run-secret"),
+                "the drop keeps the secret of the other run"
+            );
+            remove_app_secret();
+        });
+    }
+
+    #[test]
+    fn a_listener_that_ran_does_not_clean_up_on_drop() {
+        with_pipe(|| {
+            // The state run() leaves in the listener: the instance and the
+            // secret ownership are taken, so the drop removes nothing, not
+            // even a secret file that exists.
+            write_secret_file("another-run-secret\n\\\\.\\pipe\\another-run-pipe")
+                .expect("the other run writes its secret");
+            let listener = AppListener {
+                pipe_name: String::new(),
+                first_instance: None,
+                bind_secret: None,
+            };
+            drop(listener);
+            assert_eq!(
+                app_secret().as_deref(),
+                Some("another-run-secret"),
+                "the drop of a listener that ran removes nothing"
+            );
+            remove_app_secret();
         });
     }
 
