@@ -201,10 +201,17 @@ test('one 5xx answer gets a second attempt and a 4xx answer does not', async () 
 });
 
 // Execute the real CLI against a mock API and a real git repository.
+// Drop inherited GIT_* state. A Git hook sets GIT_DIR, and `git -C` does not
+// override it: the fixture would then write to the real repository.
+const cleanEnv = Object.fromEntries(
+	Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_'))
+);
+
 function gitRepo() {
 	const directory = mkdtempSync(join(tmpdir(), 'pr-body-gate-'));
 	cleanups.push(() => rmSync(directory, { recursive: true, force: true }));
-	const git = (args) => spawnSync('git', ['-C', directory, ...args], { encoding: 'utf8' });
+	const git = (args) =>
+		spawnSync('git', ['-C', directory, ...args], { env: cleanEnv, encoding: 'utf8' });
 	for (const args of [
 		['init', '-q'],
 		['config', 'user.email', 'ci@example.invalid'],
@@ -252,7 +259,7 @@ test('the ci mode writes body_valid and always exits 0', async () => {
 	const result = await runCli(['ci', '--output', output], {
 		cwd: repo.directory,
 		env: {
-			...process.env,
+			...cleanEnv,
 			GITHUB_API_URL: base,
 			EVENT_NAME: 'pull_request',
 			PR_NUMBER: '1',
@@ -271,7 +278,7 @@ test('the ci mode writes body_valid and always exits 0', async () => {
 	writeFileSync(pushOutput, '');
 	const push = await runCli(['ci', '--output', pushOutput], {
 		cwd: repo.directory,
-		env: { ...process.env, GITHUB_API_URL: await closedPort(), EVENT_NAME: 'push' }
+		env: { ...cleanEnv, GITHUB_API_URL: await closedPort(), EVENT_NAME: 'push' }
 	});
 	assert.equal(push.status, 0, push.stderr);
 	assert.match(readFileSync(pushOutput, 'utf8'), /body_valid=true\nbody_reason=event:push/);
@@ -293,7 +300,7 @@ test('body text with a carriage return adds no line to the job outputs', async (
 	const result = await runCli(['ci', '--output', output], {
 		cwd: repo.directory,
 		env: {
-			...process.env,
+			...cleanEnv,
 			GITHUB_API_URL: base,
 			EVENT_NAME: 'pull_request',
 			PR_NUMBER: '1',
@@ -315,7 +322,7 @@ test('body text with a carriage return adds no line to the job outputs', async (
 test('the check mode exits 1 on an invalid body and 0 on a valid one', async () => {
 	const repo = gitRepo();
 	const env = {
-		...process.env,
+		...cleanEnv,
 		EVENT_NAME: 'pull_request',
 		PR_NUMBER: '1',
 		HEAD_REF: repo.branch,
@@ -358,14 +365,14 @@ test('the local mode skips without a pull request and blocks on an invalid body'
 	const none = await mockApi({ 'repos/owner/repo/pulls': { body: [] } });
 	const skipped = await runCli(['local'], {
 		cwd: repo.directory,
-		env: { ...process.env, GITHUB_API_URL: none.base }
+		env: { ...cleanEnv, GITHUB_API_URL: none.base }
 	});
 	assert.equal(skipped.status, 0, skipped.stderr);
 	assert.match(skipped.stdout, /skipped \(no open pull request/);
 	// Offline: the API is unreachable, so the local check never blocks.
 	const offline = await runCli(['local'], {
 		cwd: repo.directory,
-		env: { ...process.env, GITHUB_API_URL: await closedPort() }
+		env: { ...cleanEnv, GITHUB_API_URL: await closedPort() }
 	});
 	assert.equal(offline.status, 0, offline.stderr);
 	assert.match(offline.stdout, /skipped \(the API is unreachable/);
@@ -384,7 +391,7 @@ test('the local mode skips without a pull request and blocks on an invalid body'
 	});
 	const blocked = await runCli(['local'], {
 		cwd: repo.directory,
-		env: { ...process.env, GITHUB_API_URL: open.base }
+		env: { ...cleanEnv, GITHUB_API_URL: open.base }
 	});
 	assert.equal(blocked.status, 1);
 	assert.match(blocked.stderr, /BEGIN_COMMIT_OVERRIDE/);
@@ -401,7 +408,7 @@ test('the local mode checks the pushed branch, not the current one', async () =>
 	const run = (input) =>
 		runCli(['local'], {
 			cwd: repo.directory,
-			env: { ...process.env, GITHUB_API_URL: stale.base },
+			env: { ...cleanEnv, GITHUB_API_URL: stale.base },
 			input
 		});
 	const zero = '0'.repeat(40);
@@ -636,7 +643,7 @@ test('every required check still reports a real result while the body is invalid
 	const checkShell = deploy.jobs.check.steps.find((step) => step.run).run;
 	const check = spawnSync('bash', ['-e', '-o', 'pipefail', '-c', checkShell], {
 		env: {
-			...process.env,
+			...cleanEnv,
 			TIER_RESULT: 'success',
 			REUSE: 'false',
 			PROOF_RUN: '',
@@ -657,7 +664,7 @@ test('every required check still reports a real result while the body is invalid
 	const e2eShell = deploy.jobs.e2e.steps.find((step) => step.run).run;
 	const e2e = spawnSync('bash', ['-e', '-o', 'pipefail', '-c', e2eShell], {
 		env: {
-			...process.env,
+			...cleanEnv,
 			TIER_RESULT: 'success',
 			FULL: 'true',
 			TIER: 'full',
@@ -679,7 +686,7 @@ test('every required check still reports a real result while the body is invalid
 	// A missing output fails closed too.
 	const missing = spawnSync('bash', ['-e', '-o', 'pipefail', '-c', checkShell], {
 		env: {
-			...process.env,
+			...cleanEnv,
 			TIER_RESULT: 'success',
 			REUSE: 'false',
 			PROOF_RUN: '',
