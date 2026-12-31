@@ -1021,6 +1021,16 @@ fn pipe_connect(handle: windows_sys::Win32::Foundation::HANDLE) -> PipeConnect {
     }
 }
 
+/// The failure of one pipe I/O operation.
+#[cfg(windows)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum PipeIoError {
+    /// The bounded wait elapsed; the operation was cancelled and drained.
+    Timeout,
+    /// The peer is gone or the call failed.
+    Closed,
+}
+
 /// Reads once from the pipe instance with an overlapped operation. A bounded
 /// wait returns Err when it elapses, after the operation is cancelled and
 /// drained; Err also returns when the peer is gone or the call fails. None
@@ -1031,12 +1041,14 @@ fn pipe_read(
     handle: windows_sys::Win32::Foundation::HANDLE,
     buffer: &mut [u8],
     timeout: Option<Duration>,
-) -> Result<usize, ()> {
-    use windows_sys::Win32::Foundation::{GetLastError, ERROR_IO_PENDING, WAIT_OBJECT_0};
+) -> Result<usize, PipeIoError> {
+    use windows_sys::Win32::Foundation::{
+        GetLastError, ERROR_IO_PENDING, WAIT_OBJECT_0, WAIT_TIMEOUT,
+    };
     use windows_sys::Win32::Storage::FileSystem::ReadFile;
     use windows_sys::Win32::System::IO::GetOverlappedResult;
     let Some(mut io) = PipeIo::new() else {
-        return Err(());
+        return Err(PipeIoError::Closed);
     };
     unsafe {
         let mut bytes = 0u32;
@@ -1050,19 +1062,24 @@ fn pipe_read(
         {
             let mut transferred = 0u32;
             if GetOverlappedResult(handle, &io.overlapped, &mut transferred, 0) == 0 {
-                return Err(());
+                return Err(PipeIoError::Closed);
             }
             return Ok(transferred as usize);
         }
         if GetLastError() != ERROR_IO_PENDING {
-            return Err(());
+            return Err(PipeIoError::Closed);
         }
-        if wait_pipe_io(handle, &io, timeout) != WAIT_OBJECT_0 {
-            return Err(());
+        let wait = wait_pipe_io(handle, &io, timeout);
+        if wait != WAIT_OBJECT_0 {
+            return Err(if wait == WAIT_TIMEOUT {
+                PipeIoError::Timeout
+            } else {
+                PipeIoError::Closed
+            });
         }
         let mut transferred = 0u32;
         if GetOverlappedResult(handle, &io.overlapped, &mut transferred, 0) == 0 {
-            return Err(());
+            return Err(PipeIoError::Closed);
         }
         Ok(transferred as usize)
     }
@@ -1075,12 +1092,14 @@ fn pipe_write(
     handle: windows_sys::Win32::Foundation::HANDLE,
     bytes: &[u8],
     timeout: Option<Duration>,
-) -> Result<(), ()> {
-    use windows_sys::Win32::Foundation::{GetLastError, ERROR_IO_PENDING, WAIT_OBJECT_0};
+) -> Result<(), PipeIoError> {
+    use windows_sys::Win32::Foundation::{
+        GetLastError, ERROR_IO_PENDING, WAIT_OBJECT_0, WAIT_TIMEOUT,
+    };
     use windows_sys::Win32::Storage::FileSystem::WriteFile;
     use windows_sys::Win32::System::IO::GetOverlappedResult;
     let Some(mut io) = PipeIo::new() else {
-        return Err(());
+        return Err(PipeIoError::Closed);
     };
     unsafe {
         let mut written = 0u32;
@@ -1096,21 +1115,26 @@ fn pipe_write(
             if GetOverlappedResult(handle, &io.overlapped, &mut transferred, 0) == 0
                 || transferred as usize != bytes.len()
             {
-                return Err(());
+                return Err(PipeIoError::Closed);
             }
             return Ok(());
         }
         if GetLastError() != ERROR_IO_PENDING {
-            return Err(());
+            return Err(PipeIoError::Closed);
         }
-        if wait_pipe_io(handle, &io, timeout) != WAIT_OBJECT_0 {
-            return Err(());
+        let wait = wait_pipe_io(handle, &io, timeout);
+        if wait != WAIT_OBJECT_0 {
+            return Err(if wait == WAIT_TIMEOUT {
+                PipeIoError::Timeout
+            } else {
+                PipeIoError::Closed
+            });
         }
         let mut transferred = 0u32;
         if GetOverlappedResult(handle, &io.overlapped, &mut transferred, 0) == 0
             || transferred as usize != bytes.len()
         {
-            return Err(());
+            return Err(PipeIoError::Closed);
         }
         Ok(())
     }
@@ -1470,7 +1494,7 @@ fn serve_pipe_connection<R: Responder>(
 pub fn query_app(method: &str, params: &Value, timeout: Duration) -> Result<Value, String> {
     use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
     use windows_sys::Win32::Storage::FileSystem::{
-        CreateFileW, ReadFile, WriteFile, FILE_GENERIC_READ, FILE_GENERIC_WRITE, OPEN_EXISTING,
+        CreateFileW, FILE_FLAG_OVERLAPPED, FILE_GENERIC_READ, FILE_GENERIC_WRITE, OPEN_EXISTING,
     };
 
     let Some(secret) = app_secret() else {
@@ -1497,7 +1521,7 @@ pub fn query_app(method: &str, params: &Value, timeout: Duration) -> Result<Valu
                 0,
                 std::ptr::null(),
                 OPEN_EXISTING,
-                0,
+                FILE_FLAG_OVERLAPPED,
                 std::ptr::null_mut(),
             );
             if handle != INVALID_HANDLE_VALUE {
@@ -1519,37 +1543,24 @@ pub fn query_app(method: &str, params: &Value, timeout: Duration) -> Result<Valu
             return Err(server_refusal_answer(&cause));
         }
         let result = (|| {
-            let mut written: u32 = 0;
-            if WriteFile(
-                handle,
-                bytes.as_ptr(),
-                bytes.len() as u32,
-                &mut written,
-                std::ptr::null_mut(),
-            ) == 0
-            {
-                return Err("app-closed".to_string());
+            // The write is bounded by the timeout of the caller.
+            if let Err(error) = pipe_write(handle, bytes.as_bytes(), Some(timeout)) {
+                return Err(client_io_error(error));
             }
             // Read the answer until the newline, like the Unix client reads
-            // a full line.
+            // a full line. Each read is bounded by the timeout of the caller.
             let mut answer: Vec<u8> = Vec::new();
             loop {
                 let mut buffer = [0u8; 65536];
-                let mut read: u32 = 0;
-                if ReadFile(
-                    handle,
-                    buffer.as_mut_ptr(),
-                    buffer.len() as u32,
-                    &mut read,
-                    std::ptr::null_mut(),
-                ) == 0
-                    || read == 0
-                {
-                    return Err("app-closed".to_string());
-                }
-                answer.extend_from_slice(&buffer[..read as usize]);
-                if answer.contains(&b'\n') {
-                    break;
+                match pipe_read(handle, &mut buffer, Some(timeout)) {
+                    Ok(0) => return Err("app-closed".to_string()),
+                    Ok(read) => {
+                        answer.extend_from_slice(&buffer[..read]);
+                        if answer.contains(&b'\n') {
+                            break;
+                        }
+                    }
+                    Err(error) => return Err(client_io_error(error)),
                 }
             }
             let line = String::from_utf8_lossy(&answer);
@@ -1562,6 +1573,17 @@ pub fn query_app(method: &str, params: &Value, timeout: Duration) -> Result<Valu
         })();
         CloseHandle(handle);
         result
+    }
+}
+
+/// The public error of a failed client pipe operation: a wait that elapsed
+/// answers `app-timeout`, like the Unix client, and a peer that is gone
+/// answers `app-closed`.
+#[cfg(windows)]
+fn client_io_error(error: PipeIoError) -> String {
+    match error {
+        PipeIoError::Timeout => "app-timeout".to_string(),
+        PipeIoError::Closed => "app-closed".to_string(),
     }
 }
 
@@ -2586,6 +2608,105 @@ mod pipe_tests {
                 "the drop of a listener that ran removes nothing"
             );
             remove_app_secret();
+        });
+    }
+
+    /// Creates a raw pipe server on the published name that accepts one
+    /// client and then neither reads nor answers, and writes a secret file
+    /// that points the client at it. The server thread closes the pipe
+    /// after `hold`.
+    fn raw_silent_server(hold: Duration) {
+        use windows_sys::Win32::Foundation::INVALID_HANDLE_VALUE;
+        use windows_sys::Win32::Storage::FileSystem::{FILE_FLAG_OVERLAPPED, PIPE_ACCESS_DUPLEX};
+        use windows_sys::Win32::System::Pipes::{
+            CreateNamedPipeW, PIPE_READMODE_BYTE, PIPE_TYPE_BYTE, PIPE_WAIT,
+        };
+        let name = pipe_name();
+        let wide: Vec<u16> = name.encode_utf16().chain(std::iter::once(0)).collect();
+        write_secret_file(&format!("test-secret\n{name}"))
+            .expect("the secret file publishes the pipe");
+        unsafe {
+            let server = CreateNamedPipeW(
+                wide.as_ptr(),
+                PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED,
+                PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT,
+                1,
+                65536,
+                65536,
+                0,
+                std::ptr::null_mut(),
+            );
+            assert_ne!(server, INVALID_HANDLE_VALUE, "the raw server pipe exists");
+            let handle = SendHandle(server);
+            std::thread::spawn(move || raw_silent_server_thread(handle, hold));
+        }
+    }
+
+    /// The thread of raw_silent_server: accepts one client, then neither
+    /// reads nor answers until `hold` elapses.
+    fn raw_silent_server_thread(handle: SendHandle, hold: Duration) {
+        use windows_sys::Win32::System::Pipes::ConnectNamedPipe;
+        let SendHandle(server) = handle;
+        let mut io = PipeIo::new().expect("the event exists");
+        unsafe {
+            ConnectNamedPipe(server, &mut io.overlapped);
+            let _ = wait_pipe_io(server, &io, Some(Duration::from_secs(10)));
+            std::thread::sleep(hold);
+            windows_sys::Win32::Foundation::CloseHandle(server);
+        }
+    }
+
+    #[test]
+    fn the_client_read_is_bounded_by_the_caller_timeout() {
+        with_pipe(|| {
+            // A server that accepts the client and never answers: the call
+            // must fail within the timeout of the caller, not block
+            // without a bound.
+            raw_silent_server(Duration::from_secs(30));
+            let (tx, rx) = std::sync::mpsc::channel();
+            std::thread::spawn(move || {
+                let start = std::time::Instant::now();
+                let result = query_app("observation", &json!({}), Duration::from_secs(2));
+                let _ = tx.send((result, start.elapsed()));
+            });
+            let (result, elapsed) = rx
+                .recv_timeout(Duration::from_secs(20))
+                .expect("the client returns inside its own bound");
+            assert!(
+                result.is_err(),
+                "a server that never answers fails the call"
+            );
+            assert_eq!(result.unwrap_err(), "app-timeout");
+            assert!(
+                elapsed < Duration::from_secs(15),
+                "the call returns near its timeout: {elapsed:?}"
+            );
+        });
+    }
+
+    #[test]
+    fn the_client_write_is_bounded_by_the_caller_timeout() {
+        with_pipe(|| {
+            // A server that accepts the client and never reads: a request
+            // larger than the pipe buffer must fail within the timeout of
+            // the caller, not block without a bound.
+            raw_silent_server(Duration::from_secs(30));
+            let big = json!({ "pad": "A".repeat(200_000) });
+            let (tx, rx) = std::sync::mpsc::channel();
+            std::thread::spawn(move || {
+                let start = std::time::Instant::now();
+                let result = query_app("observation", &big, Duration::from_secs(2));
+                let _ = tx.send((result, start.elapsed()));
+            });
+            let (result, elapsed) = rx
+                .recv_timeout(Duration::from_secs(20))
+                .expect("the client returns inside its own bound");
+            assert!(result.is_err(), "a server that never reads fails the call");
+            assert_eq!(result.unwrap_err(), "app-timeout");
+            assert!(
+                elapsed < Duration::from_secs(15),
+                "the call returns near its timeout: {elapsed:?}"
+            );
         });
     }
 
