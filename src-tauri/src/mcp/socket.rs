@@ -56,6 +56,44 @@ const INSTANCE_RETRY_DELAY: Duration = Duration::from_millis(50);
 #[cfg(windows)]
 const FIRST_REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 
+/// The bound on the idle wait between two requests of one connection. After
+/// an answered request the connection holds its instance only until this
+/// elapses without a new complete request; the listener then drops the
+/// connection and takes the instance back, so connections that stay open
+/// after their first answered request cannot stop the listener. The time
+/// the app takes to answer a request is not idle time: the bound runs only
+/// while a read waits, so a long confirmation dialog is not cut. The client
+/// of the live link closes the connection after each answer, so the bound
+/// cuts no real call.
+#[cfg(windows)]
+const IDLE_REQUEST_TIMEOUT: Duration = Duration::from_secs(60);
+
+/// The bound on the wait for the first complete request. The environment
+/// override serves the tests and is compiled out of release builds.
+#[cfg(windows)]
+fn first_request_bound() -> Duration {
+    #[cfg(debug_assertions)]
+    if let Some(millis) = std::env::var_os("MDSH_PIPE_FIRST_REQUEST_MS")
+        .and_then(|value| value.to_string_lossy().parse::<u64>().ok())
+    {
+        return Duration::from_millis(millis);
+    }
+    FIRST_REQUEST_TIMEOUT
+}
+
+/// The bound on the idle wait between two requests. The environment
+/// override serves the tests and is compiled out of release builds.
+#[cfg(windows)]
+fn idle_request_bound() -> Duration {
+    #[cfg(debug_assertions)]
+    if let Some(millis) = std::env::var_os("MDSH_PIPE_IDLE_REQUEST_MS")
+        .and_then(|value| value.to_string_lossy().parse::<u64>().ok())
+    {
+        return Duration::from_millis(millis);
+    }
+    IDLE_REQUEST_TIMEOUT
+}
+
 /// The bound on the wait after a refusal, before the server disconnects. The
 /// refusal line is in the pipe buffer once the write completes; the wait
 /// gives the client time to read it and close, and a client that never reads
@@ -1279,10 +1317,13 @@ fn write_pipe_line(handle: windows_sys::Win32::Foundation::HANDLE, bytes: &[u8])
 
 /// Serves one Windows pipe connection until the peer closes it. The protocol
 /// is the same newline-delimited JSON as the Unix socket, with the same line
-/// cap. The wait for the first complete request is bounded
-/// (FIRST_REQUEST_TIMEOUT): a client that connects and stays silent holds its
-/// thread and instance only until the bound elapses. After the first complete
-/// request the reads wait without a bound, like the Unix side.
+/// cap. The wait for the next complete request is bounded: the first request
+/// by FIRST_REQUEST_TIMEOUT, every later one by IDLE_REQUEST_TIMEOUT. A
+/// client that connects and stays silent, or that stays open after an
+/// answered request, holds its thread and instance only until the bound
+/// elapses. The time the responder takes to answer is not idle time: the
+/// bound runs only while a read waits, so a long confirmation dialog is not
+/// cut.
 #[cfg(windows)]
 fn serve_pipe_connection<R: Responder>(
     handle: windows_sys::Win32::Foundation::HANDLE,
@@ -1290,23 +1331,21 @@ fn serve_pipe_connection<R: Responder>(
 ) {
     let expected_secret = app_secret();
     let mut pending: Vec<u8> = Vec::new();
-    let first_deadline = std::time::Instant::now() + FIRST_REQUEST_TIMEOUT;
-    let mut first_complete = false;
+    // The deadline of the wait for the next complete request. An answered
+    // request starts a new idle wait with its own bound.
+    let mut deadline = std::time::Instant::now() + first_request_bound();
+    let idle_bound = idle_request_bound();
     loop {
-        let timeout = if first_complete {
-            None
-        } else {
-            let remaining = first_deadline.saturating_duration_since(std::time::Instant::now());
-            if remaining.is_zero() {
-                // The bound elapsed before the first complete request.
-                return;
-            }
-            Some(remaining)
-        };
+        let remaining = deadline.saturating_duration_since(std::time::Instant::now());
+        if remaining.is_zero() {
+            // The bound elapsed before the next complete request: the
+            // connection is idle and gives its instance back.
+            return;
+        }
         let mut buffer = [0u8; 65536];
-        let read = match pipe_read(handle, &mut buffer, timeout) {
+        let read = match pipe_read(handle, &mut buffer, Some(remaining)) {
             Ok(read) => read,
-            Err(()) => return,
+            Err(_) => return,
         };
         if read == 0 {
             return;
@@ -1315,7 +1354,6 @@ fn serve_pipe_connection<R: Responder>(
         // Answer every complete line, in order.
         while let Some(newline) = pending.iter().position(|byte| *byte == b'\n') {
             let line: Vec<u8> = pending.drain(..=newline).collect();
-            first_complete = true;
             if line.len() > crate::mcp::paths::MAX_REQUEST_BYTES {
                 if !write_pipe_line(handle, b"{\"id\":null,\"error\":\"too-large\"}\n") {
                     return;
@@ -1373,6 +1411,10 @@ fn serve_pipe_connection<R: Responder>(
             if !write_pipe_line(handle, format!("{response}\n").as_bytes()) {
                 return;
             }
+            // An answered request starts a new idle wait with its own
+            // bound. The time the responder took is not idle time: the
+            // bound starts only now, when the answer is written.
+            deadline = std::time::Instant::now() + idle_bound;
         }
         // A peer that never sends a newline cannot grow the buffer without
         // bound.
@@ -1387,7 +1429,10 @@ fn serve_pipe_connection<R: Responder>(
 
 /// Asks the running app one question over the Windows named pipe. Returns the
 /// result value, or the error when the app is closed or the call fails. The
-/// client presents the per-run secret of the running app.
+/// client presents the per-run secret of the running app. The write and the
+/// read are bounded by the timeout of the caller, like the Unix client sets
+/// both socket timeouts: a wait that elapses answers `app-timeout`, a peer
+/// that is gone answers `app-closed`.
 #[cfg(windows)]
 pub fn query_app(method: &str, params: &Value, timeout: Duration) -> Result<Value, String> {
     use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
@@ -1998,6 +2043,9 @@ mod pipe_tests {
     #[test]
     fn a_silent_client_is_dropped_after_the_first_request_bound() {
         with_pipe(|| {
+            // The tests inject a short first-request bound, so the suite
+            // does not wait for the production value.
+            std::env::set_var("MDSH_PIPE_FIRST_REQUEST_MS", "1000");
             let listener = AppListener::bind().expect("the pipe binds");
             let _handle = listener.run(Arc::new(Mock));
             // Hold every instance with a client that connects and stays
@@ -2012,8 +2060,8 @@ mod pipe_tests {
                 );
                 held.push(handle);
             }
-            // The listener must take the instances back after
-            // FIRST_REQUEST_TIMEOUT, so a correct client gets its answer
+            // The listener must take the instances back after the
+            // first-request bound, so a correct client gets its answer
             // while the silent clients still hold their handles.
             let (tx, rx) = std::sync::mpsc::channel();
             std::thread::spawn(move || {
@@ -2033,6 +2081,7 @@ mod pipe_tests {
                     windows_sys::Win32::Foundation::CloseHandle(handle);
                 }
             }
+            std::env::remove_var("MDSH_PIPE_FIRST_REQUEST_MS");
         });
     }
 
@@ -2309,4 +2358,124 @@ mod pipe_tests {
         std::env::remove_var(crate::mcp::consent::DATA_DIR_ENV);
         let _ = std::fs::remove_dir_all(&sequence);
     }
+
+    /// A responder that takes longer to answer than the injected idle
+    /// bound: a long confirmation dialog.
+    struct SlowMock;
+    impl Responder for SlowMock {
+        fn respond(&self, method: &str, _params: &Value) -> Result<Value, String> {
+            std::thread::sleep(Duration::from_millis(3000));
+            match method {
+                "observation" => Ok(json!({ "content": "# Mock document" })),
+                _ => Err("unknown-method".to_string()),
+            }
+        }
+    }
+
+    /// Connects to the pipe of the test, sends one authenticated request,
+    /// reads the answer and keeps the connection open. Returns the client
+    /// handle, or INVALID_HANDLE_VALUE when no instance answered.
+    fn authenticated_client_handle() -> windows_sys::Win32::Foundation::HANDLE {
+        use windows_sys::Win32::Foundation::INVALID_HANDLE_VALUE;
+        use windows_sys::Win32::Storage::FileSystem::{ReadFile, WriteFile};
+        let handle = connect_client_handle(200);
+        if handle == INVALID_HANDLE_VALUE {
+            return handle;
+        }
+        let secret = app_secret().expect("the bind writes the secret");
+        let line = format!(
+            "{{\"id\":1,\"method\":\"observation\",\"params\":{{\"tool\":\"current_document\"}},\"secret\":\"{secret}\"}}\n"
+        );
+        unsafe {
+            let mut written: u32 = 0;
+            WriteFile(
+                handle,
+                line.as_ptr(),
+                line.len() as u32,
+                &mut written,
+                std::ptr::null_mut(),
+            );
+            let mut buffer = [0u8; 65536];
+            let mut read: u32 = 0;
+            ReadFile(
+                handle,
+                buffer.as_mut_ptr(),
+                buffer.len() as u32,
+                &mut read,
+                std::ptr::null_mut(),
+            );
+            assert!(read > 0, "the app answers the authenticated request");
+            let answer = String::from_utf8_lossy(&buffer[..read as usize]);
+            assert!(
+                answer.contains("Mock document"),
+                "the authenticated request is answered: {answer}"
+            );
+        }
+        handle
+    }
+
+    #[test]
+    fn held_authenticated_connections_do_not_stop_the_listener() {
+        with_pipe(|| {
+            // The tests inject a short idle bound, so the suite does not
+            // wait for the production value.
+            std::env::set_var("MDSH_PIPE_IDLE_REQUEST_MS", "2000");
+            let listener = AppListener::bind().expect("the pipe binds");
+            let _handle = listener.run(Arc::new(Mock));
+            // Sixteen clients each send one authenticated request, read
+            // the answer, and then hold the connection open.
+            let mut held = Vec::new();
+            for _ in 0..PIPE_INSTANCE_CAP {
+                let handle = authenticated_client_handle();
+                assert_ne!(
+                    handle,
+                    windows_sys::Win32::Foundation::INVALID_HANDLE_VALUE,
+                    "an authenticated client connects"
+                );
+                held.push(handle);
+            }
+            // A new client must still get its answer while the sixteen
+            // held connections stay open: the idle bound gives the
+            // instances back.
+            let (tx, rx) = std::sync::mpsc::channel();
+            std::thread::spawn(move || {
+                let _ = tx.send(query_app(
+                    "observation",
+                    &json!({ "tool": "current_document" }),
+                    Duration::from_secs(20),
+                ));
+            });
+            let result = rx
+                .recv_timeout(Duration::from_secs(30))
+                .expect("a new client is answered while the held connections stay open")
+                .expect("the app answers the new client");
+            assert_eq!(result["content"].as_str(), Some("# Mock document"));
+            for handle in held.drain(..) {
+                unsafe {
+                    windows_sys::Win32::Foundation::CloseHandle(handle);
+                }
+            }
+            std::env::remove_var("MDSH_PIPE_IDLE_REQUEST_MS");
+        });
+    }
+
+    #[test]
+    fn a_slow_responder_is_not_cut_by_the_idle_bound() {
+        with_pipe(|| {
+            // The idle bound is shorter than the time the app takes to
+            // answer: the answer time is not idle time and must not be cut.
+            std::env::set_var("MDSH_PIPE_IDLE_REQUEST_MS", "1000");
+            let listener = AppListener::bind().expect("the pipe binds");
+            let _handle = listener.run(Arc::new(SlowMock));
+            let result = query_app(
+                "observation",
+                &json!({ "tool": "current_document" }),
+                Duration::from_secs(15),
+            )
+            .expect("the slow answer arrives whole");
+            assert_eq!(result["content"].as_str(), Some("# Mock document"));
+            std::env::remove_var("MDSH_PIPE_IDLE_REQUEST_MS");
+        });
+    }
+
 }
