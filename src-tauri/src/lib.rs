@@ -261,7 +261,12 @@ pub fn run() {
             let handle = app.handle().clone();
             let start_link = move |lock: std::fs::File| {
                 // The handle stays in the app state for the whole lifetime.
-                handle.manage(mcp::consent::AppLock(lock));
+                // start_link runs at most once (take_app_lock_when_free calls
+                // on_acquired once), and manage drops the value when the type
+                // is already managed, which would release the app lock in
+                // silence: the invariant is asserted, not assumed.
+                let managed = handle.manage(mcp::consent::AppLock(lock));
+                debug_assert!(managed, "the app lock is managed once");
                 // The live link: the local socket of the running app. Only
                 // the instance that holds the lock binds it.
                 #[cfg(any(unix, windows))]

@@ -1353,6 +1353,93 @@ pub(crate) fn try_app_lock() -> std::io::Result<fs::File> {
     Ok(file)
 }
 
+/// The pause before a retry of the lock acquisition. A retry follows a lock
+/// file that changed under the wait, which is rare; the pause keeps a broken
+/// step that replaces the file in a loop from turning the retry into a busy
+/// loop.
+#[cfg(unix)]
+const APP_LOCK_RETRY_PAUSE: std::time::Duration = std::time::Duration::from_millis(100);
+
+/// True when the open file is still the file the lock path names, by device
+/// and inode. A lock file replaced or removed during the wait answers false,
+/// and so does a stat that fails: the acquisition must start again on the
+/// path, never keep a lock on an inode that nobody probes.
+#[cfg(unix)]
+fn lock_matches_path(file: &fs::File) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    let Ok(held) = file.metadata() else {
+        return false;
+    };
+    let Ok(named) = fs::metadata(app_lock_path()) else {
+        return false;
+    };
+    held.dev() == named.dev() && held.ino() == named.ino()
+}
+
+/// The answer of one step of the lock acquisition.
+#[cfg(unix)]
+enum LockAnswer {
+    /// The lock is taken, and the file is still the one the path names.
+    Taken(fs::File),
+    /// Another process holds the lock; the file is open and ready to wait on.
+    Held(fs::File),
+    /// The path changed between the open and the lock: start again.
+    Stale,
+    /// The open, the lock or the wait failed.
+    Failed(std::io::Error),
+}
+
+/// One attempt at the app lock that never waits: open the path, take the
+/// lock without waiting, and check that the locked file is still the one the
+/// path names. The check covers the window between the open and the lock.
+#[cfg(unix)]
+fn attempt_app_lock() -> LockAnswer {
+    let file = match open_app_lock() {
+        Ok(file) => file,
+        Err(error) => return LockAnswer::Failed(error),
+    };
+    match lock_exclusive(&file, libc::LOCK_NB) {
+        Ok(()) => {
+            if lock_matches_path(&file) {
+                LockAnswer::Taken(file)
+            } else {
+                // The file drops here and releases the lock of the replaced
+                // inode at once.
+                LockAnswer::Stale
+            }
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => LockAnswer::Held(file),
+        Err(error) => LockAnswer::Failed(error),
+    }
+}
+
+/// Sleeps in the kernel on an open lock file until the holder is gone, then
+/// checks that the locked file is still the one the path names.
+#[cfg(unix)]
+fn wait_on_file(file: fs::File) -> LockAnswer {
+    match lock_exclusive(&file, 0) {
+        Ok(()) => {
+            if lock_matches_path(&file) {
+                LockAnswer::Taken(file)
+            } else {
+                // The file drops here and releases the lock of the replaced
+                // inode at once.
+                LockAnswer::Stale
+            }
+        }
+        Err(error) => LockAnswer::Failed(error),
+    }
+}
+
+/// The line of an acquisition that failed with an error.
+#[cfg(unix)]
+fn lock_failed(error: std::io::Error) {
+    eprintln!(
+        "[mdsh-agent] the app lock {} cannot be taken: {error}; the live link stays off until the next start",
+        app_lock_path().display()
+    );
+}
+
 /// Takes the app lock and runs `on_acquired` with the handle, which must stay
 /// alive while the app runs. The calling thread never waits: when another
 /// process holds the lock, one line on stderr names the lock file, and a
@@ -1360,45 +1447,89 @@ pub(crate) fn try_app_lock() -> std::io::Result<fs::File> {
 /// there. Returns true when the calling thread took the lock.
 #[cfg(unix)]
 pub fn take_app_lock_when_free(on_acquired: impl FnOnce(fs::File) + Send + 'static) -> bool {
-    let failed = |error: std::io::Error| {
-        eprintln!(
-            "[mdsh-agent] the app lock {} cannot be taken: {error}; the live link stays off until the next start",
-            app_lock_path().display()
-        );
-    };
-    let file = match open_app_lock() {
-        Ok(file) => file,
-        Err(error) => {
-            failed(error);
-            return false;
-        }
-    };
-    match lock_exclusive(&file, libc::LOCK_NB) {
-        Ok(()) => {
+    match attempt_app_lock() {
+        LockAnswer::Taken(file) => {
             on_acquired(file);
             true
         }
-        Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+        LockAnswer::Held(file) => {
             eprintln!(
                 "[mdsh-agent] the app lock {} is held by another process; the live link starts when it is free",
                 app_lock_path().display()
             );
-            std::thread::spawn(move || match lock_exclusive(&file, 0) {
-                Ok(()) => on_acquired(file),
-                Err(error) => failed(error),
-            });
+            std::thread::spawn(move || wait_for_app_lock(file, on_acquired));
             false
         }
-        Err(error) => {
-            failed(error);
+        LockAnswer::Stale => {
+            eprintln!(
+                "[mdsh-agent] the app lock {} changed during the start; the app tries again",
+                app_lock_path().display()
+            );
+            std::thread::spawn(move || wait_for_app_lock_start(on_acquired));
+            false
+        }
+        LockAnswer::Failed(error) => {
+            lock_failed(error);
             false
         }
     }
 }
 
+/// The helper thread of a start that found the lock held: sleep in the kernel
+/// on the open file, then run `on_acquired` when the lock is taken on the
+/// file the path names.
+#[cfg(unix)]
+fn wait_for_app_lock(file: fs::File, on_acquired: impl FnOnce(fs::File) + Send + 'static) {
+    match wait_on_file(file) {
+        LockAnswer::Taken(file) => on_acquired(file),
+        LockAnswer::Stale => wait_for_app_lock_start(on_acquired),
+        LockAnswer::Failed(error) => lock_failed(error),
+        LockAnswer::Held(_) => unreachable!("a wait never answers held"),
+    }
+}
+
+/// Starts the acquisition again on the path: non-blocking first, then the
+/// wait in the kernel. A lock file replaced or removed during the wait is
+/// detected by device and inode, and the acquisition starts again, with no
+/// limit of tries; the pause between the tries keeps the retry from becoming
+/// a busy loop (issue #976).
+#[cfg(unix)]
+fn wait_for_app_lock_start(on_acquired: impl FnOnce(fs::File) + Send + 'static) {
+    loop {
+        match attempt_app_lock() {
+            LockAnswer::Taken(file) => {
+                on_acquired(file);
+                return;
+            }
+            LockAnswer::Held(file) => match wait_on_file(file) {
+                LockAnswer::Taken(file) => {
+                    on_acquired(file);
+                    return;
+                }
+                LockAnswer::Stale => {}
+                LockAnswer::Failed(error) => {
+                    lock_failed(error);
+                    return;
+                }
+                LockAnswer::Held(_) => unreachable!("a wait never answers held"),
+            },
+            LockAnswer::Stale => {}
+            LockAnswer::Failed(error) => {
+                lock_failed(error);
+                return;
+            }
+        }
+        std::thread::sleep(APP_LOCK_RETRY_PAUSE);
+    }
+}
+
 /// Returns true when the running app holds the app lock. The probe takes a
-/// shared lock on a read-only descriptor: it never holds
-/// the exclusive lock the app needs and never truncates the file.
+/// shared lock on a read-only descriptor: it never holds the exclusive lock
+/// the app needs and never truncates the file. Only `WouldBlock` answers
+/// true, and a signal retries the probe. Any other error answers false: the
+/// doctor must not report an app it cannot verify, the typed `app-closed`
+/// error already tells the agent the truth, and the suggested action (open
+/// DeckMark) is harmless when the app is in fact open.
 #[cfg(unix)]
 pub fn app_running() -> bool {
     use std::os::unix::io::AsRawFd;
@@ -1406,14 +1537,26 @@ pub fn app_running() -> bool {
     let Ok(file) = fs::OpenOptions::new().read(true).open(&path) else {
         return false;
     };
-    let result = unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_SH | libc::LOCK_NB) };
-    if result == 0 {
-        // The shared lock was free: no exclusive holder, the app is not
-        // running. Release the probe lock at once.
-        unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_UN) };
-        false
-    } else {
-        true
+    loop {
+        let result = unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_SH | libc::LOCK_NB) };
+        if result == 0 {
+            // The shared lock was free: no exclusive holder, the app is not
+            // running. Release the probe lock at once.
+            unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_UN) };
+            return false;
+        }
+        let error = std::io::Error::last_os_error();
+        if error.kind() == std::io::ErrorKind::Interrupted {
+            continue;
+        }
+        if error.kind() == std::io::ErrorKind::WouldBlock {
+            return true;
+        }
+        eprintln!(
+            "[mdsh-agent] the app lock probe on {} failed: {error}; the doctor answers not running",
+            path.display()
+        );
+        return false;
     }
 }
 
@@ -2101,8 +2244,10 @@ pub(crate) mod tests {
     fn a_held_lock_does_not_block_the_caller() {
         // A starting app must not wait for a lock that another process
         // holds: the wait froze the window (issue #976). The holder here
-        // keeps the lock until the test drops it. The bound sits under the
-        // 2 s that a start waited before.
+        // keeps the lock until the test releases it. The call runs on a
+        // helper thread with a bound, so a regression to a blocking wait
+        // fails the test in seconds instead of hanging the suite. The time
+        // bound sits under the 2 s that a start waited before.
         with_temp_dir(|| {
             fs::create_dir_all(data_dir()).unwrap();
             let path = app_lock_path();
@@ -2116,8 +2261,18 @@ pub(crate) mod tests {
             use std::os::unix::io::AsRawFd;
             let taken = unsafe { libc::flock(holder.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) };
             assert_eq!(taken, 0, "the holder takes the exclusive lock");
+            let (acquired_tx, acquired_rx) = std::sync::mpsc::channel();
+            let (answer_tx, answer_rx) = std::sync::mpsc::channel();
             let started = std::time::Instant::now();
-            let immediate = take_app_lock_when_free(drop);
+            std::thread::spawn(move || {
+                let immediate = take_app_lock_when_free(move |lock| {
+                    acquired_tx.send(lock).expect("the lock reaches the test");
+                });
+                let _ = answer_tx.send(immediate);
+            });
+            let immediate = answer_rx
+                .recv_timeout(std::time::Duration::from_secs(2))
+                .expect("the start answered within 2 s; a blocking wait would hang the suite here");
             let elapsed = started.elapsed();
             assert!(!immediate, "the holder keeps the lock");
             assert!(
@@ -2125,6 +2280,14 @@ pub(crate) mod tests {
                 "the start waited {elapsed:?} for a lock that another process holds"
             );
             assert!(app_running(), "the probe still sees the holder");
+            // The holder releases; the helper takes the lock, and the test
+            // collects it before the directory goes away.
+            release_app_lock(holder);
+            let lock = acquired_rx
+                .recv_timeout(std::time::Duration::from_secs(5))
+                .expect("the helper takes the lock when the holder releases");
+            release_app_lock(lock);
+            assert!(!app_running(), "the app is gone after the lock drops");
         });
     }
 
@@ -2158,11 +2321,19 @@ pub(crate) mod tests {
                 drop(holder);
             });
             let (acquired_tx, acquired_rx) = std::sync::mpsc::channel();
-            let immediate = take_app_lock_when_free(move |lock| {
-                acquired_tx.send(lock).expect("the lock reaches the test");
+            let (answer_tx, answer_rx) = std::sync::mpsc::channel();
+            std::thread::spawn(move || {
+                let immediate = take_app_lock_when_free(move |lock| {
+                    acquired_tx.send(lock).expect("the lock reaches the test");
+                });
+                let _ = answer_tx.send(immediate);
             });
-            // The calling thread returned before the holder released the
-            // lock: it never waited for it.
+            // The call answered before the holder released the lock: it
+            // never waited for it. The bound makes a regression to a
+            // blocking wait fail in seconds instead of hanging the suite.
+            let immediate = answer_rx
+                .recv_timeout(std::time::Duration::from_secs(2))
+                .expect("the start answered within 2 s; a blocking wait would hang the suite here");
             assert!(
                 !immediate,
                 "the holder keeps the lock from the first attempt"
@@ -2181,6 +2352,125 @@ pub(crate) mod tests {
             release_app_lock(lock);
             assert!(!app_running(), "the app is gone after the lock drops");
         });
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_wait_follows_the_path_when_the_lock_file_is_replaced() {
+        // A lock file replaced during the wait must not leave the app
+        // holding a lock on an inode nobody probes (issue #976). The holder
+        // keeps the old file, the test puts a new file on the path, and only
+        // then releases the holder: the deferred start must take the lock of
+        // the file the path names now, so the probe sees it and a third
+        // instance stays out.
+        with_temp_dir(|| {
+            fs::create_dir_all(data_dir()).unwrap();
+            let path = app_lock_path();
+            let holder = fs::OpenOptions::new()
+                .read(true)
+                .write(true)
+                .create(true)
+                .truncate(false)
+                .open(&path)
+                .unwrap();
+            use std::os::unix::io::AsRawFd;
+            let taken = unsafe { libc::flock(holder.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) };
+            assert_eq!(taken, 0, "the holder takes the exclusive lock");
+            let (acquired_tx, acquired_rx) = std::sync::mpsc::channel();
+            let (answer_tx, answer_rx) = std::sync::mpsc::channel();
+            std::thread::spawn(move || {
+                let immediate = take_app_lock_when_free(move |lock| {
+                    acquired_tx.send(lock).expect("the lock reaches the test");
+                });
+                let _ = answer_tx.send(immediate);
+            });
+            let immediate = answer_rx
+                .recv_timeout(std::time::Duration::from_secs(2))
+                .expect("the start answered within 2 s; a blocking wait would hang the suite here");
+            assert!(
+                !immediate,
+                "the holder keeps the lock from the first attempt"
+            );
+            // Replace the lock file while the helper waits: a new inode on
+            // the path, and the holder still holds the old one.
+            fs::remove_file(&path).unwrap();
+            let replacement = fs::OpenOptions::new()
+                .read(true)
+                .write(true)
+                .create(true)
+                .truncate(false)
+                .open(&path)
+                .unwrap();
+            drop(replacement);
+            // The holder releases the old inode.
+            release_app_lock(holder);
+            let lock = acquired_rx
+                .recv_timeout(std::time::Duration::from_secs(5))
+                .expect("the app takes the lock when the holder is gone");
+            // The taken lock must be the file the path names now, not the
+            // replaced inode.
+            use std::os::unix::fs::MetadataExt;
+            let held = lock.metadata().unwrap();
+            let named = fs::metadata(&path).unwrap();
+            assert!(
+                held.dev() == named.dev() && held.ino() == named.ino(),
+                "the taken lock is the file the path names"
+            );
+            assert!(app_running(), "the probe sees the app on the path");
+            // A third instance cannot take the lock of the path.
+            let third = fs::OpenOptions::new()
+                .read(true)
+                .write(true)
+                .create(true)
+                .truncate(false)
+                .open(&path)
+                .unwrap();
+            let third_taken =
+                unsafe { libc::flock(third.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) };
+            assert_eq!(third_taken, -1, "a third instance is refused");
+            assert_eq!(
+                std::io::Error::last_os_error().kind(),
+                std::io::ErrorKind::WouldBlock,
+                "a third instance stays out of the taken lock"
+            );
+            release_app_lock(lock);
+            assert!(!app_running(), "the app is gone after the lock drops");
+        });
+    }
+
+    /// A child that cannot outlive the test: the drop kills it, so a parent
+    /// that fails early leaves nothing behind, and the wait is bounded, so a
+    /// regression fails in seconds instead of hanging the suite (issue #976).
+    #[cfg(unix)]
+    struct ChildGuard(std::process::Child);
+
+    #[cfg(unix)]
+    impl ChildGuard {
+        fn wait_bounded(mut self, timeout: std::time::Duration) -> std::process::ExitStatus {
+            let deadline = std::time::Instant::now() + timeout;
+            loop {
+                match self.0.try_wait() {
+                    Ok(Some(status)) => return status,
+                    Ok(None) => {
+                        if std::time::Instant::now() >= deadline {
+                            let _ = self.0.kill();
+                            let _ = self.0.wait();
+                            panic!("the child did not exit within {timeout:?}");
+                        }
+                        std::thread::sleep(std::time::Duration::from_millis(20));
+                    }
+                    Err(error) => panic!("the wait of the child failed: {error}"),
+                }
+            }
+        }
+    }
+
+    #[cfg(unix)]
+    impl Drop for ChildGuard {
+        fn drop(&mut self) {
+            let _ = self.0.kill();
+            let _ = self.0.wait();
+        }
     }
 
     #[cfg(unix)]
@@ -2206,7 +2496,7 @@ pub(crate) mod tests {
             let lock = acquired_rx
                 .recv_timeout(std::time::Duration::from_secs(10))
                 .expect("the child takes the lock when the parent releases it");
-            drop(lock);
+            release_app_lock(lock);
             return;
         }
         with_temp_dir(|| {
@@ -2235,6 +2525,7 @@ pub(crate) mod tests {
                 .stderr(std::process::Stdio::piped());
             let mut child = command.spawn().expect("the child process starts");
             let stderr = child.stderr.take().unwrap();
+            let child = ChildGuard(child);
             let (line_tx, line_rx) = std::sync::mpsc::channel();
             std::thread::spawn(move || {
                 use std::io::BufRead;
@@ -2267,8 +2558,10 @@ pub(crate) mod tests {
                 "the child printed a line that names the lock file {path:?} as held"
             );
             // The parent releases the lock; the child takes it and exits 0.
-            drop(holder);
-            let status = child.wait().expect("the child exits");
+            // The wait is bounded and the guard kills the child when the
+            // parent fails early.
+            release_app_lock(holder);
+            let status = child.wait_bounded(std::time::Duration::from_secs(15));
             assert!(
                 status.success(),
                 "the child took the lock after the release: {status}"
