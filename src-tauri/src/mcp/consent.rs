@@ -1311,6 +1311,11 @@ pub fn read_client_token_file(path: &std::path::Path) -> Option<String> {
 /// The field is never read: the lock lives and dies with the handle.
 pub struct AppLock(#[allow(dead_code)] pub fs::File);
 
+/// The longest wait of a starting app for its lock. Without the lock the app
+/// has no live link until its next start.
+#[cfg(unix)]
+const APP_LOCK_WAIT: std::time::Duration = std::time::Duration::from_secs(2);
+
 /// Takes the app lock. The running app holds this lock for its whole
 /// lifetime; the MCP server probes it to know whether the app is running.
 /// Returns the lock file handle, which must stay alive while the app runs.
@@ -1329,18 +1334,19 @@ pub fn take_app_lock() -> Option<fs::File> {
         .open(&path)
         .ok()?;
     // A non-blocking exclusive lock: a second instance does not take over.
-    // One retry after a short wait tolerates a concurrent probe that holds a
-    // shared lock for a moment.
-    for attempt in 0..2 {
+    // The bounded retry tolerates a concurrent probe that holds a shared lock
+    // for a moment.
+    let deadline = std::time::Instant::now() + APP_LOCK_WAIT;
+    loop {
         let result = unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) };
         if result == 0 {
             return Some(file);
         }
-        if attempt == 0 {
-            std::thread::sleep(std::time::Duration::from_millis(150));
+        if std::time::Instant::now() >= deadline {
+            return None;
         }
+        std::thread::sleep(std::time::Duration::from_millis(20));
     }
-    None
 }
 
 /// Returns true when the running app holds the app lock. The probe takes a
@@ -1997,8 +2003,9 @@ pub(crate) mod tests {
     #[test]
     fn a_concurrent_probe_does_not_block_the_app_lock() {
         // A probe that holds the lock file for a moment
-        // must not make a starting app lose the lock. The probe here holds a
-        // shared lock for 120 ms, like the fixed app_running probe does.
+        // must not make a starting app lose the lock. The holder here keeps a
+        // shared lock for 400 ms: longer than a single short retry, and far
+        // under APP_LOCK_WAIT, so a slow host does not decide the result.
         with_temp_dir(|| {
             fs::create_dir_all(data_dir()).unwrap();
             let path = app_lock_path();
@@ -2012,7 +2019,7 @@ pub(crate) mod tests {
             use std::os::unix::io::AsRawFd;
             unsafe { libc::flock(probe.as_raw_fd(), libc::LOCK_SH) };
             let handle = std::thread::spawn(move || {
-                std::thread::sleep(std::time::Duration::from_millis(120));
+                std::thread::sleep(std::time::Duration::from_millis(400));
                 drop(probe);
             });
             let lock = take_app_lock();
