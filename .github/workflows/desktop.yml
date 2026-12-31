@@ -221,6 +221,61 @@ jobs:
         run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets --all-features --locked -- -D warnings
       - name: Tests
         run: cargo test --manifest-path src-tauri/Cargo.toml --locked
+      - name: Install frontend dependencies for the MCP contract test
+        run: npm ci --legacy-peer-deps
+      - name: Build the debug binary for the MCP contract test
+        run: cargo build --manifest-path src-tauri/Cargo.toml --locked
+      - name: Test the MCP contract against the Rust binary
+        shell: bash
+        run: |
+          bin="src-tauri/target/debug/deckmark"
+          if [ "$RUNNER_OS" = "Windows" ]; then bin="$bin.exe"; fi
+          # $PWD is a POSIX path under Git Bash that a
+          # native Node process cannot resolve on Windows. Node resolves the
+          # native path of the binary on every runner.
+          export DECKMARK_MCP_BIN="$(node -e "console.log(require('path').resolve(process.argv[1]))" "$bin")"
+          # The contract names the server under test in every test title and
+          # skips when the variable is unset, so this required step fails
+          # instead of letting the leg skip the contract silently.
+          if [ -z "$DECKMARK_MCP_BIN" ]; then
+            echo "DECKMARK_MCP_BIN is unset; the contract would skip instead of testing the Rust binary"
+            exit 1
+          fi
+          npx vitest run cli/mcp.test.ts --maxWorkers=1
+      - name: Prove the MCP mode opens no window
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          # Issue #975: DeckMark --mcp opens no window. The script reads the
+          # window list of the process (CGWindowListCopyWindowInfo by PID on
+          # macOS, xdotool or xwininfo on Linux) and fails when the process
+          # owns a window. This step runs on macOS; a Linux leg wires the same
+          # script under its X server when that leg has xdotool or xwininfo
+          # installed.
+          bin="src-tauri/target/debug/deckmark"
+          export DECKMARK_MCP_BIN="$(node -e "console.log(require('path').resolve(process.argv[1]))" "$bin")"
+          node scripts/mcp-no-window.mjs
+      - name: Test the Windows named pipe of the live link
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          # The pipe tests of socket.rs run on this runner.
+          # The full Tests step runs them too; this step fails when a pipe
+          # test does not run or does not pass.
+          output="$(cargo test --manifest-path src-tauri/Cargo.toml --locked pipe_tests 2>&1)"
+          echo "$output"
+          for name in the_client_reaches_the_app_over_the_pipe a_request_without_the_secret_is_refused the_pipe_peer_of_the_same_user_is_accepted; do
+            echo "$output" | grep -q "$name ... ok" || { echo "missing or failed pipe test: $name"; exit 1; }
+          done
+      - name: Run the agent fresh-install scenario
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          bin="src-tauri/target/debug/deckmark"
+          python3 -c "import sys; assert sys.version_info >= (3, 11), sys.version"
+          python3 -m venv "$RUNNER_TEMP/hermes-venv"
+          "$RUNNER_TEMP/hermes-venv/bin/pip" install --disable-pip-version-check 'hermes-agent[mcp]==0.15.2'
+          node scripts/agent-fresh-install.mjs --bin "$PWD/$bin" --hermes "$RUNNER_TEMP/hermes-venv/bin/hermes"
       - name: Test optimized GLib regression on Linux
         if: runner.os == 'Linux'
         run: cargo test --manifest-path src-tauri/Cargo.toml --release --locked --test glib_variant_regression
@@ -445,7 +500,7 @@ jobs:
       - name: Record native source before build
         run: node scripts/native-source.mjs native-test-results/source-before-build
       - name: Build isolated native test app
-        run: npm run tauri -- build --debug --features native-smoke --no-bundle --config src-tauri/tauri.smoke.conf.json
+        run: npm run tauri -- build --debug --features "native-smoke,agent-collaborate-test" --no-bundle --config src-tauri/tauri.smoke.conf.json
         env:
           BASE_PATH: ''
       - name: Record native source after build
@@ -465,6 +520,22 @@ jobs:
         env:
           NATIVE_BINARY: src-tauri/target/debug/deckmark
           NATIVE_TEST_OUTPUT: native-test-results/one-display
+      - name: Install Playwright browsers
+        if: runner.os == 'macOS'
+        timeout-minutes: 10
+        run: npx playwright install chromium webkit
+      - name: Exercise the native agent link check
+        if: runner.os == 'macOS'
+        run: node scripts/native-agent-link.mjs
+        env:
+          NATIVE_BINARY: src-tauri/target/debug/deckmark
+          NATIVE_TEST_OUTPUT: native-test-results/agent-link
+          TAURI_WEBDRIVER_PORT: '4471'
+      - name: Exercise the agent specs on the Desktop edition
+        if: runner.os == 'macOS'
+        run: AGENT_DESKTOP=1 npx playwright test --config=playwright.agent.config.ts
+        env:
+          AGENT_E2E_PORT: '4431'
       - name: Upload smoke failure diagnostics
         # native-test-results holds the page dumps and the smoke results. It
         # never holds the debug application.
@@ -472,7 +543,10 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: native-smoke-failure-${{ matrix.platform }}-attempt-${{ github.run_attempt }}
-          path: native-test-results/
+          path: |
+            native-test-results/
+            test-results/
+            playwright-report/
           if-no-files-found: ignore
           retention-days: 3
 
@@ -539,7 +613,7 @@ jobs:
       - name: Record native source before build
         run: node scripts/native-source.mjs native-test-results/source-before-build
       - name: Build isolated native test app
-        run: npm run tauri -- build --debug --features native-smoke --no-bundle --config src-tauri/tauri.smoke.conf.json
+        run: npm run tauri -- build --debug --features "native-smoke,agent-collaborate-test" --no-bundle --config src-tauri/tauri.smoke.conf.json
         env:
           BASE_PATH: ''
       - name: Record native source after build
@@ -668,7 +742,7 @@ jobs:
       - name: Warm the native debug build cache
         if: matrix.kind == 'native'
         continue-on-error: true
-        run: npm run tauri -- build --debug --features native-smoke --no-bundle --config src-tauri/tauri.smoke.conf.json
+        run: npm run tauri -- build --debug --features "native-smoke,agent-collaborate-test" --no-bundle --config src-tauri/tauri.smoke.conf.json
         env:
           BASE_PATH: ''
 
@@ -1521,6 +1595,7 @@ jobs:
           node scripts/desktop-release-orchestration.mjs notes \
             --tag "$RELEASE_TAG" --sha "$SOURCE_SHA" --repository "$GH_REPO" \
             --identity "$IDENTITY" --sums release-assets/SHA256SUMS \
+            --without-cli-archives \
             --output desktop-notes.md
           cat release-assets/SHA256SUMS
           cat desktop-notes.md

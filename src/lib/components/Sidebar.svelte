@@ -27,6 +27,7 @@
 	import type { LayoutClass } from '#lib/ui/breakpoints.js';
 	import RowMenu from './RowMenu.svelte';
 	import { keyboardStore } from '#lib/ui/keyboard.svelte.js';
+	import { actionNameForId, dispatchAction } from '#lib/ui/dispatcher.js';
 	import { spinnerStore } from '#lib/spinner.svelte.js';
 	import { t } from '#lib/i18n/index.js';
 	import { promptStore } from '#lib/prompt.svelte.js';
@@ -331,20 +332,6 @@
 		return filteredFiles[index + direction]?.id;
 	}
 
-	function moveFile(id: string, direction: number) {
-		const target = visibleNeighbour(id, direction);
-		if (target) filesStore.reorder(id, target);
-	}
-	async function deleteFile(id: string) {
-		if (
-			await promptStore.confirm({
-				title: t('sidebar.deleteConfirm'),
-				message: t('sidebar.deleteMessage'),
-				danger: true
-			})
-		)
-			filesStore.delete(id);
-	}
 	function handleClose(id: string) {
 		filesStore.close(id);
 	}
@@ -407,7 +394,12 @@
 		const targetId = visibleNeighbour(id, dir);
 		if (!targetId) return;
 		e.preventDefault();
-		filesStore.reorder(id, targetId);
+		// The keyboard reorder dispatches through the single dispatcher like
+		// the row menu entries (issue #975).
+		void dispatchAction(actionNameForId(dir === -1 ? 'move-up' : 'move-down'), {
+			id,
+			target: targetId
+		}).catch(() => {});
 		await tick();
 		fileList?.querySelector<HTMLButtonElement>(`button[data-file-id="${id}"]`)?.focus();
 	}
@@ -854,10 +846,8 @@
 							<RowMenu
 								{file}
 								active={isActive}
-								canMoveUp={!!visibleNeighbour(file.id, -1)}
-								canMoveDown={!!visibleNeighbour(file.id, 1)}
-								onMove={moveFile}
-								onDelete={deleteFile}
+								moveUpTarget={visibleNeighbour(file.id, -1)}
+								moveDownTarget={visibleNeighbour(file.id, 1)}
 							/>
 							<button
 								class="mdsh-file-close ui-icon-btn"

@@ -59,7 +59,7 @@ test('an English message that names French text or a loan word is accepted', asy
 		'fix(i18n): replace "les notes de la semaine" in the French catalog',
 		'docs: explain the café and naïve fixtures',
 		'fix(cli): stop del on a DOS path and keep la.md',
-		'chore: record lane result',
+		'chore: record test result',
 		'fix(editor): keep the caret\n\nThe status bar kept\n`Brouillon local : enregistré dans la note` after a write.'
 	]);
 	for (const { message, status, output } of results) {

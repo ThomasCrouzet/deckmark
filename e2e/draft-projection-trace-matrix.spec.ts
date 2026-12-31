@@ -29,7 +29,6 @@ const NOTE_CHARS = 1024 * 1024;
 const IMAGE_PAYLOAD = 'A'.repeat(256 * 1024);
 const PROJECT_ASSET_BYTES = 256 * 1024;
 const PROJECT_ID = 'trace-project';
-const ARTIFACT_DIRECTORY = '/srv/dev/cache/tmp/opencode/i574-trace';
 
 const TRACE_NAMES = [
 	'mdsh:document-serialization',
@@ -514,9 +513,10 @@ async function attachEvidence(
 		null,
 		2
 	);
-	mkdirSync(ARTIFACT_DIRECTORY, { recursive: true });
+	const directory = info.outputPath('trace');
+	mkdirSync(directory, { recursive: true });
 	const title = info.title.replaceAll(/[^a-z0-9]+/gi, '-').slice(0, 60);
-	writeFileSync(join(ARTIFACT_DIRECTORY, `${title}-${name}`), body);
+	writeFileSync(join(directory, `${title}-${name}`), body);
 	await info.attach(name, { body, contentType: 'application/json' });
 }
 

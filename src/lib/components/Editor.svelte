@@ -8,6 +8,7 @@
 
 	import type { Crepe as CrepeType } from '@milkdown/crepe';
 	import type { EditorView } from '@milkdown/kit/prose/view';
+	import { registerAgentEditor } from '#lib/agent/editor-bridge.js';
 	import type { Transaction } from '@milkdown/kit/prose/state';
 	import type { Slice } from '@milkdown/kit/prose/model';
 	import { onDestroy, untrack } from 'svelte';
@@ -93,6 +94,7 @@
 	let removeHistoryListener: (() => void) | null = null;
 	let cancelPendingMarkdown: (() => void) | null = null;
 	let removeImageListeners: (() => void) | null = null;
+	let unregisterAgentEditor: (() => void) | null = null;
 	// One block hint from the latest incremental serialization. It is consumed
 	// by the matching restore call and never survives a stale publish.
 	let pendingHint: (SourceFidelityHint & { markdown: string }) | null = null;
@@ -1516,6 +1518,24 @@
 			await instance.destroy().catch(() => {});
 			return;
 		}
+		// The live collaboration link (issue #976): the visual editor registers
+		// its adapter so an agent edit applies as one attributed ProseMirror
+		// transaction with its own undo step. The adapter module loads on
+		// demand, like the rest of the agent feature.
+		void import('#lib/agent/editor-adapters.js').then(({ createWysiwygAdapter }) => {
+			void import('#lib/milkdown-editor-plugins.js').then((plugins) => {
+				if (token !== mountToken) return;
+				unregisterAgentEditor = registerAgentEditor(
+					createWysiwygAdapter(idForMount, (run) => instance.editor.action(run as never) as never, {
+						editorViewCtx: plugins.editorViewCtx,
+						serializerCtx: plugins.serializerCtx,
+						closeHistory: plugins.closeHistory as never,
+						replaceAll: plugins.replaceAll as never,
+						TextSelection: plugins.TextSelection as never
+					})
+				);
+			});
+		});
 		// Reuse unchanged ProseMirror blocks instead of walking the full document
 		// on every publish. This keeps a keystroke in a multi-megabyte note from
 		// waiting for a multi-second Milkdown serializer pass.
@@ -2051,6 +2071,8 @@
 			delete (window as unknown as { __MDSH_EDITOR_VIEW__?: unknown }).__MDSH_EDITOR_VIEW__;
 		}
 		refreshMountedDiagrams = null;
+		unregisterAgentEditor?.();
+		unregisterAgentEditor = null;
 		cancelPendingMarkdown?.();
 		cancelPendingMarkdown = null;
 		removeHistoryListener?.();

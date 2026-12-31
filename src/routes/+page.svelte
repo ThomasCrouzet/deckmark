@@ -9,15 +9,21 @@
 	import { loadQuickCapture } from '#lib/capture-surface.js';
 	import SourceEditor from '#lib/components/SourceEditor.svelte';
 	import { keyboardStore } from '#lib/ui/keyboard.svelte.js';
+	import { actionNameForId, dispatchAction } from '#lib/ui/dispatcher.js';
+	import { registerAppActionHandlers } from '#lib/ui/app-action-handlers.js';
+	import { agentViewState } from '#lib/agent/view-state.svelte.js';
 	import ImportProgress from '#lib/components/ImportProgress.svelte';
 	import Sidebar from '#lib/components/Sidebar.svelte';
 	import Toolbar from '#lib/components/Toolbar.svelte';
 	import StatusBar from '#lib/components/StatusBar.svelte';
+	import AgentStopButton from '#lib/components/AgentStopButton.svelte';
+	import AgentSuggestionBar from '#lib/components/AgentSuggestionBar.svelte';
 	import Toast from '#lib/components/Toast.svelte';
 	import SpinnerToast from '#lib/components/SpinnerToast.svelte';
 	import Toasts from '#lib/components/Toasts.svelte';
 	import PromptModal from '#lib/components/PromptModal.svelte';
 	import Modals from '#lib/components/Modals.svelte';
+	import type { Component } from 'svelte';
 	import EditorPane from '#lib/components/EditorPane.svelte';
 	import PhoneNav from '#lib/components/PhoneNav.svelte';
 	import PhoneDocumentBar from '#lib/components/PhoneDocumentBar.svelte';
@@ -26,7 +32,7 @@
 	import { ANY_COARSE_QUERY, layoutClass } from '#lib/ui/breakpoints.js';
 	import { promptStore } from '#lib/prompt.svelte.js';
 	import { notify } from '#lib/notify.svelte.js';
-	import { reportError } from '#lib/report.js';
+	import { reportError, reportWarning } from '#lib/report.js';
 	import { createModals } from '#lib/ui/modals.svelte.js';
 	import { filesStore, isWelcomeSample, WELCOME_NOTE_ID } from '#lib/files.svelte.js';
 	import { db } from '#lib/db.js';
@@ -360,9 +366,42 @@
 		onUiAction: (action) => (action === 'search' ? modals.openSearch() : modals.openPalette())
 	});
 
+	// The agent consent dialog loads on demand on the desktop shell only.
+	let AgentConsentDialog = $state<Component | null>(null);
+	// The agent confirmation dialog of the always-confirmed actions loads on
+	// demand on the desktop shell only.
+	let AgentConfirmDialog = $state<Component | null>(null);
+
 	onMount(() => {
 		keyboardStore.load();
 		if (!browser) return;
+		// The live collaboration link and the consent dialog load on demand,
+		// on the desktop edition only. The gate uses the inline build-time
+		// expression, like the desktop backup scheduler below: Rollup folds
+		// it before it plots the chunks, so the web build never emits them
+		// (scripts/check-edition-boundaries.mjs fails the web artifacts when
+		// a native bridge string is present). The imported IS_DESKTOP_EDITION
+		// constant is folded too late, after the chunks are plotted.
+		if (import.meta.env.VITE_EDITION === 'desktop') {
+			void import('#lib/agent/live.js').then((module) => module.startAgentBridge());
+			void import('#lib/components/AgentConsentDialog.svelte').then((module) => {
+				AgentConsentDialog = module.default;
+			});
+			void import('#lib/components/AgentConfirmDialog.svelte').then((module) => {
+				AgentConfirmDialog = module.default;
+			});
+		}
+		// The agent bridge routes the component-scoped actions through a window
+		// event (src/lib/agent/handlers.ts); this listener runs the same code
+		// path as the palette command of the same id (issue #975).
+		const onAgentAction = (event: Event) => {
+			const detail = (event as CustomEvent<Record<string, unknown>>).detail;
+			if (detail && typeof detail.action === 'string') {
+				void runAgentComponentAction(detail.action, detail);
+			}
+		};
+		window.addEventListener('mdsh:agent-action', onAgentAction);
+		const stopAgentAction = () => window.removeEventListener('mdsh:agent-action', onAgentAction);
 		let stopTouchWatch: (() => void) | undefined;
 		if (typeof window.matchMedia === 'function') {
 			const coarse = window.matchMedia(ANY_COARSE_QUERY);
@@ -373,7 +412,12 @@
 		}
 		// The capture and audience windows have their own light surface and must
 		// not boot the workspace, the editor, or the desktop shell.
-		if (separateSurface) return stopTouchWatch;
+		if (separateSurface) {
+			return () => {
+				stopTouchWatch?.();
+				stopAgentAction();
+			};
+		}
 		let disposeDesktop: (() => void) | undefined;
 		let disposed = false;
 
@@ -474,7 +518,15 @@
 			disposed = true;
 			disposeDesktop?.();
 			stopTouchWatch?.();
+			stopAgentAction();
 		};
+	});
+
+	// Publish the view state the agent observation tools report (issue #976).
+	$effect(() => {
+		agentViewState.mode = mode;
+		agentViewState.kind = kind;
+		agentViewState.presenting = modals.presenting;
 	});
 
 	$effect(() => {
@@ -623,6 +675,16 @@
 	}
 
 	async function handleDesktopMenuAction(action: DesktopMenuAction) {
+		// The window controls work at any time, also while a dialog is open.
+		if (action === 'quit' || action === 'close-window') {
+			try {
+				await dispatchAction(actionNameForId(action));
+			} catch {
+				// A native menu action without a registered handler is a defect
+				// the parity test catches; keep the menu silent rather than crash.
+			}
+			return;
+		}
 		if (
 			!canInteract ||
 			modals.anyOpen ||
@@ -638,40 +700,102 @@
 			window.dispatchEvent(new CustomEvent('mdsh:presentation-action', { detail: action }));
 			return;
 		}
+		// The single execution path (issue #975): the native menu dispatches
+		// through the same dispatcher as the shortcuts, the palette, the
+		// menus and the agent bridge.
+		try {
+			await dispatchAction(actionNameForId(action), { activeId: filesStore.activeId });
+		} catch {
+			// A native menu action without a registered handler is a defect the
+			// parity test catches; keep the menu silent rather than crash.
+		}
+	}
+
+	// The component-scoped agent actions (src/lib/agent/handlers.ts dispatches
+	// them as window events). Each case runs the same code path as the palette
+	// command of the same id (issue #975).
+	async function runAgentComponentAction(action: string, detail: Record<string, unknown>) {
 		switch (action) {
-			case 'new':
-				handleNew();
-				break;
-			case 'close-file':
-				if (filesStore.activeId) filesStore.close(filesStore.activeId);
-				break;
-			case 'open':
-				await handleImport();
-				break;
-			case 'save':
-				await handleSave();
-				break;
-			case 'save-as':
-				await handleSaveAs();
-				break;
-			case 'save-disk':
-				await handleSaveToDisk();
-				break;
-			case 'export-md':
-				handleExport();
-				break;
-			case 'export-pdf':
-				await handleExportPDF();
-				break;
-			case 'export-html':
-				await handleExportHTML();
-				break;
-			case 'export-zip':
-				await handleExportAll();
-				break;
-			case 'settings':
-				modals.openSettings();
-				break;
+			case 'delete-welcome':
+				filesStore.deleteWelcome();
+				return;
+			case 'import-dir':
+				if (isDesktop()) await filesStore.importDirectory();
+				else await projectFolderImport.choose();
+				return;
+			case 'export-open':
+				await filesStore.exportOpen();
+				return;
+			case 'docs-check':
+				modals.openDocsCheck(filesStore.active?.projectId ?? null);
+				return;
+			case 'docs-site':
+				modals.openDocsSite(filesStore.active?.projectId ?? null);
+				return;
+			case 'advanced-source':
+				presentationAction('source');
+				return;
+			case 'semantic-search':
+				modals.openSemantic();
+				return;
+			case 'linked-blocks':
+				modals.openLinkedBlocks();
+				return;
+			case 'export-profiles':
+				modals.openExportProfiles();
+				return;
+			case 'collection':
+				modals.openCollection();
+				return;
+			case 'comments':
+				modals.openComments();
+				return;
+			case 'properties':
+				modals.openProperties();
+				return;
+			case 'typewriter':
+				prefs.toggleTypewriterMode();
+				return;
+			case 'workspaces-save': {
+				const { runPaletteSaveWorkspace } = await import('#lib/palette-ops.js');
+				const { workspaceStore } = await import('#lib/workspaces.svelte.js');
+				await runPaletteSaveWorkspace({
+					promptName: () =>
+						promptStore.prompt({
+							title: t('palette.workspaceNamePrompt'),
+							placeholder: t('palette.workspaceNamePlaceholder')
+						}),
+					save: (name) => workspaceStore.save(name),
+					notifySuccess: (message) => notify.success(message),
+					t
+				});
+				return;
+			}
+			case 'template-save': {
+				const { runPaletteSaveTemplate } = await import('#lib/palette-ops.js');
+				const { templatesStore } = await import('#lib/templates.svelte.js');
+				const active = filesStore.active;
+				if (!active) return;
+				await runPaletteSaveTemplate({
+					getActive: () => filesStore.active,
+					promptName: (defaultValue) =>
+						promptStore.prompt({
+							title: t('palette.templateNamePrompt'),
+							confirmLabel: t('templates.save'),
+							defaultValue,
+							placeholder: t('palette.templateNamePlaceholder')
+						}),
+					save: (name, content) => templatesStore.save(name, content, kind),
+					notifySuccess: (message) => notify.success(message),
+					stripExt: (name) => name.replace(/\.[a-z0-9]{1,10}$/i, ''),
+					t
+				});
+				return;
+			}
+			default:
+				// An agent action without a case is a defect the audit table
+				// records; keep the app silent rather than crash.
+				reportWarning(`agent action "${String(detail.action)}"`, new Error('no component path'));
 		}
 	}
 
@@ -865,19 +989,55 @@
 		}
 	}
 
-	function handleEditCopy() {
-		const active = filesStore.active;
-		if (active) filesStore.editCopy(active.id);
+	function handleEditCopy(id?: string) {
+		const target = id ?? filesStore.active?.id;
+		if (target) filesStore.editCopy(target);
 	}
 
-	async function handleEditOriginal() {
-		const active = filesStore.active;
-		if (!active) return;
+	async function handleEditOriginal(id?: string) {
+		const target = id ?? filesStore.active?.id;
+		if (!target) return;
 		try {
-			await filesStore.editOriginal(active.id);
+			await filesStore.editOriginal(target);
 		} catch (err) {
 			reportError('edit original', err, { notifyUser: t('page.openFromDiskError') });
 		}
+	}
+
+	// The row menu of the sidebar dispatches these through the single
+	// dispatcher (issue #975). The rename without a name asks for one, like
+	// the row menu did before it moved onto the dispatcher.
+	function handleRenameFile(id: string, name?: string) {
+		if (name !== undefined) {
+			void filesStore.rename(id, name);
+			return;
+		}
+		const file = filesStore.files.find((entry) => entry.id === id);
+		if (!file) return;
+		const defaultValue = file.name.replace(/\.[a-z0-9]{1,10}$/i, '');
+		void promptStore
+			.prompt({ title: t('palette.renameFilePrompt'), defaultValue })
+			.then(async (rename) => {
+				if (rename !== null) await filesStore.rename(id, rename);
+			});
+	}
+
+	async function handleDeleteFile(id: string, opts?: { confirmed?: boolean }) {
+		// The agent path already asked through the agent confirmation dialog;
+		// the user path keeps the sidebar confirmation prompt.
+		if (
+			opts?.confirmed ||
+			(await promptStore.confirm({
+				title: t('sidebar.deleteConfirm'),
+				message: t('sidebar.deleteMessage'),
+				danger: true
+			}))
+		)
+			filesStore.delete(id);
+	}
+
+	function handleMoveFile(id: string, target: string) {
+		filesStore.reorder(id, target);
 	}
 
 	// Honors the pendingGoToHit as soon as SourceEditor is mounted in source mode.
@@ -915,26 +1075,8 @@
 	// §P2.2 - Keyboard handler delegated to the ui/shortcuts module.
 	// buildKeydownHandler is a pure function: no $effect, called top-level.
 	const handleKeydown = buildKeydownHandler({
-		onNew: handleNew,
-		onImport: handleImport,
-		onExport: handleExport,
-		onExportPDF: handleExportPDF,
-		onSave: handleSave,
-		onSaveAs: handleSaveAs,
 		onNavigateFile: (direction) => filesStore.navigateFile(direction),
-		getMode: () => mode,
-		setMode: (m) => void requestMode(m),
-		onToggleSidebar: toggleSidebar,
-		onOpenPalette: modals.openPalette,
-		onOpenSearch: modals.openSearch,
-		onOpenInFileSearch: openInFileSearch,
-		onOpenSettings: modals.openSettings,
-		onToggleFocus: () => {
-			if (kind === 'note' && mode === 'read') prefs.toggleFocusMode();
-		},
-		onPresent: () => presentationAction('present'),
-		getActiveId: () => filesStore.activeId,
-		onClose: (id) => filesStore.close(id)
+		getActiveId: () => filesStore.activeId
 	});
 
 	// §P2.4 - Drag & drop handlers delegated to the ui/image-drop module.
@@ -985,6 +1127,65 @@
 		onToggleToc: prefs.toggleToc,
 		onOpenPalette: modals.openPalette
 	});
+
+	// The single execution path (issue #975). Every surface dispatches through
+	// the dispatcher: the shortcuts, the palette, the menus, the native menu
+	// and the agent bridge. One handler per registry action name, registered
+	// here at component init. The parity test calls the same registration
+	// function with mock handlers and fails when an exposed registry action
+	// has no registered handler.
+	registerAppActionHandlers({
+		handleNew,
+		handleNewPresentation,
+		handleCreate,
+		handleImport,
+		handleSave,
+		handleSaveAs,
+		handleSaveToDisk,
+		handleExport,
+		handleExportPDF,
+		handleExportHTML,
+		handleExportAll,
+		handleEditOriginal,
+		handleEditCopy,
+		handleRenameFile,
+		handleDeleteFile,
+		handleMoveFile,
+		toggleSidebar,
+		requestMode,
+		presentationAction,
+		openInFileSearch,
+		openOutline,
+		openSnippetPanel,
+		snippetCapture,
+		modals: {
+			openPalette: modals.openPalette,
+			openSettings: modals.openSettings,
+			openSearch: modals.openSearch,
+			openLibrary: modals.openLibrary,
+			openHistory: modals.openHistory,
+			openGraph: modals.openGraph,
+			openWorkspaces: modals.openWorkspaces
+		},
+		prefs: {
+			toggleFocusMode: prefs.toggleFocusMode,
+			toggleToc: prefs.toggleToc
+		},
+		filesStore: {
+			get activeId() {
+				return filesStore.activeId;
+			},
+			close: (id: string) => filesStore.close(id)
+		},
+		editorWidth: {
+			setEditorWidth: editorWidth.setEditorWidth,
+			resetEditorWidth: editorWidth.resetEditorWidth,
+			isActiveWidth: editorWidth.isActiveWidth
+		},
+		getKind: () => kind,
+		getMode: () => mode
+	});
+
 	// Phone bottom bar (decision O5): below 600 px, with no open document.
 	const phoneNav = $derived(layout === 'phone' && !filesStore.active);
 	// The phone Settings frames (op/screens/phone/settings*.jsx) keep the
@@ -1164,14 +1365,14 @@
 					{layout}
 					{drawer}
 					touch={touchCapable || layout !== 'desktop'}
-					onToggleSidebar={toggleSidebar}
-					onSetMode={(m) => void requestMode(m)}
-					onOpenPalette={modals.openPalette}
+					onToggleSidebar={() => void dispatchAction('sidebar').catch(() => {})}
+					onSetMode={(m) => void dispatchAction(`mode-${m}`).catch(() => {})}
+					onOpenPalette={() => void dispatchAction('palette').catch(() => {})}
 					commands={shellCommands}
 					focusMode={prefs.focusMode}
-					onToggleFocus={prefs.toggleFocusMode}
+					onToggleFocus={() => void dispatchAction('focus').catch(() => {})}
 					tocVisible={prefs.tocVisible}
-					onToggleToc={prefs.toggleToc}
+					onToggleToc={() => void dispatchAction('toc').catch(() => {})}
 				/>
 			</div>
 
@@ -1237,12 +1438,18 @@
 					</div>
 				{/if}
 				<StatusBar {kind} onOpenSettings={modals.openSettings} />
+				{#if isDesktop()}
+					<div class="agent-live-bar" data-testid="agent-live-bar">
+						<AgentStopButton />
+						<AgentSuggestionBar />
+					</div>
+				{/if}
 				{#if phoneDocumentBar}
 					<PhoneDocumentBar
 						{mode}
-						onSetMode={(m) => void requestMode(m)}
-						onFind={openInFileSearch}
-						onOutline={openOutline}
+						onSetMode={(m) => void dispatchAction(`mode-${m}`).catch(() => {})}
+						onFind={() => void dispatchAction('search-in-file').catch(() => {})}
+						onOutline={() => void dispatchAction('outline').catch(() => {})}
 					/>
 				{/if}
 			</div>
@@ -1445,4 +1652,13 @@
 		class="hidden"
 		onchange={handleFileInput}
 	/>
+
+	<!-- The agent consent dialog polls the pending requests of the MCP server.
+     It loads on demand on the desktop shell only. -->
+	{#if AgentConsentDialog}
+		<AgentConsentDialog />
+	{/if}
+	{#if AgentConfirmDialog}
+		<AgentConfirmDialog />
+	{/if}
 {/if}

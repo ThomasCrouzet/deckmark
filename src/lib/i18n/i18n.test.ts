@@ -4,6 +4,8 @@ import { en } from './messages/en';
 import { fr } from './messages/fr';
 import { slidesEn } from './messages/slides-en';
 import { slidesFr } from './messages/slides-fr';
+import { agentEn } from './messages/agent-en';
+import { agentFr } from './messages/agent-fr';
 import { i18n } from './i18n.svelte';
 
 describe('locale - pure logic', () => {
@@ -39,6 +41,28 @@ describe('message dictionaries', () => {
 
 	it('defines the same slide key set in both locales', () => {
 		expect(Object.keys(slidesFr).sort()).toEqual(Object.keys(slidesEn).sort());
+	});
+
+	it('defines the same agent key set in both locales', () => {
+		expect(Object.keys(agentFr).sort()).toEqual(Object.keys(agentEn).sort());
+	});
+
+	it('carries the connect preview session hint in both locales', () => {
+		// The panel rendered a hint sentence built in
+		// Rust, so the French interface showed English. The text lives in
+		// the catalogs, in both locales.
+		expect(agentEn['agent.sessionTokenMissingHint']).toBeTruthy();
+		expect(agentFr['agent.sessionTokenMissingHint']).toBeTruthy();
+	});
+
+	it('carries the unreadable copy repair in both locales', () => {
+		// A copy that is not a readable regular file stays refused after
+		// every new consent, so the panel text names the repair that works
+		// and not a new consent.
+		expect(agentEn['agent.skillCopyUnreadable']).toContain('regular file');
+		expect(agentEn['agent.skillCopyUnreadable']).not.toContain('allow the client again');
+		expect(agentFr['agent.skillCopyUnreadable']).toContain('fichier');
+		expect(agentFr['agent.skillCopyUnreadable']).not.toContain('autorisez à nouveau');
 	});
 });
 

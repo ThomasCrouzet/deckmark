@@ -30,6 +30,7 @@
 	import type { EditorWidth } from '#lib/ui/editor-width.svelte.js';
 	import { PRINT_PAGE, PRINT_TEXT_WIDTH_MM } from '#lib/render/print-geometry.js';
 	import { coreCommands } from '#lib/ui/commands.js';
+	import { actionNameForId, dispatchAction, hasActionHandler } from '#lib/ui/dispatcher.js';
 	import { isComposingKey, isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import { filterCommands } from '#lib/palette-rank.js';
 	import { keyboardStore } from '#lib/ui/keyboard.svelte.js';
@@ -226,8 +227,23 @@
 
 	function runCommand(command: Command | undefined): void {
 		if (!command || !isAvailable(command)) return;
+		const name = actionNameForId(command.id);
 		onClose();
-		command.run();
+		// The single execution path (issue #975): the palette dispatches
+		// through the same dispatcher as the shortcuts, the menus, the native
+		// menu and the agent bridge. A command without a registered handler
+		// keeps its inline run, and it runs synchronously like the inline path
+		// always did: a rejected dispatch would resume one microtask later and
+		// move the focus capture of the dialog that opens next. The parity test
+		// fails on an exposed registry action without a handler. A rejected
+		// handler runs no inline fallback, so a command that throws after a
+		// partial effect never runs twice, and it shows the error through the
+		// central report, which toasts the translated text.
+		if (hasActionHandler(name))
+			void dispatchAction(name).catch((error: unknown) => {
+				reportError('command palette', error, { notifyUser: t('palette.commandFailed') });
+			});
+		else command.run();
 	}
 
 	function isAvailable(command: Command): boolean {

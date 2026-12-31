@@ -98,9 +98,13 @@
 		Trash2,
 		TriangleAlert,
 		Upload,
-		X
+		X,
+		Bot
 	} from '@lucide/svelte';
 	import SettingsAiSection from './SettingsAiSection.svelte';
+	import SettingsAgentsSection from './SettingsAgentsSection.svelte';
+	import { agentEn } from '#lib/i18n/messages/agent-en.js';
+	import { agentFr } from '#lib/i18n/messages/agent-fr.js';
 	import BackupStatus from './BackupStatus.svelte';
 	import type { BackupVerifyReport } from '#lib/services/backup-verify.js';
 	import {
@@ -152,6 +156,7 @@
 	type SectionId =
 		| 'appearance'
 		| 'ai'
+		| 'agents'
 		| 'capture'
 		| 'editor'
 		| 'shortcuts'
@@ -176,6 +181,7 @@
 	const diagnosticsTitle = $derived(
 		(i18n.locale === 'fr' ? diagnosticsFr : diagnosticsEn)['settings.diagnostics']
 	);
+	const agentTitle = $derived((i18n.locale === 'fr' ? agentFr : agentEn)['agent.title']);
 	const performanceTitle = $derived(
 		(i18n.locale === 'fr' ? performanceFr : performanceEn)['settings.performance']
 	);
@@ -184,6 +190,7 @@
 	const PRODUCT_ORDER: SectionId[] = [
 		'appearance',
 		'ai',
+		'agents',
 		'capture',
 		'editor',
 		'shortcuts',
@@ -203,6 +210,7 @@
 		'templates',
 		'data',
 		'ai',
+		'agents',
 		'capture',
 		'diagnostics',
 		'performance',
@@ -212,6 +220,7 @@
 	const SECTION_ICONS: Record<SectionId, typeof Palette> = {
 		appearance: Palette,
 		ai: Sparkles,
+		agents: Bot,
 		capture: Clipboard,
 		editor: SquarePen,
 		shortcuts: Keyboard,
@@ -229,6 +238,8 @@
 				return t('settings.appearance');
 			case 'ai':
 				return t('settings.ai');
+			case 'agents':
+				return agentTitle;
 			case 'capture':
 				return t('settings.capture');
 			case 'editor':
@@ -253,7 +264,7 @@
 	}
 	const sectionIds = $derived(
 		(layout === 'desktop' ? PRODUCT_ORDER : TOUCH_ORDER).filter(
-			(id) => id !== 'capture' || IS_DESKTOP_EDITION
+			(id) => (id !== 'capture' || IS_DESKTOP_EDITION) && (id !== 'agents' || isDesktop())
 		)
 	);
 	function showSection(id: SectionId): void {
@@ -1162,6 +1173,19 @@
 						{@render sectionHead('ai', t('settings.aiHelp'))}
 						<SettingsAiSection />
 					</section>
+
+					<!-- Agents: the local MCP server and its consent (desktop shell only) -->
+					{#if isDesktop()}
+						<section
+							class="set-section"
+							hidden={shown !== 'agents'}
+							aria-labelledby="set-title-agents"
+							data-testid="agents-settings"
+						>
+							{@render sectionHead('agents')}
+							<SettingsAgentsSection />
+						</section>
+					{/if}
 
 					<!-- Quick capture: opt-in global shortcut (Desktop Complete only) -->
 					{#if IS_DESKTOP_EDITION}

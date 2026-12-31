@@ -136,9 +136,12 @@ export function describeReleaseAssets(checksums) {
 	});
 }
 
-/** @param {{ format: string, platform: string }[]} assets */
-export function assertCompleteReleaseAssets(assets) {
-	for (const format of RELEASE_FORMATS) {
+/**
+ * @param {{ format: string, platform: string }[]} assets
+ * @param {readonly { id: string, platform: string, bundle: string }[]} [formats]
+ */
+export function assertCompleteReleaseAssets(assets, formats = RELEASE_FORMATS) {
+	for (const format of formats) {
 		if (
 			!assets.some((asset) => asset.format === format.bundle && asset.platform === format.platform)
 		) {
@@ -209,15 +212,30 @@ export function planAssetUpload({ existingAssets = [], checksums, checksumFile, 
  *   sha: string,
  *   repository: string,
  *   identity: string,
- *   assets: { name: string, platform: string, format: string, label?: string }[]
+ *   assets: { name: string, platform: string, format: string, label?: string }[],
+ *   withoutCliArchives?: boolean
  * }} input
  */
-export function renderReleaseNotes({ tag, version, sha, repository, identity, assets }) {
+export function renderReleaseNotes({
+	tag,
+	version,
+	sha,
+	repository,
+	identity,
+	assets,
+	withoutCliArchives = false
+}) {
 	assertReleaseTag(tag);
 	if (!/^[a-f0-9]{40}$/.test(sha)) throw new Error('Invalid source commit');
 	if (!/^[\w.-]+\/[\w.-]+$/.test(repository)) throw new Error('Invalid repository');
 	if (!IDENTITY_PATTERN.test(identity)) throw new Error(`Invalid signing identity: ${identity}`);
-	assertCompleteReleaseAssets(assets);
+	// A packaging-only run never builds the CLI and MCP archives, so its
+	// table covers the four installers only. The publication notes keep the
+	// strict check over every release format.
+	assertCompleteReleaseAssets(
+		assets,
+		withoutCliArchives ? DESKTOP_RELEASE_FORMATS : RELEASE_FORMATS
+	);
 	const order = RELEASE_FORMATS.map((format) => format.id);
 	const formatOf = (asset) =>
 		RELEASE_FORMATS.find((f) => f.bundle === asset.format && f.platform === asset.platform);
@@ -239,7 +257,7 @@ export function renderReleaseNotes({ tag, version, sha, repository, identity, as
 			const format = formatOf(asset);
 			return `| \`${asset.name}\` | ${format?.label ?? asset.label ?? asset.format} |`;
 		});
-	return [
+	const lines = [
 		'<!-- deckmark-desktop-installers -->',
 		`## DeckMark ${version} desktop installers`,
 		'',
@@ -247,18 +265,24 @@ export function renderReleaseNotes({ tag, version, sha, repository, identity, as
 		'',
 		'| File | Build |',
 		'| --- | --- |',
-		...desktopRows,
-		'',
-		`## DeckMark ${version} CLI and MCP archives`,
-		'',
-		'Standalone archives with a bundled Node runtime. They need no Node install and no source checkout.',
-		'',
-		'| File | Platform |',
-		'| --- | --- |',
-		...cliRows,
-		'',
-		'Install steps for the CLI and MCP archives are in',
-		`[CLI and MCP installation](https://github.com/${repository}/blob/${sha}/docs/CLI-MCP-INSTALLATION.md).`,
+		...desktopRows
+	];
+	if (!withoutCliArchives) {
+		lines.push(
+			'',
+			`## DeckMark ${version} CLI and MCP archives`,
+			'',
+			'Standalone archives with a bundled Node runtime. They need no Node install and no source checkout.',
+			'',
+			'| File | Platform |',
+			'| --- | --- |',
+			...cliRows,
+			'',
+			'Install steps for the CLI and MCP archives are in',
+			`[CLI and MCP installation](https://github.com/${repository}/blob/${sha}/docs/CLI-MCP-INSTALLATION.md).`
+		);
+	}
+	lines.push(
 		'',
 		'Verify each file against `SHA256SUMS` before you install:',
 		'',
@@ -283,7 +307,8 @@ export function renderReleaseNotes({ tag, version, sha, repository, identity, as
 		`[Source at ${sha.slice(0, 7)}](https://github.com/${repository}/tree/${sha})`,
 		`[Release page](https://github.com/${repository}/releases/tag/${tag})`,
 		''
-	].join('\n');
+	);
+	return lines.join('\n');
 }
 
 /** @param {string[]} argv @param {string} name */
@@ -300,9 +325,16 @@ function runNotes(argv) {
 	const identity = argument(argv, 'identity');
 	const checksums = readChecksums(argument(argv, 'sums'));
 	const output = argument(argv, 'output');
+	// The packaging check renders the four installers without the CLI and MCP
+	// archives, which a packaging-only run never builds. The publication notes
+	// do not pass the option, so a missing archive still fails there.
+	const withoutCliArchives = argv.includes('--without-cli-archives');
 	const version = assertReleaseTag(tag).replace(/^v/, '');
 	const assets = describeReleaseAssets(checksums);
-	writeFileSync(output, renderReleaseNotes({ tag, version, sha, repository, identity, assets }));
+	writeFileSync(
+		output,
+		renderReleaseNotes({ tag, version, sha, repository, identity, assets, withoutCliArchives })
+	);
 	process.stdout.write(`Release notes for ${tag} list ${assets.length} installers.\n`);
 }
 

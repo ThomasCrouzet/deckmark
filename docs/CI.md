@@ -878,7 +878,11 @@ not the validated commit, and any release that is not the latest release. It
 refuses a removed `.msi` or `.rpm` name. An existing asset is skipped when its
 GitHub digest matches the local file, and a different digest is refused, so
 published bytes never change. `packaging_only` runs the same collection and
-checksum path without a tag, release or attestation.
+checksum path without a tag, release or attestation. Its download table renders
+the four installers with the `--without-cli-archives` option of the notes
+command, because a packaging-only run never builds the CLI and MCP archives.
+The publication notes do not pass the option, so a missing archive still fails
+the strict check there.
 
 `publish-desktop` signs `SHA256SUMS` with Sigstore keyless signing
 (`cosign sign-blob --bundle SHA256SUMS.sigstore.json`, `id-token: write`,

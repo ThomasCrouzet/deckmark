@@ -1069,7 +1069,7 @@ for (const schema of [1, 2]) {
 			original.projects[0]!.id
 		);
 		// The active document is a project document. The project tree holds its
-		// delete action; the former "Document actions" disclosure is gone (D6).
+		// delete action; the former "Document actions" disclosure is gone.
 		const active = await page.locator('#app-toolbar input').inputValue();
 		await page
 			.locator('aside')

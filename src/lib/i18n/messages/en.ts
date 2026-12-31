@@ -457,6 +457,7 @@ export const en = {
 	'settings.confirmPassphrase': 'Confirm the passphrase',
 	'settings.passphraseMismatch': 'The passphrases do not match. No backup was created.',
 	'page.exitFocusMode': 'Exit focus mode',
+	'palette.commandFailed': 'The command could not finish.',
 	'palette.showMore': 'Show {n} more commands',
 	'palette.moreShown': 'Showing {shown} of {total} commands.',
 	'palette.commandIndex': 'Commands',

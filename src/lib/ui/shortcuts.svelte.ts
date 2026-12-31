@@ -1,37 +1,20 @@
 // §P2.2 - Module managing the global keyboard shortcuts.
 //
 // Pure logic with no $effect - no factory needed.
-// The parent component passes the callbacks and attaches the listener via
-// `<svelte:window onkeydown={handleKeydown}>`.
-//
-// Logic extracted from `+page.svelte` (L630-695).
+// The parent component attaches the listener via
+// `<svelte:window onkeydown={handleKeydown}>` and registers every action
+// handler in the dispatcher (src/lib/ui/dispatcher.ts). The shortcut
+// dispatches through the same single execution path as the palette, the
+// menus, the native menu and the agent bridge (issue #975).
 
 import { keyboardStore } from './keyboard.svelte';
-import type { EditMode } from '#lib/types.js';
+import { actionNameForId, dispatchAction } from './dispatcher';
 
 export interface ShortcutCallbacks {
-	// Files
-	onNew: () => void;
-	onImport: () => Promise<void> | void;
-	onExport: () => void;
-	onExportPDF: () => void;
-	onSave: () => Promise<void> | void;
-	onSaveAs: () => Promise<void> | void;
-	// Navigation / modes
-	getMode: () => EditMode;
-	setMode: (m: EditMode) => void;
-	onNavigateFile: (direction: 1 | -1) => void;
-	// UI
-	onToggleSidebar: () => void;
-	onOpenPalette: () => void;
-	onOpenSearch: () => void;
-	onOpenInFileSearch: () => void;
-	onOpenSettings: () => void;
-	onToggleFocus: () => void;
-	onPresent: () => void;
-	// Current file
+	// State accessors. These are not actions; the guards read them.
 	getActiveId: () => string | null;
-	onClose: (id: string) => void;
+	// Non-registry interaction: Ctrl+Tab moves between open files.
+	onNavigateFile: (direction: 1 | -1) => void;
 }
 
 /**
@@ -80,58 +63,9 @@ export function buildKeydownHandler(cb: ShortcutCallbacks) {
 		if (command.document && !activeId) return;
 		if (command.id === 'close-file' && editable) return;
 		e.preventDefault();
-		switch (command.id) {
-			case 'new':
-				cb.onNew();
-				break;
-			case 'import':
-				void cb.onImport();
-				break;
-			case 'export-md':
-				cb.onExport();
-				break;
-			case 'save':
-				void cb.onSave();
-				break;
-			case 'save-as':
-				void cb.onSaveAs();
-				break;
-			case 'export-pdf':
-				cb.onExportPDF();
-				break;
-			case 'sidebar':
-				cb.onToggleSidebar();
-				break;
-			case 'mode-wysiwyg':
-				cb.setMode('wysiwyg');
-				break;
-			case 'mode-source':
-				cb.setMode('source');
-				break;
-			case 'mode-read':
-				cb.setMode('read');
-				break;
-			case 'palette':
-				cb.onOpenPalette();
-				break;
-			case 'settings':
-				cb.onOpenSettings();
-				break;
-			case 'search':
-				cb.onOpenSearch();
-				break;
-			case 'search-in-file':
-				cb.onOpenInFileSearch();
-				break;
-			case 'focus':
-				cb.onToggleFocus();
-				break;
-			case 'presentation':
-				cb.onPresent();
-				break;
-			case 'close-file':
-				if (activeId) cb.onClose(activeId);
-				break;
-		}
+		// The single execution path: every shortcut dispatches through the
+		// same dispatcher as the palette, the menus, the native menu and the
+		// agent bridge. The page registers one handler per registry action.
+		void dispatchAction(actionNameForId(command.id), { activeId }).catch(() => {});
 	};
 }

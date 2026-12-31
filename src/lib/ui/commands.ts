@@ -1,137 +1,48 @@
+import { generatedShortcuts } from '#lib/agent/shortcuts.generated.js';
 import type { MessageKey } from '#lib/i18n/index.js';
 
 // Shared metadata for shortcuts, the command palette, and shortcut help.
-export const coreCommands = [
-	{ id: 'new', label: 'palette.newFile', key: 'n', shift: false, shortcut: '⌘N', document: false },
-	{
-		id: 'import',
-		label: 'palette.importMd',
-		key: 'o',
-		shift: false,
-		shortcut: '⌘O',
-		document: false
-	},
-	{
-		id: 'save',
-		label: 'palette.save',
-		key: 's',
-		shift: false,
-		shortcut: '⌘S',
-		document: true
-	},
-	{
-		id: 'save-as',
-		label: 'palette.saveAs',
-		key: 's',
-		shift: true,
-		shortcut: '⌘⇧S',
-		document: true
-	},
-	{
-		id: 'export-md',
-		label: 'palette.download',
-		key: 'e',
-		shift: true,
-		shortcut: '⌘⇧E',
-		document: true
-	},
-	{
-		id: 'export-pdf',
-		label: 'palette.exportPdf',
-		key: 'p',
-		shift: false,
-		shortcut: '⌘P',
-		document: true
-	},
-	{
-		id: 'sidebar',
-		label: 'toolbar.panel',
-		key: 'x',
-		shift: true,
-		shortcut: '⌘⇧X',
-		document: false
-	},
-	{
-		id: 'mode-wysiwyg',
-		label: 'toolbar.modeEdit',
-		key: 'y',
-		shift: true,
-		shortcut: '⌘⇧Y',
-		document: true
-	},
-	{
-		id: 'mode-read',
-		label: 'toolbar.modeRead',
-		key: 'r',
-		shift: false,
-		shortcut: '⌘R',
-		document: true
-	},
-	{
-		id: 'mode-source',
-		label: 'toolbar.modeSource',
-		key: '/',
-		shift: false,
-		shortcut: '⌘/',
-		document: true
-	},
-	{
-		id: 'palette',
-		label: 'toolbar.commands',
-		key: 'p',
-		shift: true,
-		shortcut: '⌘⇧P',
-		document: false
-	},
-	{
-		id: 'settings',
-		label: 'palette.settings',
-		key: ',',
-		shift: false,
-		shortcut: '⌘,',
-		document: false
-	},
-	{
-		id: 'search',
-		label: 'palette.searchCrossFiles',
-		key: 'f',
-		shift: true,
-		shortcut: '⌘⇧F',
-		document: false
-	},
-	{
-		id: 'search-in-file',
-		label: 'palette.searchInFile',
-		key: 'f',
-		shift: false,
-		shortcut: '⌘F',
-		document: true
-	},
-	{
-		id: 'focus',
-		label: 'settings.focusMode',
-		key: '.',
-		shift: true,
-		shortcut: '⌘⇧.',
-		document: false
-	},
-	{
-		id: 'presentation',
-		label: 'slides.presentActive',
-		key: 'l',
-		shift: true,
-		shortcut: '⌘⇧L',
-		document: true
-	},
-	{
-		id: 'close-file',
-		label: 'palette.closeFile',
-		key: 'w',
-		shift: false,
-		shortcut: '⌘W',
-		document: true
+// The action registry is the single source: this file reads the generated
+// projection of its shortcut metadata, so the full registry stays out of the
+// startup bundle. The parity test asserts the projection matches the registry.
+// A shortcut id without projection metadata fails the module load.
+
+const SHORTCUT_IDS = [
+	'new',
+	'import',
+	'save',
+	'save-as',
+	'export-md',
+	'export-pdf',
+	'sidebar',
+	'mode-wysiwyg',
+	'mode-read',
+	'mode-source',
+	'palette',
+	'settings',
+	'search',
+	'search-in-file',
+	'focus',
+	'presentation',
+	'close-file'
+] as const;
+
+const byId = new Map(generatedShortcuts.map((entry) => [entry.id, entry]));
+
+export const coreCommands = SHORTCUT_IDS.map((id) => {
+	const entry = byId.get(id);
+	if (!entry) {
+		throw new Error(`The registry has no shortcut metadata for the command ${id}.`);
 	}
-] satisfies {
+	return {
+		id,
+		label: entry.label,
+		key: entry.key,
+		shift: entry.shift,
+		shortcut: entry.shortcut,
+		document: entry.document
+	};
+}) satisfies {
 	id: string;
 	label: MessageKey;
 	key: string;

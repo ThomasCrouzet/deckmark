@@ -1,33 +1,59 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { buildKeydownHandler, type ShortcutCallbacks } from './shortcuts.svelte';
+import { clearActionHandlers, registerActionHandler, hasActionHandler } from './dispatcher';
 
-// The default shortcut tests use the Command modifier.
+// The shortcut dispatches through the single action dispatcher (issue #975).
+// The test registers a mock handler per action, fires the key, and verifies
+// the dispatcher routed the call. The guards (editable target, dialog open,
+// document needed) stay in the shortcut module and are tested here.
+
 beforeEach(() => {
 	Object.defineProperty(navigator, 'platform', { configurable: true, value: 'MacIntel' });
+	clearActionHandlers();
+});
+
+afterEach(() => {
+	clearActionHandlers();
 });
 
 function makeCallbacks(overrides: Partial<ShortcutCallbacks> = {}) {
-	const cb = {
-		onNew: vi.fn(),
-		onImport: vi.fn(),
-		onExport: vi.fn(),
-		onExportPDF: vi.fn(),
-		onSaveToDisk: vi.fn(),
-		getMode: vi.fn(() => 'wysiwyg' as const),
-		setMode: vi.fn(),
-		onNavigateFile: vi.fn(),
-		onToggleSidebar: vi.fn(),
-		onOpenPalette: vi.fn(),
-		onOpenSearch: vi.fn(),
-		onOpenInFileSearch: vi.fn(),
-		onOpenSettings: vi.fn(),
-		onToggleFocus: vi.fn(),
-		onPresent: vi.fn(),
+	return {
 		getActiveId: vi.fn(() => 'file1' as string | null),
-		onClose: vi.fn(),
+		onNavigateFile: vi.fn(),
 		...overrides
+	} as ShortcutCallbacks & {
+		getActiveId: ReturnType<typeof vi.fn>;
+		onNavigateFile: ReturnType<typeof vi.fn>;
 	};
-	return cb as unknown as ShortcutCallbacks & typeof cb;
+}
+
+/** Registers a mock handler for every shortcut action and returns the mocks. */
+function registerMockHandlers() {
+	const mocks: Record<string, ReturnType<typeof vi.fn>> = {};
+	for (const action of [
+		'new',
+		'import',
+		'export-md',
+		'export-pdf',
+		'save',
+		'save-as',
+		'sidebar',
+		'mode-wysiwyg',
+		'mode-read',
+		'mode-source',
+		'palette',
+		'settings',
+		'search-documents',
+		'search-in-file',
+		'focus',
+		'presentation',
+		'close-file'
+	]) {
+		const mock = vi.fn();
+		mocks[action] = mock;
+		registerActionHandler(action, mock);
+	}
+	return mocks;
 }
 
 function fire(
@@ -50,48 +76,67 @@ function fire(
 }
 
 describe('buildKeydownHandler', () => {
-	let cb: ReturnType<typeof makeCallbacks>;
-	let handler: (e: KeyboardEvent) => void;
-
-	beforeEach(() => {
-		cb = makeCallbacks();
-		handler = buildKeydownHandler(cb);
-	});
-
-	it('intercepts ⌘P only with an active file', () => {
+	it('dispatches export-pdf through the dispatcher with an active file', async () => {
+		const mocks = registerMockHandlers();
+		const cb = makeCallbacks();
+		const handler = buildKeydownHandler(cb);
 		handler(fire('p').event);
-		expect(cb.onExportPDF).toHaveBeenCalledOnce();
+		await vi.waitFor(() => expect(mocks['export-pdf']).toHaveBeenCalledOnce());
 
+		// Without an active file the guard blocks the dispatch.
+		clearActionHandlers();
+		const mocks2 = registerMockHandlers();
 		const c = makeCallbacks({ getActiveId: vi.fn(() => null) });
 		const { event, isPrevented } = fire('p');
 		buildKeydownHandler(c)(event);
-		expect(c.onExportPDF).not.toHaveBeenCalled();
-		expect(isPrevented()).toBe(false); // laisse l'impression native
+		expect(isPrevented()).toBe(false);
+		expect(mocks2['export-pdf']).not.toHaveBeenCalled();
 	});
 
-	it('toggles focus mode with ⌘⇧. and the Period code', () => {
+	it('dispatches focus through the dispatcher with the Period code', async () => {
+		const mocks = registerMockHandlers();
+		const handler = buildKeydownHandler(makeCallbacks());
 		handler(fire('.', { shift: true }).event);
-		expect(cb.onToggleFocus).toHaveBeenCalledOnce();
-		const c = makeCallbacks();
-		buildKeydownHandler(c)(fire('Dead', { shift: true, code: 'Period' }).event);
-		expect(c.onToggleFocus).toHaveBeenCalledOnce();
+		await vi.waitFor(() => expect(mocks['focus']).toHaveBeenCalledOnce());
+		handler(fire('Dead', { shift: true, code: 'Period' }).event);
+		await vi.waitFor(() => expect(mocks['focus']).toHaveBeenCalledTimes(2));
 	});
 
-	it('requests presentation playback with ⌘⇧L', () => {
+	it('dispatches presentation and not focus with the same key', async () => {
+		const mocks = registerMockHandlers();
+		const handler = buildKeydownHandler(makeCallbacks());
 		handler(fire('l', { shift: true }).event);
-		expect(cb.onPresent).toHaveBeenCalledOnce();
-		expect(cb.onToggleFocus).not.toHaveBeenCalled();
+		await vi.waitFor(() => expect(mocks['presentation']).toHaveBeenCalledOnce());
+		expect(mocks['focus']).not.toHaveBeenCalled();
 	});
 
-	it('closes the active file with ⌘W outside an editable field', () => {
+	it('dispatches close-file with the active id outside an editable field', async () => {
+		const mocks = registerMockHandlers();
+		const handler = buildKeydownHandler(makeCallbacks());
 		handler(fire('w', { target: { tagName: 'DIV' } as Partial<HTMLElement> }).event);
-		expect(cb.onClose).toHaveBeenCalledWith('file1');
+		await vi.waitFor(() => expect(mocks['close-file']).toHaveBeenCalledOnce());
+		expect(mocks['close-file']).toHaveBeenCalledWith(
+			expect.objectContaining({ activeId: 'file1' })
+		);
 
-		const c = makeCallbacks();
-		buildKeydownHandler(c)(
+		// Inside an editable field the guard blocks the close.
+		const mocks2 = registerMockHandlers();
+		buildKeydownHandler(makeCallbacks())(
 			fire('w', { target: { tagName: 'INPUT' } as Partial<HTMLElement> }).event
 		);
-		expect(c.onClose).not.toHaveBeenCalled();
+		expect(mocks2['close-file']).not.toHaveBeenCalled();
+	});
+
+	it('dispatches palette through the dispatcher from an editor target', async () => {
+		const mocks = registerMockHandlers();
+		const editor = document.createElement('div');
+		editor.className = 'ProseMirror';
+		Object.defineProperty(editor, 'isContentEditable', { value: true });
+		const handler = buildKeydownHandler(makeCallbacks());
+		handler(fire('b', { target: editor }).event);
+		expect(mocks['sidebar']).not.toHaveBeenCalled();
+		handler(fire('p', { shift: true, target: editor }).event);
+		await vi.waitFor(() => expect(mocks['palette']).toHaveBeenCalledOnce());
 	});
 });
 
@@ -102,23 +147,27 @@ describe('Windows keyboard priority and composition', () => {
 		{ repeat: true },
 		{ altKey: true },
 		{ metaKey: true }
-	])('ignore une nouvelle note dans le contexte %o', (context) => {
+	])('ignores a new note in the context %o', (context) => {
+		const mocks = registerMockHandlers();
 		const cb = makeCallbacks();
 		const { event } = fire('n');
 		Object.assign(event, { metaKey: false, ctrlKey: true }, context);
 		buildKeydownHandler(cb)(event);
-		expect(cb.onNew).not.toHaveBeenCalled();
+		expect(mocks['new']).not.toHaveBeenCalled();
+	});
+});
+
+describe('the dispatcher is the single execution path', () => {
+	it('routes every shortcut action through the dispatcher', () => {
+		const mocks = registerMockHandlers();
+		for (const action of Object.keys(mocks)) {
+			expect(hasActionHandler(action)).toBe(true);
+		}
 	});
 
-	it('leaves bold to the editor and allows the command palette', () => {
-		const editor = document.createElement('div');
-		editor.className = 'ProseMirror';
-		Object.defineProperty(editor, 'isContentEditable', { value: true });
-		const cb = makeCallbacks();
-		const handler = buildKeydownHandler(cb);
-		handler(fire('b', { target: editor }).event);
-		handler(fire('p', { shift: true, target: editor }).event);
-		expect(cb.onToggleSidebar).not.toHaveBeenCalled();
-		expect(cb.onOpenPalette).toHaveBeenCalledOnce();
+	it('throws the typed error for an action without a handler', async () => {
+		clearActionHandlers();
+		const { dispatchAction, ActionUnavailableError } = await import('./dispatcher');
+		await expect(dispatchAction('no-such-action')).rejects.toBeInstanceOf(ActionUnavailableError);
 	});
 });

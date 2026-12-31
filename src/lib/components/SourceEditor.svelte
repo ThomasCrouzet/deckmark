@@ -4,6 +4,7 @@
 	import type { EditorView } from '@codemirror/view';
 	import { i18n, t } from '#lib/i18n/index.js';
 	import { reportError } from '#lib/report.js';
+	import { registerAgentEditor } from '#lib/agent/editor-bridge.js';
 	import { editorStateCache } from '#lib/editor-state.js';
 	import { consumeEditorFocus } from '#lib/ui/editor-focus.js';
 	import { documentKind } from '#lib/document-kind.js';
@@ -76,6 +77,7 @@
 
 	let host: HTMLDivElement;
 	let view: EditorView | null = null;
+	let unregisterAgentEditor: (() => void) | null = null;
 
 	let applyingExternal = false;
 	// Immutable raw bytes for the mounted document. Ordinary changes update this
@@ -588,6 +590,14 @@
 				: {})
 		});
 		view.scrollDOM.tabIndex = 0;
+		// The live collaboration link (issue #976): the source editor registers
+		// its adapter so an agent edit applies as one attributed CodeMirror
+		// transaction with its own undo step. The adapter module loads on
+		// demand, like the rest of the agent feature.
+		void import('#lib/agent/editor-adapters.js').then(({ createSourceAdapter }) => {
+			if (!view) return;
+			unregisterAgentEditor = registerAgentEditor(createSourceAdapter(view, fileId));
+		});
 		view.contentDOM.addEventListener('pointerdown', () => (userInteracted = true));
 		view.contentDOM.addEventListener('keydown', () => (userInteracted = true));
 		view.contentDOM.addEventListener('focus', () => {
@@ -787,6 +797,8 @@
 		saveSourceState();
 		removeFlushListener?.();
 		removeFlushListener = null;
+		unregisterAgentEditor?.();
+		unregisterAgentEditor = null;
 		view?.destroy();
 		view = null;
 		publish.buffer = null;

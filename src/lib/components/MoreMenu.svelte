@@ -8,6 +8,7 @@
 	import { spinnerStore } from '#lib/spinner.svelte.js';
 	import { isDiskLinkingAvailable } from '#lib/disk-linking.js';
 	import { keyboardStore } from '#lib/ui/keyboard.svelte.js';
+	import { actionNameForId, dispatchAction } from '#lib/ui/dispatcher.js';
 	import { themeStore } from '#lib/ui/theme.svelte.js';
 	import { t } from '#lib/i18n/index.js';
 	import {
@@ -133,7 +134,14 @@
 			icon,
 			...(shortcut ? { shortcut } : {}),
 			disabled: disabled(id, commands),
-			onSelect
+			// The single execution path (issue #975): the menu dispatches
+			// through the same dispatcher as the shortcuts, the palette, the
+			// native menu and the agent bridge. The inline onSelect stays as
+			// the transition fallback; the parity test fails on an exposed
+			// registry action without a handler.
+			onSelect: () => {
+				void dispatchAction(actionNameForId(id)).catch(() => onSelect());
+			}
 		};
 	}
 

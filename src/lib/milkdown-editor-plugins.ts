@@ -24,7 +24,7 @@ export {
 	ReplaceStep,
 	ReplaceAroundStep
 } from '@milkdown/kit/prose/transform';
-export { isHistoryTransaction } from '@milkdown/kit/prose/history';
+export { closeHistory, isHistoryTransaction } from '@milkdown/kit/prose/history';
 export { Decoration, DecorationSet } from '@milkdown/kit/prose/view';
 export { $prose as prosePlugin, $remark as remarkPlugin, replaceAll } from '@milkdown/kit/utils';
 export { sinkListItem, liftListItem } from '@milkdown/kit/prose/schema-list';

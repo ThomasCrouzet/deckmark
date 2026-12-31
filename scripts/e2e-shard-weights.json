@@ -1,6 +1,6 @@
 {
 	"version": 1,
-	"source": "Median Playwright test durations from the list reporter, all attempts, of the 8 newest fully successful Deploy to GitHub Pages runs (51680116250, 51669373961, 51221247051, 50659829956, 50641935226, 50640349214, 50611179801, 50610008324; newest 2026-12-24T22:41:13Z). A group value is the median per run of the summed test durations of one browser project and file. Paths are relative to the Playwright rootDir.",
+	"source": "Median Playwright test durations from the list reporter, all attempts, of the 8 newest fully successful Deploy to GitHub Pages runs (51680116250, 51669373961, 51221247051, 50659829956, 50641935226, 50640349214, 50611179801, 50610008324; newest 2026-12-24T22:41:13Z). A group value is the median per run of the summed test durations of one browser project and file. Paths are relative to the Playwright rootDir. The four agent-actions.spec.ts and agent-live.spec.ts entries are local measurements (2026-12-30, Desktop edition build with the mocked Tauri bridge of e2e/agent-helpers.ts, one run per project, 32 tests passed); these specs skip unless AGENT_DESKTOP=1.",
 	"fallbackSeconds": 5,
 	"groups": [
 		{
@@ -38,6 +38,18 @@
 			"file": "abrupt-exit.spec.ts",
 			"seconds": 23.3,
 			"tests": 5
+		},
+		{
+			"project": "chromium",
+			"file": "agent-actions.spec.ts",
+			"seconds": 24,
+			"tests": 1
+		},
+		{
+			"project": "chromium",
+			"file": "agent-live.spec.ts",
+			"seconds": 29.8,
+			"tests": 15
 		},
 		{
 			"project": "chromium",
@@ -1628,6 +1640,18 @@
 			"file": "presentation-mobile.spec.ts",
 			"seconds": 21.3,
 			"tests": 8
+		},
+		{
+			"project": "webkit",
+			"file": "agent-actions.spec.ts",
+			"seconds": 25,
+			"tests": 1
+		},
+		{
+			"project": "webkit",
+			"file": "agent-live.spec.ts",
+			"seconds": 26.7,
+			"tests": 15
 		},
 		{
 			"project": "webkit",
