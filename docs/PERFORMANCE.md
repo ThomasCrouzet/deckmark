@@ -1455,11 +1455,18 @@ node scripts/benchmark-interactions.mjs --machine-class desktop-browser-4core \
   and interleaved runs, not one p50.
 - `--interactions` selects a part of the suite. A partial run has the status
   `incomplete` and cannot pass `--enforce-budgets`.
+- The report records the host load average at the start and at the end of the
+  run in `environment.loadAverage`. Wait for a quiet host before a run that
+  claims the `desktop-browser-4core` class, and repeat a noisy series instead
+  of publishing it.
 
 ### Corpus
 
 `scripts/benchmark-fixtures/interactions.mjs` generates the corpus. Increase
-`INTERACTION_CORPUS_VERSION` when a body or a count changes.
+`INTERACTION_CORPUS_VERSION` when a body or a count changes. The generator
+recomputes the `features` list from the document bodies and fails closed when
+a claimed feature is absent, the same rule as the mixed fixture self-checks,
+so a report that issue #945 reads never claims a feature the corpus lost.
 
 | Corpus | Version | Documents | Open | SHA-256 |
 | --- | ---: | ---: | ---: | --- |
@@ -1537,6 +1544,42 @@ scan of issue #268, stays fixed. `modeSwitchEditLarge` also measures under its
 limit on this faster machine; the class-constrained comparison stays with the
 table above.
 
+A current run on 2026-12-31, source `bbb45763`, Lenovo laptop (AMD Ryzen 7
+5800H, x64, 16 logical processors, 32 GB), Linux, Node 22.23.4, headless
+Chromium 161.0.8219.4, 20 samples per interaction, corpus `library-900`
+version 1 (SHA-256 `f3ddc93ee83c83134eb3869b616319821e224a1b6fc870cc42b5a4d5e3e14580`,
+unchanged), machine class `desktop-browser-4core`. Other lanes share this host,
+so each run records its load average in `environment.loadAverage`. Three
+series ran. The first ended at load1 30.41. It was repeated and has no committed
+report, so its measurements do not appear here. The published series, `run2`, started
+at load1 6.71 and ended at 2.80. This is not a quiet host, but the samples are
+tight: the `documentSwitch` spread is 2.3 ms. The last series, `run3`, is the
+control. It started at load1 2.24 and ended at 23.41, and its two large-note
+mode switches rose with the load:
+
+| Interaction | frame p50 / p95 (ms) | Limit p95 (ms) | Status |
+| --- | ---: | ---: | --- |
+| `documentSwitch` | 27.1 / 27.7 | 100 | ok |
+| `documentFirstOpen` | 27.3 / 27.9 | 100 | ok |
+| `largeDocumentOpen` | 28.4 / 32.8 | 100 | ok |
+| `search` | 160.2 / 161.1 | 300 | ok |
+| `modeSwitchRead` | 56.4 / 71.6 | 300 | ok |
+| `modeSwitchEdit` | 124.9 / 139.1 | 300 | ok |
+| `modeSwitchReadLarge` | 744.3 / 800.4 | 1000 | ok |
+| `modeSwitchEditLarge` | 1622.0 / 1757.1 | 1000 | **over budget** |
+
+Raw reports: `docs/evidence/quality-993/interactions-b0101-run2.json` (the
+published series) and `docs/evidence/quality-993/interactions-b0101-run3.json`.
+The 900-document switch meets its budget on source `bbb45763` in both committed
+series (p95 27.7 and 37.9 ms). `modeSwitchEditLarge` stays over its budget on this
+x64 laptop host, as on the 4-core virtual machine above, and the proposed owner
+stands. A Chromium CPU profile of six Edit mounts of the 240 KB note on this
+host (unminified build, not committed) shows the structural costs named below:
+the Markdown parse (`fromMarkdown`), forced layout reads (`getClientRects`,
+`getBoundingClientRect`), the SourceFidelity restore parse, the cursor rect
+measurement (`getCursorRect`) and the Vue patch of each table. No single
+dominant cause appears that a small change can remove.
+
 ### Changes and rejected hypotheses
 
 The profile of six 240 KB Edit mounts named these costs. Each comparison below
@@ -1580,7 +1623,7 @@ and `browser` are equal.
 | `corpus` | `id`, `version`, `documents`, `openDocuments`, `bytes`, `sha256`, `features` |
 | `build` | `mode`, `edition`, `version`, `source`, `files`, `sha256` |
 | `browser` | `name`, `version`, `headless` |
-| `environment` | Capture time, Node, operating system, processor and memory |
+| `environment` | Capture time, Node, operating system, processor, memory, and `loadAverage`, the host load average over 1, 5 and 15 minutes at the start (`atStart`) and at the end (`atEnd`) of the run |
 | `summary` | Interaction, then metric, then `runs`, `unit`, `measured`, `complete`, `p50`, `p95`, `min`, `max` |
 | `samples` | Interaction, then one row of raw values per sample. An unsupported value is `null`, not zero |
 | `budget` | `status`, `problems` and one status per interaction |
@@ -1591,36 +1634,72 @@ fewer than 20 samples never gives `ok`.
 
 ### Manual device matrix
 
-No row below has a run that follows this protocol. Every result cell says
-**not measured** and every row is **NEEDS-LIVE**: a real device, an installed
-PWA or a native client is necessary. Do not copy a desktop browser value into
-a cell. For each row, import the same corpus, use an optimized build, record
-20 samples per interaction and write the exact identities. For the macOS
-WKWebView row the commands are:
+No row below has a run that follows this protocol. Every result cell and every
+status cell says **not run**. A row leaves `not run` only with a real run on
+the named target that follows the procedure below. Do not copy a desktop
+browser value into a cell, and never infer a row from another row.
 
-```sh
-npm run tauri -- build --features native-smoke --no-bundle \
-  --config src-tauri/tauri.smoke.conf.json
-NATIVE_BINARY=src-tauri/target/release/deckmark \
-  node scripts/benchmark-local.mjs --target native --build-mode release \
-  --runs 20 --output <evidence-dir>/native-wkwebview.json
-```
+#### Procedure for every row
 
-An optimized build and the interaction clock of
-`scripts/benchmark-interactions.mjs` are still necessary before a value can
-enter the row; the native runner measures its own interaction set.
+1. Build the production (optimized) build of one named source commit. Record
+   the app version and the commit.
+2. Import the `library-900` corpus version 1 (903 documents, SHA-256
+   `f3ddc93ee83c83134eb3869b616319821e224a1b6fc870cc42b5a4d5e3e14580`) into the
+   app on the target. Record how the import was done.
+3. Measure with the interaction clock of `scripts/benchmark-interactions.mjs`
+   where the platform allows it (the developer tools of the platform or the
+   embedded test WebDriver). Otherwise use a screen recording at a known frame
+   rate. Record which clock you used.
+4. Record 20 measured samples per interaction after the unmeasured warmup
+   passes, for the eight interactions of the budget table above.
+5. Write the p95 of `frameMs` per interaction into the row with the exact
+   identities. Keep `not run` when any step did not happen.
+
+#### Fields to record
+
+Device model, OS version, browser or WebView name and version, build version
+and commit, installed-PWA state, the clock method, the sample count, the p95
+of each interaction, the date and the tester.
+
+#### Target notes
+
+- iPadOS: a physical iPad. The Safari row is the browser tab. The Home Screen
+  row is the installed PWA (`display-mode: standalone`).
+- Android: a physical phone or tablet. The Chrome row is the browser tab. The
+  installed app row is the installed PWA.
+- Windows WebView2: the Tauri desktop build on Windows. Record the WebView2
+  runtime version. The native runner measures its own interaction set, so
+  drive the interaction clock through the embedded test WebDriver before a
+  value enters the row.
+- Windows installed PWA: Edge or Chrome on Windows, installed as a PWA.
+- Linux WebKitGTK: the Tauri desktop build on Linux. Record the WebKitGTK
+  package version. The same WebDriver note as Windows WebView2 applies.
+- macOS WKWebView: the Tauri desktop build on macOS. The commands are:
+
+  ```sh
+  npm run tauri -- build --features native-smoke --no-bundle \
+    --config src-tauri/tauri.smoke.conf.json
+  NATIVE_BINARY=src-tauri/target/release/deckmark \
+    node scripts/benchmark-local.mjs --target native --build-mode release \
+    --runs 20 --output <evidence-dir>/native-wkwebview.json
+  ```
+
+  An optimized build and the interaction clock of
+  `scripts/benchmark-interactions.mjs` are still necessary before a value can
+  enter the row; the native runner measures its own interaction set.
+- macOS installed PWA: Safari or Chrome on macOS, installed as a PWA.
 
 | Target | Device model | OS version | Browser or WebView version | Build (version, commit) | Installed PWA | `documentSwitch` p95 | `largeDocumentOpen` p95 | `search` p95 | `modeSwitchReadLarge` p95 | `modeSwitchEditLarge` p95 | Date, tester | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| iPadOS, Safari | | | | | no | not measured | not measured | not measured | not measured | not measured | | NEEDS-LIVE |
-| iPadOS, Home Screen app | | | | | yes | not measured | not measured | not measured | not measured | not measured | | NEEDS-LIVE |
-| Android, Chrome | | | | | no | not measured | not measured | not measured | not measured | not measured | | NEEDS-LIVE |
-| Android, installed app | | | | | yes | not measured | not measured | not measured | not measured | not measured | | NEEDS-LIVE |
-| Windows, WebView2 | | | | | not applicable | not measured | not measured | not measured | not measured | not measured | | NEEDS-LIVE |
-| Windows, installed PWA | | | | | yes | not measured | not measured | not measured | not measured | not measured | | NEEDS-LIVE |
-| Linux, WebKitGTK | | | | | not applicable | not measured | not measured | not measured | not measured | not measured | | NEEDS-LIVE |
-| macOS, WKWebView | | | | | not applicable | not measured | not measured | not measured | not measured | not measured | | NEEDS-LIVE |
-| macOS, installed PWA | | | | | yes | not measured | not measured | not measured | not measured | not measured | | NEEDS-LIVE |
+| iPadOS, Safari | | | | | no | not run | not run | not run | not run | not run | | not run |
+| iPadOS, Home Screen app | | | | | yes | not run | not run | not run | not run | not run | | not run |
+| Android, Chrome | | | | | no | not run | not run | not run | not run | not run | | not run |
+| Android, installed app | | | | | yes | not run | not run | not run | not run | not run | | not run |
+| Windows, WebView2 | | | | | not applicable | not run | not run | not run | not run | not run | | not run |
+| Windows, installed PWA | | | | | yes | not run | not run | not run | not run | not run | | not run |
+| Linux, WebKitGTK | | | | | not applicable | not run | not run | not run | not run | not run | | not run |
+| macOS, WKWebView | | | | | not applicable | not run | not run | not run | not run | not run | | not run |
+| macOS, installed PWA | | | | | yes | not run | not run | not run | not run | not run | | not run |
 
 Limits of the present evidence:
 
@@ -1637,7 +1716,7 @@ Limits of the present evidence:
   over 5 runs, read-mode switch p95 808.1 ms over 5 runs, cold startup 322.3 ms.
   Raw report: `docs/evidence/quality-993/native-wkwebview.json`. It uses a
   debug binary, the WebDriver clock and the native interaction set, so the
-  macOS WKWebView row above stays NEEDS-LIVE.
+  macOS WKWebView row above stays `not run`.
 - Firefox and WebKit have no budget in this section. The runner accepts them,
   but no result is recorded.
 - There is no in-app tool for these samples. A manual run needs the developer

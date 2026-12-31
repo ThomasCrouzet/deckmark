@@ -1,6 +1,7 @@
 // Measure the user-centered interactions of issue 993 in a desktop browser. The
 // command reads local fixtures, writes one local JSON report, and sends no
-// telemetry. docs/PERFORMANCE.md defines the budgets and the report format.
+// telemetry. The report records the host load average at the start and at the
+// end of the run. docs/PERFORMANCE.md defines the budgets and the report format.
 //
 //   BASE_PATH='' npm run build
 //   node scripts/benchmark-interactions.mjs --output /tmp/interactions.json
@@ -12,6 +13,7 @@ import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { readFile, readdir, stat, writeFile } from 'node:fs/promises';
 import { extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { loadavg } from 'node:os';
 import { chromium, firefox, webkit } from '@playwright/test';
 import { attributeProfile, environmentIdentity, round, summarize } from './benchmark-shared.mjs';
 import { interactionCorpus } from './benchmark-fixtures/interactions.mjs';
@@ -391,6 +393,7 @@ try {
 		await session.send('Profiler.setSamplingInterval', { interval: 200 });
 		await session.send('Profiler.start');
 	}
+	const loadAtStart = loadavg();
 	const samples = await measure(page, session, options.interactions, options.runs);
 	if (options.profile) {
 		const { profile } = await session.send('Profiler.stop');
@@ -420,7 +423,9 @@ try {
 		corpus: corpus.descriptor,
 		build,
 		browser: { name: options.browser, version: browser.version(), headless: true },
-		environment: environmentIdentity(),
+		environment: environmentIdentity({
+			loadAverage: { atStart: loadAtStart, atEnd: loadavg() }
+		}),
 		summary,
 		samples
 	};
