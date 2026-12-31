@@ -68,6 +68,21 @@ impl PendingQueries {
         }
     }
 
+    /// Waits for the answer of one query. A wait that elapses drops the
+    /// query and answers `app-timeout`. The web view can still apply the
+    /// call; its late answer finds no sender.
+    fn wait(
+        &self,
+        query_id: &str,
+        receiver: &std::sync::mpsc::Receiver<Value>,
+        timeout: std::time::Duration,
+    ) -> Result<Value, String> {
+        receiver.recv_timeout(timeout).map_err(|_| {
+            self.cancel(query_id);
+            "app-timeout".to_string()
+        })
+    }
+
     /// Drops a pending query without an answer, so a timed-out wait does not
     /// leak its slot.
     fn cancel(&self, query_id: &str) {
@@ -241,9 +256,8 @@ impl Responder for WebviewResponder {
             self.pending.cancel(&query_id);
             return Err(format!("app-closed: {error}"));
         }
-        receiver
-            .recv_timeout(std::time::Duration::from_secs(10))
-            .map_err(|_| "app-timeout".to_string())
+        self.pending
+            .wait(&query_id, &receiver, std::time::Duration::from_secs(10))
     }
 }
 
@@ -1110,6 +1124,16 @@ mod tests {
             "a pending query must be answered with the stop result"
         );
         // The map is empty after the drain: a late answer finds no sender.
+        assert!(!pending.complete("query-1", json!({})));
+    }
+
+    #[test]
+    fn a_timed_out_query_leaves_no_pending_slot() {
+        let pending = PendingQueries::default();
+        let receiver = pending.register("query-1");
+        let result = pending.wait("query-1", &receiver, std::time::Duration::from_millis(10));
+        assert_eq!(result.unwrap_err(), "app-timeout");
+        assert!(pending.map.lock().unwrap().is_empty());
         assert!(!pending.complete("query-1", json!({})));
     }
 

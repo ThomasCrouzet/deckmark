@@ -2,9 +2,9 @@
   "skills": [
     {
       "name": "deckmark",
-      "version": "1.1.4",
+      "version": "1.1.5",
       "url": "https://deckmark.dev/.well-known/skills/deckmark/SKILL.md",
-      "sha256": "ea1383588f38ea037b03c8a0d24b45efe472a3a46180452868648d7a8aa3918b"
+      "sha256": "dd22d4e1c4c6ce75c2e5a56053606d52d1bc2761fc3131363f424461839fb1db"
     }
   ]
 }
