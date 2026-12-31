@@ -5,10 +5,12 @@ name: pr-body
 # BEGIN_COMMIT_OVERRIDE block of the merged pull request. See CONTRIBUTING.md.
 #
 # This workflow is separate from the validation workflows, so an `edited`
-# event checks the new body without a second full CI run. It reads the body
-# from an environment variable, never from the run script text. It installs
-# no dependency. The fail-fast sentinel neither reads nor cancels this run.
-# release-please pull requests carry their own generated body and are skipped.
+# event checks the new body without a second full CI run. The gate script
+# reads the current body from the GitHub API, never from the event payload:
+# a re-run keeps the old event, and only the API reports a corrected body.
+# The body never reaches a run script. It installs no dependency. The
+# fail-fast sentinel neither reads nor cancels this run. release-please pull
+# requests carry their own generated body and are skipped.
 
 on:
   pull_request:
@@ -17,6 +19,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: pr-body-${{ github.event.pull_request.number }}
@@ -43,7 +46,11 @@ jobs:
 
       - name: Check the override block
         env:
-          PR_BODY: ${{ github.event.pull_request.body }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_REF: ${{ github.head_ref }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: node scripts/ci-pr-override.mjs check --base "$BASE_SHA" --head "$HEAD_SHA"
+          REPOSITORY: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/ci-pr-body-gate.mjs check

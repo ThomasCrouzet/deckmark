@@ -229,6 +229,8 @@ function gate(overrides) {
 		NATIVE_BENCHMARK_RESULT: 'success',
 		WEB_BUILD_RESULT: 'success',
 		WEB_BENCHMARK_RESULT: 'success',
+		BODY_VALID: 'true',
+		BODY_REASON: 'valid',
 		...overrides
 	};
 	return run(['gate'], { env });

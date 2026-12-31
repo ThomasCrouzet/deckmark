@@ -233,6 +233,8 @@ export function planRelease(input) {
  *   nativeBenchmarkResult: string,
  *   webBuildResult: string,
  *   webBenchmarkResult: string,
+ *   bodyValid?: string,
+ *   bodyReason?: string,
  *   reuse?: string,
  *   proofRun?: string,
  *   repository?: string
@@ -257,6 +259,16 @@ export function evaluateValidationGate(input) {
 				`Desktop validation tier is '${tier}' (full='${full}').`,
 				'Draft runs defer the native and benchmark matrix. This check is incomplete and is not a pass.',
 				'Mark the pull request ready for review to run the full matrix on the exact HEAD.'
+			].join('\n')
+		);
+	}
+	if (input.bodyValid !== 'true') {
+		// The native jobs were skipped, and a skipped required check counts as
+		// success. This aggregate must fail in the open instead.
+		throw new Error(
+			[
+				`The pull request body has no valid release-please override block (${input.bodyReason || 'no reason reported'}).`,
+				'Run node scripts/ci-pr-override.mjs print, update the pull request body, and re-run all jobs of this workflow, not only the failed jobs.'
 			].join('\n')
 		);
 	}
@@ -649,6 +661,8 @@ function runGate() {
 		nativeBenchmarkResult: read('NATIVE_BENCHMARK_RESULT'),
 		webBuildResult: read('WEB_BUILD_RESULT'),
 		webBenchmarkResult: read('WEB_BENCHMARK_RESULT'),
+		bodyValid: read('BODY_VALID'),
+		bodyReason: read('BODY_REASON'),
 		reuse: read('REUSE'),
 		proofRun: read('PROOF_RUN'),
 		repository: read('REPOSITORY')

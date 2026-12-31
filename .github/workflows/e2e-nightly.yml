@@ -66,11 +66,19 @@ jobs:
             args: >-
               --project=chromium
               e2e/representative-editor-report.spec.ts
-              e2e/document-memory-plateau.spec.ts
               e2e/image-input-latency.spec.ts
               e2e/editor-publish-stall.spec.ts
               e2e/editor-input-latency.spec.ts
               e2e/presentation-performance.spec.ts
+          # The retained-heap plateau spec can hold this job for its own
+          # 30 minute timeout. It runs alone, without a retry, so a failure
+          # or a hang of this one test never cancels the other benchmark
+          # results of the night.
+          - name: benchmarks-memory
+            args: >-
+              --project=chromium
+              --retries=0
+              e2e/document-memory-plateau.spec.ts
     name: e2e (${{ matrix.name }})
     timeout-minutes: 60
     steps:
