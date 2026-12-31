@@ -91,6 +91,9 @@ export async function startAgentBridge(): Promise<() => void> {
 	});
 	// The always-confirm round trip (docs/MCP.md, Levels and consent): the app
 	// emits the request, the dialog answers through agent_confirmation_answer.
+	// A request that arrives while Stop is active was already answered as a
+	// refusal by the drain of Stop, so the bridge records it as refused and
+	// no dialog opens with live buttons.
 	const unlistenConfirm = await listen<{
 		requestId: string;
 		client: string;
@@ -98,7 +101,7 @@ export async function startAgentBridge(): Promise<() => void> {
 		summary: string;
 		expiresAt: number;
 	}>('agent-confirmation', (event) => {
-		receiveAgentConfirmation(event.payload);
+		receiveAgentConfirmation(event.payload, agentEditState.stopped);
 	});
 	return () => {
 		unlisten();

@@ -35,18 +35,26 @@ export function pendingConfirmation(): AgentConfirmationRequest | null {
 	return agentConfirmations.requests.find((request) => request.status === 'pending') ?? null;
 }
 
-/** Receives one `agent-confirmation` event payload from the bridge. */
-export function receiveAgentConfirmation(payload: {
-	requestId: string;
-	client: string;
-	action: string;
-	summary: string;
-	expiresAt: number;
-}): void {
+/**
+ * Receives one `agent-confirmation` event payload from the bridge. A payload
+ * that arrives while Stop is active is recorded as refused, never as a
+ * pending dialog: the drain of Stop already answered the call as a refusal
+ * (docs/MCP.md, Levels and consent).
+ */
+export function receiveAgentConfirmation(
+	payload: {
+		requestId: string;
+		client: string;
+		action: string;
+		summary: string;
+		expiresAt: number;
+	},
+	refused = false
+): void {
 	if (agentConfirmations.requests.some((request) => request.requestId === payload.requestId)) {
 		return;
 	}
-	agentConfirmations.requests.push({ ...payload, status: 'pending' });
+	agentConfirmations.requests.push({ ...payload, status: refused ? 'refused' : 'pending' });
 	// Keep the list bounded: the dialog shows the pending request only.
 	if (agentConfirmations.requests.length > 50) {
 		agentConfirmations.requests.splice(0, agentConfirmations.requests.length - 50);

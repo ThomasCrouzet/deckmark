@@ -1,5 +1,5 @@
 // The contract-faithful Tauri bridge mock of the agent feature, which
-// follows the agent protocol contract. Serve a Desktop build
+// follows the contract of docs/MCP.md. Serve a Desktop build
 // (`npm run build:desktop`) and set AGENT_DESKTOP=1 to run the specs that use
 // this helper. The page mocks the native commands and events with a browser
 // window, so a pass proves the frontend behavior against the exact contract,
@@ -51,9 +51,9 @@ export interface AgentMock {
 	/** Replaces the mutable mock state. */
 	setState: (state: Partial<AgentMockState>) => Promise<void>;
 	/**
-	 * Delivers one action like the Rust server would (contract sections 3
-	 * and 4): always-confirm actions wait for the confirmation answer first.
-	 * Resolves with the recorded agent_answer result.
+	 * Delivers one action like the Rust server would (docs/MCP.md, Levels
+	 * and consent): always-confirm actions wait for the confirmation answer
+	 * first. Resolves with the recorded agent_answer result.
 	 */
 	deliverAction: (
 		action: string,
@@ -333,9 +333,11 @@ export async function mockAgentBridge(
 			}): Promise<unknown> => {
 				const client = request.client ?? 'hermes';
 				const level = request.level ?? 'suggest';
-				if (state.stopped) return { status: 'stopped' };
-				// Contract section 3: an always-confirm action waits for the
-				// in-app confirmation before the action is delivered.
+				// The event reaches the web view even while the app reports
+				// stopped: the guard of live.ts answers the call before the
+				// dispatch (docs/AGENT-THREAT-MODEL.md, mechanisms table, Stop row).
+				// An always-confirm action waits for the in-app confirmation
+				// before the action is delivered (docs/MCP.md, Levels and consent).
 				if (request.kind === 'action' && alwaysConfirmSet.has(request.name)) {
 					const requestId = `confirm-${nextId++}`;
 					const answered = new Promise<string>((resolve) => {
