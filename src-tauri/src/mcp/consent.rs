@@ -2046,6 +2046,16 @@ pub(crate) mod tests {
         });
     }
 
+    /// Releases the lock at once. A close alone does not: a process that
+    /// another test starts at the same moment holds a copy of the descriptor
+    /// until its exec, and the lock lives as long as the last copy.
+    #[cfg(unix)]
+    fn release_app_lock(lock: fs::File) {
+        use std::os::unix::io::AsRawFd;
+        let released = unsafe { libc::flock(lock.as_raw_fd(), libc::LOCK_UN) };
+        assert_eq!(released, 0, "the lock is released");
+    }
+
     #[cfg(unix)]
     #[test]
     fn a_concurrent_probe_does_not_block_the_app_lock() {
@@ -2081,7 +2091,7 @@ pub(crate) mod tests {
                 .recv_timeout(std::time::Duration::from_secs(5))
                 .expect("the app takes the lock when the probe releases it");
             assert!(app_running(), "the probe sees the app that holds the lock");
-            drop(lock);
+            release_app_lock(lock);
             assert!(!app_running(), "the app is gone after the lock drops");
         });
     }
@@ -2168,7 +2178,7 @@ pub(crate) mod tests {
                 .recv_timeout(std::time::Duration::from_secs(5))
                 .expect("the app takes the lock when the holder is gone");
             assert!(app_running(), "the probe sees the app that holds the lock");
-            drop(lock);
+            release_app_lock(lock);
             assert!(!app_running(), "the app is gone after the lock drops");
         });
     }
@@ -2275,7 +2285,7 @@ pub(crate) mod tests {
             assert!(app_running(), "the probe sees the running app");
             // The probe must not disturb the holder: the lock is still held.
             assert!(app_running(), "the probe never takes the exclusive lock");
-            drop(lock);
+            release_app_lock(lock);
             assert!(!app_running(), "the app is gone after the lock drops");
         });
     }
