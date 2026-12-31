@@ -2724,4 +2724,52 @@ mod pipe_tests {
         });
     }
 
+    #[test]
+    fn an_early_close_before_the_accept_answers_no_data() {
+        // The NoData arm of the accept, tested deterministically: the client
+        // connects and closes its handle before the server calls
+        // ConnectNamedPipe. The instance was connected to a client that has
+        // closed its handle and the server has not disconnected, so the
+        // accept answers ERROR_NO_DATA (documented ConnectNamedPipe
+        // behaviour), and pipe_connect classifies it as NoData. The run loop
+        // recycles that instance instead of stopping the listener.
+        with_pipe(|| {
+            use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
+            use windows_sys::Win32::Storage::FileSystem::{
+                CreateFileW, FILE_GENERIC_READ, FILE_GENERIC_WRITE, OPEN_EXISTING,
+            };
+            let wide: Vec<u16> = pipe_name()
+                .encode_utf16()
+                .chain(std::iter::once(0))
+                .collect();
+            unsafe {
+                let server = match create_pipe_instance(&wide, true) {
+                    Ok(handle) => handle,
+                    Err(_) => panic!("the instance is created"),
+                };
+                let client = CreateFileW(
+                    wide.as_ptr(),
+                    FILE_GENERIC_READ | FILE_GENERIC_WRITE,
+                    0,
+                    std::ptr::null(),
+                    OPEN_EXISTING,
+                    0,
+                    std::ptr::null_mut(),
+                );
+                assert_ne!(client, INVALID_HANDLE_VALUE, "the client connects");
+                // The client closes before the accept is called.
+                CloseHandle(client);
+                match pipe_connect(server) {
+                    PipeConnect::NoData => {}
+                    PipeConnect::Connected => {
+                        panic!("the early close must answer NoData, not Connected")
+                    }
+                    PipeConnect::Failed => {
+                        panic!("the early close must answer NoData, not Failed")
+                    }
+                }
+                CloseHandle(server);
+            }
+        });
+    }
 }
