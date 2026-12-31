@@ -85,6 +85,19 @@ enum ConfirmMode {
     Late,
 }
 
+/// How the mock app answers every request of the live link.
+#[derive(Clone)]
+enum MockAnswer {
+    /// Answers observation, action and confirm requests.
+    Respond(ConfirmMode),
+    /// Answers every request with this error string, like the real app
+    /// answers `app-timeout` when its own wait for the web view elapses.
+    Error(String),
+    /// Accepts the connection and never answers, like an app that does not
+    /// answer in time.
+    Silent,
+}
+
 struct MockApp {
     dir: PathBuf,
     socket: PathBuf,
@@ -100,6 +113,20 @@ impl MockApp {
     }
 
     fn start_with_confirm(level: &str, confirm_mode: ConfirmMode) -> Self {
+        Self::start_with(level, MockAnswer::Respond(confirm_mode))
+    }
+
+    /// Starts a mock app that answers every request with one error string.
+    fn start_answering_error(level: &str, error: &str) -> Self {
+        Self::start_with(level, MockAnswer::Error(error.to_string()))
+    }
+
+    /// Starts a mock app that accepts the connection and never answers.
+    fn start_silent(level: &str) -> Self {
+        Self::start_with(level, MockAnswer::Silent)
+    }
+
+    fn start_with(level: &str, answer: MockAnswer) -> Self {
         let sequence = COUNTER.fetch_add(1, Ordering::SeqCst);
         let dir =
             std::env::temp_dir().join(format!("deckmark-live-{}-{sequence}", std::process::id()));
@@ -162,44 +189,48 @@ impl MockApp {
                         .unwrap_or_default()
                         .to_string();
                     seen.lock().unwrap().push(method.clone());
-                    let response = match method.as_str() {
-                        "observation" => {
-                            let tool = request
-                                .get("params")
-                                .and_then(|params| params.get("tool"))
-                                .and_then(Value::as_str)
-                                .unwrap_or_default();
-                            json!({
-                                "id": id,
-                                "result": {
-                                    "tool": tool,
-                                    "content": "# Mock document",
-                                    "mode": "wysiwyg",
+                    let response = match &answer {
+                        MockAnswer::Silent => continue,
+                        MockAnswer::Error(error) => json!({ "id": id, "error": error }),
+                        MockAnswer::Respond(confirm_mode) => match method.as_str() {
+                            "observation" => {
+                                let tool = request
+                                    .get("params")
+                                    .and_then(|params| params.get("tool"))
+                                    .and_then(Value::as_str)
+                                    .unwrap_or_default();
+                                json!({
+                                    "id": id,
+                                    "result": {
+                                        "tool": tool,
+                                        "content": "# Mock document",
+                                        "mode": "wysiwyg",
+                                    }
+                                })
+                            }
+                            "action" => {
+                                let action = request
+                                    .get("params")
+                                    .and_then(|params| params.get("action"))
+                                    .and_then(Value::as_str)
+                                    .unwrap_or_default();
+                                json!({ "id": id, "result": { "applied": true, "action": action } })
+                            }
+                            "confirm" => match confirm_mode {
+                                ConfirmMode::Approve => {
+                                    json!({ "id": id, "result": { "answer": "approved" } })
                                 }
-                            })
-                        }
-                        "action" => {
-                            let action = request
-                                .get("params")
-                                .and_then(|params| params.get("action"))
-                                .and_then(Value::as_str)
-                                .unwrap_or_default();
-                            json!({ "id": id, "result": { "applied": true, "action": action } })
-                        }
-                        "confirm" => match confirm_mode {
-                            ConfirmMode::Approve => {
-                                json!({ "id": id, "result": { "answer": "approved" } })
-                            }
-                            ConfirmMode::Refuse => {
-                                json!({ "id": id, "result": { "answer": "refused" } })
-                            }
-                            ConfirmMode::Late => {
-                                // Answer after a one-second confirmation expiry.
-                                std::thread::sleep(std::time::Duration::from_secs(2));
-                                json!({ "id": id, "result": { "answer": "approved" } })
-                            }
+                                ConfirmMode::Refuse => {
+                                    json!({ "id": id, "result": { "answer": "refused" } })
+                                }
+                                ConfirmMode::Late => {
+                                    // Answer after a one-second confirmation expiry.
+                                    std::thread::sleep(std::time::Duration::from_secs(2));
+                                    json!({ "id": id, "result": { "answer": "approved" } })
+                                }
+                            },
+                            _ => json!({ "id": id, "error": "unknown-method" }),
                         },
-                        _ => json!({ "id": id, "error": "unknown-method" }),
                     };
                     if writer
                         .write_all(format!("{response}\n").as_bytes())
@@ -532,6 +563,60 @@ fn a_closed_app_returns_the_typed_app_closed_error() {
     let text = String::from_utf8_lossy(&output.stdout);
     assert!(text.contains("app-closed"), "unexpected: {text}");
     let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn an_app_timeout_answer_returns_the_typed_error_for_a_read() {
+    // The real app answers the error app-timeout when its own wait for the
+    // web view elapses (agent.rs). The agent must read the typed app-timeout
+    // code and its sentence, never a refusal.
+    let app = MockApp::start_answering_error("suggest", "app-timeout");
+    let (body, is_error) = app.call("current_document", json!({}));
+    assert!(is_error, "a timed-out read is an error: {body}");
+    assert!(body.contains("app-timeout"), "unexpected: {body}");
+    assert!(
+        body.contains("did not answer in time"),
+        "unexpected: {body}"
+    );
+    assert!(body.contains("can be repeated"), "unexpected: {body}");
+    assert!(!body.contains("refused"), "unexpected: {body}");
+}
+
+#[test]
+fn an_app_timeout_answer_for_a_write_says_the_outcome_is_unknown() {
+    // A write that times out can still be applied later by the app, so the
+    // sentence must say that the outcome is unknown and name the re-read
+    // before a retry.
+    let app = MockApp::start_answering_error("suggest", "app-timeout");
+    let (body, is_error) = app.call("edit-text", json!({ "before": "a", "after": "b" }));
+    assert!(is_error, "a timed-out write is an error: {body}");
+    assert!(body.contains("app-timeout"), "unexpected: {body}");
+    assert!(
+        body.contains("did not answer in time"),
+        "unexpected: {body}"
+    );
+    assert!(body.contains("outcome is unknown"), "unexpected: {body}");
+    assert!(
+        body.contains("Read the document again before a retry"),
+        "unexpected: {body}"
+    );
+    assert!(!body.contains("refused"), "unexpected: {body}");
+}
+
+#[test]
+fn a_silent_app_returns_the_typed_app_timeout_error() {
+    // The mock app accepts the connection and never answers: the read of the
+    // Unix socket times out in the client (socket.rs), and the agent reads
+    // the typed app-timeout sentence, not a refusal.
+    let app = MockApp::start_silent("read");
+    let (body, is_error) = app.call("current_document", json!({}));
+    assert!(is_error, "a silent app is an error: {body}");
+    assert!(body.contains("app-timeout"), "unexpected: {body}");
+    assert!(
+        body.contains("did not answer in time"),
+        "unexpected: {body}"
+    );
+    assert!(!body.contains("refused"), "unexpected: {body}");
 }
 
 #[test]
