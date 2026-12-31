@@ -1,5 +1,5 @@
 // The in-app confirmation of the always-confirmed agent actions (issues #975
-// and #976, agent-protocol.md section 3).
+// and #976, docs/MCP.md, Levels and consent).
 //
 // The Rust server drives the round trip: it authorizes the call, writes the
 // confirmation file, sends the live-link confirm method and waits. The app

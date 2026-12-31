@@ -361,8 +361,9 @@ registerActionHandler('template-save', () => dispatchComponentEvent('template-sa
 // ---------------------------------------------------------------------------
 // Project git and backup actions. The git commands run through the same typed
 // wrappers as the Git panel (src/lib/git-native.ts). The always-confirm
-// actions run only after the server confirmation round trip (agent-protocol.md
-// section 3); a refused or timed-out request never reaches the web view.
+// actions run only after the server confirmation round trip
+// (docs/MCP.md, Levels and consent); a refused or timed-out request never
+// reaches the web view.
 // ---------------------------------------------------------------------------
 
 registerActionHandler('git-stage', async (params) => {
@@ -400,7 +401,7 @@ registerActionHandler('git-unstage', async (params) => {
 registerActionHandler('git-commit', async (params) => {
 	const message = (params?.message as string | undefined) ?? '';
 	if (!message) return { error: 'missing-message' };
-	// Always-confirm class (issue #975, agent-protocol.md section 3): the
+	// Always-confirm class (issue #975, docs/MCP.md, Levels and consent): the
 	// server runs the confirmation round trip before this action arrives, so
 	// the handler executes only an approved call. The dialog that named the
 	// agent and the action is AgentConfirmDialog.
@@ -451,7 +452,7 @@ registerActionHandler('backup-restore', async (params) => {
 	const id = (params?.id as string | undefined) ?? '';
 	if (!id) return { error: 'missing-id' };
 	// Always-confirm class: the server runs the confirmation round trip
-	// before this action arrives (agent-protocol.md section 3). The restore
+	// before this action arrives (docs/MCP.md, Levels and consent). The restore
 	// write itself needs the native backup root, which only the user picks;
 	// that part stays with the protocol contract.
 	return {

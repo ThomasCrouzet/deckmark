@@ -53,7 +53,7 @@
 	let previewClient = $state('');
 	let copied = $state(false);
 	// Per-client scope drafts and the session tokens shown once
-	// (agent-protocol.md section 8).
+	// (docs/AGENT-THREAT-MODEL.md, Enforcement rules).
 	let scopeDrafts = $state<Record<string, string>>({});
 	let sessionTokens = $state<
 		Record<string, { token: string; expiresAt: number; tokenFile: string }>
@@ -131,7 +131,7 @@
 
 	function startSession(client: string) {
 		void run(async () => {
-			// The token shows once (agent-protocol.md section 8); the user
+			// The token shows once (docs/AGENT-THREAT-MODEL.md, Enforcement rules); the user
 			// pastes it into the client configuration as DECKMARK_CLIENT_TOKEN.
 			const result = await agentPanel.startSession(client, 3600);
 			sessionTokens[client] = result;

@@ -1,6 +1,6 @@
 <script lang="ts">
 	// The in-app confirmation of an always-confirmed agent action (issues
-	// #975 and #976, agent-protocol.md section 3).
+	// #975 and #976, docs/MCP.md, Levels and consent).
 	//
 	// The Rust server drives the round trip and emits `agent-confirmation`;
 	// the bridge stores the request (confirmations.svelte.ts). The dialog

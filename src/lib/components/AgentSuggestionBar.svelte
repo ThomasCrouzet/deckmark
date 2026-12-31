@@ -1,6 +1,6 @@
 <script lang="ts">
 	// The inline suggestion bar of the live collaboration link (issue #976,
-	// agent-protocol.md section 4). At the Suggest level an agent edit waits
+	// docs/CONNECT-YOUR-AGENT.md). At the Suggest level an agent edit waits
 	// here with Accept and Reject. Accept applies the change as one attributed
 	// editor transaction (one undo step); Reject discards it. A suggestion
 	// whose base hash no longer matches is marked stale and cannot be applied.

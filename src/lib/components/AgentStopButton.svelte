@@ -1,6 +1,6 @@
 <script lang="ts">
 	// The Stop button of the live collaboration link (issue #976,
-	// agent-protocol.md section 6). It sits in the status bar area while an
+	// docs/AGENT-THREAT-MODEL.md, Stop row). It sits in the status bar area while an
 	// agent session is active. One click interrupts the current agent action
 	// and rejects every queued call: the local state rejects the pending
 	// suggestions and the native command agent_stop sets the server flag, so
@@ -39,7 +39,7 @@
 		if (agentEditState.stopped) {
 			resumeAgentCalls();
 			// The native command clears the server stop flag
-			// (agent-protocol.md section 6). The web edition never mounts this
+			// (docs/AGENT-THREAT-MODEL.md, Stop row). The web edition never mounts this
 			// button; a failed call stays silent here and surfaces in the panel.
 			void import('#lib/agent/panel.js')
 				.then((module) => module.agentPanel.resume())
