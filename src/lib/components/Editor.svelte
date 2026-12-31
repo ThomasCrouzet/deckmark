@@ -7,6 +7,7 @@
 	// (default for onboarding) become instant.
 
 	import type { Crepe as CrepeType } from '@milkdown/crepe';
+	import type { CodeBlockConfig } from '@milkdown/kit/component/code-block';
 	import type { EditorView } from '@milkdown/kit/prose/view';
 	import { registerAgentEditor } from '#lib/agent/editor-bridge.js';
 	import type { Transaction } from '@milkdown/kit/prose/state';
@@ -1095,6 +1096,10 @@
 			Parameters<typeof renderMermaidPreview>[2],
 			{ language: string; content: string }
 		>();
+		// The configuration object that the code blocks of the opened note keep.
+		// Later blocks keep the object that the end of the mount puts in its place.
+		// No other code replaces the object, so a locale change updates these two.
+		let mountCodeBlockConfig: CodeBlockConfig | null = null;
 		const codeMirrorConfig = {
 			...codeBlockIcons(),
 			// Crepe applies One Dark when no theme is set. Its light gray
@@ -1107,6 +1112,11 @@
 			],
 			previewLabel: t('editor.previewLabel'),
 			previewLoading: t('editor.previewLoading'),
+			// A block of the opened note starts with its preview. Without a value,
+			// the block reads the editable state when its CodeMirror starts, and
+			// that can be before or after the end of the read-only mount.
+			// The end of the mount removes the value for the later blocks.
+			previewOnlyByDefault: true,
 			renderPreview: (...args: Parameters<typeof renderMermaidPreview>) => {
 				const [language, content, apply] = args;
 				if (language.toLowerCase() === 'mermaid') previews.set(apply, { language, content });
@@ -1675,8 +1685,11 @@
 					return current;
 				});
 				ctx.update(codeBlockConfigCtx.key, (current) => {
-					current.previewLabel = codeMirrorConfig.previewLabel;
-					current.previewLoading = codeMirrorConfig.previewLoading;
+					for (const config of [mountCodeBlockConfig, current]) {
+						if (!config) continue;
+						config.previewLabel = codeMirrorConfig.previewLabel;
+						config.previewLoading = codeMirrorConfig.previewLoading;
+					}
 					return current;
 				});
 				// Crepe bundles its placeholder slice into the main package entry.
@@ -2002,6 +2015,17 @@
 		mountedFileId = idForMount;
 		const hadSavedPosition = editorStateCache.getPosition(idForMount, 'wysiwyg') !== null;
 		await restoreEditorPosition(instance, idForMount, token);
+		// A block that the user adds shows its code: a preview that hides the code
+		// at the first letter would stop the typing. Each block keeps the
+		// configuration object of its creation, so the blocks above do not change.
+		instance.editor.action((ctx) => {
+			ctx.update(codeBlockConfigCtx.key, (current) => {
+				mountCodeBlockConfig = current;
+				const later = { ...current };
+				delete later.previewOnlyByDefault;
+				return later;
+			});
+		});
 		// Re-enable editing before the caret request. A read-only ProseMirror
 		// element cannot take focus, so the new note would lose its caret.
 		// The code blocks that started read-only at mount follow it too.

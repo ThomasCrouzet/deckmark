@@ -871,6 +871,11 @@ milkdown-editor,
    the rendered Mermaid SVG in `<div class="mdsh-mermaid-svg">…</div>`. Shared loading and error
    styles keep WYSIWYG and reading views consistent.
    ========================================================================== */
+/* The code stays visible while it holds the caret. A preview that hides the
+   code at the first letter of an empty block would stop the typing. */
+.milkdown .milkdown-code-block .codemirror-host.hidden:focus-within {
+	display: block !important;
+}
 .milkdown .preview-panel .mdsh-mermaid-svg {
 	display: flex;
 	justify-content: center;
