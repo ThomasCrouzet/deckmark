@@ -16,6 +16,30 @@ function note(id, content, order) {
 }
 
 /**
+ * Recompute the feature list from the document bodies. The descriptor claims
+ * these features, so a generator change that drops one must fail closed here,
+ * the same rule as the mixed fixture self-checks in `loadFixtures`. The list
+ * keeps the same strings and order, so a report that issue #945 reads keeps
+ * its shape. The corpus version changes only when a body or a count changes.
+ * @param {Array<{ content?: string }>} documents
+ */
+function verifiedFeatures(documents) {
+	const bodies = documents.map((row) => row.content ?? '');
+	const checks = {
+		'large-library': documents.length >= 900,
+		'long-documents': bodies.some((body) => body.length >= 200_000),
+		tables: bodies.some((body) => /^\|\s*:?-{3,}/m.test(body)),
+		images: bodies.some((body) => /!\[[^\]]*\]\(data:image\//.test(body)),
+		mermaid: bodies.some((body) => /```mermaid/.test(body)),
+		katex: bodies.some((body) => /\$[^$\n]+\$/.test(body))
+	};
+	const missing = Object.keys(checks).filter((name) => !checks[name]);
+	if (missing.length)
+		throw new Error(`Interaction corpus lost its features: ${missing.join(', ')}`);
+	return Object.keys(checks);
+}
+
+/**
  * `library-900` holds 300 open library notes, one project with 600 documents,
  * and three long notes. `open-900` holds 900 open library notes and the same
  * long notes, without a project. Together the notes contain tables, images,
@@ -48,7 +72,7 @@ export async function interactionCorpus(id = 'library-900') {
 			openDocuments: documents.filter((row) => row.open).length,
 			bytes: Buffer.byteLength(serialized),
 			sha256: createHash('sha256').update(serialized).digest('hex'),
-			features: ['large-library', 'long-documents', 'tables', 'images', 'mermaid', 'katex']
+			features: verifiedFeatures(documents)
 		}
 	};
 }
