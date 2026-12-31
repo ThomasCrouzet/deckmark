@@ -1310,6 +1310,9 @@ mod tests {
         // secret file lies around: the app that wrote the secret is gone,
         // and the doctor must not report a running app.
         with_temp_dir(|directory| {
+            #[cfg(unix)]
+            let _lock = consent::try_app_lock().expect("the lock is taken");
+            #[cfg(windows)]
             let _lock = consent::take_app_lock().expect("the lock is taken");
             fs::write(
                 directory.join(crate::mcp::socket::SECRET_FILE),
