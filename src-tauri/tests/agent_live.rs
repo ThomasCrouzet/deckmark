@@ -631,6 +631,97 @@ fn a_stop_value_that_arrives_as_a_result_is_not_an_ok_call() {
     );
 }
 
+/// The result field of the last line of the call log, parsed as JSON.
+fn last_log_result(app: &MockApp) -> String {
+    let log = fs::read_to_string(app.dir.join("agent-log.jsonl")).expect("the call log exists");
+    let last = log.lines().last().unwrap_or("");
+    let entry: Value = serde_json::from_str(last).expect("the log line is JSON");
+    entry
+        .get("result")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string()
+}
+
+#[test]
+fn a_stop_result_with_started_false_logs_stopped_and_says_the_call_did_not_run() {
+    // The web view refused the call before it started (started: false) in
+    // the short race around Stop: the call did not run. The log records
+    // `stopped`, not `stopped-unknown`, and the message says that the call
+    // did not run (issue #1024).
+    let app = MockApp::start_with(
+        "suggest",
+        MockAnswer::Value(json!({ "status": "stopped", "started": false })),
+    );
+    let (body, is_error) = app.call("edit-text", json!({ "before": "a", "after": "b" }));
+    assert!(is_error, "a stop value is an error, not a success: {body}");
+    assert!(body.starts_with("stopped"), "unexpected: {body}");
+    assert!(
+        body.contains("did not run"),
+        "the answer must say that the call did not run: {body}"
+    );
+    assert!(
+        !body.contains("outcome is unknown"),
+        "the answer must not claim an unknown outcome: {body}"
+    );
+    assert_eq!(
+        last_log_result(&app),
+        "stopped",
+        "the log must record stopped, not stopped-unknown"
+    );
+}
+
+#[test]
+fn a_stop_result_with_started_true_keeps_the_unknown_outcome() {
+    // The call was already with the web view when Stop landed (started:
+    // true): an action that runs cannot stop (a commit), so the outcome
+    // stays unknown and the log records stopped-unknown.
+    let app = MockApp::start_with(
+        "suggest",
+        MockAnswer::Value(json!({ "status": "stopped", "started": true })),
+    );
+    let (body, is_error) = app.call("edit-text", json!({ "before": "a", "after": "b" }));
+    assert!(is_error, "a stop value is an error, not a success: {body}");
+    assert!(body.starts_with("stopped"), "unexpected: {body}");
+    assert!(
+        body.contains("outcome is unknown"),
+        "the answer must say that the outcome is unknown: {body}"
+    );
+    assert!(
+        !body.contains("did not run"),
+        "the answer must not claim that the action did not run: {body}"
+    );
+    assert_eq!(
+        last_log_result(&app),
+        "stopped-unknown",
+        "the log must record stopped-unknown"
+    );
+}
+
+#[test]
+fn a_stop_result_without_started_keeps_the_unknown_outcome() {
+    // The drain of Stop carries no started field: the call was already
+    // emitted to the web view, so the outcome stays unknown and the log
+    // records stopped-unknown.
+    let app = MockApp::start_with("suggest", MockAnswer::Value(json!({ "status": "stopped" })));
+    let (body, is_error) = app.call("edit-text", json!({ "before": "a", "after": "b" }));
+    assert!(is_error, "a stop value is an error, not a success: {body}");
+    assert!(body.starts_with("stopped"), "unexpected: {body}");
+    assert!(
+        body.contains("outcome is unknown"),
+        "the answer must say that the outcome is unknown: {body}"
+    );
+    assert!(
+        !body.contains("did not run"),
+        "the answer must not claim that the action did not run: {body}"
+    );
+    assert_eq!(
+        last_log_result(&app),
+        "stopped-unknown",
+        "the log must record stopped-unknown"
+    );
+}
+
 #[test]
 fn a_stopped_call_that_may_still_run_says_the_outcome_is_unknown() {
     // Stop during a call that was already emitted to the app: an action

@@ -43,3 +43,36 @@ describe('an approval on its way while Stop lands', () => {
 		expect(statuses()).toEqual([status]);
 	});
 });
+
+// Stop must refuse every open confirmation, not only the first one: a loop
+// that stops after the first request leaves a dialog with live buttons
+// (issue #1024). The browser specs hold one confirmation only, so this case
+// lives here with the other Stop races.
+describe('Stop with two open confirmations', () => {
+	beforeEach(() => {
+		agentConfirmations.requests = [];
+		confirmationAnswer.mockReset().mockResolvedValue(true);
+	});
+
+	it('refuses both open confirmations and answers each one', () => {
+		receiveAgentConfirmation({
+			requestId: 'one',
+			client: 'hermes',
+			action: 'git-commit',
+			summary: 'Summary one',
+			expiresAt: 4_000_000_000
+		});
+		receiveAgentConfirmation({
+			requestId: 'two',
+			client: 'hermes',
+			action: 'git-push',
+			summary: 'Summary two',
+			expiresAt: 4_000_000_000
+		});
+		refusePendingConfirmations();
+		expect(statuses()).toEqual(['refused', 'refused']);
+		expect(confirmationAnswer).toHaveBeenCalledTimes(2);
+		expect(confirmationAnswer).toHaveBeenCalledWith('one', 'refused');
+		expect(confirmationAnswer).toHaveBeenCalledWith('two', 'refused');
+	});
+});
