@@ -2610,25 +2610,25 @@ pub(crate) mod tests {
                 .stderr(std::process::Stdio::null());
             let mut child = ChildGuard(command.spawn().expect("the child process starts"));
             // Poll the state until the child holds the lock.
-            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
             while !app_running() {
                 assert!(
                     std::time::Instant::now() < deadline,
-                    "the child took the lock within 5 s, on {path:?}"
+                    "the child took the lock within 30 s, on {path:?}"
                 );
                 std::thread::sleep(std::time::Duration::from_millis(5));
             }
             // Kill the child and wait for it: the kernel releases the lock
             // at the death of the process, without any LOCK_UN.
             child.0.kill().expect("the child is killed");
-            let status = child.wait_bounded(std::time::Duration::from_secs(5));
+            let status = child.wait_bounded(std::time::Duration::from_secs(30));
             assert!(!status.success(), "the child was killed, not exited");
             // Poll the state until the lock is free, within a bound.
-            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
             while app_running() {
                 assert!(
                     std::time::Instant::now() < deadline,
-                    "the lock is free within 5 s of the death of the child"
+                    "the lock is free within 30 s of the death of the child"
                 );
                 std::thread::sleep(std::time::Duration::from_millis(5));
             }

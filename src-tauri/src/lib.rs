@@ -264,7 +264,8 @@ pub fn run() {
                 // start_link runs at most once (take_app_lock_when_free calls
                 // on_acquired once), and manage drops the value when the type
                 // is already managed, which would release the app lock in
-                // silence: the invariant is asserted, not assumed.
+                // silence. A debug build and the tests check this; a release
+                // build relies on the single call.
                 let managed = handle.manage(mcp::consent::AppLock(lock));
                 debug_assert!(managed, "the app lock is managed once");
                 // The live link: the local socket of the running app. Only
