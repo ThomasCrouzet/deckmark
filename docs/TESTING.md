@@ -5530,3 +5530,9 @@ Issue #1039. Risks: a predefined menu item keeps its English label, or the macOS
 declare a language, so the file and print dialogs stay in English. `src/lib/desktop-shell.test.ts`
 checks each predefined item in both languages. `scripts/desktop-release-policy.test.mjs` checks
 `src-tauri/Info.plist` and the `.lproj` files. Only a macOS bundle proves the dialog language.
+
+## Graph layout
+
+Issue #1051. Risk: a link passes through an unrelated node and reads as two links.
+`src/lib/graph.test.ts` checks many graphs of 3 to 10 nodes for crossings, label room, centering and
+repeatable positions. `e2e/graph-layout.spec.ts` measures the drawn graph and saves screenshots.
