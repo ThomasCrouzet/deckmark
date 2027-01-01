@@ -432,3 +432,65 @@ for (const width of [1470, 390]) {
 			.toBe(true);
 	});
 }
+
+for (const format of ['HTML', 'PDF'] as const) {
+	test(`1050: table words stay whole in the ${format} export`, async ({ page }, testInfo) => {
+		const long = `https://example.com/${'segment-'.repeat(30)}end`;
+		await note(
+			page,
+			[
+				'| Colonne une | Colonne deux | Colonne trois | Colonne quatre | Colonne cinq | Adresse |',
+				'| - | - | - | - | - | - |',
+				`| a | b | c | d | e | ${long} |`,
+				'',
+				`| ${Array.from({ length: 14 }, (_, i) => `Internationalisation${i}`).join(' | ')} |`,
+				`| ${Array.from({ length: 14 }, () => '-').join(' | ')} |`,
+				''
+			].join('\n')
+		);
+		let output: string;
+		if (format === 'HTML') output = await exportHtml(page);
+		else {
+			await capturePrint(page);
+			await runCommand(page, 'Exporter en PDF');
+			await expect.poll(() => printed(page)).toContain('Adresse');
+			output = await printed(page);
+		}
+		const exported = await page.context().newPage();
+		await exported.goto('/manifest.webmanifest');
+		await exported.setContent(output);
+		if (format === 'PDF') await exported.emulateMedia({ media: 'print' });
+		// The text width of a printed A4 page, a desktop window and a phone.
+		for (const width of format === 'PDF' ? [673] : [1280, 800, 390]) {
+			await exported.setViewportSize({ width, height: 900 });
+			// The cell padding of 14 columns alone is wider than a phone.
+			if (width < 600)
+				await exported
+					.locator('table')
+					.nth(1)
+					.evaluate((table) => table.remove());
+			const result = await exported.evaluate(() => ({
+				overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+				broken: [...document.querySelector('table')!.querySelectorAll('th')].flatMap((cell) => {
+					const text = cell.firstChild!;
+					return [...(text.textContent ?? '').matchAll(/\S+/g)]
+						.filter((word) => {
+							const range = document.createRange();
+							range.setStart(text, word.index);
+							range.setEnd(text, word.index + word[0].length);
+							return range.getClientRects().length > 1;
+						})
+						.map((word) => word[0]);
+				})
+			}));
+			expect(result.overflow, `page width at ${width}`).toBeLessThanOrEqual(0);
+			// A phone is too narrow for six whole headers, and the page cannot scroll.
+			if (width > 600) expect(result.broken, `words at ${width}`).toEqual([]);
+			await testInfo.attach(`table-${format}-${width}`, {
+				body: await exported.screenshot({ fullPage: true }),
+				contentType: 'image/png'
+			});
+		}
+		await exported.close();
+	});
+}

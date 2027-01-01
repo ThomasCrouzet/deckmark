@@ -296,12 +296,14 @@ export async function exportHTML(
 		{ renderMarkdownDetailed },
 		{ buildStandaloneHtmlDocument },
 		{ prepareHtmlMediaOrThrow },
+		{ keepTableWords },
 		{ i18n }
 	] = await abortable(
 		Promise.all([
 			import('../render/markdown'),
 			import('../render/print'),
 			import('../render/image-media'),
+			import('../render/print-tables'),
 			import('#lib/i18n/index.js')
 		]),
 		options.signal
@@ -325,14 +327,14 @@ export async function exportHTML(
 		omitFailed: omittedText(options)
 	});
 	const docTitle = title || fallback;
+	const profile = activeProfile();
 	const builtHtml = await buildStandaloneHtmlDocument(
 		docTitle,
-		bodyHtml,
+		keepTableWords(bodyHtml, profile),
 		file.content,
 		i18n.locale,
 		options.signal
 	);
-	const profile = activeProfile();
 	const html = profile ? applyExportProfile(builtHtml, profile, docTitle) : builtHtml;
 	checkAborted(options.signal);
 	options.onDialog?.();
@@ -362,12 +364,14 @@ export async function exportPDF(
 		{ renderMarkdownDetailed },
 		{ buildPrintDocument, printInIframe },
 		{ prepareHtmlMediaOrThrow },
+		{ keepTableWords },
 		{ i18n }
 	] = await abortable(
 		Promise.all([
 			import('../render/markdown'),
 			import('../render/print'),
 			import('../render/image-media'),
+			import('../render/print-tables'),
 			import('#lib/i18n/index.js')
 		]),
 		options.signal
@@ -392,13 +396,13 @@ export async function exportPDF(
 		omitFailed: omittedText(options)
 	});
 	const docTitle = title || fallback;
+	const profile = activeProfile();
 	const builtPrint = buildPrintDocument({
 		title: docTitle,
-		bodyHtml,
+		bodyHtml: keepTableWords(bodyHtml, profile),
 		source: file.content,
 		lang: i18n.locale
 	});
-	const profile = activeProfile();
 	return printInIframe(
 		profile ? applyExportProfile(builtPrint, profile, docTitle) : builtPrint,
 		options
