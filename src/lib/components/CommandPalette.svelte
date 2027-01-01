@@ -86,7 +86,7 @@
 		id: string;
 		label: string;
 		hint?: string;
-		kbd?: string;
+		kbd?: string | undefined;
 		keywords?: string;
 		enabled?: () => boolean;
 		icon: typeof FilePlus;

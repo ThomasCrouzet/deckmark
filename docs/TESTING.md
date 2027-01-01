@@ -5509,3 +5509,17 @@ Issue #1033. Risks: the chord that types `/` runs Focus mode or nothing on a Fre
 beside `/` runs Source mode, or a recorded chord hides a conflict. `e2e/keyboard-layouts.spec.ts`
 dispatches the French, US and German events and attaches the chords. A synthetic event does not prove
 the event that a physical keyboard gives on macOS.
+
+## Quick capture recorder
+
+Issue #1058. Risks: an AZERTY chord registers another physical key, a refused shortcut removes the
+active one, or a global shortcut takes a chord of an app command.
+`src/lib/capture-accelerator.test.ts` and the Rust tests of `capture.rs` cover the native mapping.
+`e2e/capture-shortcut-desktop.spec.ts` covers the control with a mocked native layer. Run it with a
+Desktop build:
+
+```bash
+CAPTURE_REVIEW_DESKTOP=1 npx playwright test -c playwright.capture.config.ts e2e/capture-shortcut-desktop.spec.ts --project=chromium
+```
+
+A mock does not prove the system hotkey. Check it on the target system.

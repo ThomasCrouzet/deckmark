@@ -673,7 +673,9 @@ The panel does not provide clone, fetch, push, or pull actions.
 Enable global quick capture in Settings to register its shortcut. The default
 is `Cmd+Shift+Space` on macOS and `Ctrl+Shift+Space` on Windows and Linux.
 The capture window saves a note or snippet without opening the main editor.
-The shortcut is disabled by default and can be changed in Settings.
+The shortcut is disabled by default. To change it, select the shortcut field in
+Settings and press the new keys. If the system refuses the keys, the previous
+shortcut stays active.
 
 The [CLI](CLI.md) and [local MCP server](MCP.md) run as separate Node processes
 from a source checkout. The MCP server accepts explicit roots and provides
