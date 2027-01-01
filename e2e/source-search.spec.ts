@@ -185,3 +185,25 @@ test('typing a query shows the first match and keeps the selection, the focus an
 	await expect(page.locator('.cm-line').first()).toHaveText('beta un');
 	await expect(count).toHaveText('1/1');
 });
+
+test('Replace at once after the replacement text changes the match that shows', async ({
+	page
+}) => {
+	await resetAppState(page);
+	await createFirstFile(page);
+	await writeSourceContent(page, 'alpha un\n\nalpha deux\n\nfin');
+	await page.locator('.cm-content').click();
+	await page.keyboard.press('ControlOrMeta+End');
+	const panel = await openSearch(page);
+	await panel.locator('input[name="search"]').fill('alpha');
+	await expect(page.locator('.cm-searchMatch-selected')).toHaveText('alpha');
+	// One task types and clicks, so no delayed count can run between them.
+	await panel.evaluate((element) => {
+		const replace = element.querySelector<HTMLInputElement>('input[name="replace"]')!;
+		replace.value = 'beta';
+		replace.dispatchEvent(new Event('input', { bubbles: true }));
+		element.querySelector<HTMLButtonElement>('button[name="replace"]')!.click();
+	});
+	await expect(page.locator('.cm-line').first()).toHaveText('beta un');
+	await expect(panel.getByRole('status')).toHaveText('1/1');
+});

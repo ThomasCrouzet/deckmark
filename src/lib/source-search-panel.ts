@@ -191,7 +191,17 @@ export function createSearchPanel(view: EditorView): Panel {
 			wholeWord: wordBox.checked
 		});
 		if (value.eq(query)) return;
+		// The replacement text moves no match: the one that shows stays ready.
+		const sameMatches =
+			value.search === query.search &&
+			value.caseSensitive === query.caseSensitive &&
+			value.regexp === query.regexp &&
+			value.wholeWord === query.wholeWord;
 		query = value;
+		if (sameMatches) {
+			view.dispatch({ effects: setSearchQuery.of(value) });
+			return;
+		}
 		wanted = 'typed';
 		view.dispatch({ effects: [setSearchQuery.of(value), setShown.of(null)] });
 		schedule();
