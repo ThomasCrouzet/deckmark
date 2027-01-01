@@ -1,6 +1,6 @@
 {
 	"version": 1,
-	"source": "Median Playwright test durations from the list reporter, all attempts, of the 8 newest fully successful Deploy to GitHub Pages runs (51680116250, 51669373961, 51221247051, 50659829956, 50641935226, 50640349214, 50611179801, 50610008324; newest 2026-12-24T22:41:13Z). A group value is the median per run of the summed test durations of one browser project and file. Paths are relative to the Playwright rootDir. The four agent-actions.spec.ts and agent-live.spec.ts entries are local measurements (2026-12-30, Desktop edition build with the mocked Tauri bridge of e2e/agent-helpers.ts, one run per project, 32 tests passed); these specs skip unless AGENT_DESKTOP=1.",
+	"source": "Median Playwright test durations from the list reporter, all attempts, of the 8 newest fully successful Deploy to GitHub Pages runs (51680116250, 51669373961, 51221247051, 50659829956, 50641935226, 50640349214, 50611179801, 50610008324; newest 2026-12-24T22:41:13Z). A group value is the median per run of the summed test durations of one browser project and file. Paths are relative to the Playwright rootDir. The four agent-actions.spec.ts and agent-live.spec.ts entries are local measurements (2026-12-30, Desktop edition build with the mocked Tauri bridge of e2e/agent-helpers.ts, one run per project, 32 tests passed); these specs skip unless AGENT_DESKTOP=1. The specs added on 2027-01-01 are local measurements of one run per project, divided by the median ratio between that run and the CI medians of the other specs; the agent, native-disk-state, capture-shortcut-desktop and desktop-texts entries come from a Desktop edition build.",
 	"fallbackSeconds": 5,
 	"groups": [
 		{
@@ -41,9 +41,45 @@
 		},
 		{
 			"project": "chromium",
+			"file": "accessible-names.spec.ts",
+			"seconds": 6.8,
+			"tests": 3
+		},
+		{
+			"project": "chromium",
+			"file": "actions-menu.spec.ts",
+			"seconds": 5.5,
+			"tests": 4
+		},
+		{
+			"project": "chromium",
+			"file": "agent-accessibility.spec.ts",
+			"seconds": 10.8,
+			"tests": 2
+		},
+		{
+			"project": "chromium",
 			"file": "agent-actions.spec.ts",
 			"seconds": 24,
 			"tests": 1
+		},
+		{
+			"project": "chromium",
+			"file": "agent-changes.spec.ts",
+			"seconds": 82.6,
+			"tests": 31
+		},
+		{
+			"project": "chromium",
+			"file": "agent-folders.spec.ts",
+			"seconds": 13.6,
+			"tests": 6
+		},
+		{
+			"project": "chromium",
+			"file": "agent-layout.spec.ts",
+			"seconds": 27.6,
+			"tests": 6
 		},
 		{
 			"project": "chromium",
@@ -137,6 +173,12 @@
 		},
 		{
 			"project": "chromium",
+			"file": "bar-layout.spec.ts",
+			"seconds": 124.8,
+			"tests": 10
+		},
+		{
+			"project": "chromium",
 			"file": "binary-review.spec.ts",
 			"seconds": 9.1,
 			"tests": 7
@@ -164,6 +206,12 @@
 			"file": "capture-edition.spec.ts",
 			"seconds": 0.7,
 			"tests": 1
+		},
+		{
+			"project": "chromium",
+			"file": "capture-shortcut-desktop.spec.ts",
+			"seconds": 5.3,
+			"tests": 2
 		},
 		{
 			"project": "chromium",
@@ -248,6 +296,12 @@
 			"file": "desktop-backup-boundary.spec.ts",
 			"seconds": 0.9,
 			"tests": 1
+		},
+		{
+			"project": "chromium",
+			"file": "desktop-texts.spec.ts",
+			"seconds": 11.5,
+			"tests": 2
 		},
 		{
 			"project": "chromium",
@@ -401,6 +455,12 @@
 		},
 		{
 			"project": "chromium",
+			"file": "editor-early-containment.spec.ts",
+			"seconds": 32.6,
+			"tests": 7
+		},
+		{
+			"project": "chromium",
 			"file": "editor-gutter.spec.ts",
 			"seconds": 4.1,
 			"tests": 2
@@ -545,6 +605,12 @@
 		},
 		{
 			"project": "chromium",
+			"file": "graph-layout.spec.ts",
+			"seconds": 23.5,
+			"tests": 6
+		},
+		{
+			"project": "chromium",
 			"file": "heading-level.spec.ts",
 			"seconds": 3.8,
 			"tests": 1
@@ -554,6 +620,12 @@
 			"file": "host-transfer.spec.ts",
 			"seconds": 1.9,
 			"tests": 1
+		},
+		{
+			"project": "chromium",
+			"file": "i18n-texts.spec.ts",
+			"seconds": 6.6,
+			"tests": 4
 		},
 		{
 			"project": "chromium",
@@ -650,6 +722,12 @@
 			"file": "keyboard-azerty.spec.ts",
 			"seconds": 1.2,
 			"tests": 1
+		},
+		{
+			"project": "chromium",
+			"file": "keyboard-layouts.spec.ts",
+			"seconds": 7,
+			"tests": 5
 		},
 		{
 			"project": "chromium",
@@ -758,6 +836,12 @@
 			"file": "named-versions.spec.ts",
 			"seconds": 16.5,
 			"tests": 6
+		},
+		{
+			"project": "chromium",
+			"file": "native-disk-state.spec.ts",
+			"seconds": 62.2,
+			"tests": 32
 		},
 		{
 			"project": "chromium",
@@ -1001,6 +1085,12 @@
 		},
 		{
 			"project": "chromium",
+			"file": "projects-dialog.spec.ts",
+			"seconds": 4.2,
+			"tests": 3
+		},
+		{
+			"project": "chromium",
 			"file": "prompt-keyboard.spec.ts",
 			"seconds": 5,
 			"tests": 5
@@ -1025,6 +1115,12 @@
 		},
 		{
 			"project": "chromium",
+			"file": "read-contrast.spec.ts",
+			"seconds": 20.6,
+			"tests": 8
+		},
+		{
+			"project": "chromium",
 			"file": "read-data-uri-image.spec.ts",
 			"seconds": 2.3,
 			"tests": 2
@@ -1034,6 +1130,12 @@
 			"file": "read-lifecycle.spec.ts",
 			"seconds": 23.3,
 			"tests": 6
+		},
+		{
+			"project": "chromium",
+			"file": "read-output.spec.ts",
+			"seconds": 26.6,
+			"tests": 17
 		},
 		{
 			"project": "chromium",
@@ -1253,6 +1355,12 @@
 		},
 		{
 			"project": "chromium",
+			"file": "source-search.spec.ts",
+			"seconds": 14.7,
+			"tests": 4
+		},
+		{
+			"project": "chromium",
 			"file": "split-view.spec.ts",
 			"seconds": 29.7,
 			"tests": 7
@@ -1364,6 +1472,12 @@
 			"file": "typed-documents.spec.ts",
 			"seconds": 3.2,
 			"tests": 3
+		},
+		{
+			"project": "chromium",
+			"file": "typed-markdown.spec.ts",
+			"seconds": 129.5,
+			"tests": 43
 		},
 		{
 			"project": "chromium",
@@ -1553,6 +1667,12 @@
 		},
 		{
 			"project": "firefox",
+			"file": "share-target.spec.ts",
+			"seconds": 5,
+			"tests": 3
+		},
+		{
+			"project": "firefox",
 			"file": "shell-scroll-lock.spec.ts",
 			"seconds": 29.5,
 			"tests": 9
@@ -1568,12 +1688,6 @@
 			"file": "table-editing.spec.ts",
 			"seconds": 76,
 			"tests": 18
-		},
-		{
-			"project": "firefox",
-			"file": "share-target.spec.ts",
-			"seconds": 5,
-			"tests": 3
 		},
 		{
 			"project": "mobile-chromium",
@@ -1643,9 +1757,33 @@
 		},
 		{
 			"project": "webkit",
+			"file": "agent-accessibility.spec.ts",
+			"seconds": 18.9,
+			"tests": 2
+		},
+		{
+			"project": "webkit",
 			"file": "agent-actions.spec.ts",
 			"seconds": 25,
 			"tests": 1
+		},
+		{
+			"project": "webkit",
+			"file": "agent-changes.spec.ts",
+			"seconds": 140,
+			"tests": 31
+		},
+		{
+			"project": "webkit",
+			"file": "agent-folders.spec.ts",
+			"seconds": 21.3,
+			"tests": 6
+		},
+		{
+			"project": "webkit",
+			"file": "agent-layout.spec.ts",
+			"seconds": 38.5,
+			"tests": 6
 		},
 		{
 			"project": "webkit",
@@ -1661,9 +1799,21 @@
 		},
 		{
 			"project": "webkit",
+			"file": "capture-shortcut-desktop.spec.ts",
+			"seconds": 11.1,
+			"tests": 2
+		},
+		{
+			"project": "webkit",
 			"file": "code-editor.spec.ts",
 			"seconds": 33.3,
 			"tests": 14
+		},
+		{
+			"project": "webkit",
+			"file": "desktop-texts.spec.ts",
+			"seconds": 18,
+			"tests": 2
 		},
 		{
 			"project": "webkit",
@@ -1745,6 +1895,12 @@
 		},
 		{
 			"project": "webkit",
+			"file": "native-disk-state.spec.ts",
+			"seconds": 112.8,
+			"tests": 32
+		},
+		{
+			"project": "webkit",
 			"file": "offline-review.spec.ts",
 			"seconds": 44.2,
 			"tests": 3
@@ -1787,6 +1943,12 @@
 		},
 		{
 			"project": "webkit",
+			"file": "share-target.spec.ts",
+			"seconds": 5,
+			"tests": 3
+		},
+		{
+			"project": "webkit",
 			"file": "shell-scroll-lock.spec.ts",
 			"seconds": 37.3,
 			"tests": 9
@@ -1811,9 +1973,9 @@
 		},
 		{
 			"project": "webkit",
-			"file": "share-target.spec.ts",
-			"seconds": 5,
-			"tests": 3
+			"file": "typed-markdown.spec.ts",
+			"seconds": 122.9,
+			"tests": 41
 		}
 	]
 }
