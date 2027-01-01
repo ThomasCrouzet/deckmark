@@ -1757,7 +1757,7 @@ of each interaction, the date and the tester.
 | Windows, WebView2 | | | | | not applicable | not run | not run | not run | not run | not run | | not run |
 | Windows, installed PWA | | | | | yes | not run | not run | not run | not run | not run | | not run |
 | Linux, WebKitGTK | | | | | not applicable | not run | not run | not run | not run | not run | | not run |
-| macOS, WKWebView | | | | | not applicable | not run | not run | not run | not run | not run | | not run |
+| macOS, WKWebView | Mac mini M4 (Mac16,10), 16 GB | macOS 27.3.1 | WKWebView, WebKit 22626.1.17.11.7 | 4.4.0, `1fbd84f1`, release | not applicable | 63 ms | 69 ms | 175 ms | 649 ms | 1780 ms | 2027-01-01, automated run | run, 20 samples; `modeSwitchEditLarge` is above 1000 ms |
 | macOS, installed PWA | | | | | yes | not run | not run | not run | not run | not run | | not run |
 
 Limits of the present evidence:
@@ -1774,8 +1774,13 @@ Limits of the present evidence:
   `documentSwitch` p95 20.7 ms over 20 runs, `largeDocumentOpen` p95 27.6 ms
   over 5 runs, read-mode switch p95 808.1 ms over 5 runs, cold startup 322.3 ms.
   Raw report: `docs/evidence/quality-993/native-wkwebview.json`. It uses a
-  debug binary, the WebDriver clock and the native interaction set, so the
-  macOS WKWebView row above stays `not run`.
+  debug binary, the WebDriver clock and the native interaction set, so it is
+  not the source of the macOS WKWebView row above.
+- The macOS WKWebView row comes from
+  `docs/evidence/quality-993/native-wkwebview-release.json`. Load1 was 2.53 at the
+  start and 6.63 at the end of the run, so the tail can include other work of the
+  host. Edit mode on the 240 KB note has a p50 of 1673 ms. It is slower than in
+  Chromium and above the product target of 1000 ms on this device.
 - Firefox and WebKit have no budget in this section. The runner accepts them,
   but no result is recorded.
 - There is no in-app tool for these samples. A manual run needs the developer
