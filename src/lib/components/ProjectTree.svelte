@@ -414,7 +414,7 @@
 									type="button"
 									class="mdsh-tree-action"
 									data-project-action="rename-folder"
-									aria-label={t('projects.renameFolder')}
+									aria-label={t('projects.renameFolderNamed', { name: child.name })}
 									onclick={() => void renameFolderPrompt(projectId, child.path)}
 								>
 									<Pencil size={14} aria-hidden="true" />
@@ -423,7 +423,7 @@
 									type="button"
 									class="mdsh-tree-action"
 									data-project-action="move-folder"
-									aria-label={t('projects.moveTo')}
+									aria-label={t('projects.moveToNamed', { name: child.name })}
 									onclick={() => openMove({ projectId, folder: child.path })}
 								>
 									<FolderInput size={14} aria-hidden="true" />
@@ -480,7 +480,7 @@
 						type="button"
 						class="mdsh-tree-action"
 						data-project-action="rename-document"
-						aria-label={t('projects.renameDocument')}
+						aria-label={t('projects.renameDocumentNamed', { name: file.name })}
 						onclick={() => void renameDocumentPrompt(file)}
 					>
 						<Pencil size={14} aria-hidden="true" />
@@ -489,7 +489,7 @@
 						type="button"
 						class="mdsh-tree-action"
 						data-project-action="move-document"
-						aria-label={t('projects.moveTo')}
+						aria-label={t('projects.moveToNamed', { name: file.name })}
 						onclick={() => openMove({ projectId, documentIds: [file.id] })}
 					>
 						<MoreHorizontal size={14} aria-hidden="true" />

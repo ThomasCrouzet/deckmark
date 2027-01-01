@@ -188,10 +188,10 @@
 		kind === 'presentation'
 			? t('documents.presentation')
 			: mode === 'wysiwyg'
-				? t('page.modeWysiwyg')
+				? t('toolbar.wysiwygMode')
 				: mode === 'source'
-					? t('page.modeSourceMarkdown')
-					: t('page.modeReading')
+					? t('toolbar.sourceMode')
+					: t('toolbar.readingMode')
 	);
 	let contextAnnounce = $state('');
 	let contextTimer: ReturnType<typeof setTimeout> | null = null;

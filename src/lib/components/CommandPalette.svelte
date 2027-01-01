@@ -544,21 +544,24 @@
 		},
 		{
 			id: 'mode-wysiwyg',
-			label: t('palette.modeWysiwyg'),
+			label: t('toolbar.wysiwygMode'),
+			keywords: 'wysiwyg',
 			kbd: keyboardStore.label('mode-wysiwyg') ?? formatKbd('⌘⇧Y'),
 			icon: Pencil,
 			run: () => onSetMode('wysiwyg')
 		},
 		{
 			id: 'mode-source',
-			label: t('palette.modeSource'),
+			label: t('toolbar.sourceMode'),
+			keywords: 'markdown',
 			kbd: formatKbd('⌘/'),
 			icon: Code2,
 			run: () => onSetMode('source')
 		},
 		{
 			id: 'mode-read',
-			label: t('palette.modeRead'),
+			label: t('toolbar.readingMode'),
+			keywords: 'lecture reading',
 			kbd: formatKbd('⌘R'),
 			icon: Eye,
 			run: () => onSetMode('read')

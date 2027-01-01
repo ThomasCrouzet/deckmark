@@ -65,11 +65,11 @@ test.describe('Command palette small and disabled states', () => {
 		);
 
 		// A command that needs a document is announced disabled and stays inert.
-		await input.fill('Mode lecture');
+		await input.fill('Mode : Lire');
 		await expect(listbox.locator(':scope > *')).toHaveCount(1);
 		const disabled = listbox.getByRole('option');
 		await expect(disabled).toHaveAttribute('aria-disabled', 'true');
-		await expect(disabled).toHaveAccessibleName(/Mode lecture/);
+		await expect(disabled).toHaveAccessibleName(/Mode : Lire/);
 		await expect(disabled).toHaveAttribute('aria-selected', 'true');
 		await input.press('Enter');
 		await expect(dialog).toBeVisible();
@@ -97,7 +97,7 @@ test.describe('Command palette small and disabled states', () => {
 		await info.attach('palette-small-states.json', {
 			body: JSON.stringify({
 				initialCount,
-				disabledLabel: 'Mode lecture',
+				disabledLabel: 'Mode : Lire',
 				pointerActivation: 'Créer un document'
 			}),
 			contentType: 'application/json'

@@ -104,7 +104,7 @@
 	class:is-open={open}
 	data-row-menu
 	data-active={active ? 'true' : undefined}
-	aria-label={t('sidebar.fileActions')}
+	aria-label={t('sidebar.fileActionsNamed', { name: filesStore.displayTitle(file.id) })}
 	title={t('sidebar.fileActions')}
 	aria-haspopup="menu"
 	aria-expanded={open}
