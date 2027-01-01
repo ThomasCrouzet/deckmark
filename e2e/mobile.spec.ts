@@ -492,7 +492,8 @@ test.describe('Touch-only project document actions', () => {
 });
 
 test('mobile actions expose export and the document library with a neutral keyboard icon', async ({
-	page
+	page,
+	isMobile
 }) => {
 	await resetAppState(page);
 	await page.getByTestId('welcome-new').click();
@@ -504,8 +505,8 @@ test('mobile actions expose export and the document library with a neutral keybo
 	await expect(page.locator('#app-toolbar .lucide-command')).toHaveCount(0);
 	await page.getByRole('button', { name: 'Actions', exact: true }).click();
 	const actions = page.getByRole('menu', { name: 'Actions', exact: true });
-	// The phone top bar has no Export button, so one submenu holds the exports.
-	await actions.locator('[data-menu-item="group-save-export"]').click();
+	// The phone sheet lists the exports. A narrow window puts them in a submenu.
+	if (!isMobile) await actions.locator('[data-menu-item="group-save-export"]').click();
 	await expect(page.getByRole('menuitem', { name: 'Exporter en PDF' })).toBeVisible();
 	await actions.getByRole('menuitem', { name: 'Bibliothèque de documents', exact: true }).click();
 	await expect(page.getByRole('dialog', { name: 'Bibliothèque de documents' })).toBeVisible();
