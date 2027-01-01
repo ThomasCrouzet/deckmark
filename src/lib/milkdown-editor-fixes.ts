@@ -17,6 +17,7 @@ import { $prose as prosePlugin } from '@milkdown/kit/utils';
 import { t } from '#lib/i18n/index.js';
 import { isClosingEscape } from '#lib/ui/keyboard-escape.js';
 import { LINK_SHORTCUT } from '#lib/editor-labels.js';
+import { installInputRules } from './milkdown-input-rules';
 
 /**
  * Schema overrides that keep generated Markdown faithful to the source text.
@@ -86,6 +87,7 @@ function endBareAutolinks(
 }
 
 export function installEditorSchemaFixes(editor: Editor): void {
+	installInputRules(editor);
 	const fixSerializer: MilkdownPlugin = (ctx) => async () => {
 		await ctx.wait(SerializerReady);
 		const previous = ctx.get(serializerCtx);
