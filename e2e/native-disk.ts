@@ -243,11 +243,8 @@ export async function openFileAlone(page: Page, path: string): Promise<void> {
 		(path) => (window as unknown as ProbeWindow).__nativeDisk.openNext(path),
 		path
 	);
-	await page.locator('[data-actions-trigger]').click();
-	await page
-		.getByRole('menu', { name: 'Actions', exact: true })
-		.locator('[data-menu-item="open-local"]')
-		.click();
+	// `Import .md` opens the native file dialog (issue #1057 merged the commands).
+	await page.keyboard.press('ControlOrMeta+o');
 	const name = path.split('/').pop()!.replace(/\.md$/, '');
 	// The library numbers a second document with the same name.
 	await expect(page.locator('#app-toolbar input[type="text"]')).toHaveValue(
