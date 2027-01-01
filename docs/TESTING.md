@@ -2282,6 +2282,31 @@ NATIVE_PROJECT_DESKTOP=1 npx playwright test --config=review-reports/native-move
 
 The fixture proves the frontend command sequence, not the Rust file system code.
 
+### Disk save state risks
+
+`e2e/native-disk-state.spec.ts` runs the Desktop build with the in-memory disk of
+`e2e/native-disk.ts`. Use the configuration and the variable of the section
+above. `e2e/file-storage-status.spec.ts` checks the Web edition. These specs
+retain these failure risks:
+
+- An open, a mode change or a reload can mark a file as changed when the text
+  is the text of the file. CRLF line ends and a byte order mark must not count
+  as an edit. A real edit must stay marked after a restart.
+- Save on a file of a disk folder can open a file picker and write a copy. It
+  must write the original file. An external change or a deleted file must open
+  the conflict dialog first. Cancel must write nothing and show no error.
+- A rename can change links in other files and leave those files old on disk.
+  Each of these files must be written or listed with a save action.
+- The top bar, the status bar, the sidebar and the disk icon can contradict each
+  other. They read `filesStore.storageStatus` only.
+- One file can open as two documents: alone first and then with its folder, or
+  in the other order. The edit of the open document must stay. Documents with
+  equal names must show a path in each list.
+
+`project_locate` maps an absolute path to an approved folder. The Rust test
+`locate_maps_only_files_inside_an_approved_root` covers it, because the browser
+suite cannot run Tauri commands.
+
 ## Collections saved views and ARIA indices
 
 `e2e/collection-views.spec.ts` and `e2e/collection-accessibility.spec.ts` retain
