@@ -14,6 +14,7 @@
 		subscribeBackupReminder
 	} from '#lib/storage.js';
 	import type { DocumentKind } from '#lib/document-kind.js';
+	import { isDiskOrigin, storageSentenceKey } from '#lib/storage-status.js';
 	import { offlineState } from '#lib/ui/offline.svelte.js';
 	import { Archive, X } from '@lucide/svelte';
 	let { kind = 'note', onOpenSettings }: { kind?: DocumentKind; onOpenSettings?: () => void } =
@@ -269,6 +270,17 @@
 		// durable before this session records a save for it.
 		return savedAt === 0 ? t('stats.saved') : formatSaveAge(savedAt, now);
 	};
+
+	const status = $derived(filesStore.active ? filesStore.storageStatus(filesStore.active) : null);
+	const stateText = $derived(status ? t(storageSentenceKey(status), { state: saveLabel() }) : '');
+	/** A failure of another document names it: the top bar shows the active one. */
+	const saveErrorText = $derived.by(() => {
+		if (status?.sync === 'error') return t('statusBar.saveFailed');
+		const other = filesStore.saveErrorIds[0];
+		if (!other) return '';
+		const name = filesStore.library.find((file) => file.id === other)?.name ?? '';
+		return t('statusBar.otherSaveFailed', { name });
+	});
 </script>
 
 {#if filesStore.active || filesStore.saveErrorIds.length > 0}
@@ -340,15 +352,9 @@
 			<span class="mdsh-local-indicator min-w-0 truncate" role="status" title={offlineLabel}>
 				{offlineLabel}
 			</span>
-			{#if filesStore.active?.linkedToDisk}<span
-					class="hidden shrink-0 lg:inline"
-					title={t('statusBar.diskManual')}
-				>
-					{t('statusBar.diskManual')}
-				</span>{/if}
-			{#if filesStore.saveErrorIds.length > 0}
-				<span role="status" class="min-w-0 truncate text-danger" title={t('statusBar.saveFailed')}>
-					{t('statusBar.saveFailed')}
+			{#if saveErrorText}
+				<span role="status" class="min-w-0 truncate text-danger" title={saveErrorText}>
+					{saveErrorText}
 				</span>
 				<button
 					class="shrink-0 font-medium text-danger underline underline-offset-2"
@@ -356,19 +362,18 @@
 				>
 					{t('statusBar.retrySave')}
 				</button>
-			{:else if filesStore.hasPendingSave}
+			{:else if status?.sync === 'saving'}
 				<span class="min-w-0 truncate" aria-live="off" title={t('statusBar.saving')}>
 					{t('statusBar.saving')}
 				</span>
-			{:else}
+			{:else if status}
 				<span
 					class="shrink-0 truncate"
+					class:text-danger={status.sync === 'conflict' || status.sync === 'broken'}
 					data-testid="save-state"
-					title={t('statusBar.local', { state: saveLabel() })}
+					title={isDiskOrigin(status) ? `${stateText}. ${t('statusBar.diskManual')}` : stateText}
 				>
-					{t('statusBar.local', {
-						state: saveLabel()
-					})}
+					{stateText}
 				</span>
 			{/if}
 		</div>

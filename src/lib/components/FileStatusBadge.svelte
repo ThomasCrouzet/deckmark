@@ -1,43 +1,17 @@
 <script lang="ts">
-	import { AlertTriangle, Clipboard, Database, HardDrive } from '@lucide/svelte';
+	import { AlertTriangle, Clipboard, Database, FolderOpen, HardDrive } from '@lucide/svelte';
 	import type { FileItem } from '#lib/types.js';
 	import { filesStore } from '#lib/files.svelte.js';
-	import { diskConflictStore } from '#lib/disk-conflict.svelte.js';
 	import { t } from '#lib/i18n/index.js';
-	import { resolveStorageStatus, type StorageOrigin } from '#lib/storage-status.js';
+	import { storageOriginKey, storageSyncKey, type StorageOrigin } from '#lib/storage-status.js';
 
 	let { file, showLabel = false }: { file: FileItem; showLabel?: boolean } = $props();
 
-	const status = $derived(
-		resolveStorageStatus({
-			origin: file.origin,
-			linkedToDisk: file.linkedToDisk,
-			brokenLink: file.brokenLink,
-			dirty: file.dirty,
-			saveError: filesStore.hasSaveError(file.id),
-			conflict: diskConflictStore.pending?.fileId === file.id
-		})
-	);
-	const originKey = $derived(
-		status.origin === 'disk'
-			? 'storage.originDisk'
-			: status.origin === 'temporary'
-				? 'storage.originTemporary'
-				: status.origin === 'broken'
-					? 'storage.originBroken'
-					: 'storage.originDraft'
-	);
-	const syncKey = $derived(
-		status.sync === 'pending'
-			? 'storage.syncPending'
-			: status.sync === 'error'
-				? 'storage.syncError'
-				: status.sync === 'conflict'
-					? 'storage.syncConflict'
-					: status.sync === 'broken'
-						? 'storage.syncBroken'
-						: 'storage.syncSaved'
-	);
+	const status = $derived(filesStore.storageStatus(file));
+	const originKey = $derived(storageOriginKey(status));
+	const syncKey = $derived(storageSyncKey(status));
+	/** The state needs words or a dot. The status bar shows a short local write. */
+	const notable = $derived(status.sync !== 'saved' && status.sync !== 'saving');
 	const hintKey = $derived(
 		status.sync === 'conflict'
 			? 'storage.hintConflict'
@@ -49,13 +23,18 @@
 						? 'storage.hintTemporary'
 						: status.origin === 'disk'
 							? 'storage.hintDisk'
-							: 'storage.hintDraft'
+							: status.origin === 'folder'
+								? 'storage.hintFolder'
+								: 'storage.hintDraft'
 	);
-	const label = $derived(`${t(originKey)}. ${t(syncKey)}. ${t(hintKey)}`);
+	const label = $derived(
+		`${t(originKey)}. ${t(syncKey)}. ${t(hintKey, { name: filesStore.diskFolder(file) ?? '' })}`
+	);
 	const icons: Record<StorageOrigin, typeof Database> = {
 		draft: Database,
 		temporary: Clipboard,
 		disk: HardDrive,
+		folder: FolderOpen,
 		broken: AlertTriangle
 	};
 	const Icon = $derived(icons[status.origin]);
@@ -78,12 +57,12 @@
 >
 	<Icon size={showLabel ? 16 : 12} aria-hidden="true" />
 	{#if showLabel}<span class="file-status-label">{t(originKey)}</span>{/if}
-	{#if showLabel && status.sync !== 'saved'}
+	{#if showLabel && notable}
 		<!-- op/shell.jsx SaveState: the state in words after the origin. -->
 		<span class="file-status-label file-status-sep" aria-hidden="true">·</span>
 		<span class="file-status-label file-status-sync">{t(syncKey)}</span>
 	{/if}
-	{#if status.sync !== 'saved'}
+	{#if notable}
 		<span class="file-status-dot" aria-hidden="true"></span>
 	{/if}
 </span>

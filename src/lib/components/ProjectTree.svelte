@@ -460,7 +460,7 @@
 				disabled={busy}
 				onclick={() => onOpen(file.id)}
 				aria-label={rowLabels
-					? `${filesStore.displayTitle(file.id)}${file.dirty ? t('sidebar.unexportedChangesHint') : ''}${file.relativePath ? ` (${file.relativePath})` : ''}`
+					? `${filesStore.displayTitle(file.id)}${file.dirty ? t(filesStore.hasDiskFile(file) ? 'sidebar.diskChangesHint' : 'sidebar.unexportedChangesHint') : ''}${file.relativePath ? ` (${file.relativePath})` : ''}`
 					: t('projects.openDocument', { path: file.relativePath ?? file.name })}
 				data-file-id={file.id}
 				aria-current={file.id === filesStore.activeId ? 'true' : undefined}

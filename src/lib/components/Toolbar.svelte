@@ -21,6 +21,7 @@
 	import { withShortcut } from '#lib/shortcut-title.js';
 	import { projectExplorer } from '#lib/project-explorer.svelte.js';
 	import FileStatusBadge from './FileStatusBadge.svelte';
+	import { isDiskOrigin, storageSyncKey } from '#lib/storage-status.js';
 	import ModeSwitch from './PhoneDocumentBar.svelte';
 	import MoreMenu, { type ShellCommands } from './MoreMenu.svelte';
 	import ExportMenu from './ExportMenu.svelte';
@@ -77,14 +78,14 @@
 	let exportButton = $state<HTMLButtonElement | null>(null);
 
 	const editModeKey = $derived(
-		filesStore.active?.linkedToDisk
+		filesStore.active && filesStore.hasDiskFile(filesStore.active)
 			? 'editing.original'
 			: filesStore.active?.origin === 'imported'
 				? 'editing.copy'
 				: 'editing.draft'
 	);
 	const editModeValue = $derived(
-		filesStore.active?.linkedToDisk
+		filesStore.active && filesStore.hasDiskFile(filesStore.active)
 			? 'in-place'
 			: filesStore.active?.origin === 'imported'
 				? 'copy'
@@ -154,15 +155,14 @@
 		}
 	}
 
-	const saveText = $derived(
-		!filesStore.active
-			? ''
-			: filesStore.saveErrorIds.includes(filesStore.active.id)
-				? t('statusBar.saveFailed')
-				: filesStore.hasPendingSave
-					? t('statusBar.saving')
-					: t('stats.saved')
-	);
+	const saveText = $derived.by(() => {
+		if (!filesStore.active) return '';
+		const status = filesStore.storageStatus(filesStore.active);
+		if (isDiskOrigin(status)) return t(storageSyncKey(status));
+		if (status.sync === 'error') return t('statusBar.saveFailed');
+		if (status.sync === 'saving') return t('statusBar.saving');
+		return status.sync === 'saved' ? t('stats.saved') : t(storageSyncKey(status));
+	});
 </script>
 
 <header
@@ -414,8 +414,10 @@
 		gap: 6px;
 		padding-left: 4px;
 	}
+	/* The crumb and the title give up width before the storage badge does. */
 	.document-crumb {
-		flex: none;
+		flex: 0 3 auto;
+		min-width: 2rem;
 		max-width: 12rem;
 		overflow: hidden;
 		color: var(--color-dim);
@@ -456,6 +458,9 @@
 		line-height: 26px;
 		text-overflow: ellipsis;
 		outline: none;
+	}
+	.document-crumb ~ .document-identity input {
+		min-width: min(4rem, 100%);
 	}
 	.document-title input:hover {
 		border-color: var(--color-line);

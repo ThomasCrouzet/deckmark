@@ -47,6 +47,8 @@ function measureStage(name: string, startedAt: number): void {
 export interface SaveQueueCallbacks {
 	/** Called when the "save in progress" state changes. */
 	onPendingChange: (pending: boolean) => void;
+	/** Called when the write of one draft starts to wait and when it ends. */
+	onSavingChange?: (id: string, saving: boolean) => void;
 	/** Called when an IDB write completes successfully. */
 	onSaved: (ts: number) => void;
 	/**
@@ -174,6 +176,11 @@ export class SaveQueue {
 		this.cb.onPendingChange(
 			this.timers.size > 0 || this.pendingWrites > 0 || this.durabilityFailures.size > 0
 		);
+	}
+
+	/** Reports one draft, so its save state never shows the write of another. */
+	private noteSaving(id: string): void {
+		this.cb.onSavingChange?.(id, this.isActivelySaving(id));
 	}
 
 	/** Registers the durable baseline read at startup or after a remote sync. */
@@ -376,6 +383,7 @@ export class SaveQueue {
 		const gen = this.bumpGeneration(id);
 		this.pendingWrites += 1;
 		this.incWriting(id);
+		this.noteSaving(id);
 
 		const execute = async (): Promise<void> => {
 			// Superseded by a newer enqueue, invalidate, or discard - skip write.
@@ -429,6 +437,7 @@ export class SaveQueue {
 			this.putPromises.delete(tracked);
 			// Drop chain head when this link was the latest for id.
 			if (this.chains.get(id) === tracked) this.chains.delete(id);
+			this.noteSaving(id);
 			this.updateFlag();
 		});
 
@@ -451,12 +460,14 @@ export class SaveQueue {
 				this.timers.delete(id);
 				const row = this.readRow(id, getRow);
 				if (!row) {
+					this.noteSaving(id);
 					this.updateFlag();
 					return;
 				}
 				this.enqueuePut(row);
 			}, TIMERS.saveDebounceMs)
 		);
+		this.noteSaving(id);
 	}
 
 	/** Queues an immediate durable row on the same per-document serial chain. */
@@ -475,6 +486,7 @@ export class SaveQueue {
 		if (t) {
 			clearTimeout(t);
 			this.timers.delete(id);
+			this.noteSaving(id);
 		}
 		this.updateFlag();
 	}
@@ -516,6 +528,7 @@ export class SaveQueue {
 			if (t) {
 				clearTimeout(t);
 				this.timers.delete(id);
+				this.noteSaving(id);
 			}
 		}
 		this.updateFlag();
@@ -576,7 +589,10 @@ export class SaveQueue {
 			clearTimeout(t);
 			this.timers.delete(id);
 			const row = this.readRow(id, () => getRow(id));
-			if (!row) continue;
+			if (!row) {
+				this.noteSaving(id);
+				continue;
+			}
 			this.enqueuePut(row);
 		}
 		this.updateFlag();
@@ -611,7 +627,10 @@ export class SaveQueue {
 			if (t) clearTimeout(t);
 			this.timers.delete(id);
 			const row = this.readRow(id, () => getRow(id));
-			if (!row) continue;
+			if (!row) {
+				this.noteSaving(id);
+				continue;
+			}
 			// §m3 - `onSaved` ONLY after the write succeeds (like the `schedule`
 			// path). Previously `onSaved(Date.now())` was called unconditionally at
 			// the end of the loop → the UI could show "saved" while a put failed

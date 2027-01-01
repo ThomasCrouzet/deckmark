@@ -776,7 +776,10 @@
 				>
 					{#each visibleFiles as file, fileIndex (file.id)}
 						{@const isActive = file.id === filesStore.activeId}
-						{@const dirtyHint = file.dirty ? t('sidebar.unexportedChangesHint') : ''}
+						{@const onDisk = filesStore.hasDiskFile(file)}
+						{@const dirtyHint = file.dirty
+							? t(onDisk ? 'sidebar.diskChangesHint' : 'sidebar.unexportedChangesHint')
+							: ''}
 						{@const label = filesStore.displayTitle(file.id)}
 						{@const isSelected = filesStore.selectedIds.has(file.id)}
 						{@const multiSelecting = selectionMode || filesStore.selectedIds.size > 0}
@@ -838,7 +841,9 @@
 								</span>
 								{#if file.dirty}
 									<Circle size={8} class="mdsh-file-dirty" aria-hidden="true" />
-									<span class="sr-only">{t('sidebar.notExported')}</span>
+									<span class="sr-only">
+										{t(onDisk ? 'storage.syncPending' : 'sidebar.notExported')}
+									</span>
 								{/if}
 								<FileStatusBadge {file} />
 							</button>

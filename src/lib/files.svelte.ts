@@ -4,6 +4,7 @@ import { readPreference, writePreference } from './preferences';
 import { IMPORT_LIMITS } from './config';
 import type { SourceEdit } from './source-edit';
 import { browser } from '$app/env';
+import { SvelteSet } from 'svelte/reactivity';
 import { db, newId, setVersionChangeFlush } from './db';
 import type { DraftRow } from './db';
 import type { FileItem, TrashedFile } from './types';
@@ -20,6 +21,9 @@ import {
 import { isFSASupported, listDiskLinks, pickDirectoryFiles } from './fsa';
 import { isDiskLinkingAvailable } from './disk-linking';
 import { isDesktop } from './desktop';
+import { projectExplorer } from './project-explorer.svelte';
+import { diskConflictStore } from './disk-conflict.svelte';
+import { resolveStorageStatus, type StorageStatus } from './storage-status';
 import type { NativeDiskGrant } from './disk-tauri';
 import {
 	loadTrashRows,
@@ -194,6 +198,8 @@ class FilesStore {
 	// §B3.2 - `true` during the debounce (400 ms) + the IDB write. Shown by StatusBar.
 	hasPendingSave = $state(false);
 	saveErrorIds = $state<string[]>([]);
+	/** Documents whose own local write waits or runs. */
+	private savingIds = new SvelteSet<string>();
 	// §6.5 - Always reassigned (new Set) - Svelte 5 does not track in-place mutations.
 	selectedIds = $state<Set<string>>(new Set());
 
@@ -255,6 +261,10 @@ class FilesStore {
 	private saveQueue = new SaveQueue({
 		onPendingChange: (pending) => {
 			this.hasPendingSave = pending;
+		},
+		onSavingChange: (id, saving) => {
+			if (saving) this.savingIds.add(id);
+			else this.savingIds.delete(id);
 		},
 		onFailuresChange: (ids) => {
 			this.saveErrorIds = ids;
@@ -531,6 +541,32 @@ class FilesStore {
 		return this.saveErrorIds.includes(id);
 	}
 
+	/** Name of the folder on disk that owns the document through its project. */
+	diskFolder(file: Pick<FileItem, 'projectId'>): string | undefined {
+		if (!file.projectId || !isDesktop()) return undefined;
+		const project = projectExplorer.projects.find((entry) => entry.id === file.projectId);
+		return project?.nativeRootId ? project.name : undefined;
+	}
+
+	/** True when a file on disk holds, or must hold, the document. */
+	hasDiskFile(file: FileItem): boolean {
+		return !!file.linkedToDisk || this.diskFolder(file) !== undefined;
+	}
+
+	/** The one save state of a document. Each surface that shows it reads this. */
+	storageStatus(file: FileItem): StorageStatus {
+		return resolveStorageStatus({
+			origin: file.origin,
+			linkedToDisk: file.linkedToDisk,
+			inFolder: this.diskFolder(file) !== undefined,
+			brokenLink: file.brokenLink,
+			dirty: file.dirty,
+			saving: this.savingIds.has(file.id),
+			saveError: this.hasSaveError(file.id),
+			conflict: diskConflictStore.pending?.fileId === file.id
+		});
+	}
+
 	/**
 	 * §M3 - Receives a message from ANOTHER tab (never from the sender:
 	 * BroadcastChannel does not echo back to itself → no loop).
@@ -715,6 +751,8 @@ class FilesStore {
 		await this.metaIndex.load();
 		if (this.loadGeneration !== generation) return false;
 		const trash = await loadTrashRows();
+		// The first render must know which projects are folders on disk.
+		if (isDesktop()) await projectExplorer.load();
 		if (this.loadGeneration !== generation) return false;
 		for (const row of loaded.persistedRows) this.saveQueue.trackPersisted(row);
 		this.files = loaded.files;

@@ -12,6 +12,7 @@
 	import { focusTrap } from '#lib/a11y/focusTrap.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import { filesStore } from '#lib/files.svelte.js';
+	import { isDiskOrigin, storageSyncKey } from '#lib/storage-status.js';
 	import { notify } from '#lib/notify.svelte.js';
 	import { promptStore } from '#lib/prompt.svelte.js';
 	import { spinnerStore } from '#lib/spinner.svelte.js';
@@ -82,6 +83,10 @@
 	let { onPresentingChange = () => {} }: { onPresentingChange?: (value: boolean) => void } =
 		$props();
 	const fileId = filesStore.active!.id;
+	const fileStatus = $derived.by(() => {
+		const file = filesStore.library.find((entry) => entry.id === fileId);
+		return file ? filesStore.storageStatus(file) : null;
+	});
 	const guidanceId = $props.id();
 	const editor =
 		pendingEditors.get(fileId) ??
@@ -2203,9 +2208,11 @@
 			<span class="save-state" role="status">
 				{editor.saveError || filesStore.saveErrorIds.includes(fileId)
 					? t('statusBar.saveFailed')
-					: editor.pending || filesStore.hasPendingSave
-						? t('statusBar.saving')
-						: t('stats.saved')}
+					: fileStatus && isDiskOrigin(fileStatus)
+						? t(editor.pending ? 'storage.syncPending' : storageSyncKey(fileStatus))
+						: editor.pending || fileStatus?.sync === 'saving'
+							? t('statusBar.saving')
+							: t('stats.saved')}
 			</span>
 			{#if editor.saveError || filesStore.saveErrorIds.includes(fileId)}<button
 					data-testid="slide-retry-save"
