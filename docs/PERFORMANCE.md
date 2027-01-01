@@ -1510,7 +1510,7 @@ interleaved check with 40 samples per build gives 39.6 / 42.2 ms before and
 38.9 / 41.6 ms after. With `open-900`, source `87c4051` gives 25.7 / 41.4 ms. The
 older `scripts/benchmark-local.mjs` value on that source is 16.4 / 21.9 ms.
 
-`modeSwitchEditLarge` is the one remaining violation. Proposed owner: Thomas
+`modeSwitchEditLarge` is the one remaining violation. Owner: Thomas
 Crouzet (maintainer). The main remaining costs are the first Markdown parse, one
 Vue application per table, and the first layout.
 
@@ -1572,8 +1572,8 @@ Raw reports: `docs/evidence/quality-993/interactions-b0101-run2.json` (the
 published series) and `docs/evidence/quality-993/interactions-b0101-run3.json`.
 The 900-document switch meets its budget on source `bbb45763` in both committed
 series (p95 27.7 and 37.9 ms). `modeSwitchEditLarge` stays over its budget on this
-x64 laptop host, as on the 4-core virtual machine above, and the proposed owner
-stands. A Chromium CPU profile of six Edit mounts of the 240 KB note on this
+x64 laptop host, as on the 4-core virtual machine above, and its owner does not
+change. A Chromium CPU profile of six Edit mounts of the 240 KB note on this
 host (unminified build, not committed) shows the structural costs named below:
 the Markdown parse (`fromMarkdown`), forced layout reads (`getClientRects`,
 `getBoundingClientRect`), the SourceFidelity restore parse, the cursor rect
@@ -1632,7 +1632,10 @@ a pair inside one lock hold, load1 1.34 to 2.77; raw samples:
 version 1 and machine class `desktop-browser-4core`. The corrected build
 measures 1087.8 / 1249.7 ms (p50 / p95) on this host, so both values stay over
 1000 ms. The gain is kept and the row stays open while the p95 stays over the
-budget.
+budget. Owner: Thomas Crouzet (maintainer). This is the value of release 4.4.0
+(`a9c3edf8`): its `src` and `static` trees are equal to those of the measured
+source `3657dd76`, and only the version in `package-lock.json` is different. The
+900-document switch has no violation.
 
 The second change moves work. It does not remove it: main-thread p50 is 1883 ms
 before and 1942 ms after. An edit in the first idle period can wait for that
@@ -1660,6 +1663,7 @@ and `browser` are equal.
 | --- | --- |
 | `schema` | `deckmark-interactions/1` |
 | `environmentClass` | `desktop-browser`, `installed-pwa`, `native-webview` or `physical-device` |
+| `viewport` | Inner width and height of the page in CSS pixels |
 | `machineClass` | Key of `machineClasses` in the budget file, or `unclassified` |
 | `device` | `null` for a desktop browser run. Otherwise `{ model, os, webview, build }`, all required |
 | `command` | Exact arguments |
@@ -1698,6 +1702,29 @@ browser value into a cell, and never infer a row from another row.
 5. Write the p95 of `frameMs` per interaction into the row with the exact
    identities. Keep `not run` when any step did not happen.
 
+#### Native rows
+
+`--native` runs the same interaction clock in the WebView of DeckMark Desktop
+through the embedded test WebDriver. Build on the target, then run on the target
+with no other work on it:
+
+```sh
+npm ci
+npm run build:desktop
+npm run tauri -- build --features native-smoke --no-bundle \
+  --config src-tauri/tauri.smoke.conf.json
+node scripts/benchmark-interactions.mjs \
+  --native src-tauri/target/release/deckmark --runs 20 \
+  --device-model "<exact model>" --webview-version "<name and version>" \
+  --output "<absolute path>/native-interactions.json"
+```
+
+Use `deckmark.exe` on Windows. Keep the window visible on an active display: a
+hidden window has no animation frames. The report has `environmentClass`
+`native-webview`, the identity in `device`, and the budget status `invalid`,
+because no native machine class has a budget. Copy `summary.<name>.frameMs.p95`
+into the row.
+
 #### Fields to record
 
 Device model, OS version, browser or WebView name and version, build version
@@ -1711,25 +1738,14 @@ of each interaction, the date and the tester.
 - Android: a physical phone or tablet. The Chrome row is the browser tab. The
   installed app row is the installed PWA.
 - Windows WebView2: the Tauri desktop build on Windows. Record the WebView2
-  runtime version. The native runner measures its own interaction set, so
-  drive the interaction clock through the embedded test WebDriver before a
-  value enters the row.
+  runtime version. Use the command of **Native rows**. The other native runner
+  measures its own interaction set, so its values do not enter the row.
 - Windows installed PWA: Edge or Chrome on Windows, installed as a PWA.
 - Linux WebKitGTK: the Tauri desktop build on Linux. Record the WebKitGTK
-  package version. The same WebDriver note as Windows WebView2 applies.
-- macOS WKWebView: the Tauri desktop build on macOS. The commands are:
-
-  ```sh
-  npm run tauri -- build --features native-smoke --no-bundle \
-    --config src-tauri/tauri.smoke.conf.json
-  NATIVE_BINARY=src-tauri/target/release/deckmark \
-    node scripts/benchmark-local.mjs --target native --build-mode release \
-    --runs 20 --output <evidence-dir>/native-wkwebview.json
-  ```
-
-  An optimized build and the interaction clock of
-  `scripts/benchmark-interactions.mjs` are still necessary before a value can
-  enter the row; the native runner measures its own interaction set.
+  package version. Use the command of **Native rows**.
+- macOS WKWebView: the Tauri desktop build on macOS. Use the command of
+  **Native rows**. `scripts/benchmark-local.mjs --target native` measures its own
+  interaction set, so its values do not enter the row.
 - macOS installed PWA: Safari or Chrome on macOS, installed as a PWA.
 
 | Target | Device model | OS version | Browser or WebView version | Build (version, commit) | Installed PWA | `documentSwitch` p95 | `largeDocumentOpen` p95 | `search` p95 | `modeSwitchReadLarge` p95 | `modeSwitchEditLarge` p95 | Date, tester | Status |

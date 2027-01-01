@@ -147,6 +147,12 @@
 	// Time of the last fullscreen exit that this editor requested.
 	let selfExitAt = -Infinity;
 	const SELF_EXIT_WINDOW_MS = 1500;
+	// WebKit on macOS restores the web view after the page has the exit event. A
+	// request before that end can leave the web view in no window (#1028). The
+	// delay is shorter than the user activation that a request needs.
+	const FULLSCREEN_SETTLE_MS = 500;
+	let fullscreenLeftAt = -Infinity;
+	let fullscreenTimer: ReturnType<typeof setTimeout> | undefined;
 	let showNotes = $state(false);
 	const clock = new PresentationClock();
 	let showTimer = $state(readTimerVisible(fileId));
@@ -566,6 +572,7 @@
 		// therefore owns the fullscreen from the request, not from the entry
 		// notification, and one loss ends the presentation either way.
 		const onFullscreenChange = () => {
+			if (!document.fullscreenElement) fullscreenLeftAt = performance.now();
 			if (document.fullscreenElement === root) {
 				// A request can complete after its presentation ended. Release
 				// that fullscreen instead of leaving the editor in it.
@@ -1111,9 +1118,15 @@
 	}
 	function enterFullscreen() {
 		const element = root;
-		// This call runs in the click handler. A deferred request loses user
-		// activation and rejects, leaving the overlay as the fallback.
+		// This call runs in the click handler. A request without user activation
+		// rejects, leaving the overlay as the fallback.
 		if (!element || typeof element.requestFullscreen !== 'function') return;
+		clearTimeout(fullscreenTimer);
+		const wait = Math.max(fullscreenLeftAt, selfExitAt) + FULLSCREEN_SETTLE_MS - performance.now();
+		if (wait > 0) {
+			fullscreenTimer = setTimeout(enterFullscreen, wait);
+			return;
+		}
 		// Claim the session before the request settles. WebKit can report the
 		// entry and the exit in one task, after the fullscreen element is already
 		// null, so a loss must not depend on having seen the entry notification.
@@ -1123,6 +1136,7 @@
 		});
 	}
 	function leaveFullscreen() {
+		clearTimeout(fullscreenTimer);
 		if (document.fullscreenElement !== root) return;
 		selfExitAt = performance.now();
 		const request = document.exitFullscreen?.();
