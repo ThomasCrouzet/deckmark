@@ -511,3 +511,19 @@ test('an undone word does not come back in the file with the next edit', async (
 	await editSentence(page, 'place', 'line');
 	await expectSaved(page, source.replace('place', 'line'));
 });
+
+test('Source: the redo key with Caps Lock does not run undo', async ({ page }) => {
+	await openInEdit(page, 'Start');
+	await page.locator('button[data-mode="source"]').click();
+	const source = page.locator('.cm-content');
+	await source.click();
+	await page.keyboard.press('ControlOrMeta+End');
+	await page.keyboard.type(' one');
+	await page.keyboard.press('ControlOrMeta+z');
+	await expect(source).toHaveText('Start');
+	// The browser reports `z` for Shift+Z with Caps Lock on, as Playwright does.
+	await page.keyboard.press('ControlOrMeta+Shift+z');
+	await expect(source).toHaveText('Start one');
+	await page.keyboard.press('ControlOrMeta+Shift+z');
+	await expect(source).toHaveText('Start one');
+});
