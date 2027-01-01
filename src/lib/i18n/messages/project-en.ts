@@ -78,7 +78,8 @@ export const projectEn = {
 	'projects.nativeDisconnectFailed': 'The disk folder could not be disconnected.',
 	'projects.binaryDocument':
 		'The document "{path}" contains a NUL character, so it looks like a binary file. Remove the character and try again.',
-	'projects.limits': 'Up to 300 documents, 64 MB per project, and 2 MB per image.',
+	'projects.limits':
+		'Up to {documents} documents, {size} MB per project, and {image} MB per image.',
 	'projects.linkMissing': 'The linked document is missing from this project.',
 	'projects.busy': 'Processing project...',
 	'projects.missing': 'Missing resource',

@@ -548,3 +548,27 @@ test('a newly selected file opens at its first row after another diff was scroll
 		firstChange: true
 	});
 });
+
+// Issue #1043: the Git panel loads after the Projects dialog becomes inert.
+// Issue #1047: the Desktop dialog shows the Desktop limits.
+test('Escape returns the focus to Git changes and closes both levels', async ({ page }, info) => {
+	test.skip(
+		process.env.GIT_REVIEW_DESKTOP !== '1',
+		'Requires a DeckMark Desktop build and GIT_REVIEW_DESKTOP=1.'
+	);
+	await mockNativeGit(page, { status, diffs: { '*': { worktree: '', staged: '' } } });
+	await openGitPanel(page);
+	const projects = page.getByRole('dialog', { name: 'Projets Markdown' });
+	const gitPanel = page.getByTestId('git-panel');
+	await expect(gitPanel.getByRole('button', { name: 'Fermer le panneau Git' })).toBeFocused();
+	await page.keyboard.press('Escape');
+	await expect(gitPanel).toHaveCount(0);
+	await expect(projects.getByTestId('project-git')).toBeFocused();
+	await expect(projects.getByText(/3\s000 documents, 256 Mo/)).toBeVisible();
+	await info.attach('projects-desktop.png', {
+		body: await page.screenshot(),
+		contentType: 'image/png'
+	});
+	await page.keyboard.press('Escape');
+	await expect(projects).toHaveCount(0);
+});
