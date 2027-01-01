@@ -694,3 +694,35 @@ test.describe('#1056 one document for one file on disk', () => {
 		for (const path of paths) await expect(library.getByText(path, { exact: true })).toBeVisible();
 	});
 });
+
+test.describe('a save writes the exact text to the exact file', () => {
+	// A closed body above the memory budget leaves the store. The durable row is
+	// then the only source, and an empty placeholder must never reach the disk.
+	test('Save now writes the full text of a closed file that left the memory', async ({ page }) => {
+		const large = `# Guide\n\n[[complet]]\n\n${'Long text. '.repeat(120_000)}\n`;
+		await mockNativeDisk(page, {
+			'/work/guide.md': large,
+			'/work/complet.md': '# Complet\n',
+			'/work/last.md': '# Last\n'
+		});
+		await resetAppState(page);
+		await openFileAlone(page, '/work/guide.md');
+		await page.keyboard.press('ControlOrMeta+w');
+		await openFileAlone(page, '/work/last.md');
+		await openFileAlone(page, '/work/complet.md');
+		const title = page.locator('#app-toolbar input[type="text"]');
+		await title.fill('complet2');
+		await title.press('Enter');
+		await expect(page.getByText('Fichiers non écrits sur le disque : guide.md')).toBeVisible();
+		// A later close releases the closed bodies that are above the budget.
+		await page.keyboard.press('ControlOrMeta+w');
+		await page.waitForTimeout(1_500);
+		await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+		await expect
+			.poll(async () => (await diskRead(page, '/work/guide.md')) !== large, { timeout: 10_000 })
+			.toBe(true);
+		const written = (await diskRead(page, '/work/guide.md'))!;
+		expect(written.length).toBe(large.length + 1);
+		expect(written.startsWith('# Guide\n\n[[complet2]]\n')).toBe(true);
+	});
+});

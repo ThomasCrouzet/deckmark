@@ -410,6 +410,7 @@ export async function saveToDiskResult(id: string, deps: DiskSyncDeps): Promise<
 	markDiskLinkChanged(id);
 
 	try {
+		if (file.contentDeferred) throw new Error('document-body-deferred');
 		if (isBinaryDocument(file)) {
 			const { exportMarkdown } = await import('./services/export');
 			return (await exportMarkdown(file)) ? savedResult() : failedResult();

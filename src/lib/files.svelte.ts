@@ -2445,7 +2445,11 @@ class FilesStore {
 		}
 		return this.queueDiskOperation(id, async () => {
 			const { saveToDisk } = await import('./disk-sync');
-			return saveToDisk(id, this.diskDeps);
+			// A closed body can be out of memory. Its placeholder is not the text.
+			return this.pinned('operation', [id], async () => {
+				await this.ensureContent([id]);
+				return saveToDisk(id, this.diskDeps);
+			});
 		});
 	}
 
