@@ -696,6 +696,18 @@ test.describe('#1056 one document for one file on disk', () => {
 });
 
 test.describe('a save writes the exact text to the exact file', () => {
+	const prompt = (page: Page) =>
+		page
+			.getByRole('dialog')
+			.filter({ has: page.locator('input') })
+			.last();
+	const rootRow = (page: Page) => page.locator(`#files-panel ${diskRoot}`);
+
+	async function openTree(page: Page): Promise<void> {
+		if ((await rootRow(page).locator('details').first().getAttribute('open')) === null)
+			await rootRow(page).locator('summary').first().click();
+	}
+
 	// A closed body above the memory budget leaves the store. The durable row is
 	// then the only source, and an empty placeholder must never reach the disk.
 	test('Save now writes the full text of a closed file that left the memory', async ({ page }) => {
@@ -754,5 +766,27 @@ test.describe('a save writes the exact text to the exact file', () => {
 		await save(page);
 		await expect.poll(() => diskRead(page, file('note.md'))).toBe('# Note\nFirst.\nSecond.\n');
 		await expectDiskState(page, 'saved');
+	});
+
+	test('a new document at the path of a deleted one is not shown as saved', async ({ page }) => {
+		await mockNativeDisk(page, { [file('note.md')]: '# Old\n', [file('other.md')]: '# Other\n' });
+		await resetAppState(page);
+		await openFolder(page);
+		await closeProjects(page);
+		await openTree(page);
+		await rootRow(page).locator('[data-project-document="note.md"]').hover();
+		await rootRow(page)
+			.locator('[data-project-document="note.md"] [data-project-action="delete-document"]')
+			.click();
+		await page.getByRole('dialog').last().getByRole('button').last().click();
+		await expect(rootRow(page).locator('[data-project-document="note.md"]')).toHaveCount(0);
+		await rootRow(page).locator('summary').first().hover();
+		await rootRow(page).locator('[data-project-action="new-document"]').first().click();
+		await prompt(page).locator('input').fill('note.md');
+		await page.keyboard.press('Enter');
+		await expect(page.locator('#app-toolbar input[type="text"]')).toHaveValue('note');
+		// The file still holds the text of the deleted document.
+		expect(await diskRead(page, file('note.md'))).toBe('# Old\n');
+		await expectDiskState(page, 'pending');
 	});
 });

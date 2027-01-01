@@ -30,11 +30,12 @@ interface Checked {
 	revisions: string[] | null;
 }
 
-async function checkText(file: FileItem): Promise<Checked | null> {
+async function checkText(file: FileItem, inFolder: boolean): Promise<Checked | null> {
 	const base = { file, updatedAt: file.updatedAt };
 	// An import sets both times to one value and each edit moves the second.
-	// This spares the body read of the documents that nobody changed.
-	if (!file.dirty && file.updatedAt === file.createdAt)
+	// This spares the body read of the documents that nobody changed. A document
+	// of a folder that has an origin did not come from the file at its path.
+	if (!file.dirty && file.updatedAt === file.createdAt && !(inFolder && file.origin))
 		return { ...base, text: null, revisions: null };
 	const deferred = !!file.contentDeferred;
 	const text = deferred ? (await db.drafts.get(file.id))?.content : file.content;
@@ -63,9 +64,10 @@ export async function refreshDiskState(
 		try {
 			// The text comes first and the revision last: a save that ends in
 			// between stores its revision before this read.
-			const checked = await checkText(file);
+			const inFolder = deps.inFolder(file);
+			const checked = await checkText(file, inFolder);
 			if (!checked) continue;
-			if (deps.inFolder(file)) {
+			if (inFolder) {
 				const group = folders.get(file.projectId!) ?? [];
 				group.push(checked);
 				folders.set(file.projectId!, group);
