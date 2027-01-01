@@ -5,6 +5,82 @@ All notable changes to **DeckMark** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.4.0](https://github.com/ThomasCrouzet/deckmark/compare/v4.3.0...v4.4.0) (2027-01-01)
+
+
+### Features
+
+* **agent:** add the action registry, the dispatcher and the shortcut projection ([#975](https://github.com/ThomasCrouzet/deckmark/issues/975)) ([bbb4576](https://github.com/ThomasCrouzet/deckmark/commit/bbb45763f24439d33ab65c3dd024e2abea9d8631))
+* **agent:** add the Agents panel, the one-step connection and the published skill ([#975](https://github.com/ThomasCrouzet/deckmark/issues/975), [#994](https://github.com/ThomasCrouzet/deckmark/issues/994)) ([bbb4576](https://github.com/ThomasCrouzet/deckmark/commit/bbb45763f24439d33ab65c3dd024e2abea9d8631))
+* **agent:** enforce consent, levels and sessions in the MCP layer ([#975](https://github.com/ThomasCrouzet/deckmark/issues/975), [#994](https://github.com/ThomasCrouzet/deckmark/issues/994)) ([bbb4576](https://github.com/ThomasCrouzet/deckmark/commit/bbb45763f24439d33ab65c3dd024e2abea9d8631))
+* **agent:** link the MCP server to the running app over a local socket ([#976](https://github.com/ThomasCrouzet/deckmark/issues/976)) ([bbb4576](https://github.com/ThomasCrouzet/deckmark/commit/bbb45763f24439d33ab65c3dd024e2abea9d8631))
+* **agent:** route the app surfaces through the registry dispatcher ([#975](https://github.com/ThomasCrouzet/deckmark/issues/975)) ([bbb4576](https://github.com/ThomasCrouzet/deckmark/commit/bbb45763f24439d33ab65c3dd024e2abea9d8631))
+* **agent:** serve the MCP contract from the app binary ([#975](https://github.com/ThomasCrouzet/deckmark/issues/975)) ([bbb4576](https://github.com/ThomasCrouzet/deckmark/commit/bbb45763f24439d33ab65c3dd024e2abea9d8631))
+* **agent:** verify the installed skill copy and fail closed on a silent update ([#994](https://github.com/ThomasCrouzet/deckmark/issues/994)) ([bbb4576](https://github.com/ThomasCrouzet/deckmark/commit/bbb45763f24439d33ab65c3dd024e2abea9d8631))
+* **benchmark:** verify the interaction corpus features and record the host load ([#993](https://github.com/ThomasCrouzet/deckmark/issues/993)) ([4369d70](https://github.com/ThomasCrouzet/deckmark/commit/4369d70c0b975cd0864c75577e37d7cce8c7ddfc))
+
+
+### Bug Fixes
+
+* **agent:** answer a call stopped mid-flight with the typed error stopped ([badf03d](https://github.com/ThomasCrouzet/deckmark/commit/badf03d0163a9140da34e91aef3f0143f6da735c))
+* **agent:** bound the idle wait between two pipe requests ([#975](https://github.com/ThomasCrouzet/deckmark/issues/975)) ([bbb4576](https://github.com/ThomasCrouzet/deckmark/commit/bbb45763f24439d33ab65c3dd024e2abea9d8631))
+* **agent:** bound the pipe connection waits and retry a busy instance ([#975](https://github.com/ThomasCrouzet/deckmark/issues/975)) ([bbb4576](https://github.com/ThomasCrouzet/deckmark/commit/bbb45763f24439d33ab65c3dd024e2abea9d8631))
+* **agent:** bound the Windows pipe client write and read by the caller timeout ([#975](https://github.com/ThomasCrouzet/deckmark/issues/975)) ([bbb4576](https://github.com/ThomasCrouzet/deckmark/commit/bbb45763f24439d33ab65c3dd024e2abea9d8631))
+* **agent:** check the pipe client process token and refuse remote clients ([#975](https://github.com/ThomasCrouzet/deckmark/issues/975)) ([bbb4576](https://github.com/ThomasCrouzet/deckmark/commit/bbb45763f24439d33ab65c3dd024e2abea9d8631))
+* **agent:** classify the notes panel toggle as a local view read ([#975](https://github.com/ThomasCrouzet/deckmark/issues/975)) ([bbb4576](https://github.com/ThomasCrouzet/deckmark/commit/bbb45763f24439d33ab65c3dd024e2abea9d8631))
+* **agent:** clean up a Windows listener that never ran ([#975](https://github.com/ThomasCrouzet/deckmark/issues/975)) ([bbb4576](https://github.com/ThomasCrouzet/deckmark/commit/bbb45763f24439d33ab65c3dd024e2abea9d8631))
+* **agent:** close open confirmations at Stop ([badf03d](https://github.com/ThomasCrouzet/deckmark/commit/badf03d0163a9140da34e91aef3f0143f6da735c))
+* **agent:** create the cache directory of the registry export ([bbb4576](https://github.com/ThomasCrouzet/deckmark/commit/bbb45763f24439d33ab65c3dd024e2abea9d8631))
+* **agent:** follow the lock path when the file is replaced, and bound the tests ([#976](https://github.com/ThomasCrouzet/deckmark/issues/976)) ([a4f0998](https://github.com/ThomasCrouzet/deckmark/commit/a4f0998b09e7bdeae9a18fb4c060f0d7a2e944d2))
+* **agent:** give the app-timeout error its own code and sentence ([aec415e](https://github.com/ThomasCrouzet/deckmark/commit/aec415e3a57b7b3a75788fd83ccb5fd485fcc3c4))
+* **agent:** keep the bind instance as the first instance of the run ([#975](https://github.com/ThomasCrouzet/deckmark/issues/975)) ([bbb4576](https://github.com/ThomasCrouzet/deckmark/commit/bbb45763f24439d33ab65c3dd024e2abea9d8631))
+* **agent:** keep the inline run of an unregistered palette command ([bbb4576](https://github.com/ThomasCrouzet/deckmark/commit/bbb45763f24439d33ab65c3dd024e2abea9d8631))
+* **agent:** keep the live link when the app lock is held for a moment at the start ([#976](https://github.com/ThomasCrouzet/deckmark/issues/976)) ([8d7e9de](https://github.com/ThomasCrouzet/deckmark/commit/8d7e9de1b66792f12195eaa6c4d90def968e8931))
+* **agent:** keep the published skill bytes LF on every checkout ([#994](https://github.com/ThomasCrouzet/deckmark/issues/994)) ([bbb4576](https://github.com/ThomasCrouzet/deckmark/commit/bbb45763f24439d33ab65c3dd024e2abea9d8631))
+* **agent:** keep the release Windows build free of dead code warnings ([#975](https://github.com/ThomasCrouzet/deckmark/issues/975)) ([bbb4576](https://github.com/ThomasCrouzet/deckmark/commit/bbb45763f24439d33ab65c3dd024e2abea9d8631))
+* **agent:** let the app decide a race between Allow and Stop ([badf03d](https://github.com/ThomasCrouzet/deckmark/commit/badf03d0163a9140da34e91aef3f0143f6da735c))
+* **agent:** log a call that never ran as stopped and cover two open confirmations ([#1024](https://github.com/ThomasCrouzet/deckmark/issues/1024)) ([8d7e9de](https://github.com/ThomasCrouzet/deckmark/commit/8d7e9de1b66792f12195eaa6c4d90def968e8931))
+* **agent:** name the cause of a refused pipe peer check ([#975](https://github.com/ThomasCrouzet/deckmark/issues/975)) ([bbb4576](https://github.com/ThomasCrouzet/deckmark/commit/bbb45763f24439d33ab65c3dd024e2abea9d8631))
+* **agent:** name the true repair of an unreadable skill copy ([#994](https://github.com/ThomasCrouzet/deckmark/issues/994)) ([bbb4576](https://github.com/ThomasCrouzet/deckmark/commit/bbb45763f24439d33ab65c3dd024e2abea9d8631))
+* **agent:** pin the approved root with the inode generation ([bbb4576](https://github.com/ThomasCrouzet/deckmark/commit/bbb45763f24439d33ab65c3dd024e2abea9d8631))
+* **agent:** pin the root identity from a stat with an optional generation ([#994](https://github.com/ThomasCrouzet/deckmark/issues/994)) ([bbb4576](https://github.com/ThomasCrouzet/deckmark/commit/bbb45763f24439d33ab65c3dd024e2abea9d8631))
+* **agent:** probe the published pipe name and keep it stable per run ([#975](https://github.com/ThomasCrouzet/deckmark/issues/975)) ([bbb4576](https://github.com/ThomasCrouzet/deckmark/commit/bbb45763f24439d33ab65c3dd024e2abea9d8631))
+* **agent:** prove the stopped answer in the browser and refuse a late confirmation ([badf03d](https://github.com/ThomasCrouzet/deckmark/commit/badf03d0163a9140da34e91aef3f0143f6da735c))
+* **agent:** purge expired sessions on read and localize the preview hint ([#994](https://github.com/ThomasCrouzet/deckmark/issues/994)) ([bbb4576](https://github.com/ThomasCrouzet/deckmark/commit/bbb45763f24439d33ab65c3dd024e2abea9d8631))
+* **agent:** raise the skill problem only when a call would be refused ([#994](https://github.com/ThomasCrouzet/deckmark/issues/994)) ([bbb4576](https://github.com/ThomasCrouzet/deckmark/commit/bbb45763f24439d33ab65c3dd024e2abea9d8631))
+* **agent:** read the installed skill copy through one capped descriptor ([#994](https://github.com/ThomasCrouzet/deckmark/issues/994)) ([bbb4576](https://github.com/ThomasCrouzet/deckmark/commit/bbb45763f24439d33ab65c3dd024e2abea9d8631))
+* **agent:** record the skill baseline only at a new consent ([#994](https://github.com/ThomasCrouzet/deckmark/issues/994)) ([bbb4576](https://github.com/ThomasCrouzet/deckmark/commit/bbb45763f24439d33ab65c3dd024e2abea9d8631))
+* **agent:** recycle the pipe instance after an early client close ([#975](https://github.com/ThomasCrouzet/deckmark/issues/975)) ([bbb4576](https://github.com/ThomasCrouzet/deckmark/commit/bbb45763f24439d33ab65c3dd024e2abea9d8631))
+* **agent:** refuse a recorded root generation that cannot be read now ([#994](https://github.com/ThomasCrouzet/deckmark/issues/994)) ([bbb4576](https://github.com/ThomasCrouzet/deckmark/commit/bbb45763f24439d33ab65c3dd024e2abea9d8631))
+* **agent:** refuse an unusable token file in the report tools ([#994](https://github.com/ThomasCrouzet/deckmark/issues/994)) ([bbb4576](https://github.com/ThomasCrouzet/deckmark/commit/bbb45763f24439d33ab65c3dd024e2abea9d8631))
+* **agent:** refuse the skill copy that deviates from the recorded consent hash ([#994](https://github.com/ThomasCrouzet/deckmark/issues/994)) ([bbb4576](https://github.com/ThomasCrouzet/deckmark/commit/bbb45763f24439d33ab65c3dd024e2abea9d8631))
+* **agent:** remove only the secret of this run when the pipe listener stops ([#975](https://github.com/ThomasCrouzet/deckmark/issues/975)) ([bbb4576](https://github.com/ThomasCrouzet/deckmark/commit/bbb45763f24439d33ab65c3dd024e2abea9d8631))
+* **agent:** remove the stale temporary files of interrupted writes ([#994](https://github.com/ThomasCrouzet/deckmark/issues/994)) ([bbb4576](https://github.com/ThomasCrouzet/deckmark/commit/bbb45763f24439d33ab65c3dd024e2abea9d8631))
+* **agent:** replace the blocking pipe flush with a bounded wait ([#975](https://github.com/ThomasCrouzet/deckmark/issues/975)) ([bbb4576](https://github.com/ThomasCrouzet/deckmark/commit/bbb45763f24439d33ab65c3dd024e2abea9d8631))
+* **agent:** report a busy pipe and a blocked write as app-timeout and drop the expired query ([aec415e](https://github.com/ThomasCrouzet/deckmark/commit/aec415e3a57b7b3a75788fd83ccb5fd485fcc3c4))
+* **agent:** run no inline fallback after a rejected palette handler ([#975](https://github.com/ThomasCrouzet/deckmark/issues/975)) ([bbb4576](https://github.com/ThomasCrouzet/deckmark/commit/bbb45763f24439d33ab65c3dd024e2abea9d8631))
+* **agent:** scope the pin mut to the Linux block in the adversarial test ([#994](https://github.com/ThomasCrouzet/deckmark/issues/994)) ([bbb4576](https://github.com/ThomasCrouzet/deckmark/commit/bbb45763f24439d33ab65c3dd024e2abea9d8631))
+* **agent:** scope the pin mut to the Linux block in the live link test ([#976](https://github.com/ThomasCrouzet/deckmark/issues/976)) ([bbb4576](https://github.com/ThomasCrouzet/deckmark/commit/bbb45763f24439d33ab65c3dd024e2abea9d8631))
+* **agent:** show a rejected palette handler through the notification ([#975](https://github.com/ThomasCrouzet/deckmark/issues/975)) ([bbb4576](https://github.com/ThomasCrouzet/deckmark/commit/bbb45763f24439d33ab65c3dd024e2abea9d8631))
+* **agent:** start the live link when the app lock is free, without a wait at the start ([#976](https://github.com/ThomasCrouzet/deckmark/issues/976)) ([a4f0998](https://github.com/ThomasCrouzet/deckmark/commit/a4f0998b09e7bdeae9a18fb4c060f0d7a2e944d2))
+* **agent:** state the index read in the setup skill line ([#994](https://github.com/ThomasCrouzet/deckmark/issues/994)) ([bbb4576](https://github.com/ThomasCrouzet/deckmark/commit/bbb45763f24439d33ab65c3dd024e2abea9d8631))
+* **agent:** switch the theme toggle between dark and light ([bbb4576](https://github.com/ThomasCrouzet/deckmark/commit/bbb45763f24439d33ab65c3dd024e2abea9d8631))
+* **agent:** take a path slice in the skill check command ([#994](https://github.com/ThomasCrouzet/deckmark/issues/994)) ([bbb4576](https://github.com/ThomasCrouzet/deckmark/commit/bbb45763f24439d33ab65c3dd024e2abea9d8631))
+* **ci:** keep the application log in the native benchmark failure artifact ([65fba13](https://github.com/ThomasCrouzet/deckmark/commit/65fba131621e7518766e444b0c24b02e00322ccf))
+* **ci:** render the packaging check without CLI archives ([bbb4576](https://github.com/ThomasCrouzet/deckmark/commit/bbb45763f24439d33ab65c3dd024e2abea9d8631))
+* **deps:** update zbus to 5.19.3 (RUSTSEC-2026-0752) ([65fba13](https://github.com/ThomasCrouzet/deckmark/commit/65fba131621e7518766e444b0c24b02e00322ccf))
+* **editor:** count table cells without a leading pipe in the source scan ([#993](https://github.com/ThomasCrouzet/deckmark/issues/993)) ([04bfd6b](https://github.com/ThomasCrouzet/deckmark/commit/04bfd6b68acf575dd31945d4cbef7f7782eda4a1))
+* **editor:** keep the source view at the top after a Read visit ([#1020](https://github.com/ThomasCrouzet/deckmark/issues/1020)) ([0fdf045](https://github.com/ThomasCrouzet/deckmark/commit/0fdf045bc4bd676c2473d5fa48a5e0f53e65863f))
+* **editor:** open notes with their Mermaid previews, and keep new diagrams editable ([#1017](https://github.com/ThomasCrouzet/deckmark/issues/1017)) ([f362380](https://github.com/ThomasCrouzet/deckmark/commit/f362380e3c5a01df0db59b6b914b97b0c79cb735))
+* **editor:** stop the ProseMirror observer during the containment sample ([#993](https://github.com/ThomasCrouzet/deckmark/issues/993)) ([04bfd6b](https://github.com/ThomasCrouzet/deckmark/commit/04bfd6b68acf575dd31945d4cbef7f7782eda4a1))
+* **mcp:** bound the socket line read before the 1 MiB cap ([badf03d](https://github.com/ThomasCrouzet/deckmark/commit/badf03d0163a9140da34e91aef3f0143f6da735c))
+* **sidebar:** keep the documents reachable below many tags ([2269bc3](https://github.com/ThomasCrouzet/deckmark/commit/2269bc3c40b11cb7ace47d8d713d1508ef287241))
+
+
+### Performance Improvements
+
+* **editor:** contain a long note before the editor connects ([#993](https://github.com/ThomasCrouzet/deckmark/issues/993)) ([04bfd6b](https://github.com/ThomasCrouzet/deckmark/commit/04bfd6b68acf575dd31945d4cbef7f7782eda4a1))
+
 ## [4.3.0](https://github.com/ThomasCrouzet/deckmark/compare/v4.2.0...v4.3.0) (2026-12-30)
 
 
