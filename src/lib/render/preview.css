@@ -70,8 +70,17 @@
 		display: table;
 		width: 100%;
 	}
+	/* `break-word` keeps whole words in the column widths. Only a long string
+	   such as a URL breaks at any point. */
 	:root:not([data-touch-capable='true']) .mdsh-preview :is(th, td) {
+		overflow-wrap: break-word;
+	}
+	:root:not([data-touch-capable='true']) .mdsh-preview :is(th, td) .mdsh-breakable {
 		overflow-wrap: anywhere;
+	}
+	:root:not([data-touch-capable='true']) .mdsh-preview table.mdsh-table-wide {
+		display: block;
+		width: max-content;
 	}
 }
 

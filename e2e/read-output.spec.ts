@@ -348,3 +348,51 @@ for (const format of ['HTML', 'PDF'] as const) {
 		await testInfo.attach(`export-${format}`, { body: output, contentType: 'text/html' });
 	});
 }
+
+for (const width of [1470, 390]) {
+	test(`1050: table words stay whole at ${width}px`, async ({ page }) => {
+		await page.setViewportSize({ width, height: 900 });
+		await note(page, '');
+		const long = `https://example.com/${'segment-'.repeat(30)}end`;
+		await read(
+			page,
+			[
+				'| Colonne une | Colonne deux | Colonne trois | Colonne quatre | Colonne cinq | Adresse |',
+				'| - | - | - | - | - | - |',
+				`| a | b | c | d | e | ${long} |`,
+				'',
+				`| ${Array.from({ length: 14 }, (_, i) => `Internationalisation${i}`).join(' | ')} |`,
+				`| ${Array.from({ length: 14 }, () => '-').join(' | ')} |`,
+				''
+			].join('\n')
+		);
+		const preview = page.locator('.mdsh-preview');
+		await expect(preview.locator('table')).toHaveCount(2);
+		// A word is whole when its text occupies one line.
+		const broken = () =>
+			preview.locator('th').evaluateAll((cells) =>
+				cells.flatMap((cell) => {
+					const text = cell.firstChild!;
+					return [...(text.textContent ?? '').matchAll(/\S+/g)]
+						.filter((word) => {
+							const range = document.createRange();
+							range.setStart(text, word.index);
+							range.setEnd(text, word.index + word[0].length);
+							return range.getClientRects().length > 1;
+						})
+						.map((word) => word[0]);
+				})
+			);
+		await expect.poll(broken).toEqual([]);
+		// The page does not scroll sideways. A wide table scrolls on its own.
+		await expect
+			.poll(() =>
+				page.locator('.mdsh-read').evaluate((node) => node.scrollWidth - node.clientWidth)
+			)
+			.toBeLessThanOrEqual(0);
+		const wide = preview.locator('table').nth(1);
+		await expect
+			.poll(() => wide.evaluate((table) => table.scrollWidth > table.clientWidth))
+			.toBe(true);
+	});
+}

@@ -18,7 +18,12 @@
 	import { onDestroy, onMount, tick, untrack } from 'svelte';
 	import { createRenderInstanceId, nextRenderGeneration } from '../render/render-identity';
 	import { mountPreview, type PreviewMount } from '../render/preview-dom';
-	import { markBrokenImage, markImages, markWikiLinks } from '../render/preview-decorate';
+	import {
+		fitTables,
+		markBrokenImage,
+		markImages,
+		markWikiLinks
+	} from '../render/preview-decorate';
 	import { ReadInkIndex, strokeWidth, type InkPoint, type InkStroke } from '#lib/read-ink.js';
 
 	interface Props {
@@ -453,8 +458,18 @@
 				markBrokenImage(event.target, untrack(imageOptions));
 		};
 		article.addEventListener('error', broken, true);
+		// The column width decides which tables scroll.
+		let width = 0;
+		const resize = new ResizeObserver(() => {
+			if (article.clientWidth === width) return;
+			width = article.clientWidth;
+			fitTables(article);
+		});
+		resize.observe(article);
+		fitTables(article);
 		return () => {
 			article.removeEventListener('error', broken, true);
+			resize.disconnect();
 		};
 	});
 

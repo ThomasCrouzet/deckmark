@@ -107,3 +107,25 @@ export function markBrokenImage(image: HTMLImageElement, options: ImageStateOpti
 	if (!image.isConnected || image.classList.contains('mdsh-image-replaced')) return;
 	if (image.getAttribute('src')) addState(image, 'failed', options);
 }
+
+/** A string this long, such as a URL or a hash, can break inside a cell. */
+const LONG_STRING = /\S{25,}/;
+
+/** A table that keeps its words whole but exceeds the column scrolls on its own. */
+export function fitTables(article: HTMLElement): void {
+	for (const table of article.querySelectorAll('table')) {
+		for (const node of table.querySelectorAll('a, code')) {
+			if (LONG_STRING.test(node.textContent ?? '')) node.classList.add('mdsh-breakable');
+		}
+		table.classList.remove('mdsh-table-wide');
+		table.removeAttribute('tabindex');
+		const parent = table.parentElement!;
+		const style = getComputedStyle(parent);
+		const room =
+			parent.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+		if (table.offsetWidth > room + 1) {
+			table.classList.add('mdsh-table-wide');
+			table.tabIndex = 0;
+		}
+	}
+}
