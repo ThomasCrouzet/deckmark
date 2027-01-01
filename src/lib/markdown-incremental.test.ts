@@ -45,15 +45,11 @@ function docOf(...children: FakeBlock[]): ProseNode {
 function serialize(node: ProseNode): string {
 	const value = node as unknown as FakeBlock | FakeDoc;
 	if (!('children' in value)) return value.text;
-	// The real serializer omits a trailing empty paragraph, for example one
-	// that the editor keeps after a table.
+	// The real serializer omits an empty paragraph only when it is the last
+	// block, for example the one that the editor keeps after a table.
 	const children = [...value.children];
-	while (
-		children.length > 0 &&
-		children[children.length - 1]!.type.name === 'paragraph' &&
-		children[children.length - 1]!.text === ''
-	)
-		children.pop();
+	const last = children.at(-1);
+	if (last?.type.name === 'paragraph' && last.text === '') children.pop();
 	// `mdast-util-to-markdown` uses a different bullet for the second of two
 	// adjacent list siblings so a reparse cannot merge them into one list.
 	let lastBullet: string | undefined;
@@ -66,7 +62,8 @@ function serialize(node: ProseNode): string {
 		lastBullet = undefined;
 		return child.text;
 	});
-	return parts.join('\n\n') + '\n';
+	const markdown = parts.join('\n\n');
+	return !markdown || markdown.endsWith('\n') ? markdown : `${markdown}\n`;
 }
 
 describe('incremental Markdown serialization', () => {

@@ -366,6 +366,8 @@ export class SourceFidelity {
 	 * changed-span record that the metadata and statistics consumers reuse.
 	 */
 	lastScopedSpan: SourceFidelitySpan | null = null;
+	/** True when the note had a final newline when this editor opened it. */
+	private readonly finalNewline: boolean;
 
 	constructor(
 		private source: string,
@@ -377,6 +379,7 @@ export class SourceFidelity {
 		this.baseline = parse(markdown);
 		this.cachedMarkdown = markdown;
 		this.cachedSource = source;
+		this.finalNewline = source.endsWith('\n');
 	}
 
 	/**
@@ -546,6 +549,8 @@ export class SourceFidelity {
 		const originals = this.originalBlocks();
 		if (!originals) return null;
 		if (hint) {
+			const noteEnd = this.restoreNoteEnd(markdown, hint, before, originals);
+			if (noteEnd) return noteEnd;
 			const scoped = hint.insert
 				? this.restoreInsertedBlocks(markdown, hint, before, originals)
 				: this.restoreReplacedBlocks(markdown, hint, before, originals);
@@ -1629,7 +1634,9 @@ export class SourceFidelity {
 	/** Replace the accepted baselines after a whole-document reconciliation. */
 	private acceptFull(markdown: string, result: string, next: MarkdownNode): void {
 		this.baseline = next;
-		this.original = result === markdown ? next : this.parse(result);
+		// A scoped edit moves the nodes of each tree in place, so the two trees
+		// must not share a node, also when the two texts are equal.
+		this.original = result === markdown ? structuredClone(next) : this.parse(result);
 		this.markdown = markdown;
 		this.source = result;
 		this.mappedOriginals = null;
@@ -1694,11 +1701,40 @@ export class SourceFidelity {
 					(node) => node.type === 'definition' && start(node) >= from && end(node) <= to
 				);
 				for (const node of definitions) value += `\n\n${this.source.slice(start(node), end(node))}`;
-				if (!oldCount && newCount && originals.length > 0)
-					value = prefix < originals.length ? `${value}\n\n` : `\n\n${value}`;
+				// The gap on each side can hold empty paragraphs, so the change can
+				// move blank lines across the changed blocks.
+				const gapBefore = (nodes: MarkdownNode[], text: string, index: number) =>
+					text.slice(index ? end(nodes[index - 1]!) : 0, start(nodes[index]!));
+				const lineEnds = (gap: string) => gap.match(/\n/g)?.length ?? 0;
+				const sourceGap = (index: number, oldGap: string, newGap: string) =>
+					this.patchGap(
+						this.original,
+						index ? end(originals[index - 1]!) : 0,
+						start(originals[index]!),
+						lineEnds(newGap) - lineEnds(oldGap),
+						!index || (!prefix && !newCount),
+						patches
+					);
+				const oldEnd = prefix + oldCount;
+				if (newCount && prefix < before.length)
+					sourceGap(
+						prefix,
+						gapBefore(before, this.markdown, prefix),
+						gapBefore(after, markdown, prefix)
+					);
+				if (oldEnd < before.length) {
+					const newGap = gapBefore(after, markdown, prefix + newCount);
+					// Without the first blocks, the gap before them joins the one after.
+					const joined = prefix || newCount ? '' : gapBefore(before, this.markdown, 0);
+					if (!oldCount) value += newGap;
+					else sourceGap(oldEnd, joined + gapBefore(before, this.markdown, oldEnd), newGap);
+				} else if (!oldCount) value = gapBefore(after, markdown, prefix) + value;
 				patches.push({ start: from, end: to, value: this.lineEndings(value) });
 			}
 			this.patchGaps(markdown, next, originals, patches);
+			const oldTail = this.markdown.slice(this.blocksEnd(this.baseline));
+			const newTail = markdown.slice(this.blocksEnd(next));
+			this.patchNoteEnd(oldTail, newTail, patches);
 			const candidate = apply(this.source, patches);
 			// Reject a source patch if Markdown syntax changes its meaning.
 			const target = this.parse(this.normalize(markdown));
@@ -1723,6 +1759,7 @@ export class SourceFidelity {
 					});
 				}
 				this.patchGaps(markdown, next, originals, blocks);
+				this.patchNoteEnd(oldTail, newTail, blocks);
 				const fallback = apply(this.source, blocks);
 				if (matches(fallback)) {
 					result = fallback;
@@ -1737,6 +1774,130 @@ export class SourceFidelity {
 		}
 		recordSourceFidelityPath(path);
 		return result;
+	}
+
+	/**
+	 * Add or remove the line ends after the last block. Only the difference
+	 * between the two editor forms changes, so the other bytes at the end of the
+	 * source stay. The serializer adds a final newline that the source can omit.
+	 */
+	private patchNoteEnd(oldTail: string, newTail: string, patches: Patch[]): void {
+		const lineEnds = (tail: string): number => {
+			if (tail === '\n') return this.finalNewline ? 1 : 0;
+			return tail.match(/\n/g)?.length ?? 0;
+		};
+		let delta = lineEnds(newTail) - lineEnds(oldTail);
+		const to = this.source.length;
+		if (delta > 0) {
+			patches.push({ start: to, end: to, value: this.lineEndings('\n'.repeat(delta)) });
+			return;
+		}
+		const limit = this.blocksEnd(this.original);
+		let from = to;
+		for (; delta < 0 && from > limit && this.source[from - 1] === '\n'; delta += 1)
+			from -= this.source[from - 2] === '\r' ? 2 : 1;
+		if (from < to) patches.push({ start: from, end: to, value: '' });
+	}
+
+	/** End offset of the last block of a tree, or 0 for an empty tree. */
+	private blocksEnd(tree: MarkdownNode): number {
+		const last = tree.children?.at(-1);
+		return last ? end(last) : 0;
+	}
+
+	/**
+	 * Append blocks or blank lines after the last block. The hint goes to the
+	 * end of both notes, because the final newline can change with them.
+	 */
+	private restoreNoteEnd(
+		markdown: string,
+		hint: SourceFidelityHint,
+		before: MarkdownNode[],
+		originals: MarkdownNode[]
+	): ScopedRestore | null {
+		const point = hint.previousFrom;
+		const original = originals.at(-1);
+		if (!original || end(before.at(-1)!) !== point || hint.nextFrom !== point) return null;
+		if (hint.previousTo !== this.markdown.length || hint.nextTo !== markdown.length) return null;
+		// A definition at the end of the source has no block in the editor.
+		const sourcePoint = end(original);
+		if (this.blocksEnd(this.original) !== sourcePoint) return null;
+		const nextText = markdown.slice(point);
+		const tree = this.parse(nextText);
+		if (tree.children?.some((node) => node.type === 'definition')) return null;
+		const textEnd = this.blocksEnd(tree);
+		const added = this.lineEndings(nextText.slice(0, textEnd));
+		const patches: Patch[] = [];
+		if (added) patches.push({ start: sourcePoint, end: sourcePoint, value: added });
+		this.patchNoteEnd(this.markdown.slice(point), nextText.slice(textEnd), patches);
+		const result = apply(this.source, patches);
+		recordEditorCounter('sourceFidelityScopedHint');
+		return {
+			result,
+			blockIndex: before.length,
+			blockCount: 0,
+			sourceIndex: (this.original.children ?? []).length,
+			sourceCount: 0,
+			markdownStart: point,
+			sourceStart: sourcePoint,
+			markdownDelta: markdown.length - this.markdown.length,
+			sourceDelta: result.length - this.source.length,
+			markdownNodes: tree.children ?? [],
+			sourceNodes: this.parse(added).children ?? [],
+			previousFrom: sourcePoint,
+			previousTo: this.source.length,
+			nextFrom: sourcePoint,
+			nextTo: result.length
+		};
+	}
+
+	/** Add or remove line ends in the source gap between two blocks. */
+	private patchGap(
+		parent: MarkdownNode,
+		from: number,
+		to: number,
+		delta: number,
+		leading: boolean,
+		patches: Patch[],
+		owned: Patch[] = patches
+	): void {
+		if (!delta) return;
+		const raw = this.source.slice(from, to);
+		if (delta > 0) {
+			const tail = raw.slice(raw.lastIndexOf('\n') + 1);
+			if (!/^[\t >]*$/.test(tail)) return;
+			const at = to - tail.length;
+			const value = this.lineEndings(`${tail.trimEnd()}\n`.repeat(delta));
+			const insertion = owned.find((patch) => patch.start === at && patch.end === at);
+			if (insertion) insertion.value = value + insertion.value;
+			else patches.push({ start: at, end: at, value });
+		} else {
+			let remaining = -delta;
+			const runs = [...raw.matchAll(/(?:^|(?<=\n))(?:[\t >]*(?:\r\n|\n))+/g)];
+			for (const run of runs.reverse()) {
+				if (
+					(parent.children ?? []).some(
+						(node) =>
+							node.type === 'definition' &&
+							start(node) < from + run.index + run[0].length &&
+							end(node) > from + run.index
+					)
+				)
+					continue;
+				const tokens = [...run[0].matchAll(/[\t >]*(?:\r\n|\n)/g)];
+				const minimum = run.index ? 1 : leading ? 0 : 2;
+				const count = Math.min(remaining, Math.max(0, tokens.length - minimum));
+				if (!count) continue;
+				const first = tokens[tokens.length - count]!;
+				patches.push({
+					start: from + run.index + first.index,
+					end: from + run.index + run[0].length,
+					value: ''
+				});
+				remaining -= count;
+				if (!remaining) break;
+			}
+		}
 	}
 
 	private patchGaps(
@@ -1787,13 +1948,14 @@ export class SourceFidelity {
 				visit(children[oldIndex]!, oldChildren[oldIndex]!, newChildren[newIndex]!);
 			// Lists route to their items. Only block containers own paragraph gaps.
 			if (before.type === 'list') return;
+			// patchNoteEnd owns the gap after the last block of the note.
 			const root = before.type === 'root';
-			for (let index = root ? 0 : 1; index <= children.length - (root ? 0 : 1); index++) {
+			for (let index = root ? 0 : 1; index < children.length; index++) {
 				const left = index === 0 ? -1 : mapped.get(index - 1);
-				const right = index === children.length ? newChildren.length : mapped.get(index);
+				const right = mapped.get(index);
 				if (left === undefined || right === undefined || right !== left + 1) continue;
 				const from = index === 0 ? 0 : end(children[index - 1]!);
-				const to = index === children.length ? this.source.length : start(children[index]!);
+				const to = start(children[index]!);
 				if (
 					owned.some((patch) =>
 						patch.start === patch.end
@@ -1805,59 +1967,14 @@ export class SourceFidelity {
 					continue;
 				const oldGap = this.markdown.slice(
 					index === 0 ? 0 : end(oldChildren[index - 1]!),
-					index === oldChildren.length ? this.markdown.length : start(oldChildren[index]!)
+					start(oldChildren[index]!)
 				);
 				const newGap = markdown.slice(
 					left === -1 ? 0 : end(newChildren[left]!),
-					right === newChildren.length ? markdown.length : start(newChildren[right]!)
+					start(newChildren[right]!)
 				);
 				const delta = (newGap.match(/\n/g)?.length ?? 0) - (oldGap.match(/\n/g)?.length ?? 0);
-				if (!delta) continue;
-				const raw = this.source.slice(from, to);
-				if (delta > 0) {
-					const tail = raw.slice(raw.lastIndexOf('\n') + 1);
-					if (!/^[\t >]*$/.test(tail)) continue;
-					const at = to - tail.length;
-					// The serializer adds an EOF newline that the source can omit.
-					const added =
-						delta +
-						(root && index === children.length && !raw.includes('\n') && oldGap === '\n' ? 1 : 0);
-					const value = this.lineEndings(`${tail.trimEnd()}\n`.repeat(added));
-					const insertion = owned.find((patch) => patch.start === at && patch.end === at);
-					if (insertion) {
-						insertion.value =
-							index === children.length ? insertion.value + value : value + insertion.value;
-					} else patches.push({ start: at, end: at, value });
-				} else {
-					let remaining = -delta;
-					const runs = [...raw.matchAll(/(?:^|(?<=\n))(?:[\t >]*(?:\r\n|\n))+/g)];
-					for (const run of runs.reverse()) {
-						if (
-							(original.children ?? []).some(
-								(node) =>
-									node.type === 'definition' &&
-									start(node) < from + run.index + run[0].length &&
-									end(node) > from + run.index
-							)
-						)
-							continue;
-						const tokens = [...run[0].matchAll(/[\t >]*(?:\r\n|\n)/g)];
-						const edge =
-							(root && from === 0 && run.index === 0) ||
-							(root && to === this.source.length && run.index + run[0].length === raw.length);
-						const minimum = edge ? 0 : run.index === 0 ? 2 : 1;
-						const count = Math.min(remaining, Math.max(0, tokens.length - minimum));
-						if (!count) continue;
-						const first = tokens[tokens.length - count]!;
-						patches.push({
-							start: from + run.index + first.index,
-							end: from + run.index + run[0].length,
-							value: ''
-						});
-						remaining -= count;
-						if (!remaining) break;
-					}
-				}
+				this.patchGap(original, from, to, delta, root && index === 0, patches, owned);
 			}
 		};
 		visit(this.original, this.baseline, next, originals);
