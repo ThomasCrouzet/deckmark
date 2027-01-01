@@ -350,7 +350,7 @@ test.describe('Touch-only multi-file selection', () => {
 		expect(download.suggestedFilename()).toMatch(/\.zip$/);
 
 		await group.getByRole('button', { name: 'Désélectionner tout' }).click();
-		await expect(page.getByTestId('selection-count')).toHaveText('0 sélectionnés');
+		await expect(page.getByTestId('selection-count')).toHaveText('0 sélectionné');
 		await expect(rows.nth(0)).toHaveAttribute('aria-pressed', 'false');
 
 		await rows.nth(0).click();
@@ -376,7 +376,7 @@ test.describe('Touch-only multi-file selection', () => {
 		await rows.nth(1).focus();
 		await page.keyboard.press(' ');
 		await expect(rows.nth(1)).toHaveAttribute('aria-pressed', 'true');
-		await expect(page.getByTestId('selection-count')).toHaveText('1 sélectionnés');
+		await expect(page.getByTestId('selection-count')).toHaveText('1 sélectionné');
 		await page.keyboard.press(' ');
 		await expect(rows.nth(1)).toHaveAttribute('aria-pressed', 'false');
 

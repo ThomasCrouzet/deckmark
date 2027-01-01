@@ -593,7 +593,7 @@ async function trashLinkedDocuments(ids) {
 	await until(
 		() =>
 			execute(
-				'return document.querySelector(arguments[0] + " [role=status]")?.textContent.trim() === "0 document(s) sélectionné(s)";',
+				'return document.querySelector(arguments[0] + " [role=status]")?.textContent.trim() === "0 document sélectionné";',
 				[library]
 			),
 		'linked documents moved to trash'

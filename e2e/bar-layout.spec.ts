@@ -16,7 +16,7 @@ const TEXT = {
 		error: 'Non enregistré localement',
 		disk: 'Disque : non enregistré',
 		backup: 'Sauvegarder vos documents',
-		retry: "Réessayer l'enregistrement"
+		retry: 'Réessayer l’enregistrement'
 	},
 	en: {
 		draft: 'Local drafts: saved',

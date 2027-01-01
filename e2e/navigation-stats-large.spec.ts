@@ -75,7 +75,9 @@ for (const bytes of [1_000_000, 5_000_000]) {
 				expected = baselineStats(content + ' extra'.repeat(sample + 1));
 				await expect(status).toContainText(`${expected.chars} car.`);
 				await expect(status).toContainText(`${expected.words} mots`);
-				await expect(status).toContainText(`${expected.lines} lignes`);
+				await expect(status).toContainText(
+					`${expected.lines} ligne${expected.lines > 1 ? 's' : ''}`
+				);
 				await expect(source).toBeFocused();
 				const publicationWallMs = Date.now() - start;
 				const temporary = await cdp.send('Runtime.getHeapUsage');

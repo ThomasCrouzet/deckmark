@@ -209,7 +209,7 @@ async function record(session) {
 	const check = page.getByRole('dialog', { name: 'Documentation check', exact: true });
 	await check.getByRole('button', { name: 'Run check', exact: true }).click();
 	await expect(check).toContainText('No documentation issues found.');
-	await expect(check).toContainText('3 document(s), 0 error(s), 0 warning(s)');
+	await expect(check).toContainText('3 documents, 0 errors, 0 warnings');
 	await frame('Check the documentation before the handoff', 2.7);
 	const report = await download(
 		check.getByRole('button', { name: 'Export JSON', exact: true }),
