@@ -2,7 +2,8 @@ import { defineConfig, devices } from '@playwright/test';
 import base from './playwright.config.ts';
 
 // The specs of the Desktop edition: agents (issue #976), files on disk (issues
-// #1035 to #1038, #1042, #1056) and the capture shortcut. The native-smoke job
+// #1035 to #1038, #1042, #1056), the capture shortcut and the Desktop texts
+// (issue #1048). The native-smoke job
 // builds the Desktop edition into build/ before this config serves those
 // exact bytes, so the specs exercise the same tree as the native checks.
 // Local run: npm run build:desktop, then
@@ -13,6 +14,7 @@ const { webServer: _webServer, projects: _projects, ...rest } = base;
 if (process.env.AGENT_DESKTOP === '1') {
 	process.env.NATIVE_PROJECT_DESKTOP = '1';
 	process.env.CAPTURE_REVIEW_DESKTOP = '1';
+	process.env.E2E_EDITION = 'desktop';
 }
 
 const port = Number(process.env.AGENT_E2E_PORT ?? 4431);
@@ -22,7 +24,8 @@ export default defineConfig({
 	testMatch: [
 		'**/agent-*.spec.ts',
 		'**/native-disk-state.spec.ts',
-		'**/capture-shortcut-desktop.spec.ts'
+		'**/capture-shortcut-desktop.spec.ts',
+		'**/desktop-texts.spec.ts'
 	],
 	webServer: {
 		command: `node scripts/preview-build.mjs --host 127.0.0.1 --port ${port}`,
