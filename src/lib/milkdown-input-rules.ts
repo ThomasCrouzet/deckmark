@@ -1,5 +1,5 @@
-import { editorStateOptionsCtx, type Editor } from '@milkdown/kit/core';
-import { customInputRulesKey } from '@milkdown/kit/prose';
+import { editorStateOptionsCtx, inputRulesCtx, type Editor } from '@milkdown/kit/core';
+import { customInputRules, customInputRulesKey } from '@milkdown/kit/prose';
 import {
 	EditorState,
 	Plugin,
@@ -8,6 +8,7 @@ import {
 	type Transaction
 } from '@milkdown/kit/prose/state';
 import type { EditorView } from '@milkdown/kit/prose/view';
+import { copyTypedLink, outsideUrls } from './milkdown-typed-links';
 
 type TextInputHandler = NonNullable<Plugin['props']['handleTextInput']>;
 
@@ -45,6 +46,7 @@ function insertWithRules(
 	for (const step of applied.steps) tr.step(step);
 	tr.setSelection(Selection.fromJSON(tr.doc, applied.selection.toJSON()));
 	tr.setStoredMarks(applied.storedMarks);
+	copyTypedLink(applied, tr);
 	// Backspace after a rule gives the literal text back. It reads this record.
 	if (applied.getMeta(plugin)) tr.setMeta(plugin, { transform: tr, from, to, text });
 	return tr.scrollIntoView();
@@ -78,10 +80,11 @@ export function installInputRules(editor: Editor): void {
 	editor.config((ctx) => {
 		ctx.update(editorStateOptionsCtx, (previous) => (options) => {
 			const next = previous(options);
+			const rules = customInputRules({ rules: ctx.get(inputRulesCtx).map(outsideUrls) });
 			return {
 				...next,
 				plugins: (next.plugins ?? []).map((plugin) =>
-					plugin.spec.key === customInputRulesKey ? keepInsertedText(plugin) : plugin
+					plugin.spec.key === customInputRulesKey ? keepInsertedText(rules) : plugin
 				)
 			};
 		});
