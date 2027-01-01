@@ -275,3 +275,39 @@ test('a text edit preserves authored HTML and table breaks in Markdown export', 
 	await editSentence(page, 'Before', 'Edited');
 	expect(await downloadMarkdown(page, info)).toBe(source.replace('Before', 'Edited'));
 });
+
+test('the delayed heading update does not put an old selection back', async ({ page }) => {
+	await resetAppState(page);
+	await importSource(page, 'First.\n\nTitle\n\nLast.\n');
+	await page.locator('[data-mode="wysiwyg"]').click();
+	const editor = page.locator('.ProseMirror');
+	await selectText(page, editor, 'Title');
+	await page.keyboard.press('ArrowLeft');
+	// Hold the 200 ms timers, so the heading update runs at an exact time.
+	await page.evaluate(() => {
+		const original = window.setTimeout;
+		const held: (() => void)[] = [];
+		Object.assign(window, { heldTimers: held });
+		window.setTimeout = ((run: () => void, delay?: number, ...rest: unknown[]) =>
+			delay === 200
+				? held.push(run)
+				: original(run, delay, ...rest)) as unknown as typeof window.setTimeout;
+	});
+	await page.keyboard.type('# ');
+	const heading = page.locator('.ProseMirror h1');
+	await expect(heading).toHaveText('Title');
+	await selectText(page, editor, 'Title');
+	// One task moves the caret and runs the update. The editor reads the new
+	// caret only after it, as with a real arrow key.
+	const ran = await page.evaluate(() => {
+		const held = (window as unknown as { heldTimers: (() => void)[] }).heldTimers;
+		window.getSelection()!.collapseToEnd();
+		const count = held.length;
+		for (const run of held.splice(0)) run();
+		return count;
+	});
+	expect(ran).toBeGreaterThan(0);
+	await page.keyboard.type('!');
+	await expect(heading).toHaveText('Title!');
+	await expect(heading).toHaveAttribute('id', /title/);
+});
