@@ -65,15 +65,17 @@ const PUNCTUATION_CODES: Record<string, { char: string; shifted: string }> = {
  * macOS can report the character of the key without Shift, so a few French
  * (AZERTY) and German (QWERTZ) keys need their physical code too. The physical
  * US key is the fallback only for its US Shift character and for a layout that
- * gives no ASCII character. A different ASCII character, such as the AZERTY =
- * on the Slash key, is not that binding.
+ * gives no Latin character. A different Latin character, such as the AZERTY = or
+ * § on the Slash key, is not that binding.
  */
 function eventKeys(event: KeyboardEvent): string[] {
 	const key = event.key.toLowerCase();
 	const { code, shiftKey: shift } = event;
 	if (shift && isMac()) {
 		// AZERTY: / is Shift with the : key, and . is Shift with the ; key.
-		if (code === 'Period' && key === ':') return ['/'];
+		// German and Swiss keyboards give : with Shift on the . key. The event is
+		// the same, so the language of the system decides.
+		if (code === 'Period' && key === ':') return [/^de|-CH$/i.test(navigator.language) ? '.' : '/'];
 		if (code === 'Comma' && key === ';') return ['.', ';'];
 		// QWERTZ: / is Shift with 7.
 		if (code === 'Digit7' && key === '7') return ['7', '/'];
@@ -83,7 +85,8 @@ function eventKeys(event: KeyboardEvent): string[] {
 	if (/^[a-z0-9/,.;]$/.test(key)) return [key];
 	const physical = PUNCTUATION_CODES[code];
 	if (shift && code === 'Period' && key === ':') return ['.'];
-	if (physical && (key === physical.shifted || !/^[ -~]$/.test(key))) return [physical.char];
+	if (physical && (key === physical.shifted || !/^[ -~\u00a1-\u00ff]$/.test(key)))
+		return [physical.char];
 	return [key];
 }
 

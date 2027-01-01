@@ -118,6 +118,25 @@ test('a German keyboard with Control keeps Focus mode on the . key', async ({ pa
 	await expect(page.locator('body')).toHaveClass(/focus-mode/);
 });
 
+test('the section sign of a French PC keyboard does not open Source mode', async ({ page }) => {
+	await usePlatform(page, 'Win32');
+	await openReadMode(page);
+	await press(page, chord('Slash', '\u00a7', true), 'ctrl');
+	await page.waitForTimeout(250);
+	await expect(read(page)).toHaveAttribute('aria-checked', 'true');
+});
+
+test.describe('a German system', () => {
+	test.use({ locale: 'de-DE' });
+	test('keeps Focus mode when macOS reports : for Shift and the . key', async ({ page }) => {
+		await usePlatform(page, 'MacIntel');
+		await openReadMode(page);
+		await press(page, chord('Period', ':', true));
+		await expect(page.locator('body')).toHaveClass(/focus-mode/);
+		await expect(read(page)).toHaveAttribute('aria-checked', 'true');
+	});
+});
+
 test('Settings records AZERTY chords and reports their real conflicts', async ({ page }, info) => {
 	await usePlatform(page, 'MacIntel');
 	await resetAppState(page);
