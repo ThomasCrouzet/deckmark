@@ -84,6 +84,8 @@ export const en = {
 	'navigation.empty': 'Add a heading to navigate through this document.',
 	'statusBar.local': 'Local drafts: {state}',
 	'statusBar.diskManual': 'Disk save is manual',
+	'statusBar.diskSaved': 'Disk: saved',
+	'statusBar.diskPending': 'Disk: not saved',
 	'statusBar.backupDue': 'Back up your documents',
 	'statusBar.dismissReminder': 'Remind me about backups next week',
 	'settings.verifyBackup': 'Check a backup...',
@@ -493,6 +495,7 @@ export const en = {
 	'sidebar.trashPurgeOn': 'Automatic purge on {date}',
 	'sidebar.restore': 'Restore {name}',
 	'statusBar.saveFailed': 'Not saved locally',
+	'statusBar.otherSaveFailed': 'Not saved locally: {name}',
 	'statusBar.retrySave': 'Retry saving',
 	'export.remoteImagesPrompt':
 		'{n} external image(s) will be downloaded. Their hosts will receive a request.',
@@ -510,6 +513,9 @@ export const en = {
 
 	// disk
 	'disk.fileFilter': 'Markdown and text',
+	'disk.notRefreshed': 'Files not refreshed from disk: {files}',
+	'disk.notWritten': 'Files not written to disk: {files}',
+	'disk.writeNow': 'Save',
 	'disk.openPartial': '{n} file(s) opened, {failed} skipped (unreadable).',
 	'disk.downloadedCopy': 'Downloaded a copy of "{name}". The disk source was not changed.',
 	'disk.permissionDenied':
@@ -1157,6 +1163,7 @@ export const en = {
 	'sidebar.selectionModeDone': 'Finish selection',
 	'sidebar.tagFilters': 'Filters by tag',
 	'sidebar.unexportedChangesHint': ' - unexported changes',
+	'sidebar.diskChangesHint': ' - changes not saved to disk',
 
 	// site
 	'site.footerDocs': 'Documentation',
@@ -1190,15 +1197,19 @@ export const en = {
 	'storage.originDraft': 'Local draft',
 	'storage.originTemporary': 'Temporary copy',
 	'storage.originDisk': 'Linked to disk',
+	'storage.originFolder': 'Folder on disk',
 	'storage.originBroken': 'Disk link unavailable',
 	'storage.syncSaved': 'Saved',
-	'storage.syncPending': 'Pending changes',
+	'storage.syncSaving': 'Saving...',
+	'storage.syncDiskSaved': 'Saved to disk',
+	'storage.syncPending': 'Not saved to disk',
 	'storage.syncError': 'Local save failed',
 	'storage.syncConflict': 'Disk conflict',
 	'storage.syncBroken': 'Needs attention',
 	'storage.hintDraft': 'Stored in this browser only. Not written to a disk file.',
 	'storage.hintTemporary': 'Not linked to a disk file. Use Save As to keep a copy.',
 	'storage.hintDisk': 'Save to disk writes the linked file.',
+	'storage.hintFolder': 'Save writes the file in the disk folder "{name}".',
 	'storage.hintBroken': 'Relink the file or use Save As.',
 	'storage.hintError': 'The browser could not save the draft.',
 	'storage.hintConflict': 'The disk file changed outside the app.',

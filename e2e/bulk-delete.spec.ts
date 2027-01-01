@@ -584,7 +584,8 @@ for (const operation of ['delete', 'empty'] as const) {
 		await receiver.locator('button[data-mode="wysiwyg"]').click();
 		const editor = receiver.locator('.ProseMirror');
 		await expect(editor).toHaveText('Receiver base');
-		await expect(receiver.locator('#app-statusbar')).toContainText('Brouillon local :');
+		// Each seeded document has a disk link, so the bar tells about that file.
+		await expect(receiver.getByTestId('save-state')).toHaveText('Disque : enregistré');
 		await page.locator('aside button[data-file-id="sender"]').click();
 		const confirm = await prepareRemoteBatch(page, operation);
 
@@ -594,7 +595,8 @@ for (const operation of ['delete', 'empty'] as const) {
 		await receiver.keyboard.press('ControlOrMeta+a');
 		await receiver.keyboard.insertText(latest);
 		await expect(editor).toHaveText(latest);
-		await expect(receiver.locator('#app-statusbar')).toContainText('Brouillon local :');
+		// Each seeded document has a disk link, so the bar tells about that file.
+		await expect(receiver.getByTestId('save-state')).toHaveText('Disque : enregistré');
 		const beforeBroadcast = await storedState(receiver);
 		expect(beforeBroadcast.drafts.find((row) => row.id === 'receiver')?.content).toBe(
 			'Receiver base\n'
@@ -607,7 +609,7 @@ for (const operation of ['delete', 'empty'] as const) {
 		).toBeVisible();
 		await expect(receiver.locator('#app-toolbar input')).toHaveValue('receiver');
 		await expect(editor).toHaveText(latest);
-		await expect(receiver.locator('#app-statusbar')).toContainText('enregistrement…');
+		await expect(receiver.getByTestId('save-state')).toHaveText('Disque : non enregistré');
 		expect((await storedState(receiver)).drafts.find((row) => row.id === 'receiver')?.content).toBe(
 			'Receiver base\n'
 		);

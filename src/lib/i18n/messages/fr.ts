@@ -84,6 +84,8 @@ export const fr: Record<MessageKey, string> = {
 	'navigation.empty': 'Ajoutez un titre pour naviguer dans ce document.',
 	'statusBar.local': 'Brouillon local : {state}',
 	'statusBar.diskManual': 'Enregistrement disque manuel',
+	'statusBar.diskSaved': 'Disque : enregistré',
+	'statusBar.diskPending': 'Disque : non enregistré',
 	'statusBar.backupDue': 'Sauvegarder vos documents',
 	'statusBar.dismissReminder': 'Me rappeler la sauvegarde la semaine prochaine',
 	'settings.verifyBackup': 'Vérifier une sauvegarde...',
@@ -507,6 +509,7 @@ export const fr: Record<MessageKey, string> = {
 	'sidebar.trashPurgeOn': 'Suppression automatique le {date}',
 	'sidebar.restore': 'Restaurer {name}',
 	'statusBar.saveFailed': 'Non enregistré localement',
+	'statusBar.otherSaveFailed': 'Non enregistré localement : {name}',
 	'statusBar.retrySave': "Réessayer l'enregistrement",
 	'export.remoteImagesPrompt':
 		'{n} image(s) externe(s) seront téléchargées. Leurs hébergeurs recevront une requête.',
@@ -527,6 +530,9 @@ export const fr: Record<MessageKey, string> = {
 
 	// disk
 	'disk.fileFilter': 'Markdown et texte',
+	'disk.notRefreshed': 'Fichiers non actualisés depuis le disque : {files}',
+	'disk.notWritten': 'Fichiers non écrits sur le disque : {files}',
+	'disk.writeNow': 'Enregistrer',
 	'disk.openPartial': '{n} fichier(s) ouvert(s), {failed} ignoré(s) (illisibles).',
 	'disk.downloadedCopy':
 		'Copie de « {name} » téléchargée. La source sur le disque reste inchangée.',
@@ -1191,6 +1197,7 @@ export const fr: Record<MessageKey, string> = {
 	'sidebar.selectionModeDone': 'Terminer la sélection',
 	'sidebar.tagFilters': 'Filtres par tag',
 	'sidebar.unexportedChangesHint': ' - modifications non exportées',
+	'sidebar.diskChangesHint': ' - modifications non enregistrées sur le disque',
 
 	// site
 	'site.footerDocs': 'Documentation',
@@ -1224,15 +1231,19 @@ export const fr: Record<MessageKey, string> = {
 	'storage.originDraft': 'Brouillon local',
 	'storage.originTemporary': 'Copie temporaire',
 	'storage.originDisk': 'Lié au disque',
+	'storage.originFolder': 'Dossier du disque',
 	'storage.originBroken': 'Lien disque indisponible',
 	'storage.syncSaved': 'Enregistré',
-	'storage.syncPending': 'Modifications en attente',
+	'storage.syncSaving': 'Enregistrement…',
+	'storage.syncDiskSaved': 'Enregistré sur le disque',
+	'storage.syncPending': 'Non enregistré sur le disque',
 	'storage.syncError': 'Échec de l’enregistrement local',
 	'storage.syncConflict': 'Conflit disque',
 	'storage.syncBroken': 'Attention requise',
 	'storage.hintDraft': 'Stocké uniquement dans ce navigateur. Aucun fichier disque.',
 	'storage.hintTemporary': 'Aucun lien disque. Utilisez Enregistrer sous pour garder une copie.',
 	'storage.hintDisk': 'Enregistrer sur le disque écrit le fichier lié.',
+	'storage.hintFolder': 'Enregistrer écrit le fichier dans le dossier du disque « {name} ».',
 	'storage.hintBroken': 'Reliez le fichier ou utilisez Enregistrer sous.',
 	'storage.hintError': 'Le navigateur n’a pas pu enregistrer le brouillon.',
 	'storage.hintConflict': 'Le fichier disque a changé hors de l’application.',

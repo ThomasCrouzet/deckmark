@@ -273,6 +273,8 @@ provides this API. Firefox and Safari use a download fallback. A browser link
 covers only the file that you select and does not give the app unrestricted
 filesystem access.
 
+The top bar and the status bar tell if the file on disk contains your last change. A file from an open disk folder saves to its original place with `Cmd+S` (`Ctrl+S` on Windows and Linux).
+
 Before saving a linked file, the app compares its content with the last saved reference. If the check fails, it stops the save.
 An older link without a reference requires an explicit decision before the first write. Use a new target if you cannot verify the file.
 

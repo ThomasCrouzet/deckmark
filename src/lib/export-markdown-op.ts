@@ -36,7 +36,8 @@ export async function runExportMarkdown(id: string, deps: ExportDeps): Promise<E
 			current.mime !== snapshot.mime
 		)
 			return result;
-		current.dirty = false;
+		// A copy does not put the change in the file on disk.
+		if (!deps.hasDiskFile?.(current)) current.dirty = false;
 		deps.scheduleSave(id);
 		return result;
 	} catch (err) {

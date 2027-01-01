@@ -2,6 +2,8 @@
 	import { tick, onMount } from 'svelte';
 	import { browser } from '$app/env';
 	import { filesStore } from '#lib/files.svelte.js';
+	import { sameNamePaths } from '#lib/same-name-paths.js';
+	import type { FileItem } from '#lib/types.js';
 	import { documentKindForFile, documentKindLabelKey } from '#lib/document-kind.js';
 	import { focusTrap } from '#lib/a11y/focusTrap.js';
 	import { isClosingEscape } from '#lib/ui/keyboard-escape.js';
@@ -144,10 +146,14 @@
 	});
 	const hasExplorer = $derived(projectRoots.length > 0);
 
+	const paths = $derived(sameNamePaths(filesStore.library));
+	/** A project file always shows its path, another file only for an equal name. */
+	const rowPath = (file: FileItem) => paths.get(file.id) ?? file.relativePath;
 	const rowHeights = $derived(
-		filteredFiles.map((file) =>
-			touchCapable ? (file.relativePath ? 56 : 48) : file.relativePath ? 48 : 32
-		)
+		filteredFiles.map((file) => {
+			const path = rowPath(file);
+			return touchCapable ? (path ? 56 : 48) : path ? 48 : 32;
+		})
 	);
 	const rowOffsets = $derived.by(() => {
 		const offsets = [0];
@@ -776,8 +782,12 @@
 				>
 					{#each visibleFiles as file, fileIndex (file.id)}
 						{@const isActive = file.id === filesStore.activeId}
-						{@const dirtyHint = file.dirty ? t('sidebar.unexportedChangesHint') : ''}
+						{@const onDisk = filesStore.hasDiskFile(file)}
+						{@const dirtyHint = file.dirty
+							? t(onDisk ? 'sidebar.diskChangesHint' : 'sidebar.unexportedChangesHint')
+							: ''}
 						{@const label = filesStore.displayTitle(file.id)}
+						{@const path = rowPath(file)}
 						{@const isSelected = filesStore.selectedIds.has(file.id)}
 						{@const multiSelecting = selectionMode || filesStore.selectedIds.size > 0}
 						{@const kind = documentKindForFile(file)}
@@ -816,7 +826,7 @@
 								onclick={(e) => handleSelect(e, file.id)}
 								onkeydown={(e) => handleFileKey(e, file.id)}
 								data-file-id={file.id}
-								aria-label={`${label}${dirtyHint}${file.relativePath ? ` (${file.relativePath})` : ''}${isSelected ? t('sidebar.selectedSuffix') : ''}${file.brokenLink ? '. ' + t('sidebar.brokenDiskLink') : ''}`}
+								aria-label={`${label}${dirtyHint}${path ? ` (${path})` : ''}${isSelected ? t('sidebar.selectedSuffix') : ''}${file.brokenLink ? '. ' + t('sidebar.brokenDiskLink') : ''}`}
 								aria-describedby={`sidebar-type-${file.id}`}
 								aria-pressed={multiSelecting ? isSelected : undefined}
 								aria-current={isActive && !multiSelecting ? 'true' : undefined}
@@ -832,13 +842,15 @@
 								</span>
 								<span class="min-w-0 flex-1">
 									<span class="block truncate">{label}</span>
-									{#if file.relativePath}<span class="mdsh-file-path">
-											{file.relativePath}
+									{#if path}<span class="mdsh-file-path path-tail" title={path}>
+											<bdi>{path}</bdi>
 										</span>{/if}
 								</span>
 								{#if file.dirty}
 									<Circle size={8} class="mdsh-file-dirty" aria-hidden="true" />
-									<span class="sr-only">{t('sidebar.notExported')}</span>
+									<span class="sr-only">
+										{t(onDisk ? 'storage.syncPending' : 'sidebar.notExported')}
+									</span>
 								{/if}
 								<FileStatusBadge {file} />
 							</button>
@@ -892,7 +904,8 @@
 											: FileText}
 						<button
 							class="ui-row"
-							aria-label={file.name}
+							aria-label={paths.has(file.id) ? `${file.name} (${paths.get(file.id)})` : file.name}
+							title={paths.get(file.id)}
 							aria-describedby={`closed-type-${file.id}`}
 							onclick={() => {
 								filesStore.openDocument(file.id);
@@ -909,6 +922,11 @@
 								<TypeIcon size={touchCapable ? 20 : 16} aria-hidden="true" />
 							</span>
 							<span class="truncate">{file.name}</span>
+							{#if paths.has(file.id)}
+								<span class="mdsh-file-path path-tail min-w-0 flex-1">
+									<bdi>{paths.get(file.id)}</bdi>
+								</span>
+							{/if}
 						</button>
 					{/each}
 					{#if visibleClosed.length < filesStore.closedFiles.length}

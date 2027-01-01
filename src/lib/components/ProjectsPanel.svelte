@@ -54,7 +54,8 @@
 		resolveNativeProjectMissingEntry,
 		saveNativeProject,
 		type NativeProjectFailure,
-		type NativeProjectMissingEntry
+		type NativeProjectMissingEntry,
+		type NativeProjectReport
 	} from '#lib/projects-native.js';
 	import { gitActionLabel, loadGitPanel } from '#lib/git-panel.js';
 	import { projectFolderImport } from '#lib/project-folder-import.svelte.js';
@@ -78,6 +79,8 @@
 	let errorDetail = $state('');
 	let issues = $state<ProjectLinkIssue[] | null>(null);
 	let nativeFailures = $state<NativeProjectFailure[]>([]);
+	/** One neutral line for the files that the user left in a conflict review. */
+	let cancelled = $state('');
 	let missing = $state<NativeProjectMissingEntry[]>([]);
 	let migration = $state<MigrationReport | null>(null);
 	let deckReport = $state.raw<DeckImportReport | null>(null);
@@ -141,6 +144,7 @@
 		errorDetail = '';
 		issues = null;
 		nativeFailures = [];
+		cancelled = '';
 		try {
 			await operation();
 			await load();
@@ -151,6 +155,7 @@
 			if (failure instanceof NativeProjectOperationError) {
 				nativeFailures = failure.report.failed;
 				missing = failure.report.missing;
+				showCancelled(failure.report, nativeFailures[0]?.operation === 'refresh');
 				if (nativeFailures.length) reportWarning('project disk failures', nativeFailures);
 			}
 			reportError('project operation', failure);
@@ -170,6 +175,14 @@
 		});
 	});
 
+	function showCancelled(report: NativeProjectReport, refresh = false): boolean {
+		if (!report.cancelled.length) return false;
+		cancelled = t(refresh ? 'disk.notRefreshed' : 'disk.notWritten', {
+			files: report.cancelled.join(', ')
+		});
+		return true;
+	}
+
 	async function openNativeFolder() {
 		await run(async () => {
 			const project = await pickAndImportNativeProject();
@@ -181,7 +194,7 @@
 		const projectId = selected;
 		if (!projectId) return;
 		await run(async () => {
-			await saveNativeProject(projectId);
+			if (showCancelled(await saveNativeProject(projectId))) return;
 			notify.success(t('projects.saved'));
 		});
 	}
@@ -194,6 +207,7 @@
 				authoritative: true
 			});
 			missing = report.missing;
+			if (showCancelled(report, true)) return;
 			if (report.missing.length)
 				notify.info(t('projects.missingOnDiskMessage', { n: report.missing.length }));
 			else notify.success(t('projects.refreshedVerified'));
@@ -474,7 +488,8 @@
 				{/if}
 			</section>
 		{/if}
-		{#if error}<p role="alert" class="projects-alert">
+		<!-- A list of failed files says more than the general message. -->
+		{#if error && !nativeFailures.length}<p role="alert" class="projects-alert">
 				{errorDetail || t('projects.operationFailed')}
 			</p>{/if}
 		{#if nativeFailures.length}
@@ -485,6 +500,11 @@
 					</li>
 				{/each}
 			</ul>
+		{/if}
+		{#if cancelled}
+			<p data-native-project-cancelled role="status" class="projects-box break-words">
+				{cancelled}
+			</p>
 		{/if}
 		{#if missing.length}
 			<section

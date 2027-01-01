@@ -2903,3 +2903,13 @@ textarea.ui-field.set-mono {
 	outline-offset: -2px;
 	transition: outline-color 0.6s ease-out;
 }
+
+/* A path that is too long loses its start. Equal file names differ most often
+   near the end of their paths. Put the path in a <bdi> to keep its direction. */
+.path-tail {
+	overflow: hidden;
+	direction: rtl;
+	text-align: left;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}

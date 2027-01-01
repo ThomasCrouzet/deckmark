@@ -8,6 +8,11 @@ export interface FileItem {
 	relativePath?: string;
 	createdAt: number;
 	updatedAt: number;
+	/**
+	 * The last change is not in the file of the user. For a document with a disk
+	 * file, that file does not contain the current text. For a local draft, the
+	 * text was not exported.
+	 */
 	dirty: boolean;
 	/** Explicit document type. Missing means derive it from the name and content. */
 	kind?: 'note' | 'presentation' | 'code' | 'image' | 'pdf';
@@ -32,6 +37,8 @@ export interface FileItem {
 	// as long as the file has never been linked to disk.
 	diskLastModified?: number | undefined;
 	diskSize?: number | undefined;
+	/** Absolute path of the linked file. Known in the Desktop edition only. */
+	diskPath?: string | undefined;
 	/** Content-addressed revision returned by the native disk boundary. */
 	diskRevision?: string | undefined;
 	/**
