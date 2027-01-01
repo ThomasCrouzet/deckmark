@@ -189,7 +189,7 @@ test('permanent purge removes orphaned comments from storage and backups', async
 	await library.getByRole('checkbox', { name: `Sélectionner ${name}`, exact: true }).check();
 	await library.getByRole('button', { name: 'Supprimer la sélection', exact: true }).click();
 	const confirmDelete = page.getByRole('dialog', {
-		name: 'Supprimer 1 document(s) ?',
+		name: 'Supprimer 1 document ?',
 		exact: true
 	});
 	await confirmDelete.getByRole('button', { name: 'Supprimer la sélection', exact: true }).click();

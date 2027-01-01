@@ -10,7 +10,7 @@ export const snippetsEn = {
 	'snippets.searchLabel': 'Search snippets by title, tag, folder, or language',
 	'snippets.empty': 'No snippet yet. Save a selection or a code file.',
 	'snippets.noMatch': 'No snippet matches the search.',
-	'snippets.resultCount': 'Showing {shown} of {total} snippet(s).',
+	'snippets.resultCount': 'Showing {shown} of {total} {total|snippet|snippets}.',
 	'snippets.favoritesOnly': 'Favorites only',
 	'snippets.folderFilter': 'Filter by folder',
 	'snippets.allFolders': 'All folders',
@@ -54,7 +54,7 @@ export const snippetsEn = {
 	'snippets.import': 'Import snippets...',
 	'snippets.exported': 'Snippets exported.',
 	'snippets.importReport':
-		'Imported {added} new, preserved {preserved} conflicting, and left {unchanged} unchanged snippet(s).',
+		'Imported {added} new, preserved {preserved} conflicting, and left {unchanged} unchanged {unchanged|snippet|snippets}.',
 	'snippets.importFailed': 'Could not import the snippets.',
 	'snippets.invalidExport': 'This file is not a valid snippet export.',
 	'snippets.exportTooLarge': 'The snippet export exceeds the size limit.',

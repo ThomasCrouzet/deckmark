@@ -467,8 +467,11 @@ This is the same format as the benchmark reports in
 [the performance documentation](PERFORMANCE.md#user-interaction-budgets).
 **Download Markdown report** writes the same summary as text. You can attach
 either file to an issue by hand. **Read a benchmark report** reads a file you
-select and compares it with the local samples only when the corpus and the
-browser match.
+select, for example a report of `scripts/benchmark-interactions.mjs`. It compares
+it with the local samples only when the corpus, the machine class and the browser
+engine match. DeckMark Desktop stores the samples on the computer. The Settings
+texts of DeckMark Desktop do not show the corpus hash or the budget classes of
+[the performance documentation](PERFORMANCE.md#user-interaction-budgets).
 
 The dashboard measures your own library on your own device. Its values are not
 benchmark results and do not replace them.

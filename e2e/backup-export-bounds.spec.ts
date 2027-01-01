@@ -412,7 +412,7 @@ test('a corpus over the backup limit publishes no file and reports failure', asy
 	page.on('download', () => downloads++);
 	await startPlainBackup(page);
 	await expect(
-		page.getByRole('alert').filter({ hasText: "L'export de la sauvegarde a échoué." }).last()
+		page.getByRole('alert').filter({ hasText: 'L’export de la sauvegarde a échoué.' }).last()
 	).toBeVisible({ timeout: 240_000 });
 	await expect(page.getByText('Sauvegarde exportée.')).toHaveCount(0);
 	await page.waitForTimeout(1_000);
@@ -465,7 +465,7 @@ test('cancellation publishes no backup and preserves the corpus', async ({ page 
 	await page.waitForTimeout(1500);
 	expect(downloads).toBe(0);
 	await expect(page.getByText('Sauvegarde exportée.')).toHaveCount(0);
-	await expect(page.getByText("L'export de la sauvegarde a échoué.")).toHaveCount(0);
+	await expect(page.getByText('L’export de la sauvegarde a échoué.')).toHaveCount(0);
 
 	const runs = await pipelineRuns(page);
 	const cancelled = runs.filter((candidate) => candidate.kind === 'backup').at(-1);

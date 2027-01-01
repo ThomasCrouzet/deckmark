@@ -444,12 +444,10 @@ test.describe('agent live link (issue #976)', () => {
 		);
 	});
 
-	test('the Agents panel shows the skill version and hash of the embedded index', async ({
-		page
-	}) => {
-		// Issue #994: the panel shows the version and the hash of the skill
-		// at the install step. The values come from the published index,
-		// the same file the binary embeds at compile time.
+	test('the Agents panel shows the skill version of the embedded index', async ({ page }) => {
+		// Issue #994: the panel shows the version of the skill at the install
+		// step, from the published index that the binary embeds. The hash is a
+		// developer detail (issue #1048): `mcp doctor` shows it.
 		const index = JSON.parse(
 			readFileSync(resolve(here, '../static/.well-known/skills/index.json'), 'utf8')
 		);
@@ -463,12 +461,12 @@ test.describe('agent live link (issue #976)', () => {
 		const line = page.getByTestId('agent-skill-info');
 		await expect(line).toBeVisible({ timeout: 10000 });
 		await expect(line).toContainText(entry.version);
-		await expect(line).toContainText(entry.sha256);
+		await expect(line).not.toContainText(entry.sha256);
 	});
 
 	test('the Agents panel shows the state of the installed skill copy', async ({ page }) => {
-		// Issue #994: next to the index entry, the panel shows the version,
-		// the hash and one state of the copy the client installed, from the
+		// Issue #994: next to the index entry, the panel shows the version
+		// and one state of the copy the client installed, from the
 		// message catalogs in both locales.
 		const index = JSON.parse(
 			readFileSync(resolve(here, '../static/.well-known/skills/index.json'), 'utf8')
@@ -491,7 +489,7 @@ test.describe('agent live link (issue #976)', () => {
 		await expect(line).toBeVisible({ timeout: 10000 });
 		await expect(line).toContainText(installed.path);
 		await expect(line).toContainText(entry.version);
-		await expect(line).toContainText(entry.sha256);
+		await expect(line).not.toContainText(entry.sha256);
 		// The default locale of the specs is fr-FR: the sentence comes from
 		// the French catalog.
 		await expect(line).toContainText('vérifiée');

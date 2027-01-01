@@ -86,7 +86,7 @@ test('unlinking one draft keeps the other draft linked to the same handle', asyn
 		.first()
 		.click();
 	await expect(dialog.getByRole('button', { name: /Dissocier/ })).toHaveCount(1);
-	await expect(dialog.getByText('1 lien(s)')).toBeVisible();
+	await expect(dialog.getByText('1 lien')).toBeVisible();
 	await dialog.getByRole('button', { name: 'Fermer' }).click();
 	await expect(dialog).toBeHidden();
 

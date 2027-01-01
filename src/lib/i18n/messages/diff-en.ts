@@ -5,9 +5,9 @@ export const diffEn = {
 	'diff.before': 'Before',
 	'diff.lineTruncated': 'Line {line} is shortened in this view.',
 	'diff.noChanges': 'No line changes.',
-	'diff.omitted': '{old} old line(s) and {next} new line(s) omitted',
+	'diff.omitted': '{old} old {old|line|lines} and {next} new {next|line|lines} omitted',
 	'diff.removed': 'Removed line {line}',
-	'diff.summary': '{added} added and {removed} removed line(s).',
+	'diff.summary': '{added} added and {removed} removed {removed|line|lines}.',
 	'diff.unchanged': 'Unchanged line {line}',
 	'diskConflict.cancel': 'Cancel',
 	'diskConflict.description':
@@ -20,7 +20,8 @@ export const diffEn = {
 	'replacePreview.cancel': 'Back to search',
 	'replacePreview.confirm': 'Confirm replacement',
 	'replacePreview.description': 'Review each changed file. No document changes until you confirm.',
-	'replacePreview.fileCount': '{files} file(s), {occurrences} replacement(s)',
+	'replacePreview.fileCount':
+		'{files} {files|file|files}, {occurrences} {occurrences|replacement|replacements}',
 	'replacePreview.stale': 'A previewed file changed. Create a new preview before replacement.',
 	'replacePreview.title': 'Replacement preview'
 } as const;

@@ -29,7 +29,7 @@
 	};
 	function td(key: DocsSiteMessageKey, params?: Record<string, string | number>): string {
 		const dictionary = MESSAGES[i18n.locale] ?? docsSiteEn;
-		return interpolate(dictionary[key] ?? docsSiteEn[key] ?? key, params);
+		return interpolate(dictionary[key] ?? docsSiteEn[key] ?? key, params, i18n.locale);
 	}
 
 	let projects = $state<ProjectRow[]>([]);

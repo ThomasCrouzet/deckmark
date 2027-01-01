@@ -20,7 +20,7 @@ export const docsSiteFr: Record<DocsSiteMessageKey, string> = {
 	'docsSite.reportExported': 'Rapport du site téléchargé.',
 	'docsSite.reportFailed': 'Le rapport du site n’a pas pu être enregistré.',
 	'docsSite.summary':
-		'{pages} page(s), {assets} ressource(s), {errors} erreur(s), {warnings} avertissement(s)',
+		'{pages} {pages|page|pages}, {assets} {assets|ressource|ressources}, {errors} {errors|erreur|erreurs}, {warnings} {warnings|avertissement|avertissements}',
 	'docsSite.pages': 'Pages',
 	'docsSite.assets': 'Ressources',
 	'docsSite.issues': 'Ressources',
@@ -49,7 +49,7 @@ export const docsSiteFr: Record<DocsSiteMessageKey, string> = {
 	'site.search': 'Rechercher',
 	'site.searchPlaceholder': 'Rechercher dans la documentation',
 	'site.searchEmpty': 'Aucune page ne correspond à la recherche.',
-	'site.searchResults': '{n} page(s) trouvée(s).',
+	'site.searchResults': '{n} {n|page|pages} {n|trouvée|trouvées}.',
 	'site.searchHint': 'Saisissez au moins deux caractères.',
 	'site.searchUnavailable': 'La recherche nécessite JavaScript.',
 	'site.theme': 'Activer ou désactiver le thème sombre',

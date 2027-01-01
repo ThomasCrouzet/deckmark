@@ -7,7 +7,8 @@ export const docsCheckEn = {
 	'docsCheck.running': 'Checking documents...',
 	'docsCheck.empty': 'Create a project before you run a documentation check.',
 	'docsCheck.noIssues': 'No documentation issues found.',
-	'docsCheck.summary': '{documents} document(s), {errors} error(s), {warnings} warning(s)',
+	'docsCheck.summary':
+		'{documents} {documents|document|documents}, {errors} {errors|error|errors}, {warnings} {warnings|warning|warnings}',
 	'docsCheck.export': 'Export JSON',
 	'docsCheck.exported': 'JSON report downloaded.',
 	'docsCheck.exportFailed': 'The JSON report could not be saved.',

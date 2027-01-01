@@ -235,8 +235,8 @@ test('the documentation site publishes only inert file types and renames the res
 	const download: Download = await downloadPromise;
 	const zipPath = testInfo.outputPath('active-content-site.zip');
 	await download.saveAs(zipPath);
-	await expect(page.getByTestId('docs-site-summary')).toContainText('1 page(s)');
-	await expect(page.getByTestId('docs-site-summary')).toContainText('0 error(s)');
+	await expect(page.getByTestId('docs-site-summary')).toContainText('1 page');
+	await expect(page.getByTestId('docs-site-summary')).toContainText('0 errors');
 
 	const zipBuffer = await readFile(zipPath);
 	const JSZip = (await import('jszip')).default;

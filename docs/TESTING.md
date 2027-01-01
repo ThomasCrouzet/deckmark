@@ -4695,36 +4695,12 @@ rows. A generic error from one file must disappear when a valid diff loads.
 These checks prove Chromium keyboard traversal, not native Tab traversal,
 screen-reader output, or a physical keyboard.
 
-The Desktop workflow is opt-in because the default Playwright server builds DeckMark Web, where the Git panel cannot mount. Use a concrete configuration file at
-the repository root as `playwright.desktop.config.ts`. Keep this local test file
-untracked and remove it after the run. For an external config, replace the import
-and test directory with the actual absolute repository paths:
-
-```ts
-import base from './playwright.config';
-
-export default {
-	...base,
-	testDir: './e2e',
-	webServer: undefined,
-	use: { ...base.use, baseURL: 'http://127.0.0.1:4206' },
-	projects: (base.projects ?? []).filter((project) => project.name === 'chromium')
-};
-```
-
-In one terminal at the repository root, build and serve the artifact:
-
-```sh
-npm run build:desktop
-node scripts/preview-build.mjs --host 127.0.0.1 --port 4206
-```
-
-In a second terminal at the same repository root, run the file with one worker
-and no retries:
+The Desktop workflow is opt-in because the default Playwright server builds DeckMark Web, where the Git panel cannot mount. `playwright.capture.config.ts` builds the Desktop
+edition and serves it. Run the file with one worker and no retries:
 
 ```sh
 GIT_REVIEW_DESKTOP=1 npx playwright test e2e/git-diff.spec.ts \
-  --config=playwright.desktop.config.ts --project=chromium --workers=1 --retries=0
+  --config=playwright.capture.config.ts --project=chromium --workers=1 --retries=0
 ```
 
 The default suite skips this file because the standard server is DeckMark Web. A
@@ -5562,3 +5538,35 @@ checks each predefined item in both languages. `scripts/desktop-release-policy.t
 Issue #1051. Risk: a link passes through an unrelated node and reads as two links.
 `src/lib/graph.test.ts` checks many graphs of 3 to 10 nodes for crossings, label room, centering and
 repeatable positions. `e2e/graph-layout.spec.ts` measures the drawn graph and saves screenshots.
+
+## Specs of batch 2027-01-01
+
+| Spec in `e2e/` | Failure that it detects |
+| --- | --- |
+| `accessible-names.spec.ts` | A row button does not name its file, or one mode has two names. |
+| `actions-menu.spec.ts` | The Actions menu needs a scroll, repeats an Export command, or loses a command. |
+| `agent-accessibility.spec.ts` | An agent control has no keyboard access or no contrast. Desktop. |
+| `agent-changes.spec.ts` | An agent suggestion hides the text before or after the change. Desktop. |
+| `agent-folders.spec.ts` | The Agents panel gives a wrong folder or scope refusal. Desktop. |
+| `capture-shortcut-desktop.spec.ts` | The recorded capture shortcut differs from the keys. Desktop. |
+| `desktop-texts.spec.ts` | DeckMark Desktop shows a Web edition text or a developer detail. Desktop. |
+| `graph-layout.spec.ts` | A graph link crosses an unrelated node or labels overlap. |
+| `i18n-texts.spec.ts` | English text, a wrong plural or an English default name in the French interface. |
+| `keyboard-layouts.spec.ts` | A chord of a French or German keyboard runs the wrong command. |
+| `native-disk-state.spec.ts` | A disk file gets a wrong save state or changed bytes. Desktop. |
+| `projects-dialog.spec.ts` | A panel of Projects loses the focus, or the header or limits are wrong. |
+| `read-output.spec.ts` | Read mode or an export loses footnotes, alerts, links or images. |
+| `source-search.spec.ts` | Source search has no match count or differs from Edit search. |
+| `typed-markdown.spec.ts` | Typed Markdown is saved with escapes or loses text. |
+
+The Desktop specs skip in the default Web suite. Run them with these commands:
+
+```sh
+npm run build:desktop
+AGENT_DESKTOP=1 npx playwright test --config=playwright.agent.config.ts
+CAPTURE_REVIEW_DESKTOP=1 npx playwright test -c playwright.capture.config.ts e2e/capture-shortcut-desktop.spec.ts --project=chromium
+NATIVE_PROJECT_DESKTOP=1 npx playwright test -c playwright.capture.config.ts e2e/native-disk-state.spec.ts --project=chromium
+E2E_EDITION=desktop npx playwright test -c playwright.capture.config.ts e2e/desktop-texts.spec.ts --project=chromium
+GIT_REVIEW_DESKTOP=1 DESKTOP_MENU_REVIEW=1 npx playwright test -c playwright.capture.config.ts e2e/git-diff.spec.ts e2e/projects-dialog.spec.ts e2e/actions-menu.spec.ts --project=chromium
+```
+

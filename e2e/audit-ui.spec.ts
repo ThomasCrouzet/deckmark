@@ -212,7 +212,7 @@ test('reports an ignored binary file in the import summary', async ({ page }) =>
 		{ name: 'binaire.md', mimeType: 'text/markdown', buffer: Buffer.from([0, 1, 0, 255, 0, 3]) }
 	]);
 	const report = page.getByRole('region', { name: 'Bilan d’import' });
-	await expect(report).toContainText('1 importé(s)');
+	await expect(report).toContainText('1 importé');
 	await report.getByText('Détails par fichier', { exact: true }).click();
 	await expect(report).toContainText('binaire.md');
 	await expect(report).toContainText(/binaire|Encodage/);
@@ -246,7 +246,7 @@ test('keeps completed documents and stops the batch after import cancellation', 
 	await cancel.click();
 	const report = page.getByRole('region', { name: 'Bilan d’import' });
 	await expect(report).toContainText('Import annulé');
-	const completedCount = Number((await report.innerText()).match(/(\d+) importé\(s\)/)?.[1]);
+	const completedCount = Number((await report.innerText()).match(/(\d+) importés?/)?.[1]);
 	expect(completedCount).toBeGreaterThan(0);
 	await expect.poll(async () => (await draftContents(page)).length).toBe(completedCount);
 	const imported = await draftContents(page);

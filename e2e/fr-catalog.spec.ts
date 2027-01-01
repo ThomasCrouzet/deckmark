@@ -51,7 +51,7 @@ test('French catalog keeps one spelling and the product name', () => {
 	const failures: string[] = [];
 	for (const [key, value] of Object.entries(catalog)) {
 		// A file name such as deckmark-backup-*.json is a literal, not prose.
-		const prose = value.replace(/deckmark-backup-/g, '').replace(/\{\w+\}/g, '');
+		const prose = value.replace(/deckmark-backup-/g, '').replace(/\{\w+(?=[|}])/g, '');
 		if (/deckmark/.test(prose)) failures.push(`${key}: lowercase product name`);
 		if (/hors-ligne/i.test(value)) failures.push(`${key}: write "hors ligne"`);
 		if (/workspace/i.test(prose)) failures.push(`${key}: write "espace de travail"`);

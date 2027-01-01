@@ -56,7 +56,7 @@ test('Replace All covers a 300-note library with a deferred closed body', async 
 	await page.getByTitle('Remplacer dans tous les fichiers').click();
 	await page.getByLabel('Texte de remplacement').fill('replacement');
 	await page.getByRole('button', { name: 'Remplacer tout' }).click();
-	await expect(page.getByText('300 fichier(s), 300 remplacement(s)')).toBeVisible({
+	await expect(page.getByText('300 fichiers, 300 remplacements')).toBeVisible({
 		timeout: 120_000
 	});
 	await page.getByRole('button', { name: 'Confirmer le remplacement' }).click();
@@ -221,7 +221,7 @@ test('large library quota failures retain drafts and roll back replacement', asy
 		page.on('download', () => downloads++);
 		await page.getByRole('button', { name: 'Exporter une sauvegarde', exact: true }).click();
 		await expect(
-			page.getByRole('alert').filter({ hasText: "L'export de la sauvegarde a échoué" })
+			page.getByRole('alert').filter({ hasText: 'L’export de la sauvegarde a échoué' })
 		).toBeVisible();
 		expect(downloads).toBe(0);
 		await page.keyboard.press('Escape');

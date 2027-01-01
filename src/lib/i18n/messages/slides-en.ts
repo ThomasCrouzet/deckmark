@@ -45,7 +45,7 @@ export const slidesEn = {
 	'slides.sourceApplied': 'Source applied.',
 	'slides.presentActive': 'Present active file',
 	'slides.presentationRequired': 'Open a presentation first.',
-	'slides.slideCount': '{n} slides',
+	'slides.slideCount': '{n} {n|slide|slides}',
 	'slides.open': 'Slides',
 	'slides.openHint': 'Edit slides in the active document',
 	'slides.title': 'Presentation editor',
@@ -170,7 +170,7 @@ export const slidesEn = {
 	'slides.fit': 'Fit',
 	'slides.snap': 'Snap to guides',
 	'slides.multiSelect': 'Multiple selection',
-	'slides.selectionCount': '{n} object(s) selected',
+	'slides.selectionCount': '{n} {n|object|objects} selected',
 	'slides.selectToEdit': 'Select an object to edit it.',
 	'slides.selectionHint':
 		'Select an object. Shift-click to select more. Drag to move. Use arrows for precise movement.',

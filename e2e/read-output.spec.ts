@@ -163,7 +163,7 @@ test('1052: the documentation site keeps footnotes and alerts', async ({ page })
 		await import('jszip')
 	).default.loadAsync(await readFile(await (await downloading).path()));
 	// A footnote link is not a missing anchor.
-	await expect(page.getByTestId('docs-site-summary')).toContainText('0 avertissement(s)');
+	await expect(page.getByTestId('docs-site-summary')).toContainText('0 avertissement');
 	const html = await site.files['index.html']!.async('string');
 	expect(html).toContain('href="#mdsh-fn-1"');
 	expect(html).toContain('id="mdsh-fn-1"');

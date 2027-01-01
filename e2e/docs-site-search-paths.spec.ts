@@ -141,7 +141,7 @@ test('search result links match navigation for encoded page paths', async ({
 	const download: Download = await downloadPromise;
 	const zipPath = testInfo.outputPath('search-site.zip');
 	await download.saveAs(zipPath);
-	await expect(page.getByTestId('docs-site-summary')).toContainText('4 page(s)');
+	await expect(page.getByTestId('docs-site-summary')).toContainText('4 pages');
 
 	const zipBuffer = await readFile(zipPath);
 	const siteRoot = testInfo.outputPath('site');

@@ -79,3 +79,17 @@ it('reports a language change to the native menu', () => {
 		window.removeEventListener('mdsh:locale-change', listener);
 	}
 });
+
+it('has no "(s)" plural in any catalog', () => {
+	const catalogs = import.meta.glob<Record<string, Record<string, string>>>('./messages/*.ts', {
+		eager: true
+	});
+	const found = Object.entries(catalogs).flatMap(([file, module]) =>
+		Object.values(module).flatMap((catalog) =>
+			Object.entries(catalog)
+				.filter(([, value]) => value.includes('(s)'))
+				.map(([key]) => `${file} ${key}`)
+		)
+	);
+	expect(found).toEqual([]);
+});

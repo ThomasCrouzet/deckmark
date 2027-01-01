@@ -270,7 +270,11 @@
 	}
 	const sectionIds = $derived(
 		(layout === 'desktop' ? PRODUCT_ORDER : TOUCH_ORDER).filter(
-			(id) => (id !== 'capture' || IS_DESKTOP_EDITION) && (id !== 'agents' || isDesktop())
+			(id) =>
+				(id !== 'capture' || IS_DESKTOP_EDITION) &&
+				(id !== 'agents' || isDesktop()) &&
+				// This section describes the web hosts of the Web edition.
+				(id !== 'host' || !IS_DESKTOP_EDITION)
 		)
 	);
 	function showSection(id: SectionId): void {
@@ -355,6 +359,10 @@
 		}
 	} as const;
 	const hc = $derived(hostCopy[i18n.locale === 'fr' ? 'fr' : 'en']);
+	/** Key names of the shortcut list in the interface language. */
+	function keyNames(binding: string): string {
+		return binding.replace('Escape', t('keys.escape')).replace('Enter', t('keys.enter'));
+	}
 	function showShortcutResult(error: ShortcutError | null, ownerId?: string): void {
 		const owner = ownerId ? coreCommands.find((command) => command.id === ownerId) : undefined;
 		shortcutFeedback = t(
@@ -1125,7 +1133,7 @@
 						>
 							<ArrowLeft aria-hidden="true" />
 							<span>{t('settings.close')}</span>
-							<kbd class="ui-btn-kbd" aria-hidden="true">Esc</kbd>
+							<kbd class="ui-btn-kbd" aria-hidden="true">{t('keys.esc')}</kbd>
 						</button>
 					</header>
 					<h2 id="settings-title" class="set-nav-label">{t('settings.title')}</h2>
@@ -1403,7 +1411,7 @@
 											<span class="set-writing-context">{shortcut.context}</span>
 											<span class="set-keys">
 												{#each shortcut.shortcuts as binding (binding)}
-													<kbd class="set-key">{binding}</kbd>
+													<kbd class="set-key">{keyNames(binding)}</kbd>
 												{/each}
 											</span>
 										</dd>

@@ -914,7 +914,10 @@ export const DOCS_SITE_SCRIPT = `(function () {
 			return left.score - right.score || (leftPath < rightPath ? -1 : leftPath > rightPath ? 1 : 0);
 		});
 		matches = matches.slice(0, 20);
-		status.textContent = found.replace('{n}', String(matches.length));
+		var plural = new Intl.PluralRules(document.documentElement.lang || 'en').select(matches.length);
+		status.textContent = found.replace(/\\{n(?:\\|([^|}]*)\\|([^}]*))?\\}/g, function (all, one, other) {
+			return one === undefined ? String(matches.length) : plural === 'one' ? one : other;
+		});
 		if (!matches.length) {
 			var item = document.createElement('li');
 			item.textContent = empty;

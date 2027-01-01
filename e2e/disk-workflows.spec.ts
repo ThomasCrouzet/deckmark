@@ -140,7 +140,7 @@ test('unsupported File System Access API falls back to a download copy', async (
 	await expect(editMode(page)).toHaveAttribute('data-mode', 'draft');
 	// Edit the original is a command palette command (issue #1057).
 	await openPalette(page);
-	await page.getByRole('combobox').fill("Modifier l'original");
+	await page.getByRole('combobox').fill('Modifier l’original');
 	await expect(page.getByRole('option').first()).toHaveAttribute('aria-disabled', 'true');
 	await page.keyboard.press('Escape');
 	expect(downloaded).toContain('Local fallback');

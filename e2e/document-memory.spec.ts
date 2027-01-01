@@ -383,7 +383,7 @@ test.describe('closed document source owners', () => {
 		});
 		await page
 			.locator('#app-statusbar')
-			.getByRole('button', { name: "Réessayer l'enregistrement" })
+			.getByRole('button', { name: 'Réessayer l’enregistrement' })
 			.click();
 		await expect
 			.poll(async () => (await memoryDocument(page, id))?.state, { timeout: 15_000 })
