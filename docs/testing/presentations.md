@@ -324,16 +324,19 @@ done
 ```
 
 A macOS benchmark run stopped with exit code 101, a Rust panic, near the last exit of
-Present. The log of that run is lost, so the cause is not proven. The suspected cause is
-a full-screen request before WebKit ends the previous exit. WebKit then removes the
-placeholder of the web view, the next exit leaves the web view in no window, and wry
-panics when it reads that window. The editor waits 500 ms after an exit before a new
-request. `direct` makes the requests without that delay and `present` uses the buttons.
-A `direct` failure with a `present` pass proves the cause and the delay. A pass of both
-modes proves nothing about the cause. Each run writes `native-fullscreen-exit.json` with
-the exit code and the panic text, and `application.log` with the backtrace. A Linux pass
-proves only that the script works. `e2e/presentation-prelaunch.spec.ts` checks the order
-of the requests.
+Present. This script reproduced it on a Mac mini (M4, macOS 27.3.1). WebKit keeps a
+short time, near the event that reports an exit, in which a new full-screen request
+leaves the web view in no window for good. The application is then blank, and the next
+native call panics in wry, which reads that window. A wait from the exit request is not
+sufficient, because the event comes 0.5 s to 1.2 s later.
+`src/lib/presentation/fullscreen.ts` thus waits for the event and then 500 ms.
+
+`present` uses the buttons and must pass. `direct` makes the requests without that
+order. It shows the WebKit defect, so a failure on macOS is the expected result. Each run
+writes `native-fullscreen-exit.json` with the exit code, the count of full-screen entries
+and the panic text, and `application.log` with the backtrace. A Linux pass proves only
+that the script works. `e2e/presentation-prelaunch.spec.ts` and
+`e2e/presentation-console.spec.ts` check the order of the requests.
 
 `e2e/native-audience.spec.ts` checks the console text and the full-screen input for each
 native placement. It mocks the native commands. The Web suite skips it. Serve a Desktop

@@ -1,15 +1,15 @@
 // Native stress of the presentation full-screen exit (#1028).
 //
-// A macOS benchmark run ended with exit code 101, a Rust panic, near the last
-// presentation exit. This script repeats that stage and keeps the panic text. It
+// WebKit on macOS loses the window of the WebView when a full-screen request comes
+// near the end of an exit. The application is then blank, and the next native
+// call on the WebView panics with exit code 101. This script repeats full-screen
+// cycles, checks that the WebView stays in a window, and keeps the panic text. It
 // does two kinds of cycle:
 //
-//   present  uses the Present and Exit buttons, as the native benchmark does.
+//   present  uses the Present and Exit buttons. It must pass.
 //   direct   requests full screen in the event that reports the exit, without the
-//            settle delay of the editor. This is the suspected cause.
-//
-// A `direct` failure with a `present` pass proves the suspected cause and the
-// delay. A pass of both modes proves nothing about the cause.
+//            order that the editor keeps. It shows the WebKit defect, so it fails
+//            on macOS as long as WebKit has the defect.
 //
 //   npm run tauri -- build --debug --features native-smoke --no-bundle \
 //     --config src-tauri/tauri.smoke.conf.json
@@ -142,14 +142,33 @@ async function launch() {
 	);
 }
 
+/** A WebView without a window reports a hidden document. */
+const attached = () =>
+	until(
+		() => execute(`return document.visibilityState === 'visible';`),
+		'the WebView is in a window',
+		5_000
+	);
+
 async function presentCycles() {
+	await execute(
+		`window.__entries = 0;
+		document.addEventListener('fullscreenchange', () => {
+			if (document.fullscreenElement) window.__entries += 1;
+		});
+		return true;`
+	);
 	for (let cycle = 0; cycle < cycles; cycle += 1) {
 		evidence.cycle = cycle;
 		await click('slide-present');
 		// Vary the exit from "before the entry ends" to "after the entry ends".
 		await delay((cycle % 8) * 150);
 		await click('slide-present-exit');
-		await delay((cycle % 5) * 150);
+		// Vary the next request from "at the exit" to "after the end of the exit",
+		// which is up to 1.2 s later.
+		await delay((cycle % 9) * 150);
+		await attached();
+		evidence.fullscreenEntries = await execute('return window.__entries;');
 	}
 }
 
@@ -210,6 +229,7 @@ async function run() {
 		() => execute(`return document.fullscreenElement === null && innerWidth > 0;`),
 		'the app answers after the last exit'
 	);
+	await attached();
 }
 
 try {
