@@ -848,4 +848,31 @@ test.describe('a save writes the exact text to the exact file', () => {
 		await expect(badge(page)).toHaveAttribute('data-origin', 'disk');
 		await expectDiskState(page, 'saved');
 	});
+
+	// The folder holds Markdown and images only. A code file stays a local draft.
+	test('Save on a code file of a disk folder makes a copy', async ({ page }) => {
+		await mockNativeDisk(page, { [file('note.md')]: '# Note\n', [file('plain.txt')]: 'Plain\n' });
+		await resetAppState(page);
+		await openFolder(page);
+		await closeProjects(page);
+		await openTree(page);
+		// A text file belongs to the folder.
+		await treeRow(page, 'plain.txt').click();
+		await expect(badge(page)).toHaveAttribute('data-origin', 'folder');
+		await page.evaluate((selector) => {
+			const dataTransfer = new DataTransfer();
+			dataTransfer.items.add(new File(['let a = 1;\n'], 'code.js', { type: 'text/javascript' }));
+			for (const type of ['dragover', 'drop'])
+				document
+					.querySelector(selector)!
+					.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer }));
+		}, `#files-panel ${diskRoot}`);
+		await treeRow(page, 'code.js').click();
+		await expect(page.locator('#app-toolbar input[type="text"]')).toHaveValue(/^code/);
+		await expect(badge(page)).not.toHaveAttribute('data-origin', 'folder');
+		await clearDiskCalls(page);
+		await save(page);
+		await expect.poll(() => diskCalls(page)).toContain('disk_save_dialog');
+		await expect(page.getByText(/Échec de l'enregistrement/)).toHaveCount(0);
+	});
 });

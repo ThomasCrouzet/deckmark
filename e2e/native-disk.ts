@@ -169,6 +169,9 @@ export async function mockNativeDisk(page: Page, files: Record<string, string>):
 						return projectEntry(String(args.relativePath));
 					case 'project_write_text': {
 						const path = `${root}/${String(args.relativePath)}`;
+						// The Rust command accepts the Markdown extensions only.
+						if (!/\.(md|markdown|mdx|txt)$/i.test(path))
+							throw { code: 'native_error', detail: `extension is not supported: ${path}` };
 						if ((await revisionAt(path)) !== (args.expectedRevision ?? null))
 							throw { code: 'content_conflict', detail: `stale ${path}` };
 						put(path, String(args.content));
