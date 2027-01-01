@@ -381,8 +381,9 @@
 		// it before it plots the chunks, so the web build never emits them
 		// (scripts/check-edition-boundaries.mjs fails the web artifacts when
 		// a native bridge string is present). The imported IS_DESKTOP_EDITION
-		// constant is folded too late, after the chunks are plotted.
-		if (import.meta.env.VITE_EDITION === 'desktop') {
+		// constant is folded too late, after the chunks are plotted. The capture
+		// and audience windows have no agent role, so they load none of it.
+		if (import.meta.env.VITE_EDITION === 'desktop' && !separateSurface) {
 			void import('#lib/agent/live.js').then((module) => module.startAgentBridge());
 			void import('#lib/components/AgentConsentDialog.svelte').then((module) => {
 				AgentConsentDialog = module.default;
