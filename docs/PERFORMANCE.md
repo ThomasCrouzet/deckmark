@@ -1510,7 +1510,7 @@ interleaved check with 40 samples per build gives 39.6 / 42.2 ms before and
 38.9 / 41.6 ms after. With `open-900`, source `87c4051` gives 25.7 / 41.4 ms. The
 older `scripts/benchmark-local.mjs` value on that source is 16.4 / 21.9 ms.
 
-`modeSwitchEditLarge` is the one remaining violation. Proposed owner: Thomas
+`modeSwitchEditLarge` is the one remaining violation. Owner: Thomas
 Crouzet (maintainer). The main remaining costs are the first Markdown parse, one
 Vue application per table, and the first layout.
 
@@ -1572,8 +1572,8 @@ Raw reports: `docs/evidence/quality-993/interactions-b0101-run2.json` (the
 published series) and `docs/evidence/quality-993/interactions-b0101-run3.json`.
 The 900-document switch meets its budget on source `bbb45763` in both committed
 series (p95 27.7 and 37.9 ms). `modeSwitchEditLarge` stays over its budget on this
-x64 laptop host, as on the 4-core virtual machine above, and the proposed owner
-stands. A Chromium CPU profile of six Edit mounts of the 240 KB note on this
+x64 laptop host, as on the 4-core virtual machine above, and its owner does not
+change. A Chromium CPU profile of six Edit mounts of the 240 KB note on this
 host (unminified build, not committed) shows the structural costs named below:
 the Markdown parse (`fromMarkdown`), forced layout reads (`getClientRects`,
 `getBoundingClientRect`), the SourceFidelity restore parse, the cursor rect
@@ -1632,7 +1632,10 @@ a pair inside one lock hold, load1 1.34 to 2.77; raw samples:
 version 1 and machine class `desktop-browser-4core`. The corrected build
 measures 1087.8 / 1249.7 ms (p50 / p95) on this host, so both values stay over
 1000 ms. The gain is kept and the row stays open while the p95 stays over the
-budget.
+budget. Owner: Thomas Crouzet (maintainer). This is the value of release 4.4.0
+(`a9c3edf8`): its `src` and `static` trees are equal to those of the measured
+source `3657dd76`, and only the version in `package-lock.json` is different. The
+900-document switch has no violation.
 
 The second change moves work. It does not remove it: main-thread p50 is 1883 ms
 before and 1942 ms after. An edit in the first idle period can wait for that
