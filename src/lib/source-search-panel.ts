@@ -12,10 +12,18 @@ import {
 	getSearchQuery,
 	replaceAll,
 	replaceNext,
+	searchPanelOpen,
 	selectMatches,
 	setSearchQuery
 } from '@codemirror/search';
-import { runScopeHandlers, type EditorView, type Panel, type ViewUpdate } from '@codemirror/view';
+import { Prec, StateEffect, StateField } from '@codemirror/state';
+import {
+	Decoration,
+	EditorView,
+	runScopeHandlers,
+	type Panel,
+	type ViewUpdate
+} from '@codemirror/view';
 import { t, type MessageKey } from './i18n';
 
 /** The count stops here and shows a "+", so one keystroke has a bounded cost. */
@@ -29,6 +37,38 @@ const ICONS = {
 	next: ['M12 5v14', 'M19 12l-7 7-7-7'],
 	close: ['M18 6 6 18', 'M6 6l12 12']
 };
+
+interface Match {
+	from: number;
+	to: number;
+}
+
+/**
+ * The first match of a query that the user types, as in Edit mode. It is a
+ * mark only. The selection, the focus and the undo history do not change until
+ * the user goes to a match.
+ */
+const setShown = StateEffect.define<Match | null>();
+const shownMatch = StateField.define<Match | null>({
+	create: () => null,
+	update(value, transaction) {
+		for (const effect of transaction.effects) if (effect.is(setShown)) return effect.value;
+		return transaction.docChanged ||
+			transaction.selection ||
+			transaction.reconfigured ||
+			!searchPanelOpen(transaction.state)
+			? null
+			: value;
+	},
+	provide: (field) =>
+		EditorView.decorations.from(field, (match) =>
+			match
+				? Decoration.set(
+						Decoration.mark({ class: 'cm-searchMatch-selected' }).range(match.from, match.to)
+					)
+				: Decoration.none
+		)
+});
 
 function icon(name: keyof typeof ICONS): SVGSVGElement {
 	const ns = 'http://www.w3.org/2000/svg';
@@ -66,9 +106,11 @@ function element<K extends keyof HTMLElementTagNameMap>(
 
 export function createSearchPanel(view: EditorView): Panel {
 	let query = getSearchQuery(view.state);
-	let matches: { from: number; to: number }[] = [];
+	let matches: Match[] = [];
 	let truncated = false;
 	let timer: ReturnType<typeof setTimeout> | undefined;
+	/** The next count shows the first match: after a typed query, or on open. */
+	let wanted: 'typed' | 'opened' | null = null;
 
 	const field = (name: string, label: MessageKey, value: string) => {
 		const input = element('input', 'ui-field mdsh-search-field');
@@ -111,8 +153,8 @@ export function createSearchPanel(view: EditorView): Panel {
 	const [wordBox, wordLabel] = option('word', 'source.cmByWord', query.wholeWord);
 	const count = element('span', 'mdsh-search-count', '0/0');
 	count.setAttribute('role', 'status');
-	const previous = button('prev', 'navigation.previous', () => findPrevious(view), 'prev');
-	const next = button('next', 'navigation.next', () => findNext(view), 'next');
+	const previous = button('prev', 'navigation.previous', () => go(findPrevious), 'prev');
+	const next = button('next', 'navigation.next', () => go(findNext), 'next');
 
 	const findRow = element(
 		'div',
@@ -129,7 +171,7 @@ export function createSearchPanel(view: EditorView): Panel {
 	if (!view.state.readOnly)
 		replaceRow.append(
 			replace,
-			button('replace', 'source.cmReplaceAction', () => replaceNext(view)),
+			button('replace', 'source.cmReplaceAction', replaceShown),
 			button('replaceAll', 'source.cmReplaceAll', () => replaceAll(view))
 		);
 	replaceRow.append(
@@ -150,12 +192,35 @@ export function createSearchPanel(view: EditorView): Panel {
 		});
 		if (value.eq(query)) return;
 		query = value;
-		view.dispatch({ effects: setSearchQuery.of(value) });
+		wanted = 'typed';
+		view.dispatch({ effects: [setSearchQuery.of(value), setShown.of(null)] });
 		schedule();
 	}
 
+	const shown = () => view.state.field(shownMatch, false) ?? null;
+
+	/** Moves from the match that shows. Without one, it moves from the cursor. */
+	function go(move: (view: EditorView) => boolean) {
+		// The user did not see a match of this query yet: show the first one.
+		const early = timer !== undefined;
+		if (early) {
+			clearTimeout(timer);
+			recount();
+		}
+		const match = shown();
+		if (match)
+			view.dispatch({ selection: { anchor: match.from, head: early ? match.from : match.to } });
+		move(view);
+	}
+
+	function replaceShown() {
+		const match = shown();
+		if (match) view.dispatch({ selection: { anchor: match.from, head: match.to } });
+		replaceNext(view);
+	}
+
 	function showCount() {
-		const { from, to } = view.state.selection.main;
+		const { from, to } = shown() ?? view.state.selection.main;
 		const current = matches.findIndex((match) => match.from === from && match.to === to) + 1;
 		const text = `${current}/${matches.length}${truncated ? '+' : ''}`;
 		// A new text node makes a screen reader speak again.
@@ -177,6 +242,20 @@ export function createSearchPanel(view: EditorView): Panel {
 				matches.push(step.value);
 			}
 		}
+		const reason = wanted;
+		const first = reason ? matches[0] : undefined;
+		wanted = null;
+		if (first) {
+			if (view.state.field(shownMatch, false) === undefined)
+				view.dispatch({ effects: StateEffect.appendConfig.of(Prec.highest(shownMatch)) });
+			view.dispatch({
+				effects: [
+					setShown.of(first),
+					// The panel can open with an old query. The text then stays in place.
+					...(reason === 'typed' ? [EditorView.scrollIntoView(first.from, { y: 'center' })] : [])
+				]
+			});
+		}
 		showCount();
 	}
 
@@ -186,18 +265,31 @@ export function createSearchPanel(view: EditorView): Panel {
 	}
 
 	dom.addEventListener('keydown', (event) => {
-		if (runScopeHandlers(view, event, 'search-panel')) {
+		const move = event.shiftKey ? findPrevious : findNext;
+		// The CodeMirror keys for the next match start at the cursor.
+		if (
+			shown() &&
+			(event.key === 'F3' || ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'g'))
+		) {
+			event.preventDefault();
+			go(move);
+		} else if (runScopeHandlers(view, event, 'search-panel')) {
 			event.preventDefault();
 		} else if (event.key === 'Enter' && event.target === search) {
 			event.preventDefault();
-			(event.shiftKey ? findPrevious : findNext)(view);
+			go(move);
 		} else if (event.key === 'Enter' && event.target === replace) {
 			event.preventDefault();
-			replaceNext(view);
+			replaceShown();
 		}
 	});
 
 	recount();
+	// A panel cannot change the editor while it opens.
+	if (matches.length && count.textContent!.startsWith('0/')) {
+		wanted = 'opened';
+		schedule();
+	}
 
 	return {
 		dom,

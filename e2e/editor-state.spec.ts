@@ -692,11 +692,12 @@ test.describe('Editor state isolation and restoration', () => {
 		await expect(replaceButton).toHaveText('Replace');
 		await expect(replaceButton).toBeFocused();
 		await expect(replaceInput).toHaveValue('BETA');
-		await page.keyboard.press('Space');
+		// The panel shows the first match, and Replace acts on it.
 		await expect(page.locator('.cm-searchMatch-selected')).toHaveText('ALPHA');
-		await expect(replaceButton).toBeFocused();
+		await expect(page.locator('.cm-search [role="status"]')).toHaveText('1/2');
 		await page.keyboard.press('Space');
 		await expect.poll(() => savedPositionContent(page)).toBe('BETA omega\nALPHA end');
+		await expect(replaceButton).toBeFocused();
 		await expect(replaceInput).toHaveValue('BETA');
 		await page.keyboard.press('Escape');
 		await expect(page.locator('.cm-search')).toBeHidden();

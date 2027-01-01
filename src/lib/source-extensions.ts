@@ -394,7 +394,7 @@ export const searchPanelTheme = {
 		backgroundColor: 'var(--color-accent-tint)',
 		outline: 'none'
 	},
-	'.cm-searchMatch.cm-searchMatch-selected': {
+	'.cm-searchMatch-selected, .cm-searchMatch.cm-searchMatch-selected': {
 		backgroundColor: 'var(--color-text-sel)',
 		color: 'var(--color-ink)'
 	}

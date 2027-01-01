@@ -49,6 +49,8 @@ for (const locale of ['fr', 'en'] as const) {
 		const editBar = page.locator('[data-document-navigation]');
 		await editBar.getByRole('searchbox').fill('alpha');
 		await expect(editBar.getByRole('status')).toHaveText('1/3');
+		await page.keyboard.press('Enter');
+		await expect(editBar.getByRole('status')).toHaveText('2/3');
 		expect(await firstRow(editBar)).toEqual(expected);
 		const editTop = (await editBar.boundingBox())!.y;
 		await page.keyboard.press('Escape');
@@ -62,9 +64,8 @@ for (const locale of ['fr', 'en'] as const) {
 		expect(Math.abs(panelBox.y - editTop)).toBeLessThan(8);
 		const count = panel.getByRole('status');
 		await expect(count).toHaveText('0/0');
+		// As in Edit mode, the first match shows while the user types.
 		await page.keyboard.type('alpha');
-		await expect(count).toHaveText('0/3');
-		await page.keyboard.press('Enter');
 		await expect(count).toHaveText('1/3');
 		await page.keyboard.press('Enter');
 		await expect(count).toHaveText('2/3');
@@ -121,12 +122,14 @@ test('the count follows edits and stays fast in a large document', async ({ page
 	const count = panel.getByRole('status');
 	const start = Date.now();
 	await page.keyboard.type('needle');
-	await expect(count).toHaveText('0/10000+');
+	await expect(count).toHaveText('1/10000+');
 	const counted = Date.now() - start;
 	await page.keyboard.press('Enter');
-	await expect(count).toHaveText('1/10000+');
+	await expect(count).toHaveText('2/10000+');
 	await panel.locator('input[name="search"]').fill('line 11999 ');
-	await expect(count).toHaveText('0/1');
+	await expect(count).toHaveText('1/1');
+	// The match is at the end of the document and comes into view.
+	await expect(page.locator('.cm-searchMatch-selected')).toBeInViewport();
 	await page.locator('.cm-content').click();
 	await page.keyboard.press('ControlOrMeta+Home');
 	await page.keyboard.insertText('line 11999 \n');
@@ -135,4 +138,50 @@ test('the count follows edits and stays fast in a large document', async ({ page
 		body: JSON.stringify({ lines: lines.length, countedMs: counted }),
 		contentType: 'application/json'
 	});
+});
+
+test('typing a query shows the first match and keeps the selection, the focus and undo', async ({
+	page
+}) => {
+	await resetAppState(page);
+	await createFirstFile(page);
+	await writeSourceContent(page, 'alpha un\n\nalpha deux\n\nfin');
+	await page.locator('.cm-content').click();
+	await page.keyboard.press('ControlOrMeta+End');
+	await page.keyboard.insertText('X');
+	const panel = await openSearch(page);
+	const field = panel.locator('input[name="search"]');
+	const count = panel.getByRole('status');
+	const shown = page.locator('.cm-searchMatch-selected');
+	await field.fill('');
+	for (const letter of 'alp') {
+		await page.keyboard.type(letter);
+		await expect(count).toHaveText(letter === 'a' ? '1/4' : '1/2');
+		await expect(field).toBeFocused();
+	}
+	await expect(shown).toHaveText('alp');
+	await field.fill('absent');
+	await expect(count).toHaveText('0/0');
+	await expect(shown).toHaveCount(0);
+	await field.fill('alpha');
+	await expect(shown).toHaveText('alpha');
+
+	// The cursor did not move: Escape goes back to the end of the document.
+	await page.keyboard.press('Escape');
+	await expect(panel).toHaveCount(0);
+	await expect(shown).toHaveCount(0);
+	await page.keyboard.insertText('Y');
+	await expect(page.locator('.cm-content')).toContainText('finXY');
+	await page.keyboard.press('ControlOrMeta+z');
+	await page.keyboard.press('ControlOrMeta+z');
+	await expect(page.locator('.cm-line').last()).toHaveText('fin');
+
+	// Replace acts on the match that shows.
+	await openSearch(page);
+	await field.fill('alpha');
+	await expect(count).toHaveText('1/2');
+	await panel.locator('input[name="replace"]').fill('beta');
+	await panel.locator('button[name="replace"]').click();
+	await expect(page.locator('.cm-line').first()).toHaveText('beta un');
+	await expect(count).toHaveText('1/1');
 });
