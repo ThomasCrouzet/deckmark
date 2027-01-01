@@ -71,17 +71,47 @@ The panel shows a warning if a client has this level.
 
 **Read** level: the agent can only look. It cannot change anything.
 
-**Suggest** level: each agent document edit waits as an inline suggestion above
+**Suggest** level: each agent document edit waits as an inline suggestion below
 the status bar. The document does not change until you accept. Every other
 write is refused with `level-denied`.
 
 ![An agent suggestion with Accept and Reject](agent-suggestion.webp)
 
+- The suggestion shows the full **Current text** and the full **New text**.
+- Edit and Source also show the change in its place. The current text has a
+  line through it, and the new text is underlined. Read mode, slides and the
+  front matter in Edit show the change only in the suggestion.
+- **Show in the document** scrolls to the place of the change.
+- With more than one suggestion, use **Previous suggestion** and **Next
+  suggestion**. **Accept suggestion** and **Reject suggestion** apply to the
+  one on the screen.
 - **Accept suggestion** applies the change as one undo step. One undo removes
   only the agent change.
 - **Reject suggestion** discards the change.
-- If you type while the suggestion waits, the suggestion can become stale.
-  The app marks it stale and you cannot apply it.
+- If the document changes while the suggestion waits, the suggestion becomes
+  stale. This also occurs when you accept another suggestion for the same
+  document. The app marks it stale and you cannot apply it.
+
+**Agent text**: after you accept a suggestion, or when the agent writes at the
+Collaborate level, the app marks the text that the agent wrote. The marks show
+in Edit, Source and Read, with a background, a dotted underline and a label for
+screen readers.
+
+- The app marks only the words that changed. Text that the agent sent without a
+  change is not marked. A deletion has no mark.
+- Text that you type is not marked. The agent text around it stays marked.
+- Undo removes the mark with the change. Redo restores both.
+- The marks stay after you close the document or restart the app.
+- **Show agent changes** in the top bar hides or shows all marks. It is on by
+  default and keeps its state. The app also records marks while it is off.
+- **Previous agent change** and **Next agent change** go from mark to mark.
+- After another program changes the file, a mark stays only when the app finds
+  its text with certainty.
+- Edit and Read do not mark an image, a formula or a diagram, because they have
+  no source text there. Source marks them.
+- The marks stay on this device, in the local database of the app. The
+  document, the saved file, the exports, the backups and copied text do not
+  contain them.
 
 **Always confirmed actions**: the app shows a dialog that names the agent and
 the action. **Refuse** runs nothing. **Allow once** runs the action one time.

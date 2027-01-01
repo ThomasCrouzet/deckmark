@@ -255,6 +255,12 @@ The history list and the pruning pass read names from it and load no version bod
 Pruning never deletes a named version. A document can have 10 named versions in its total of 30, so 20 regular slots stay available.
 A backup stores named versions in the optional `namedVersions` collection of schema 2.
 
+Dexie schema 21 adds the `agentMarks` table: the text ranges of one document that an agent wrote.
+The row holds the offsets, the hash of the text that they belong to, and the text around each range.
+When the hash differs, `src/lib/agent/marks.ts` keeps a range only if its text has one possible place.
+The editors show the ranges as decorations, so no range enters the document, an export or a backup.
+A permanent deletion removes the row with the document. Older schemas need no data change.
+
 ## Source fidelity in visual edits
 
 The visual editor keeps the imported source and its initial serialized Markdown.

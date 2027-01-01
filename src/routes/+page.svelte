@@ -17,7 +17,6 @@
 	import Toolbar from '#lib/components/Toolbar.svelte';
 	import StatusBar from '#lib/components/StatusBar.svelte';
 	import AgentStopButton from '#lib/components/AgentStopButton.svelte';
-	import AgentSuggestionBar from '#lib/components/AgentSuggestionBar.svelte';
 	import Toast from '#lib/components/Toast.svelte';
 	import SpinnerToast from '#lib/components/SpinnerToast.svelte';
 	import Toasts from '#lib/components/Toasts.svelte';
@@ -371,6 +370,8 @@
 	// The agent confirmation dialog of the always-confirmed actions loads on
 	// demand on the desktop shell only.
 	let AgentConfirmDialog = $state<Component | null>(null);
+	// The suggestions and the marks of agent text load the same way.
+	let AgentSuggestionBar = $state<Component | null>(null);
 
 	onMount(() => {
 		keyboardStore.load();
@@ -389,6 +390,9 @@
 			});
 			void import('#lib/components/AgentConfirmDialog.svelte').then((module) => {
 				AgentConfirmDialog = module.default;
+			});
+			void import('#lib/components/AgentSuggestionBar.svelte').then((module) => {
+				AgentSuggestionBar = module.default;
 			});
 		}
 		// The agent bridge routes the component-scoped actions through a window
@@ -1441,7 +1445,7 @@
 				{#if isDesktop()}
 					<div class="agent-live-bar" data-testid="agent-live-bar">
 						<AgentStopButton />
-						<AgentSuggestionBar />
+						{#if AgentSuggestionBar}<AgentSuggestionBar />{/if}
 					</div>
 				{/if}
 				{#if phoneDocumentBar}

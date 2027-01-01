@@ -323,6 +323,11 @@ export async function mockAgentBridge(
 				if (command === 'git_stage' || command === 'git_unstage') return null;
 				if (command === 'git_commit') return { hash: 'deadbeef' };
 				if (command === 'desktop_request_quit') return null;
+				// An export always gets a place, and the test reads the bytes.
+				if (command === 'disk_save_dialog' && args.export === true)
+					return { token: 'export-token', path: `/tmp/${String(args.suggestedName)}`, stat: null };
+				if (command === 'disk_write' || command === 'disk_write_bytes')
+					return { mtimeMs: 1, size: 1, revision: 'export-revision' };
 				if (command === 'desktop_capture_status') {
 					return { registered: false, shortcut: null };
 				}

@@ -80,22 +80,22 @@
 		align-items: center;
 		gap: 4px;
 		padding: 2px 8px;
-		border: 1px solid var(--mds-border, #313244);
+		border: 1px solid var(--color-edge);
 		border-radius: 4px;
 		background: transparent;
-		color: var(--mds-error, #f38ba8);
+		color: var(--color-danger);
 		font-size: 12px;
 		cursor: pointer;
 		min-height: 24px;
 	}
 	.agent-stop-button.stopped {
-		color: var(--mds-success, #a6e3a1);
+		color: var(--color-success);
 	}
 	.agent-stop-button:hover {
-		background: var(--mds-bg-raised, #1e1e2e);
+		background: var(--color-hover);
 	}
 	.agent-stop-button:focus-visible {
-		outline: 2px solid var(--mds-accent, #89b4fa);
+		outline: 2px solid var(--color-focus);
 		outline-offset: 2px;
 	}
 </style>
