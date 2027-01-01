@@ -101,3 +101,88 @@ for (const count of [3, 5, 10]) {
 		});
 	});
 }
+
+// A phone shows the labels at their real size, not scaled down with the graph.
+for (const width of [360, 390, 768]) {
+	test(`shows readable labels of 3 to 10 notes at ${width} px`, async ({ page }, info) => {
+		test.slow();
+		await resetAppState(page);
+		const notes = Object.entries(NOTES);
+		const results: Record<string, unknown> = {};
+		for (let count = 3; count <= notes.length; count += 1) {
+			await page.setViewportSize({ width: 1280, height: 800 });
+			await page.locator('input[type="file"][accept*="text/markdown"]').setInputFiles(
+				notes.slice(count === 3 ? 0 : count - 1, count).map(([name, content]) => ({
+					name: `${name}.md`,
+					mimeType: 'text/markdown',
+					buffer: Buffer.from(content)
+				}))
+			);
+			await openPalette(page);
+			await page.getByRole('combobox').fill('Graphe des liens');
+			await page.keyboard.press('Enter');
+			const dialog = page.getByRole('dialog', { name: 'Graphe des liens' });
+			await expect(dialog.locator('.graph-node-dot')).toHaveCount(count);
+			await page.setViewportSize({ width, height: 800 });
+			const measure = () =>
+				page.evaluate(() => {
+					const svg = document.querySelector<SVGSVGElement>('.graph-canvas svg')!;
+					const defects: string[] = [];
+					const frame = svg.getBoundingClientRect();
+					const scale = svg.getScreenCTM()!.a;
+					const nodes = [...svg.querySelectorAll('.graph-node')].map((node) => ({
+						label: node.querySelector('text')!.textContent!.trim(),
+						size: parseFloat(getComputedStyle(node.querySelector('text')!).fontSize) * scale,
+						text: node.querySelector('text')!.getBoundingClientRect(),
+						dot: node.querySelector('.graph-node-dot')!.getBoundingClientRect()
+					}));
+					const apart = (a: DOMRect, b: DOMRect) =>
+						a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
+					for (const [index, a] of nodes.entries()) {
+						if (a.size < 11) defects.push(`${a.label}: text of ${a.size.toFixed(1)} px`);
+						if (a.text.left < frame.left || a.text.right > frame.right)
+							defects.push(`${a.label}: out of the frame`);
+						for (const [other, b] of nodes.entries()) {
+							if (other > index && !apart(a.text, b.text))
+								defects.push(`${a.label} / ${b.label}: labels overlap`);
+							if (other !== index && !apart(a.text, b.dot))
+								defects.push(`${a.label}: on the dot of ${b.label}`);
+						}
+					}
+					const center = (box: DOMRect) => [box.left + box.width / 2, box.top + box.height / 2];
+					for (const line of svg.querySelectorAll('line')) {
+						const number = (name: string) => Number(line.getAttribute(name));
+						const matrix = svg.getScreenCTM()!;
+						const from = new DOMPoint(number('x1'), number('y1')).matrixTransform(matrix);
+						const to = new DOMPoint(number('x2'), number('y2')).matrixTransform(matrix);
+						for (const node of nodes) {
+							const [x, y] = center(node.dot) as [number, number];
+							const dx = to.x - from.x;
+							const dy = to.y - from.y;
+							const at = ((x - from.x) * dx + (y - from.y) * dy) / (dx * dx + dy * dy);
+							if (at < 0.01 || at > 0.99) continue;
+							const distance = Math.hypot(x - from.x - at * dx, y - from.y - at * dy);
+							if (distance < 14) defects.push(`a link crosses ${node.label}`);
+						}
+					}
+					return defects;
+				});
+			await expect.poll(measure, `${count} notes`).toEqual([]);
+			results[count] = await measure();
+			for (const theme of ['light', 'dark']) {
+				await page.evaluate((value) => {
+					document.documentElement.setAttribute('data-theme', value);
+				}, theme);
+				await page.screenshot({
+					path: info.outputPath(`graph-labels-${count}-${theme}-${width}.png`)
+				});
+			}
+			await page.keyboard.press('Escape');
+			await expect(dialog).toBeHidden();
+		}
+		await info.attach('graph-labels.json', {
+			body: JSON.stringify({ width, results }),
+			contentType: 'application/json'
+		});
+	});
+}
