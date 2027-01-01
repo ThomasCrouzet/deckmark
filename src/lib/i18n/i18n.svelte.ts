@@ -21,10 +21,26 @@ import {
 
 type Dictionary = Record<MessageKey, string>;
 
+const DESKTOP = import.meta.env.VITE_EDITION === 'desktop';
+// The first-screen text that names the browser (see `desktop-en.ts`).
+const boot: typeof bootEn = DESKTOP
+	? {
+			...bootEn,
+			'welcome.persistence':
+				'Drafts are saved locally on this computer. Export a backup to protect against storage loss.'
+		}
+	: bootEn;
+
 const DICTS: Partial<Record<Locale, Dictionary>> = {};
 const loaders: Partial<Record<Locale, () => Promise<Dictionary>>> = {
-	en: () => import('./messages/en').then(({ en }) => en),
-	fr: () => import('./messages/fr').then(({ fr }) => fr)
+	en: async () => {
+		const { en } = await import('./messages/en');
+		return DESKTOP ? { ...en, ...(await import('./messages/desktop-en')).desktopEn } : en;
+	},
+	fr: async () => {
+		const { fr } = await import('./messages/fr');
+		return DESKTOP ? { ...fr, ...(await import('./messages/desktop-fr')).desktopFr } : fr;
+	}
 };
 const pending: Partial<Record<Locale, Promise<void>>> = {};
 
@@ -129,8 +145,8 @@ class I18nStore {
 	 */
 	t = (key: MessageKey, params?: Record<string, string | number>): string => {
 		void this.revision;
-		const value = DICTS[this.locale]?.[key] ?? bootEn[key] ?? DICTS.en?.[key] ?? '';
-		return interpolate(value, params);
+		const value = DICTS[this.locale]?.[key] ?? boot[key] ?? DICTS.en?.[key] ?? '';
+		return interpolate(value, params, this.locale);
 	};
 }
 

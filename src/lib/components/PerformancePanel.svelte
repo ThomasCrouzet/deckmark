@@ -8,6 +8,9 @@
 	import { i18n } from '#lib/i18n/index.js';
 	import { interpolate } from '#lib/i18n/locale.js';
 	import { Download, FileDown, Trash2, Upload } from '@lucide/svelte';
+	import { IS_DESKTOP_EDITION } from '#lib/edition.js';
+	import { performanceDesktopEn } from '#lib/i18n/messages/desktop-en.js';
+	import { performanceDesktopFr } from '#lib/i18n/messages/desktop-fr.js';
 	import { performanceEn, type PerformanceMessageKey } from '#lib/i18n/messages/performance-en.js';
 	import { performanceFr } from '#lib/i18n/messages/performance-fr.js';
 	import { filesStore } from '#lib/files.svelte.js';
@@ -33,11 +36,15 @@
 	} from '#lib/perf/report.js';
 
 	const messages: Record<string, Record<string, string>> = {
-		en: performanceEn,
-		fr: performanceFr
+		en: IS_DESKTOP_EDITION ? { ...performanceEn, ...performanceDesktopEn } : performanceEn,
+		fr: IS_DESKTOP_EDITION ? { ...performanceFr, ...performanceDesktopFr } : performanceFr
 	};
 	function td(key: PerformanceMessageKey, params?: Record<string, string | number>): string {
-		return interpolate(messages[i18n.locale]?.[key] ?? performanceEn[key] ?? key, params);
+		return interpolate(
+			messages[i18n.locale]?.[key] ?? performanceEn[key] ?? key,
+			params,
+			i18n.locale
+		);
 	}
 
 	const KIND_LABELS: Record<string, PerformanceMessageKey> = {

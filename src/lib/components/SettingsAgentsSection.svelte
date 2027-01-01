@@ -4,6 +4,7 @@
 	// the consent file; the MCP layer enforces it on every call.
 	import { onMount } from 'svelte';
 	import { i18n } from '#lib/i18n/index.js';
+	import { interpolate } from '#lib/i18n/locale.js';
 	import { agentEn, type AgentMessageKey } from '#lib/i18n/messages/agent-en.js';
 	import { agentFr } from '#lib/i18n/messages/agent-fr.js';
 	import {
@@ -18,7 +19,7 @@
 	const messages: Record<string, Record<string, string>> = { en: agentEn, fr: agentFr };
 	function td(key: AgentMessageKey, params?: Record<string, string | number>): string {
 		const template = messages[i18n.locale]?.[key] ?? agentEn[key] ?? key;
-		return template.replace(/\{(\w+)\}/g, (_, name) => String(params?.[name] ?? `{${name}}`));
+		return interpolate(template, params, i18n.locale);
 	}
 
 	// The sentence of the installed skill copy, from the message catalogs
@@ -28,7 +29,6 @@
 		const params = {
 			path: installed.path,
 			version: installed.version ?? '',
-			hash: installed.sha256 ?? '',
 			check: installed.check ?? ''
 		};
 		switch (installed.state) {
@@ -431,11 +431,7 @@
 	<p class="set-note">{td('agent.connectHint')}</p>
 	{#if skillInfo}
 		<p class="set-note" data-testid="agent-skill-info">
-			{td('agent.skillInfo', {
-				name: skillInfo.name,
-				version: skillInfo.version,
-				hash: skillInfo.sha256
-			})}
+			{td('agent.skillInfo', { name: skillInfo.name, version: skillInfo.version })}
 		</p>
 		{#if skillInfo.installed}
 			<p
