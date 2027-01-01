@@ -740,7 +740,7 @@ test('selection storms read a long selection once per frame', async ({ page }, i
 	const status = page.getByTestId('document-stats');
 	await expect(status).toContainText(`${expected.words} mots`);
 	await expect(status).toContainText(`${expected.chars} car.`);
-	await expect(status).toContainText(`${expected.lines} lignes`);
+	await expect(status).toContainText(`${expected.lines} ligne${expected.lines > 1 ? 's' : ''}`);
 	expect(
 		after - sample.before,
 		'one Selection.toString per frame, not one per raw selectionchange event'
