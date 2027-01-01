@@ -445,6 +445,14 @@ function renderElement(
 	return `<div class="${className}" data-element-id="${escapeHTML(element.id)}" style="${rendered.style};${appearance}"><div class="mdsh-slide-element-content">${content}</div></div>`;
 }
 
+/** Equal text shares one cached render, so the ids of its footnotes need a place. */
+function placeFootnotes(html: string, slide: number, element: number): string {
+	return html.replace(
+		/( id="| href="#)mdsh-render-\d+-(?=mdsh-fn)/g,
+		`$1slide-${slide}-${element}-`
+	);
+}
+
 export async function renderPresentationSlide(
 	deck: PresentationDeck,
 	slide: PresentationSlide,
@@ -462,7 +470,9 @@ export async function renderPresentationSlide(
 				element,
 				slide,
 				endpoints,
-				isPlaceholderText(element) ? '' : (content[elementIndex] ?? '')
+				isPlaceholderText(element)
+					? ''
+					: placeFootnotes(content[elementIndex] ?? '', index, elementIndex)
 			)
 		)
 		.join('');
