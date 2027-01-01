@@ -24,6 +24,10 @@ const DEFINITION = /^ {0,3}\[\^([^\]\s]{1,200})\]:[ \t]*/;
 const BLOCK_START =
 	/^ {0,3}(?:\[\^[^\]\s]{1,200}\]:|#{1,6}(?:\s|$)|>|```|~~~|\$\$|<|\||[-+*](?:\s|$)|\d{1,9}[.)]\s|(?:[-*_][ \t]*){3,}$)/;
 
+/** A blank line, a footnote definition, or a line that interrupts a paragraph. */
+const PARAGRAPH_END =
+	/\n(?:[ \t]*(?:\n|$)| {0,3}(?:\[\^[^\]\s]{1,200}\]:|#{1,6}(?:\s|$)|>|`{3,}[^`\n]*\n|~{3,}|(?:[-+*]|1[.)])[ \t]+\S))/;
+
 type DefinitionToken = Tokens.Generic & { key: string; tokens: Token[] };
 
 /** Reads the definition line and its indented or lazy continuation lines. */
@@ -101,12 +105,11 @@ export function useNotes(marked: Marked, source: string, options: NoteOptions): 
 			{
 				name: 'footnoteDefinition',
 				level: 'block',
-				// A definition ends the paragraph before it. A paragraph stops at a
-				// blank line, so the search does not read the rest of a long note.
+				// A definition ends the paragraph before it. The search stops where the
+				// paragraph ends, so it does not read the rest of a long note.
 				start(src: string) {
-					const end = src.indexOf('\n\n');
-					if (end >= 0) src = src.slice(0, end);
-					return /\n {0,3}\[\^[^\]\s]{1,200}\]:/.exec(src)?.index;
+					const end = PARAGRAPH_END.exec(src);
+					return end?.[0].endsWith(']:') ? end.index : undefined;
 				},
 				tokenizer(src: string) {
 					const head = DEFINITION.exec(src);
