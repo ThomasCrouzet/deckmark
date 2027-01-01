@@ -174,7 +174,7 @@ test('split view and history diff support keyboard access and axe checks', async
 	await attachEvidence(testInfo, page, 'split-diff-accessibility');
 });
 
-test('disk conflict traps focus, passes axe, and restores the Actions trigger', async ({
+test('disk conflict traps focus, passes axe, and restores the Export trigger', async ({
 	page
 }, testInfo) => {
 	await page.evaluate(async () => {
@@ -212,7 +212,7 @@ test('disk conflict traps focus, passes axe, and restores the Actions trigger', 
 	await expect(dialog.getByRole('button', { name: 'Écraser le disque' })).toBeFocused();
 	await page.keyboard.press('Escape');
 	await expect(dialog).toHaveCount(0);
-	await expect(page.locator('[data-actions-trigger]')).toBeFocused();
+	await expect(page.locator('#app-toolbar .export-action')).toBeFocused();
 
 	await attachEvidence(testInfo, page, 'disk-conflict-accessibility');
 });

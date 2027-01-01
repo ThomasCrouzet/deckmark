@@ -1,9 +1,8 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import {
-	actionsMenu,
 	createFirstFile,
-	openActions,
+	openPalette,
 	resetAppState,
 	runAction,
 	writeSourceContent
@@ -81,9 +80,7 @@ async function mockSavePicker(page: Page, name: string) {
 
 /** Save As moved from the toolbar to the labeled Actions menu (issue #721). */
 async function saveAsFromActions(page: Page) {
-	await page.locator('[data-actions-trigger]').click();
-	const actions = page.getByRole('menu', { name: 'Actions', exact: true });
-	await actions.locator(`[role="menuitem"][data-label="Enregistrer sous"]`).click();
+	await runAction(page, 'save-as');
 }
 
 async function importLinkedFile(page: Page, name: string, content: string) {
@@ -141,12 +138,10 @@ test('unsupported File System Access API falls back to a download copy', async (
 
 	await expect(toolbarStatus(page)).toHaveAttribute('data-origin', 'draft');
 	await expect(editMode(page)).toHaveAttribute('data-mode', 'draft');
-	// Edit the original moved from the top bar to the Actions menu (decision D4).
-	await openActions(page);
-	await expect(actionsMenu(page).locator('[data-menu-item="edit-original"]')).toHaveAttribute(
-		'aria-disabled',
-		'true'
-	);
+	// Edit the original is a command palette command (issue #1057).
+	await openPalette(page);
+	await page.getByRole('combobox').fill("Modifier l'original");
+	await expect(page.getByRole('option').first()).toHaveAttribute('aria-disabled', 'true');
 	await page.keyboard.press('Escape');
 	expect(downloaded).toContain('Local fallback');
 

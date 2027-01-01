@@ -939,8 +939,7 @@
       "reason": "Creates a snippet. At Suggest the user accepts first."
     },
     "surfaces": [
-      "palette",
-      "menu"
+      "palette"
     ]
   },
   {
@@ -967,8 +966,7 @@
       "reason": "Creates a snippet. At Suggest the user accepts first."
     },
     "surfaces": [
-      "palette",
-      "menu"
+      "palette"
     ]
   },
   {
@@ -1113,10 +1111,7 @@
       "status": "exposed",
       "reason": "Opens a file the user can see."
     },
-    "surfaces": [
-      "palette",
-      "menu"
-    ]
+    "surfaces": []
   },
   {
     "name": "edit-original",

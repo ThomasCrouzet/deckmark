@@ -67,6 +67,11 @@
 	// The tablet portrait frame has a compact top bar: no Export button.
 	const compact = $derived(layout === 'tablet' && drawer);
 
+	// The control that holds the export commands, so Actions does not repeat them.
+	const exportControl = $derived(
+		kind === 'presentation' ? 'slides' : phone || compact ? 'none' : 'button'
+	);
+
 	let moreOpen = $state(false);
 	let exportOpen = $state(false);
 	// ArrowDown or ArrowUp on a trigger opens its menu on the first or the
@@ -350,7 +355,13 @@
 		>
 			<Ellipsis size={touch ? 20 : 16} />
 		</button>
-		<MoreMenu bind:open={moreOpen} anchor={moreButton} {commands} initialFocus={moreFocus} />
+		<MoreMenu
+			bind:open={moreOpen}
+			anchor={moreButton}
+			{commands}
+			{exportControl}
+			initialFocus={moreFocus}
+		/>
 		<!-- Decision D4: the command palette keeps one visible control. -->
 		<button
 			class="palette-trigger mdsh-icon-button ui-icon-btn"

@@ -404,15 +404,9 @@
 		{
 			id: 'import',
 			label: t('palette.importMd'),
+			keywords: t('palette.openLocalFileKeywords'),
 			kbd: formatKbd('⌘O'),
 			icon: Upload,
-			run: onImport
-		},
-		{
-			id: 'open-local',
-			label: t('palette.openLocalFile'),
-			keywords: t('palette.openLocalFileKeywords'),
-			icon: FolderOpen,
 			run: onImport
 		},
 		{
