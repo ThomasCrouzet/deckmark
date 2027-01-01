@@ -1068,6 +1068,7 @@ export const fr: Record<MessageKey, string> = {
 	'read.alertCaution': 'Attention',
 	'read.footnotes': 'Notes de bas de page',
 	'read.footnoteBack': 'Retour au renvoi {n}',
+	'read.wikiLinkMissing': 'Aucun document pour ce lien',
 	'read.frontmatterMeta': 'Métadonnées du document',
 	'read.mermaidError': 'Erreur Mermaid',
 	'read.mermaidUnsafeMedia':

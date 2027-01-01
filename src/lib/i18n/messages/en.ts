@@ -1035,6 +1035,7 @@ export const en = {
 	'read.alertCaution': 'Caution',
 	'read.footnotes': 'Footnotes',
 	'read.footnoteBack': 'Back to reference {n}',
+	'read.wikiLinkMissing': 'No document for this link',
 	'read.frontmatterMeta': 'Document metadata',
 	'read.mermaidError': 'Mermaid error',
 	'read.mermaidUnsafeMedia':

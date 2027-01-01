@@ -18,6 +18,7 @@
 	import { onDestroy, onMount, tick, untrack } from 'svelte';
 	import { createRenderInstanceId, nextRenderGeneration } from '../render/render-identity';
 	import { mountPreview, type PreviewMount } from '../render/preview-dom';
+	import { markWikiLinks } from '../render/preview-decorate';
 	import { ReadInkIndex, strokeWidth, type InkPoint, type InkStroke } from '#lib/read-ink.js';
 
 	interface Props {
@@ -412,6 +413,20 @@
 		mediaAbort?.abort();
 		mediaAbort = null;
 	});
+	// Each complete mount replaces the marked nodes, so the marks run again.
+	let mountedVersion = $state(0);
+	$effect(() => {
+		void mountedVersion;
+		const article = articleEl;
+		if (!article) return;
+		const id = fileId;
+		markWikiLinks(
+			article,
+			(target) => filesStore.wikiLinkMissing(target, id),
+			`${instanceId}-wiki-missing`
+		);
+	});
+
 	let retryVersion = $state(0);
 	let renderSeq = 0;
 
@@ -492,6 +507,7 @@
 				onRendered: (article, source, generation) => {
 					if (!isCurrent()) return;
 					renderedFileId = fid;
+					mountedVersion++;
 					hasBlockedRemoteImages = out.includes('data-mdsh-remote-');
 					if (filesStore.projectAnchor?.id !== fid) restoreReadPosition(fid);
 					onRendered?.(article, source, generation);
@@ -658,6 +674,7 @@
 				onclick={handleWikiLinkClick}
 				onkeydown={handleWikiLinkKeydown}
 			></article>
+			<span id={`${instanceId}-wiki-missing`} hidden>{t('read.wikiLinkMissing')}</span>
 		{/if}
 	</div>
 	<div class="annotation-bar" role="toolbar" aria-label={t('annotations.toolbar')}>

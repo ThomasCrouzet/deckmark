@@ -2459,6 +2459,13 @@ class FilesStore {
 		void this.metaRev;
 		return this.metaIndex.resolveWikiLink(target, sourceId);
 	}
+	/** True when `openWikiLink` finds no document for the target. */
+	wikiLinkMissing(target: string, sourceId?: string): boolean {
+		void this.metaRev;
+		const source = this.library.find((file) => file.id === sourceId);
+		const scope = source?.projectId ? sourceId : undefined;
+		return this.metaIndex.wikiLinkCandidates(target, scope).length === 0;
+	}
 	/**
 	 * Opens a wiki-link target: activates the existing file, or creates a new one
 	 * (Obsidian behavior). Returns the resolved/created id.

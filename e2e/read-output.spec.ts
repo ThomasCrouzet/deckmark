@@ -239,6 +239,32 @@ test('1052: HTML and PDF exports keep footnotes and alerts', async ({ page, brow
 	}
 });
 
+test('1053: a broken wiki link is marked until its target exists', async ({ page }) => {
+	await seedFiles(page, [
+		{ name: 'present', content: '# Present\n' },
+		{ name: 'source', content: 'Go [[present]] and [[absent]].\n' }
+	]);
+	await page.locator('button[data-mode="read"]').click();
+	const broken = page.locator('.mdsh-preview a[data-mdsh-wiki="absent"]');
+	const valid = page.locator('.mdsh-preview a[data-mdsh-wiki="present"]');
+	await expect(broken).toHaveClass(/wiki-link-missing/);
+	await expect(broken).toHaveAccessibleDescription('Aucun document pour ce lien');
+	await expect(broken).toHaveCSS('text-decoration-style', 'wavy');
+	await expect(valid).not.toHaveClass(/wiki-link-missing/);
+	await expect(valid).toHaveAccessibleDescription('');
+	// Following the link creates the target. The source note then shows no mark.
+	await broken.click();
+	await expect(page.locator('input[aria-label^="Nom du fichier"]')).toHaveValue('absent');
+	await page
+		.locator('aside')
+		.getByRole('button', { name: /^source/ })
+		.first()
+		.click();
+	await page.locator('button[data-mode="read"]').click();
+	await expect(broken).toBeVisible();
+	await expect(broken).not.toHaveClass(/wiki-link-missing/);
+});
+
 for (const format of ['HTML', 'PDF'] as const) {
 	test(`1040: a failed image can be left out of the ${format} export`, async ({
 		page

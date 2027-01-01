@@ -325,6 +325,17 @@
 	text-decoration: none;
 }
 
+/* --- Broken wiki links ---------------------------------------------------- */
+/* The wavy line and the "?" mark the link without color. */
+.mdsh-preview .wiki-link.wiki-link-missing {
+	color: var(--color-danger);
+	text-decoration: underline wavy;
+}
+.mdsh-preview .wiki-link.wiki-link-missing::after {
+	content: '?' / '';
+	font-size: 0.75em;
+	vertical-align: super;
+}
 /* --- Math (KaTeX) -------------------------------------------------------- */
 .mdsh-preview .math-block {
 	margin: 1.2em 0;
