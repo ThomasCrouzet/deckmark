@@ -283,7 +283,9 @@ test('keeps the full-screen controls of a native window on one display', async (
 	await expect.poll(requests).toBe(2);
 });
 
-test('reports the audience window as unavailable when the native show fails', async ({ page }) => {
+test('reports that the audience window did not open when the native show fails', async ({
+	page
+}) => {
 	await mockAudience(page, 'second-display', {
 		showError: 'The window did not answer in time.'
 	});
@@ -293,9 +295,9 @@ test('reports the audience window as unavailable when the native show fails', as
 	await editor.getByTestId('slide-present-console').click();
 	await editor.getByTestId('slide-console-audience').click();
 	// A rejected show must not report a window as shown. The console shows the
-	// unavailable state and cleans the half-open window up with a hide.
+	// failed state and cleans the half-open window up with a hide.
 	await expect(status).toHaveText(
-		'This device cannot show an audience window. Present on one display.'
+		'The audience window did not open. Present on one display, then try again.'
 	);
 	await expect.poll(() => helper.calls()).toContain('desktop_audience_hide');
 	const calls = await helper.calls();
