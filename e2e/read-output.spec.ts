@@ -494,3 +494,14 @@ for (const format of ['HTML', 'PDF'] as const) {
 		await exported.close();
 	});
 }
+
+test('1052: alert titles follow a language change in Read mode', async ({ page }) => {
+	await note(page, '> [!WARNING]\n> Body.\n');
+	await page.locator('button[data-mode="read"]').click();
+	const title = page.locator('.mdsh-preview .mdsh-alert-title');
+	await expect(title).toHaveText('Avertissement');
+	await page.keyboard.press('Control+,');
+	const settings = page.getByRole('dialog', { name: 'Réglages', exact: true });
+	await settings.getByRole('button', { name: 'English', exact: true }).click();
+	await expect(title).toHaveText('Warning');
+});
