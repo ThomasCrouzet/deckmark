@@ -789,4 +789,34 @@ test.describe('a save writes the exact text to the exact file', () => {
 		expect(await diskRead(page, file('note.md'))).toBe('# Old\n');
 		await expectDiskState(page, 'pending');
 	});
+
+	test('names that differ only in case are two files', async ({ page }) => {
+		await mockNativeDisk(page, { [file('README.md')]: '# Upper\n' });
+		await resetAppState(page);
+		await openFolder(page);
+		await closeProjects(page);
+		await diskWrite(page, file('readme.md'), '# Lower\n');
+		await openFileAlone(page, file('readme.md')).catch(() => undefined);
+		await page.locator('button[data-mode="source"]').click();
+		await expect(page.locator('.cm-content').first()).toContainText('Lower');
+	});
+
+	test('a folder with two names that differ only in case changes no open file', async ({
+		page
+	}) => {
+		await mockNativeDisk(page, {
+			[file('README.md')]: '# Upper\n',
+			[file('readme.md')]: '# Lower\n'
+		});
+		await resetAppState(page);
+		await openFileAlone(page, file('readme.md'));
+		await page.getByTestId('projects-open').click();
+		await projects(page).getByRole('button', { name: 'Ouvrir un dossier du disque' }).click();
+		await expect(projects(page).getByRole('alert')).toBeVisible();
+		await closeProjects(page);
+		await page.locator('button[data-mode="source"]').click();
+		await expect(page.locator('.cm-content').first()).toContainText('Lower');
+		await expect(badge(page)).toHaveAttribute('data-origin', 'disk');
+		await expectDiskState(page, 'saved');
+	});
 });
