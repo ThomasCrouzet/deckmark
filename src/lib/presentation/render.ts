@@ -1,6 +1,6 @@
 import { checkAborted } from '../abort';
 import { escapeHTML } from '../file-utils';
-import { t } from '../i18n';
+import { i18n, t } from '../i18n';
 import { projectImageSource, projectMediaEpoch, type ProjectContext } from '../project-media';
 import { applyRemoteImagePolicy } from '../render/sanitize-html';
 import type { PresentationDeck, PresentationElement, PresentationSlide } from './model';
@@ -155,14 +155,14 @@ function contextKey(options: PresentationRenderOptions): string {
 	return `${context?.projectId ?? ''}\u0000${context?.relativePath ?? ''}\u0000${options.fileId ?? ''}\u0000${options.allowRemoteImages === true ? '1' : '0'}`;
 }
 
-/** Completed HTML belongs to one media epoch as well as one render context. */
+/** Completed HTML belongs to one media epoch, one language and one render context. */
 function contentKey(
 	element: PresentationElement,
 	options: PresentationRenderOptions,
 	epoch: number
 ): string {
 	const hidden = element.id === options.hideTextId ? 'hidden' : 'shown';
-	return `${element.type}\u0000${element.content}\u0000${hidden}\u0000${contextKey(options)}\u0000${epoch}`;
+	return `${i18n.locale}\u0000${element.type}\u0000${element.content}\u0000${hidden}\u0000${contextKey(options)}\u0000${epoch}`;
 }
 
 async function resolveProjectContext(
