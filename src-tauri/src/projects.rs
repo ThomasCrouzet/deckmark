@@ -1899,14 +1899,16 @@ mod tests {
         let (_, outer) = store
             .selected_root(project.path.clone())
             .expect("approve the outer root");
-        let inside = project.path.join("notes").join("guide.md");
-        let sibling = PathBuf::from(format!("{}-copy", project.path.display())).join("guide.md");
+        // The webview sends display paths, without the Windows verbatim prefix.
+        let shown = PathBuf::from(display_path(&project.path));
+        let inside = shown.join("notes").join("guide.md");
+        let sibling = PathBuf::from(format!("{}-copy", shown.display())).join("guide.md");
         let paths = [
-            project.path.join("README.md"),
+            shown.join("README.md"),
             inside.clone(),
             sibling,
-            project.path.join("notes").join("..").join("README.md"),
-            project.path.clone(),
+            shown.join("notes").join("..").join("README.md"),
+            shown.clone(),
             PathBuf::from("notes/guide.md"),
         ]
         .map(|path| path.to_string_lossy().into_owned());
