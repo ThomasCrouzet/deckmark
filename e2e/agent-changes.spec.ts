@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { resetAppState, createFirstFile, openRowMenu, writeSourceContent } from './helpers';
 import { mockAgentBridge, type AgentMock } from './agent-helpers';
+import { selectText } from './source-fidelity-harness';
 
 // The before and after text of a suggestion, and the marks of agent text
 // (issue #1031). Serve a Desktop build and set AGENT_DESKTOP=1, as for the
@@ -354,6 +355,37 @@ test.describe('the marks of agent text (issue #1031)', () => {
 			]);
 		});
 	}
+
+	test('undo of an agent change gives the exact source back', async ({ page }) => {
+		const source =
+			'|a|b|\n|-|:-:|\n|TARGET|word|\n\n- one\n- NEXT\n\n\n\n1) <b@c.fr> LAST end\n\n\n';
+		const mock = await boot(page, source);
+		await setMode(page, 'wysiwyg');
+		await expect.poll(() => stored(page)).toBe(source);
+		const states = [source];
+		for (const word of ['TARGET', 'NEXT', 'LAST']) {
+			await edit(mock, word, 'agent\n\n\n\n* text');
+			states.push(states.at(-1)!.replace(word, 'agent\n\n\n\n* text'));
+			await expect.poll(() => stored(page)).toBe(states.at(-1));
+		}
+		await surface(page, 'wysiwyg').focus();
+		for (const state of states.slice(0, -1).reverse()) {
+			await page.keyboard.press('ControlOrMeta+z');
+			await expect.poll(() => stored(page)).toBe(state);
+		}
+		for (const state of states.slice(1)) {
+			await page.keyboard.press('ControlOrMeta+Shift+z');
+			await expect.poll(() => stored(page)).toBe(state);
+		}
+		for (const state of states.slice(0, -1).reverse()) {
+			await page.keyboard.press('ControlOrMeta+z');
+			await expect.poll(() => stored(page)).toBe(state);
+		}
+		// The next edit of the user keeps the other bytes too.
+		await selectText(page, surface(page, 'wysiwyg'), 'end');
+		await page.keyboard.type('END');
+		await expect.poll(() => stored(page)).toBe(source.replace('end', 'END'));
+	});
 
 	test('after an external change only a mark that is found with certainty stays', async ({
 		page
