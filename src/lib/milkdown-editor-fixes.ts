@@ -17,10 +17,15 @@ import { $prose as prosePlugin } from '@milkdown/kit/utils';
 import { t } from '#lib/i18n/index.js';
 import { isClosingEscape } from '#lib/ui/keyboard-escape.js';
 import { LINK_SHORTCUT } from '#lib/editor-labels.js';
+import { installInputRules } from './milkdown-input-rules';
+import { installTypedLinks, unescapeUrlEnd, writeTypedLinks } from './milkdown-typed-links';
 
 /**
  * Schema overrides that keep generated Markdown faithful to the source text.
  */
+
+const autolink =
+	/<((?:https?:\/\/|mailto:|www\.)[^<>\s]+|[\w+.-]+@[\w-]+(?:\.[\w-]+)+)>((?:\\?[!"'*,.:;?_~)\]])*(?=\s|$))?/gi;
 
 /**
  * remark-stringify writes a link whose label equals its URL as `<url>`.
@@ -45,7 +50,10 @@ function unwrapAutolinks(markdown: string): string {
 			.map((segment, index) =>
 				index % 2 === 1
 					? segment
-					: segment.replace(/<((?:https?:\/\/|mailto:|www\.)[^<>\s]+)>/gi, '$1')
+					: segment.replace(
+							autolink,
+							(_source, url: string, end = '') => `${url}${unescapeUrlEnd(end)}`
+						)
 			)
 			.join('');
 	});
@@ -86,10 +94,12 @@ function endBareAutolinks(
 }
 
 export function installEditorSchemaFixes(editor: Editor): void {
+	installInputRules(editor);
+	installTypedLinks(editor);
 	const fixSerializer: MilkdownPlugin = (ctx) => async () => {
 		await ctx.wait(SerializerReady);
 		const previous = ctx.get(serializerCtx);
-		ctx.set(serializerCtx, (doc) => unwrapAutolinks(previous(doc)));
+		ctx.set(serializerCtx, (doc) => writeTypedLinks(unwrapAutolinks(previous(doc))));
 	};
 	editor.use(fixSerializer);
 	editor.use(
