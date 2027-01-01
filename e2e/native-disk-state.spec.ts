@@ -862,10 +862,12 @@ test.describe('a save writes the exact text to the exact file', () => {
 		await page.evaluate((selector) => {
 			const dataTransfer = new DataTransfer();
 			dataTransfer.items.add(new File(['let a = 1;\n'], 'code.js', { type: 'text/javascript' }));
-			for (const type of ['dragover', 'drop'])
-				document
-					.querySelector(selector)!
-					.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer }));
+			for (const type of ['dragover', 'drop']) {
+				const event = new DragEvent(type, { bubbles: true, cancelable: true });
+				// WebKit drops the files of a dataTransfer that the constructor gets.
+				Object.defineProperty(event, 'dataTransfer', { value: dataTransfer });
+				document.querySelector(selector)!.dispatchEvent(event);
+			}
 		}, `#files-panel ${diskRoot}`);
 		await treeRow(page, 'code.js').click();
 		await expect(page.locator('#app-toolbar input[type="text"]')).toHaveValue(/^code/);

@@ -60,8 +60,9 @@ for (const [language, names] of [
 		await page.locator('.mdsh-shell[aria-busy="false"]:not([inert])').waitFor();
 		const found: string[] = [];
 		const check = async (where: string, text: string) => {
-			for (const line of text.split('\n'))
-				if (FORBIDDEN.test(line)) found.push(`${where}: ${line.trim()}`);
+			const lines = text.split('\n').filter((line) => FORBIDDEN.test(line));
+			if (!lines.length) return;
+			found.push(...lines.map((line) => `${where}: ${line.trim()}`));
 			await page.screenshot({ path: info.outputPath(`${language}-${where}.png`) });
 		};
 
