@@ -725,4 +725,34 @@ test.describe('a save writes the exact text to the exact file', () => {
 		expect(written.length).toBe(large.length + 1);
 		expect(written.startsWith('# Guide\n\n[[complet2]]\n')).toBe(true);
 	});
+
+	test('text typed while a save runs does not stop the save', async ({ page }) => {
+		await mockNativeDisk(page, { [file('note.md')]: '# Note\n' });
+		await resetAppState(page);
+		await openFolder(page);
+		await closeProjects(page);
+		await openFromTree(page, 'note.md');
+		await typeAtEnd(page, 'First.\n');
+		// A large folder needs time for its list.
+		await page.evaluate(() => {
+			const internals = (
+				window as unknown as {
+					__TAURI_INTERNALS__: { invoke: (command: string, args?: unknown) => Promise<unknown> };
+				}
+			).__TAURI_INTERNALS__;
+			const invoke = internals.invoke;
+			internals.invoke = async (command, args) => {
+				if (command === 'project_manifest') await new Promise((done) => setTimeout(done, 300));
+				return invoke(command, args);
+			};
+		});
+		await save(page);
+		await page.waitForTimeout(150);
+		await page.keyboard.insertText('Second.\n');
+		await expect.poll(() => diskRead(page, file('note.md'))).toContain('First.\n');
+		await expect(page.getByText(/Échec de l'enregistrement/)).toHaveCount(0);
+		await save(page);
+		await expect.poll(() => diskRead(page, file('note.md'))).toBe('# Note\nFirst.\nSecond.\n');
+		await expectDiskState(page, 'saved');
+	});
 });

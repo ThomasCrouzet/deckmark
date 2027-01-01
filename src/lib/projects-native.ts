@@ -1649,13 +1649,18 @@ async function saveDocumentsInternal(
 	const report: NativeProjectReport = { succeeded: [], failed: [], cancelled: [], missing: [] };
 	let found = false;
 	for (const id of ids) {
-		await filesStore.ensureContent([id], 'project');
-		const row = await db.drafts.get(id);
-		if (!row?.relativePath || row.projectId !== projectId) continue;
-		const path = projectPath(row.relativePath);
+		const file = filesStore.library.find((candidate) => candidate.id === id);
+		if (!file?.relativePath || file.projectId !== projectId) continue;
+		const path = projectPath(file.relativePath);
 		try {
 			const known = disk.get(pathKey(path));
 			const entry = known && (await readNativeProjectEntry(session.token, known.relativePath));
+			// The user can type while the folder is read. Take the text last.
+			await filesStore.flushPendingAwait();
+			await filesStore.ensureContent([id], 'project');
+			const row = await db.drafts.get(id);
+			if (!row || row.relativePath !== file.relativePath)
+				throw new Error('Local document changed during save');
 			const saved = await saveDocumentRow(session.token, row, entry, baseline, (next) =>
 				stored?.set(next.relativePath, storedEntry(next, next.revision))
 			);
