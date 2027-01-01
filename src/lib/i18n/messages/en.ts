@@ -500,6 +500,11 @@ export const en = {
 	'export.remoteImagesPrompt':
 		'{n} external image(s) will be downloaded. Their hosts will receive a request.',
 	'export.remoteImagesConfirm': 'Allow and export',
+	'export.failedImagesTitle': 'Images not prepared',
+	'export.failedImagesPrompt':
+		'{n} image(s) could not be prepared: {sources}.\n\nIf you continue, the file shows the alternative text in place of each one.',
+	'export.failedImagesConfirm': 'Continue without them',
+	'export.imageOmitted': 'Image not available',
 	'export.mediaFailed': '{n} image(s) could not be prepared: {sources}. The export was cancelled.',
 	'export.printDialogOpened': 'Print dialog opened. Choose Save as PDF to create the file.',
 
@@ -1018,6 +1023,19 @@ export const en = {
 	// read
 	'read.codeBlock': 'Code block',
 	'read.codeBlockLang': 'Code {lang}',
+	'read.alertNote': 'Note',
+	'read.alertTip': 'Tip',
+	'read.alertImportant': 'Important',
+	'read.alertWarning': 'Warning',
+	'read.alertCaution': 'Caution',
+	'read.footnotes': 'Footnotes',
+	'read.footnoteBack': 'Back to reference {n}',
+	'read.wikiLinkMissing': 'No document for this link',
+	'read.imageBlocked': 'Remote image blocked',
+	'read.imageMissing': 'Image not found',
+	'read.imageFailed': 'Image could not load',
+	'read.imageLoad': 'Download this image',
+	'read.imagesFailed': '{n} image(s) could not be prepared: {sources}.',
 	'read.frontmatterMeta': 'Document metadata',
 	'read.mermaidError': 'Mermaid error',
 	'read.mermaidUnsafeMedia':

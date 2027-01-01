@@ -514,6 +514,11 @@ export const fr: Record<MessageKey, string> = {
 	'export.remoteImagesPrompt':
 		'{n} image(s) externe(s) seront téléchargées. Leurs hébergeurs recevront une requête.',
 	'export.remoteImagesConfirm': 'Autoriser et exporter',
+	'export.failedImagesTitle': 'Images non préparées',
+	'export.failedImagesPrompt':
+		'{n} image(s) n’ont pas pu être préparées : {sources}.\n\nSi vous continuez, le fichier affiche le texte de remplacement à la place de chacune.',
+	'export.failedImagesConfirm': 'Continuer sans ces images',
+	'export.imageOmitted': 'Image non disponible',
 	'export.mediaFailed':
 		'{n} image(s) n’ont pas pu être préparées : {sources}. L’export a été annulé.',
 	'export.printDialogOpened':
@@ -1051,6 +1056,19 @@ export const fr: Record<MessageKey, string> = {
 	// read
 	'read.codeBlock': 'Bloc de code',
 	'read.codeBlockLang': 'Code {lang}',
+	'read.alertNote': 'Note',
+	'read.alertTip': 'Astuce',
+	'read.alertImportant': 'Important',
+	'read.alertWarning': 'Avertissement',
+	'read.alertCaution': 'Attention',
+	'read.footnotes': 'Notes de bas de page',
+	'read.footnoteBack': 'Retour au renvoi {n}',
+	'read.wikiLinkMissing': 'Aucun document pour ce lien',
+	'read.imageBlocked': 'Image distante bloquée',
+	'read.imageMissing': 'Image introuvable',
+	'read.imageFailed': 'Échec du chargement de l’image',
+	'read.imageLoad': 'Télécharger cette image',
+	'read.imagesFailed': '{n} image(s) n’ont pas pu être préparées : {sources}.',
 	'read.frontmatterMeta': 'Métadonnées du document',
 	'read.mermaidError': 'Erreur Mermaid',
 	'read.mermaidUnsafeMedia':

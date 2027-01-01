@@ -126,7 +126,8 @@ export function projectDestinations(markdown: string): ProjectDestination[] {
 				index = end;
 				continue;
 			}
-			const definition = /^ {0,3}\[([^\]\n]+)\]:[ \t]*/.exec(line);
+			// `[^id]: text` is a footnote definition, not a link reference.
+			const definition = /^ {0,3}\[(?!\^[^\]\s]+\])([^\]\n]+)\]:[ \t]*/.exec(line);
 			if (definition) {
 				const destination = readDestination(markdown, index + definition[0].length);
 				if (destination) {

@@ -708,6 +708,8 @@
 				syncHeadingIdPlugin,
 				incrementalHeadingIds,
 				agentMarksPlugin,
+				alertDisplay,
+				configureAlertMarker,
 				linkTooltipConfig: linkTooltipConfigCtx,
 				imageBlockConfig: imageBlockConfigCtx,
 				inlineImageConfig: inlineImageConfigCtx,
@@ -1654,6 +1656,7 @@
 		await instance.editor.remove(syncHeadingIdPlugin);
 		instance.editor.use(incrementalHeadingIds);
 		instance.editor.use(wikiLinkPlugins);
+		instance.editor.use(alertDisplay);
 		installCompositionEnter(instance.editor);
 		installTableBreaks(instance.editor);
 		installTableParagraph(instance.editor);
@@ -1682,6 +1685,7 @@
 		// A space or a tab that touches a line end stays literal. The source
 		// restore compares the serializer form with the accepted source bytes.
 		instance.editor.config(configureByteFaithfulTextWhitespace);
+		instance.editor.config(configureAlertMarker);
 		instance.setReadonly(true);
 		try {
 			await instance.create();

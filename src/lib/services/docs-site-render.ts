@@ -255,7 +255,8 @@ function applyLinkPolicy(
 			continue;
 		}
 		const href = anchor.getAttribute('href');
-		if (!href) continue;
+		// The renderer owns both ends of a footnote link.
+		if (!href || anchor.matches('.footnote-ref a, a.footnote-backref')) continue;
 		const resolved = resolveSiteDestination(plan, page.sourcePath, href, 'link');
 		if (resolved.kind === 'page' || resolved.kind === 'asset' || resolved.kind === 'file') {
 			if (resolved.href) anchor.setAttribute('href', resolved.href);
@@ -383,6 +384,7 @@ export async function renderDocsSite(
 			headingPermalinks: true,
 			allowRemoteImages: true,
 			preserveLocalImages: true,
+			idPrefix: '',
 			mermaidTheme: 'default',
 			...(options.signal ? { signal: options.signal } : {})
 		});
@@ -730,6 +732,11 @@ button, input { font: inherit; }
 .site-content li.task-list-item { list-style: none; }
 .site-content li.task-list-item input { margin: 0 0.4rem 0 -1.25rem; }
 .site-content blockquote { margin: 1rem 0; padding: 0.2rem 1rem; border-left: 3px solid var(--site-border); color: var(--site-muted); }
+.site-content .mdsh-alert { margin: 1rem 0; padding: 0.1rem 1rem; border-left: 3px solid var(--site-accent); }
+.site-content .mdsh-alert-caution { border-left-color: var(--site-danger); }
+.site-content .mdsh-alert-title { margin: 0.4rem 0; font-weight: 600; }
+.site-content .footnotes { margin-top: 2rem; border-top: 1px solid var(--site-border); color: var(--site-muted); font-size: 0.9em; }
+.site-content .footnote-backref { text-decoration: none; }
 .site-content hr { margin: 2rem 0; border: 0; border-top: 1px solid var(--site-border); }
 .site-content img { max-width: 100%; height: auto; margin: 1rem auto; display: block; border-radius: 4px; }
 .site-content .mdsh-remote-image-blocked { min-height: 1.5rem; padding: 0.75rem; border: 1px dashed var(--site-border); color: var(--site-muted); }

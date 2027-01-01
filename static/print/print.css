@@ -146,6 +146,43 @@ blockquote > p {
 	margin: 0.3em 0;
 }
 
+/* GitHub alerts and footnotes. The title names the alert type. */
+.mdsh-alert {
+	margin: 1em 0;
+	padding: 0.1em 1em;
+	border-left: 3px solid var(--accent);
+	break-inside: avoid;
+	page-break-inside: avoid;
+}
+.mdsh-alert-important {
+	border-left-color: #6639ba;
+}
+.mdsh-alert-warning {
+	border-left-color: #8a5300;
+}
+.mdsh-alert-caution {
+	border-left-color: #b33b3b;
+}
+.mdsh-alert-title {
+	font-weight: 600;
+	margin: 0.3em 0;
+}
+.footnotes {
+	margin-top: 2em;
+	border-top: 1px solid var(--border);
+	font-size: 0.9em;
+}
+.footnote-backref {
+	text-decoration: none;
+}
+/* The alternative text of an image that the export left out. */
+.mdsh-image-omitted {
+	display: inline-block;
+	padding: 0.2em 0.6em;
+	border: 1px dashed var(--border-strong);
+	color: var(--text-muted);
+}
+
 /* Separator */
 hr {
 	border: none;
