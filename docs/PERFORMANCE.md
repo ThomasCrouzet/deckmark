@@ -1630,9 +1630,9 @@ a pair inside one lock hold, load1 1.34 to 2.77; raw samples:
 
 `modeSwitchEditLarge` has a p95 budget of 1000 ms on corpus `library-900`
 version 1 and machine class `desktop-browser-4core`. The corrected build
-measures 1087.8 / 1249.7 ms (p50 / p95) on this host, so the p95 stays over the
-budget. The gain is kept and the row stays open while the p95 stays over
-1000 ms.
+measures 1087.8 / 1249.7 ms (p50 / p95) on this host, so both values stay over
+1000 ms. The gain is kept and the row stays open while the p95 stays over the
+budget.
 
 The second change moves work. It does not remove it: main-thread p50 is 1883 ms
 before and 1942 ms after. An edit in the first idle period can wait for that

@@ -22,6 +22,14 @@ function manyParagraphs(paragraphs: number): string {
 	).join('\n\n')}\n`;
 }
 
+/** One wide table whose rows have no leading pipe, over the element budget. */
+function wideTable(rows: number): string {
+	const row = (label: string) =>
+		Array.from({ length: 6 }, (_, column) => `${label}${column}`).join(' | ');
+	const body = Array.from({ length: rows }, (_, index) => row(`r${index}c`));
+	return `${[row('Head '), Array(6).fill('---').join(' | '), ...body].join('\n')}\n`;
+}
+
 /** Plain prose under every threshold, with a very small rendered tree. */
 function longProse(bytes: number): string {
 	const sentence =
@@ -236,6 +244,24 @@ test.describe('early containment gate', () => {
 		await expect(page.locator('.mdsh-editor')).toHaveClass(/mdsh-long-document/);
 	});
 
+	test('sets the class before the root connects for a table without leading pipes', async ({
+		page
+	}) => {
+		test.setTimeout(240_000);
+		const fixture = wideTable(700);
+		expect(fixture.length).toBeLessThan(256 * 1024);
+		await resetAppState(page, { mode: 'source' });
+		await watchConnectClass(page);
+		await seedNote(page, fixture);
+		await page.reload();
+		await openVisualEditor(page);
+		expect(
+			await connectClass(page),
+			'the class is on the host when the ProseMirror root connects'
+		).toBe(true);
+		await expect(page.locator('.mdsh-editor')).toHaveClass(/mdsh-long-document/);
+	});
+
 	test('keeps the class off at the connect for a note that does not need it', async ({ page }) => {
 		test.setTimeout(240_000);
 		const fixture = longProse(16 * 1024);
@@ -306,11 +332,12 @@ test.describe('early containment gate', () => {
 		await openVisualEditor(page);
 		// The mount focuses the editor with the caret at the end of the note.
 		await page.keyboard.type('z');
-		// Wait past the 400 ms save delay so the edit reaches the stored row.
-		await page.waitForTimeout(800);
+		// The save starts 400 ms after the edit and writes to IndexedDB, so poll
+		// the stored row: exactly one letter was added.
+		await expect
+			.poll(async () => (await readDraft(page))?.content.length ?? 0, { timeout: 30_000 })
+			.toBe(fixture.length + 1);
 		const stored = await readDraft(page);
-		expect(stored, 'the note is stored').not.toBeNull();
-		expect(stored?.content.length, 'exactly one letter was added').toBe(fixture.length + 1);
 		expect(stored?.content.replace('z', ''), 'the letter stands in the source').toBe(fixture);
 	});
 
@@ -325,7 +352,8 @@ test.describe('early containment gate', () => {
 		await openVisualEditor(page);
 		await waitForContainmentSheet(page);
 		// Wait past the 400 ms save delay: the mount and its pass must not
-		// mark the note modified or start a save.
+		// mark the note modified or start a save. A poll cannot prove an absence,
+		// so this wait bounds the check.
 		await page.waitForTimeout(800);
 		const before = await readDraft(page);
 		expect(before?.content, 'the mount leaves the stored source untouched').toBe(fixture);
