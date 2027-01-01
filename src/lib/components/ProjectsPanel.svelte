@@ -80,6 +80,7 @@
 	let migration = $state<MigrationReport | null>(null);
 	let deckReport = $state.raw<DeckImportReport | null>(null);
 	let gitOpen = $state(false);
+	let gitButton = $state<HTMLButtonElement | null>(null);
 	let zipInput: HTMLInputElement;
 	let deckInput: HTMLInputElement;
 	let folderInput: HTMLInputElement;
@@ -296,6 +297,14 @@
 				await createProjectDocument(projectId, path.trim());
 				onClose();
 			});
+	}
+
+	// The Git panel loads after this dialog becomes inert, so its focus trap
+	// cannot know the opener. Return the focus when the dialog is active again.
+	async function closeGit() {
+		gitOpen = false;
+		await tick();
+		gitButton?.focus();
 	}
 
 	async function openDocument(id: string) {
@@ -603,6 +612,7 @@
 							{t('projects.save')}
 						</button>
 						<button
+							bind:this={gitButton}
 							class="ui-btn"
 							disabled={busy}
 							onclick={() => (gitOpen = true)}
@@ -654,15 +664,11 @@
 	</div>
 	{#if gitOpen && gitRootId}
 		{#await loadGitPanel() then GitPanel}
-			<GitPanel
-				rootId={gitRootId}
-				projectName={selectedProject?.name ?? ''}
-				onClose={() => (gitOpen = false)}
-			/>
+			<GitPanel rootId={gitRootId} projectName={selectedProject?.name ?? ''} onClose={closeGit} />
 		{:catch _error}
 			<div role="alert" class="fixed inset-0 z-[var(--z-dialog-raised)] bg-bg p-6 text-fg">
 				{t('projects.operationFailed')}
-				<button class="ui-btn" onclick={() => (gitOpen = false)}>{t('projects.close')}</button>
+				<button class="ui-btn" onclick={closeGit}>{t('projects.close')}</button>
 			</div>
 		{/await}
 	{/if}
