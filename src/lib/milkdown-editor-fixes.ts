@@ -12,9 +12,11 @@ import type { EditorView } from '@milkdown/kit/prose/view';
 import { linkSchema } from '@milkdown/kit/preset/commonmark';
 import { imageBlockSchema } from '@milkdown/kit/component/image-block';
 import { toggleLinkCommand } from '@milkdown/kit/component/link-tooltip';
+import { redo } from '@milkdown/kit/prose/history';
 import { keymap } from '@milkdown/kit/prose/keymap';
 import { $prose as prosePlugin } from '@milkdown/kit/utils';
 import { t } from '#lib/i18n/index.js';
+import { isMac } from '#lib/platform.js';
 import { isClosingEscape } from '#lib/ui/keyboard-escape.js';
 import { LINK_SHORTCUT } from '#lib/editor-labels.js';
 import { installInputRules } from './milkdown-input-rules';
@@ -158,6 +160,33 @@ function selectionAfterDivider(state: EditorState): Transaction | null {
 	tr.setSelection(TextSelection.near(tr.doc.resolve(after), 1));
 	return tr;
 }
+
+/**
+ * Mod+Shift+Z and Mod+Y redo, or do nothing. With Caps Lock on, the browser
+ * reports `z` for Shift+Z. The key map of the text then tries the key without
+ * Shift when it finds nothing to redo, and the key map of a code block tries
+ * that first, so both ran undo. The listener takes the event before them.
+ */
+const redoKeys = prosePlugin(
+	() =>
+		new Plugin({
+			view: (view) => {
+				const listener = (event: KeyboardEvent) => {
+					const mod = isMac() ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
+					const key = event.key.toLowerCase();
+					if (!mod || event.altKey || !(event.shiftKey ? key === 'z' : key === 'y')) return;
+					if (!view.editable || event.isComposing) return;
+					const target = event.target as HTMLElement;
+					// A field in the editor, such as an image caption, has its own history.
+					if (target.closest('input, textarea')) return;
+					event.preventDefault();
+					redo(view.state, view.dispatch);
+				};
+				view.dom.addEventListener('keydown', listener, true);
+				return { destroy: () => view.dom.removeEventListener('keydown', listener, true) };
+			}
+		})
+);
 
 /** After the slash menu inserts a divider, put the caret in the next block. */
 export function installDividerSelectionFix(editor: Editor): void {
@@ -440,6 +469,7 @@ export function installToolbarKeyboardFix(editor: Editor): void {
 		return false;
 	};
 
+	editor.use(redoKeys);
 	// Mod+Shift+K runs the link insertion of the toolbar Link item. The key
 	// map belongs to the ProseMirror view only: a code block keeps the
 	// CodeMirror `Shift-Mod-k` binding (delete line).

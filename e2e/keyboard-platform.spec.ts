@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { createFirstFile, resetAppState, writeSourceContent } from './helpers';
+import { importSource } from './source-fidelity-harness';
 import { enableTypewriter } from './typewriter-helpers';
 
 test('typewriter keeps source keyboard selection, composition, undo and accessible input', async ({
@@ -377,4 +378,35 @@ test('runs a custom punctuation chord that differs from another one only by Shif
 	await expect(body).not.toHaveClass(/focus-mode/);
 	await page.keyboard.press('Control+Comma');
 	await expect(settings).toBeVisible();
+});
+
+test.describe('redo keys in Edit mode', () => {
+	// A browser reports the lowercase letter for Shift+Z when Caps Lock is on.
+	for (const redo of ['ControlOrMeta+Shift+z', 'ControlOrMeta+Shift+Z', 'ControlOrMeta+y']) {
+		for (const { name, selector, text } of [
+			{ name: 'a paragraph', selector: '.ProseMirror > p', text: 'Keep this.' },
+			{ name: 'a code block', selector: '.ProseMirror .cm-content', text: 'keep()' }
+		]) {
+			test(`${redo} redoes and never undoes in ${name}`, async ({ page }) => {
+				await resetAppState(page);
+				await importSource(page, 'Keep this.\n\n```js\nkeep()\n```\n');
+				await page.locator('[data-mode="wysiwyg"]').click();
+				const block = page.locator(selector).first();
+				await block.click();
+				await page.keyboard.press('End');
+				await page.keyboard.type('!');
+				await expect(block).toHaveText(`${text}!`);
+				// The editor handles a key before press() returns, so a wrong undo is
+				// visible at once.
+				await page.keyboard.press(redo);
+				expect(await block.textContent(), 'Nothing to redo').toBe(`${text}!`);
+				await page.keyboard.press('ControlOrMeta+z');
+				await expect(block).toHaveText(text);
+				await page.keyboard.press(redo);
+				await expect(block).toHaveText(`${text}!`);
+				await page.keyboard.press(redo);
+				expect(await block.textContent(), 'Nothing left to redo').toBe(`${text}!`);
+			});
+		}
+	}
 });
