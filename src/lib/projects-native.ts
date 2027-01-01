@@ -5,6 +5,8 @@ import { db, newId, type DraftRow, type ProjectAssetRow, type ProjectRow } from 
 import { diskConflictStore } from './disk-conflict.svelte';
 import { isDesktop } from './desktop';
 import { filesStore } from './files.svelte';
+import { getPathLinkWithEpoch, listDiskLinks } from './fsa';
+import { projectExplorer } from './project-explorer.svelte';
 import { importProject } from './projects';
 import type { ProjectInput } from './project-archive';
 import {
@@ -30,6 +32,7 @@ import {
 	type ProjectRenameJournal
 } from './project-rename-journal';
 import {
+	locateNativeProjectFiles,
 	manifestNativeProject,
 	openNativeProject,
 	pickNativeProject,
@@ -510,12 +513,33 @@ export async function pickAndImportNativeProject(): Promise<ProjectRow | null> {
 		return linked;
 	}
 	try {
-		const imported = await importProject(projectInput(snapshot));
+		await filesStore.flushPendingAwait();
+		const open = await linkedDocumentsInRoot(snapshot.rootId);
+		const input = projectInput(snapshot);
+		const imported = await importProject({
+			...input,
+			documents: input.documents.filter((entry) => !open.has(pathKey(entry.relativePath)))
+		});
+		const baseline = new BaselineChanges(imported.id, revisions(snapshot));
+		for (const entry of snapshot.entries) {
+			const id = open.get(pathKey(entry.relativePath));
+			if (!id || entry.kind !== 'markdown') continue;
+			try {
+				await adoptLinkedDocument(imported.id, id, entry, baseline);
+			} catch (error) {
+				// The project must still hold each file of the folder.
+				reportError('join open document', error);
+				await addDiskEntry(imported.id, entry, await loadLocalProjectIndex(imported.id));
+				baseline.set(projectPath(entry.relativePath), entry.revision);
+			}
+		}
 		const linkedProject = { ...imported, nativeRootId: snapshot.rootId, updatedAt: Date.now() };
 		await db.projects.put(linkedProject);
-		await storeBaseline(imported.id, revisions(snapshot));
+		await storeBaseline(imported.id, baseline.values);
 		await storeManifest(imported.id, manifestFromSnapshot(snapshot));
 		sessions.set(imported.id, { rootId: snapshot.rootId, token: snapshot.token });
+		await projectExplorer.load();
+		await filesStore.refreshProjectDiskState(imported.id);
 		return linkedProject;
 	} catch (error) {
 		await revokeNativeProject(snapshot.token).catch(() => {});
@@ -555,6 +579,105 @@ export async function reopenNativeProjects(): Promise<NativeProjectFailure[]> {
 	}
 	for (const project of linked) await filesStore.refreshProjectDiskState(project.id);
 	return failed;
+}
+
+/** Maps absolute paths to the documents of the disk folders that hold them. */
+export async function locateProjectDocuments(
+	paths: readonly string[]
+): Promise<Map<string, string>> {
+	const result = new Map<string, string>();
+	const projects = new Map(
+		(await db.projects.filter((project) => !!project.nativeRootId).toArray()).map((project) => [
+			project.nativeRootId!,
+			project.id
+		])
+	);
+	if (projects.size === 0) return result;
+	const documents = new Map(
+		filesStore.library
+			.filter((file) => file.projectId && file.relativePath)
+			.map((file) => [`${file.projectId}:${pathKey(file.relativePath!)}`, file.id])
+	);
+	const found = await locateNativeProjectFiles(paths);
+	for (const [index, path] of paths.entries()) {
+		const location = found[index];
+		const projectId = location && projects.get(location.rootId);
+		const id = projectId && documents.get(`${projectId}:${pathKey(location.relativePath)}`);
+		if (id) result.set(path, id);
+	}
+	return result;
+}
+
+/** Documents that the user opened alone from this folder, by project path. */
+async function linkedDocumentsInRoot(rootId: string): Promise<Map<string, string>> {
+	const result = new Map<string, string>();
+	const loose = new Set(
+		filesStore.library.filter((file) => !file.projectId).map((file) => file.id)
+	);
+	const links = (await listDiskLinks()).flatMap((link) =>
+		link.kind === 'path' && loose.has(link.id) ? [link] : []
+	);
+	if (links.length === 0) return result;
+	const found = await locateNativeProjectFiles(links.map((link) => link.path));
+	for (const [index, link] of links.entries()) {
+		const location = found[index];
+		if (location?.rootId !== rootId) continue;
+		const key = pathKey(location.relativePath);
+		if (!result.has(key)) result.set(key, link.id);
+	}
+	return result;
+}
+
+/**
+ * Moves a document that the user opened alone into the project of its folder.
+ * The document keeps its text, history and tab. Its known disk revision
+ * becomes the baseline, so an external change still opens the conflict review.
+ */
+async function adoptLinkedDocument(
+	projectId: string,
+	id: string,
+	entry: NativeProjectMarkdownEntry,
+	baseline: BaselineChanges
+): Promise<DraftRow> {
+	await filesStore.ensureContent([id], 'project');
+	const file = filesStore.library.find((candidate) => candidate.id === id);
+	if (!file) throw new Error('Local document is missing');
+	const path = projectPath(entry.relativePath);
+	const expected = expectedFile(file);
+	const content = file.content;
+	const local = await sha256(textBytes(content));
+	const known =
+		file.diskRevision ??
+		(await getPathLinkWithEpoch(id))?.revision ??
+		(local === entry.revision ? entry.revision : undefined);
+	const row = await db.transaction('rw', db.drafts, async () => {
+		const durable = await db.drafts.get(id);
+		if (!durable || durable.projectId || durable.content !== content)
+			throw new Error('Local document changed during native refresh');
+		const next: DraftRow = {
+			...durable,
+			name: path.split('/').pop()!,
+			projectId,
+			relativePath: path
+		};
+		await db.drafts.put(next);
+		return next;
+	});
+	filesStore.acceptProjectRows([row], new Map([[id, expected]]));
+	await filesStore.unlinkFromDisk(id);
+	file.diskRevision = undefined;
+	file.diskLastModified = undefined;
+	file.diskSize = undefined;
+	if (known) baseline.set(path, known);
+	else baseline.remove(path);
+	if (known && local === known && entry.revision !== known) {
+		await filesStore.flushPendingAwait();
+		const durable = await db.drafts.get(id);
+		if (!durable) throw new Error('Local document is missing');
+		await applyDocument(durable, entry, true);
+		baseline.set(path, entry.revision);
+	}
+	return row;
 }
 
 function expectedFile(file: FileItem) {
@@ -1100,6 +1223,7 @@ async function refreshNativeProjectFromDiskInternal(
 		report.missing = publicMissing(missing.values());
 		return report;
 	}
+	let opened: Map<string, string> | undefined;
 	for (const entry of delta.changed) {
 		const path = projectPath(entry.relativePath);
 		const key = pathKey(path);
@@ -1132,6 +1256,16 @@ async function refreshNativeProjectFromDiskInternal(
 						}
 						continue;
 					}
+				}
+				opened ??= await linkedDocumentsInRoot(session.rootId);
+				const openId = entry.kind === 'markdown' ? opened.get(key) : undefined;
+				if (openId && entry.kind === 'markdown') {
+					const row = await adoptLinkedDocument(projectId, openId, entry, baseline);
+					local.paths.add(key);
+					local.entries.set(key, { kind: 'markdown', relativePath: path, id: row.id });
+					remember(entry, entry.revision);
+					report.succeeded.push(path);
+					continue;
 				}
 				await addDiskEntry(projectId, entry, local);
 				baseline.set(path, entry.revision);
@@ -1654,6 +1788,7 @@ async function disconnectNativeProjectInternal(projectId: string): Promise<void>
 		await db.metadata.delete(missingKey(projectId));
 	});
 	sessions.delete(projectId);
+	await projectExplorer.load();
 }
 
 export function disconnectNativeProject(projectId: string): Promise<void> {

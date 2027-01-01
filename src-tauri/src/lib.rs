@@ -168,6 +168,7 @@ pub fn run() {
                 projects::project_write_text,
                 projects::project_write_asset,
                 projects::project_rename,
+                projects::project_locate,
                 projects::project_revoke,
                 git::git_status,
                 git::git_diff,

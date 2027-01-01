@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { filesStore } from '#lib/files.svelte.js';
+	import { sameNamePaths } from '#lib/same-name-paths.js';
 	import { documentKindForFile, documentKindLabelKey } from '#lib/document-kind.js';
 	import { t, i18n } from '#lib/i18n/index.js';
 	import { normalizeCommandSearch } from '#lib/ui/commands.js';
@@ -53,6 +54,7 @@
 			.sort((a, b) => b.updatedAt - a.updatedAt || a.name.localeCompare(b.name))
 	);
 	const selected = $derived(new Set(selectedIds));
+	const paths = $derived(sameNamePaths(filesStore.library));
 	const selectedMatches = $derived(matches.filter((file) => selected.has(file.id)));
 	$effect(() => {
 		const visibleIds = new Set(matches.map((file) => file.id));
@@ -241,6 +243,7 @@
 			<ul class="library-list">
 				{#each matches as file (file.id)}
 					{@const kind = documentKindForFile(file)}
+					{@const path = paths.get(file.id) ?? file.relativePath ?? ''}
 					{@const typeLabel = t(documentKindLabelKey(kind))}
 					{@const TypeIcon =
 						kind === 'note'
@@ -279,7 +282,9 @@
 							class="library-row-open"
 							onclick={() => open(file.id)}
 							disabled={filesStore.trashBusy}
-							aria-label={t('library.openDocument', { name: file.relativePath ?? file.name })}
+							aria-label={t('library.openDocument', {
+								name: path || file.name
+							})}
 							aria-describedby={`library-type-${file.id}`}
 						></button>
 						<span class="library-cell library-name">
@@ -290,8 +295,8 @@
 						<span id={`library-type-${file.id}`} class="library-cell library-type">
 							{typeLabel}
 						</span>
-						<span class="library-cell library-path" class:is-empty={!file.relativePath}>
-							{file.relativePath ?? ''}
+						<span class="library-cell library-path path-tail" class:is-empty={!path} title={path}>
+							<bdi>{path}</bdi>
 						</span>
 						<span class="library-cell library-meta">
 							{filesStore.documentTitle(file.id)} · {new Intl.DateTimeFormat(i18n.locale, {

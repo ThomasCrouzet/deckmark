@@ -10,6 +10,7 @@
 	import { isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import { t } from '#lib/i18n/index.js';
 	import { filesStore } from '#lib/files.svelte.js';
+	import { sameNamePaths } from '#lib/same-name-paths.js';
 	import { documentKindForFile } from '#lib/document-kind.js';
 	import {
 		buildGraph,
@@ -35,6 +36,8 @@
 	// and each link end of a large library for no later change.
 	let positions = $state.raw<PositionedNode[]>([]);
 	let edges = $state.raw<GraphEdge[]>([]);
+	/** Paths of the documents whose label another node also has. */
+	let paths = $state.raw<ReadonlyMap<string, string>>(new Map());
 	let closeButton: HTMLButtonElement | null = $state(null);
 	let coarsePointer = $state(false);
 	let svgEl = $state<SVGSVGElement | null>(null);
@@ -152,6 +155,11 @@
 					id: f.id,
 					label: filesStore.displayTitle(f.id)
 				}));
+			const labels = new Map(files.map((file) => [file.id, file.label]));
+			paths = sameNamePaths(
+				filesStore.library.filter((file) => labels.has(file.id)),
+				(file) => labels.get(file.id)!
+			);
 			const data = buildGraph(
 				files,
 				(id) =>
@@ -197,6 +205,18 @@
 	// op/screens/panels/graph.jsx: 6 px dots, 9 px for the current document.
 	function radius(id: string): number {
 		return id === filesStore.activeId ? 9 : 6;
+	}
+
+	function fullLabel(node: PositionedNode): string {
+		const path = paths.get(node.id);
+		return path ? `${node.label} (${path})` : node.label;
+	}
+
+	/** A path keeps its end, where equal names differ most often. */
+	function shortLabel(node: PositionedNode): string {
+		const path = paths.get(node.id);
+		if (path) return path.length > 24 ? '…' + path.slice(-23) : path;
+		return node.label.length > 24 ? node.label.slice(0, 23) + '…' : node.label;
 	}
 
 	function current(edge: GraphEdge): boolean {
@@ -282,7 +302,7 @@
 										class="graph-node cursor-pointer"
 										role="button"
 										tabindex="0"
-										aria-label={t('graph.openNode', { label: p.label })}
+										aria-label={t('graph.openNode', { label: fullLabel(p) })}
 										onclick={() => openNode(p.id)}
 										onkeydown={(ev) => {
 											if (ev.key === 'Enter' || ev.key === ' ') {
@@ -314,7 +334,7 @@
 											font-weight={active ? 500 : 400}
 											fill="var(--color-ink)"
 										>
-											{p.label.length > 24 ? p.label.slice(0, 23) + '…' : p.label}
+											{shortLabel(p)}
 										</text>
 									</g>
 								{/each}
@@ -333,12 +353,15 @@
 								<li>
 									<button type="button" class="graph-link-source" onclick={() => openNode(node.id)}>
 										{node.label}
+										{#if paths.has(node.id)}
+											<span class="graph-link-path">{paths.get(node.id)}</span>
+										{/if}
 									</button>
 									{#each edgesBySource[node.id] ?? [] as edge (edge.target)}
 										<span class="graph-link-target">
 											<span class="graph-links-to">{t('graph.linksTo')}</span>
 											<button type="button" onclick={() => openNode(edge.target)}>
-												{posById.get(edge.target)?.label}
+												{posById.has(edge.target) ? fullLabel(posById.get(edge.target)!) : ''}
 											</button>
 										</span>
 									{/each}
@@ -500,6 +523,13 @@
 	.graph-link-source {
 		color: var(--color-ink);
 		font-weight: 500;
+	}
+	.graph-link-path {
+		display: block;
+		overflow-wrap: anywhere;
+		color: var(--color-dim);
+		font-size: 12px;
+		font-weight: 400;
 	}
 	.graph-link-target {
 		display: flex;

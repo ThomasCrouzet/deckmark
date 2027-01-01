@@ -484,3 +484,213 @@ test.describe('#1038 one save state on each surface', () => {
 		await expectDiskState(page, 'saved');
 	});
 });
+
+test.describe('#1056 one document for one file on disk', () => {
+	const body = '# Complet\n\nShared file.\n';
+	const files = {
+		[file('complet.md')]: body,
+		[file('notes/complet.md')]: '# Complet\n\nOther file.\n',
+		'/elsewhere/complet.md': '# Complet\n\nThird file.\n'
+	};
+	const copies = (page: Page) =>
+		page.evaluate(
+			() =>
+				new Promise<Array<{ path: string; content: string }>>((resolve, reject) => {
+					const request = indexedDB.open('mdsh');
+					request.onerror = () => reject(request.error);
+					request.onsuccess = () => {
+						const rows = request.result.transaction('drafts').objectStore('drafts').getAll();
+						rows.onsuccess = () => {
+							request.result.close();
+							resolve(
+								(rows.result as Array<{ relativePath?: string; content: string }>).map((row) => ({
+									path: row.relativePath ?? '',
+									content: row.content
+								}))
+							);
+						};
+					};
+				})
+		);
+
+	test('a file opened alone joins its project with its edits', async ({ page }) => {
+		await mockNativeDisk(page, files);
+		await resetAppState(page);
+		await openFileAlone(page, file('complet.md'));
+		await typeAtEnd(page, 'Local edit.\n');
+		await page.waitForTimeout(600);
+		await openFolder(page);
+		await closeProjects(page);
+		await expect
+			.poll(async () => (await copies(page)).map((row) => row.path).sort())
+			.toEqual(['complet.md', 'notes/complet.md']);
+		expect((await copies(page)).find((row) => row.path === 'complet.md')!.content).toBe(
+			`${body}Local edit.\n`
+		);
+		await expect(badge(page)).toHaveAttribute('data-origin', 'folder');
+		await expectDiskState(page, 'pending');
+		await clearDiskCalls(page);
+		await save(page);
+		await expect.poll(() => diskRead(page, file('complet.md'))).toBe(`${body}Local edit.\n`);
+		await expectDiskState(page, 'saved');
+		expect(await diskCalls(page)).not.toContain('disk_save_dialog');
+	});
+
+	test('a joined file keeps both sides of an external change', async ({ page }) => {
+		await mockNativeDisk(page, files);
+		await resetAppState(page);
+		await openFileAlone(page, file('complet.md'));
+		await typeAtEnd(page, 'Local edit.\n');
+		await page.waitForTimeout(600);
+		await diskWrite(page, file('complet.md'), `${body}External edit.\n`);
+		await openFolder(page);
+		await closeProjects(page);
+		expect((await copies(page)).filter((row) => row.path === 'complet.md')).toEqual([
+			{ path: 'complet.md', content: `${body}Local edit.\n` }
+		]);
+		await save(page);
+		await expect(conflictDialog(page)).toBeVisible();
+		await expect(conflictDialog(page)).toContainText('External edit.');
+		await page.keyboard.press('Escape');
+		expect(await diskRead(page, file('complet.md'))).toBe(`${body}External edit.\n`);
+	});
+
+	test('a file that is new in the folder joins its project on refresh', async ({ page }) => {
+		await mockNativeDisk(page, files);
+		await resetAppState(page);
+		await openFolder(page);
+		await closeProjects(page);
+		await diskWrite(page, file('new.md'), '# New\n');
+		await openFileAlone(page, file('new.md'));
+		await expect(badge(page)).toHaveAttribute('data-origin', 'disk');
+		// The disk changes after the open. The document has no edit to protect.
+		await diskWrite(page, file('new.md'), '# New\nExternal.\n');
+		await page.getByTestId('projects-open').click();
+		await expect(projects(page).getByTestId('projects-busy')).toHaveCount(0);
+		await projects(page).getByRole('button', { name: 'Actualiser depuis le disque' }).click();
+		await expect(projects(page).locator('[data-project-document="new.md"]')).toBeVisible();
+		await expect(projects(page).getByTestId('projects-busy')).toHaveCount(0);
+		await closeProjects(page);
+		expect((await copies(page)).filter((row) => row.content.startsWith('# New'))).toEqual([
+			{ path: 'new.md', content: '# New\nExternal.\n' }
+		]);
+		await expect(badge(page)).toHaveAttribute('data-origin', 'folder');
+		await expect(page.locator('.cm-content').first()).toContainText('External.');
+		await expectDiskState(page, 'saved');
+	});
+
+	test('a file of an open project opens the project document', async ({ page }) => {
+		await mockNativeDisk(page, files);
+		await resetAppState(page);
+		await openFolder(page);
+		await closeProjects(page);
+		await openFromTree(page, 'complet.md');
+		await typeAtEnd(page, 'Project edit.\n');
+		await page.waitForTimeout(600);
+		await openFromTree(page, 'notes/complet.md');
+		await openFileAlone(page, file('complet.md'));
+		await expect(page.locator('.cm-content').first()).toContainText('Project edit.');
+		await expect(badge(page)).toHaveAttribute('data-origin', 'folder');
+		expect(await copies(page)).toHaveLength(2);
+		// A file outside the folder is another file and gets its own document.
+		await openFileAlone(page, '/elsewhere/complet.md');
+		await expect.poll(async () => (await copies(page)).length).toBe(3);
+	});
+
+	test('a closed app keeps the link between the file and its project', async ({ page }) => {
+		await mockNativeDisk(page, files);
+		await resetAppState(page);
+		await openFolder(page);
+		await closeProjects(page);
+		await page.reload();
+		await page.locator('.mdsh-shell[aria-busy="false"]:not([inert])').waitFor();
+		await openFileAlone(page, file('complet.md'));
+		await expect(badge(page)).toHaveAttribute('data-origin', 'folder');
+		expect(await copies(page)).toHaveLength(2);
+	});
+
+	test('a long path keeps its end, where equal names differ', async ({ page }) => {
+		const deep = '/work/a-long-folder-name/another-long-folder-name/one-more-long-folder-name';
+		const paths = [`${deep}/first/complet.md`, `${deep}/second/complet.md`];
+		await mockNativeDisk(page, { [paths[0]!]: '# One\n', [paths[1]!]: '# Two\n' });
+		await resetAppState(page);
+		for (const path of paths) await openFileAlone(page, path);
+		const expectEnd = async (path: Locator) => {
+			await expect(path).toBeVisible();
+			const edges = await path.evaluate((element) => {
+				const range = document.createRange();
+				range.selectNodeContents(element);
+				const box = element.closest('[title], .palette-command-note')!.getBoundingClientRect();
+				return { text: range.getBoundingClientRect().right, box: box.right, view: innerWidth };
+			});
+			expect(edges.text).toBeLessThanOrEqual(edges.box + 1);
+			expect(edges.box).toBeLessThanOrEqual(edges.view);
+		};
+		for (const path of paths)
+			await expectEnd(page.locator('#files-panel').getByText(path, { exact: true }));
+		await page.setViewportSize({ width: 390, height: 800 });
+		await page.getByRole('button', { name: 'Palette de commandes' }).click();
+		const palette = page.getByRole('dialog', { name: 'Palette de commandes' });
+		await palette.getByRole('combobox').fill('complet');
+		for (const path of paths) await expectEnd(palette.getByText(path, { exact: true }));
+	});
+
+	test('equal names show a path on each surface', async ({ page }) => {
+		await mockNativeDisk(page, { ...files, '/elsewhere/unique.md': '# Unique\n' });
+		await resetAppState(page);
+		await openFolder(page);
+		await closeProjects(page);
+		await openFileAlone(page, '/elsewhere/complet.md');
+		await openFileAlone(page, '/elsewhere/unique.md');
+		const paths = [
+			'Disk project/complet.md',
+			'Disk project/notes/complet.md',
+			'/elsewhere/complet.md'
+		];
+
+		const row = page.locator('#files-panel [data-file-id]', { hasText: '/elsewhere/complet.md' });
+		await expect(row).toHaveCount(1);
+
+		const palette = page.getByRole('dialog', { name: 'Palette de commandes' });
+		const search = async (text: string) => {
+			await page.getByRole('button', { name: 'Palette de commandes' }).click();
+			await palette.getByRole('combobox').fill(text);
+		};
+		await search('complet');
+		for (const path of paths) await expect(palette.getByText(path, { exact: true })).toHaveCount(1);
+		await page.keyboard.press('Escape');
+
+		await search('graphe');
+		await palette
+			.getByRole('option', { name: /Graphe/ })
+			.first()
+			.click();
+		const graph = page.getByRole('dialog', { name: 'Graphe des liens' });
+		for (const path of paths) {
+			await expect(
+				graph.getByRole('button', { name: new RegExp(`^Ouvrir complet( \\(2\\))? \\(${path}\\)$`) })
+			).toBeVisible();
+			await expect(graph.locator('.graph-links').getByText(path, { exact: true })).toBeVisible();
+		}
+		await expect(graph.getByText('/elsewhere/unique.md')).toHaveCount(0);
+		await page.keyboard.press('Escape');
+
+		await search('tableau');
+		await palette
+			.getByRole('option', { name: /tableau/i })
+			.first()
+			.click();
+		const table = page.getByTestId('collection-panel');
+		for (const path of paths) await expect(table.getByText(path, { exact: true })).toBeVisible();
+		await expect(table.getByText('/elsewhere/unique.md')).toHaveCount(0);
+		await page.keyboard.press('Escape');
+
+		await search('Bibliothèque');
+		await palette
+			.getByRole('option', { name: /Bibliothèque/ })
+			.first()
+			.click();
+		const library = page.getByRole('dialog', { name: 'Bibliothèque de documents' });
+		for (const path of paths) await expect(library.getByText(path, { exact: true })).toBeVisible();
+	});
+});

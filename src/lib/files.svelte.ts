@@ -2213,6 +2213,10 @@ class FilesStore {
 				this.detachFromView(id);
 				this.saveQueue.discard(id);
 				this.metaIndex.invalidateMeta(id);
+			},
+			onLocate: async (paths: readonly string[]) => {
+				const { locateProjectDocuments } = await import('./projects-native');
+				return locateProjectDocuments(paths);
 			}
 		};
 	}

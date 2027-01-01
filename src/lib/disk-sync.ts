@@ -89,6 +89,8 @@ export interface DiskSyncDeps {
 	onSyncName?: (id: string, name: string) => void;
 	onUpdateContent?: (id: string, content: string) => void;
 	onImportRollback?: (id: string) => void;
+	/** Finds the project documents that hold these absolute paths. */
+	onLocate?: (paths: readonly string[]) => Promise<ReadonlyMap<string, string>>;
 }
 
 /**
@@ -258,10 +260,29 @@ async function ingestDesktopOpens(
 		// Several retained owners can share one path. Prefer a live document.
 		pathIndex.set(link.path, link.id);
 	}
+	// A file of an open disk folder already has its document. A second one
+	// would give two silent copies of one file.
+	const unknown = picked.map((file) => file.path).filter((path) => !pathIndex.has(path));
+	let located: ReadonlyMap<string, string> | undefined;
+	try {
+		if (unknown.length > 0) located = await deps.onLocate?.(unknown);
+	} catch (error) {
+		// A folder registry that cannot be read must not stop a file open.
+		reportError('locate project files', error);
+	}
 	for (const file of picked) {
 		if (!(await session.pause())) break;
 		let createdItem: FileItem | undefined;
 		try {
+			const projectId = located?.get(file.path);
+			const inProject = projectId ? filesById.get(projectId) : undefined;
+			if (inProject) {
+				deps.onActivate?.(inProject.id);
+				created.push(inProject);
+				if (file.token) processedTokens.push(file.token);
+				session.accept();
+				continue;
+			}
 			const existingId = pathIndex.get(file.path);
 			const existing = existingId ? filesById.get(existingId) : undefined;
 			if (existing) {
@@ -271,6 +292,7 @@ async function ingestDesktopOpens(
 					previous?.revision ??
 					(existing.content === file.content ? file.revision : undefined);
 				await saveFencedPathLink(existing.id, file.link, epoch, revision);
+				existing.diskPath = file.path;
 				deps.onActivate?.(existing.id);
 				if (existing.diskRevision === undefined && existing.content === file.content) {
 					existing.diskLastModified = file.lastModified;
@@ -819,6 +841,7 @@ async function saveToDiskDesktop(
 	file.diskLastModified = written.lastModified;
 	file.diskSize = written.size;
 	file.diskRevision = written.revision;
+	file.diskPath = pathRec.path;
 	const linkedName = pathBasename(pathRec.path);
 	if (current === file && current.name === name && linkedName !== name) {
 		deps.onSyncName?.(id, linkedName);
@@ -970,6 +993,7 @@ export async function unlinkFromDisk(id: string, deps: DiskSyncDeps): Promise<vo
 	const file = deps.getFile(id);
 	if (!file) return;
 	file.linkedToDisk = false;
+	file.diskPath = undefined;
 	// Intentional unlink: clear the broken-link badge (sidebar keys on brokenLink alone).
 	file.brokenLink = false;
 	deps.scheduleSave(id);
@@ -1020,6 +1044,7 @@ export async function renameOnDisk(id: string, name: string, deps: DiskSyncDeps)
 		}
 		pendingDiskLinkWrites.delete(id);
 		file.diskRevision = renamed.stat?.revision;
+		file.diskPath = renamed.path;
 		file.brokenLink = false;
 		return true;
 	} catch (error) {
@@ -1133,6 +1158,7 @@ export async function refreshBrokenLinks(
 		if (versions.get(u.id) !== linkVersion(u.id)) continue;
 		if (getFileMutable(u.id) !== target || !file.linkedToDisk) continue;
 		file.brokenLink = u.brokenLink;
+		if (u.link.kind === 'path') file.diskPath = u.link.path;
 		// If the handle no longer exists in IDB, we also unlink on the state side:
 		// the file stays in the sidebar but loses its "linked" indicator.
 		if (u.handleMissing) file.linkedToDisk = false;
