@@ -5502,3 +5502,10 @@ Settings About line and capability labels, the palette entries, the French home 
 and a scan of the French catalogs for a lowercase product name, the spelling
 `hors-ligne`, English terms, and an informal imperative. Run `npx playwright test
 e2e/fr-catalog.spec.ts --project=chromium --workers=1 --retries=0`.
+
+## Keyboard layouts
+
+Issue #1033. Risks: the chord that types `/` runs Focus mode or nothing on a French keyboard, a key
+beside `/` runs Source mode, or a recorded chord hides a conflict. `e2e/keyboard-layouts.spec.ts`
+dispatches the French, US and German events and attaches the chords. A synthetic event does not prove
+the event that a physical keyboard gives on macOS.

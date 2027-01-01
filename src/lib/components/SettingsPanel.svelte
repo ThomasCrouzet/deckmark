@@ -18,7 +18,7 @@
 	import { isComposingKey, isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import { pwaInstall } from '#lib/pwa-install.svelte.js';
 	import { coreCommands } from '#lib/ui/commands.js';
-	import { keyboardStore, type ShortcutError } from '#lib/ui/keyboard.svelte.js';
+	import { eventBindings, keyboardStore, type ShortcutError } from '#lib/ui/keyboard.svelte.js';
 	import { formatKbd, isMac } from '#lib/platform.js';
 	import { isDesktop } from '#lib/desktop.js';
 	import { EDITOR, IMPORT_LIMITS } from '#lib/config.js';
@@ -381,7 +381,11 @@
 			showShortcutResult('invalid');
 			return;
 		}
-		const binding = { key: event.key.toLowerCase(), shift: event.shiftKey };
+		// A chord of some layouts can mean two bindings. A command that owns
+		// one of them is a conflict.
+		const bindings = eventBindings(event);
+		const binding =
+			bindings.find((entry) => keyboardStore.conflictOwner(id, entry)) ?? bindings[0]!;
 		showShortcutResult(keyboardStore.set(id, binding), keyboardStore.conflictOwner(id, binding));
 	}
 	let storageHealth: StorageHealth | null = $state(null);
