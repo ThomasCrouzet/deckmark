@@ -375,9 +375,8 @@ test('the Homebrew cask template agrees with the application bundle', () => {
 // bundle declares. The bundler merges src-tauri/Info.plist into the produced
 // Info.plist and copies the listed files into the application.
 test('the macOS application declares the languages of the app', () => {
-	const declared = /export const LOCALES = \[([^\]]*)\]/.exec(read('src/lib/i18n/locale.ts'))?.[1];
-	const locales = [...(declared ?? '').matchAll(/'([a-z]+)'/g)].map((match) => match[1]);
-	assert.deepEqual(locales.sort(), ['en', 'fr']);
+	// desktop-shell.test.ts compares this list with the locales of the app.
+	const locales = ['en', 'fr'];
 
 	const plist = read('src-tauri/Info.plist');
 	const list = /<key>CFBundleLocalizations<\/key>\s*<array>([\s\S]*?)<\/array>/.exec(plist)?.[1];

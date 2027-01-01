@@ -48,7 +48,7 @@ import {
 import { actionNameForId, clearActionHandlers, dispatchAction } from './ui/dispatcher';
 import { registerNativeMenuActionHandlers } from './ui/app-action-handlers';
 import type { NativeDiskGrant } from './disk-tauri';
-import { i18n } from './i18n';
+import { i18n, LOCALES } from './i18n';
 
 const disposers: Array<() => void> = [];
 
@@ -618,4 +618,15 @@ describe('initDesktopShell', () => {
 		) as { permissions: string[] };
 		expect(capabilities.permissions).toContain('core:window:allow-close');
 	});
+});
+
+// A new app locale without this declaration leaves the macOS dialogs in English
+// (issue #1039). desktop-release-policy.test.mjs checks the bundle files.
+it('the macOS bundle declares each locale of the app', () => {
+	const plist = readFileSync(resolve('src-tauri/Info.plist'), 'utf8');
+	const list = /<key>CFBundleLocalizations<\/key>\s*<array>([\s\S]*?)<\/array>/.exec(plist)?.[1];
+	const declared = [...(list ?? '').matchAll(/<string>([^<]+)<\/string>/g)].map(
+		(match) => match[1]
+	);
+	expect(declared.sort()).toEqual([...LOCALES].sort());
 });
