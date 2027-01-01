@@ -1,7 +1,7 @@
 <script module lang="ts">
 	// DeckMark 4 toast anchor (op/screens/shell/undo-toast.jsx, overlays/toasts.jsx):
 	// every toast stack sits centered over the work column, 16 px above the
-	// status bar, or 12 px above the phone bottom bar. The notice stack
+	// status bar, or 12 px above the phone bars. The notice stack
 	// (Toasts.svelte) sits above the undo stack, so this module also shares the
 	// height of the undo stack.
 	export const toastAnchor = $state({
@@ -38,7 +38,11 @@
 			parseFloat(
 				getComputedStyle(document.documentElement).getPropertyValue('--mdsh-safe-bottom')
 			) || 0;
-		if (bottomBar) toastAnchor.bottom = height - bottomBar.top + GAP_ABOVE_BOTTOM_BAR;
+		// On a phone the status bar is above the bottom bar. A notice covers
+		// neither of them, so the save state stays readable.
+		if (bottomBar)
+			toastAnchor.bottom =
+				height - Math.min(bottomBar.top, statusBar?.top ?? height) + GAP_ABOVE_BOTTOM_BAR;
 		else if (statusBar) toastAnchor.bottom = height - statusBar.top + GAP_ABOVE_STATUS_BAR;
 		else toastAnchor.bottom = safeBottom + GAP_WITHOUT_BAR;
 		const main = visibleBox('#main');

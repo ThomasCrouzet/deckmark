@@ -2060,8 +2060,10 @@ html[data-touch-capable='true'] .mdsh-scroll-nav button {
 	font-size: 16px;
 	font-weight: 400;
 }
-.mdsh-settings[data-layout='phone'] .set-row-desc {
+.mdsh-settings[data-layout='phone'] .set-row-desc:not(.text-danger, .text-success, .text-warning) {
 	color: var(--color-muted);
+}
+.mdsh-settings[data-layout='phone'] .set-row-desc {
 	font-size: 13px;
 	line-height: 1.4;
 }

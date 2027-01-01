@@ -112,6 +112,19 @@ for (const [language, names] of [
 			}, theme);
 			for (const width of [1280, 390]) {
 				await page.setViewportSize({ width, height: 800 });
+				// The message keeps the error color at each width.
+				await expect
+					.poll(() =>
+						section.getByRole('alert').evaluate((node) => {
+							const probe = document.createElement('i');
+							probe.style.color = 'var(--color-danger)';
+							node.append(probe);
+							const danger = getComputedStyle(probe).color;
+							probe.remove();
+							return getComputedStyle(node).color === danger;
+						})
+					)
+					.toBe(true);
 				await page.screenshot({
 					path: info.outputPath(`capture-${language}-${theme}-${width}.png`)
 				});

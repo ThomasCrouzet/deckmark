@@ -129,7 +129,17 @@
 	}
 	@media (max-width: 599.98px) {
 		.mdsh-toasts--floating .mdsh-notice {
+			flex-wrap: wrap;
 			width: calc(100vw - 24px - var(--mdsh-safe-left) - var(--mdsh-safe-right));
+		}
+		/* The action goes under the message, so a long label does not take the
+		   width of the text. 84 px is the icon, the close button and the gaps. */
+		.mdsh-toasts--floating .mdsh-notice-message {
+			flex-basis: calc(100% - 84px);
+		}
+		.mdsh-toasts--floating .notice-action {
+			order: 1;
+			margin-left: auto;
 		}
 	}
 </style>

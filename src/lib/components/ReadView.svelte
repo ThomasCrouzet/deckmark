@@ -943,13 +943,18 @@
 		justify-content: space-between;
 		gap: 1rem;
 		max-width: 720px;
-		margin: 0.75rem auto 0;
+		/* Without room at its side, the notice starts under the Annotate button. */
+		--annotate-h: 58px;
+		margin: clamp(0.75rem, (960px - 100%) * 99, var(--annotate-h)) auto 0;
 		padding: 0.65rem 0.8rem;
 		color: var(--color-ink);
 		background: var(--color-raised);
 		border: 1px solid var(--color-line);
 		border-radius: var(--radius-surface);
 		font-size: 13px;
+	}
+	:global(:root[data-touch-capable='true']) .mdsh-remote-images-notice {
+		--annotate-h: 70px;
 	}
 	.mdsh-remote-images-notice button {
 		flex: none;

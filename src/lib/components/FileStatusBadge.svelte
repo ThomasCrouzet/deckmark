@@ -56,14 +56,13 @@
 	data-testid={`storage-status-${file.id}`}
 >
 	<Icon size={showLabel ? 16 : 12} aria-hidden="true" />
-	{#if showLabel}<span class="file-status-label">{t(originKey)}</span>{/if}
-	{#if showLabel && notable}
-		<!-- op/shell.jsx SaveState: the state in words after the origin. -->
-		<span class="file-status-label file-status-sep" aria-hidden="true">·</span>
-		<span class="file-status-label file-status-sync">{t(syncKey)}</span>
-	{/if}
 	{#if notable}
 		<span class="file-status-dot" aria-hidden="true"></span>
+	{/if}
+	{#if showLabel}
+		<span>{t(originKey)}</span>
+		<!-- op/shell.jsx SaveState: the state in words after the origin. -->
+		{#if notable}<span class="file-status-sync">· {t(syncKey)}</span>{/if}
 	{/if}
 </span>
 
@@ -84,10 +83,17 @@
 	/* Save state of the top bar (op/shell.jsx SaveState): icon 16 in the
 	   tone, the origin in 12 Dim, then a dot and the state in 12 medium in
 	   the tone. Tone: Dim when saved, Accent for pending changes, Danger for
-	   an error, a conflict or a broken link. */
+	   an error, a conflict or a broken link. In a narrow top bar the words
+	   that do not fit wrap to a hidden line: first the state, then the origin.
+	   The icon and the dot stay, and the status bar has the state in words. */
 	.file-status.labelled {
 		--file-status-tone: var(--color-dim);
+		flex: 0 1 auto;
+		flex-wrap: wrap;
 		gap: 6px;
+		min-width: 0;
+		height: 17px;
+		overflow: clip;
 		color: var(--color-dim);
 		font-size: 12px;
 		line-height: 1.4;
@@ -100,16 +106,12 @@
 		--file-status-tone: var(--color-danger);
 	}
 	.file-status.labelled > :global(svg),
+	.file-status.labelled .file-status-dot,
 	.file-status-sync {
 		color: var(--file-status-tone);
 	}
 	.file-status-sync {
 		font-weight: 500;
-	}
-	/* The words replace the dot. The top bar shows the dot again when a
-	   narrow bar hides the words (Toolbar.svelte). */
-	.file-status.labelled .file-status-dot {
-		display: none;
 	}
 	.file-status-dot {
 		width: 5px;
