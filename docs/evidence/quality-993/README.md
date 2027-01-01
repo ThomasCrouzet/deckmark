@@ -56,3 +56,11 @@ They are evidence for the quoted tables, not current budget results.
   settled, on the bench-large note of the same two builds, produced on
   2026-12-31; the probe ran at load1 17.7 to 18.0, so its millisecond timings
   are load-affected and the heights are not.
+- `native-wkwebview-release.json`: output of
+  `scripts/benchmark-interactions.mjs --native` (`--runs 20`) on the
+  `library-900` corpus, Desktop edition, release binary with the `native-smoke`
+  feature, source `1fbd84f1`, macOS WKWebView on a Mac mini M4 (Mac16,10) with
+  16 GB and macOS 27.3.1, produced on 2027-01-01. The binary was not stripped,
+  because dyld of macOS 27 refuses the stripped macro libraries of the build.
+  The output path in `command` has no folder. Load1 was 2.53 at the start and
+  6.63 at the end, because a media service of the host was active.

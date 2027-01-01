@@ -1,0 +1,1417 @@
+{
+	"schema": "deckmark-interactions/1",
+	"environmentClass": "native-webview",
+	"machineClass": "unclassified",
+	"device": {
+		"model": "Mac mini M4 (Mac16,10), 16 GB",
+		"os": "darwin Darwin Kernel Version 27.3.0: Sat Nov 14 16:56:10 PST 2026; root:xnu-13432.61.2~6/RELEASE_ARM64_T8132 27.3.0",
+		"webview": "WKWebView, WebKit 22626.1.17.11.7 (macOS 27.3.1)",
+		"build": "4.4.0 1fbd84f1dac4465b5114526dc76d6fb731c51b03 release ae06c76852c812a7592ecb9d20c9c09f55f8782c5b4c312612cceb39b186b057"
+	},
+	"command": [
+		"node",
+		"scripts/benchmark-interactions.mjs",
+		"--native",
+		"src-tauri/target/release/deckmark",
+		"--runs",
+		"20",
+		"--device-model",
+		"Mac mini M4 (Mac16,10), 16 GB",
+		"--webview-version",
+		"WKWebView, WebKit 22626.1.17.11.7 (macOS 27.3.1)",
+		"--output",
+		"native-interactions.json"
+	],
+	"corpus": {
+		"id": "library-900",
+		"version": 1,
+		"documents": 903,
+		"openDocuments": 304,
+		"bytes": 8214929,
+		"sha256": "f3ddc93ee83c83134eb3869b616319821e224a1b6fc870cc42b5a4d5e3e14580",
+		"features": [
+			"large-library",
+			"long-documents",
+			"tables",
+			"images",
+			"mermaid",
+			"katex"
+		]
+	},
+	"build": {
+		"mode": "production-static",
+		"edition": "desktop",
+		"version": "4.4.0",
+		"source": "1fbd84f1dac4465b5114526dc76d6fb731c51b03",
+		"files": 512,
+		"sha256": "d7f5c4c61b7a30f2a0e38b000564a51be61480620e0129d6e8c0a033fd4a5a7f"
+	},
+	"browser": {
+		"name": "webkit",
+		"version": "WKWebView, WebKit 22626.1.17.11.7 (macOS 27.3.1)",
+		"headless": false
+	},
+	"viewport": {
+		"height": 1002,
+		"width": 1440
+	},
+	"environment": {
+		"capturedAt": "2027-01-01T21:28:36.557Z",
+		"node": "v26.15.1",
+		"os": {
+			"platform": "darwin",
+			"release": "27.3.0",
+			"version": "Darwin Kernel Version 27.3.0: Sat Nov 14 16:56:10 PST 2026; root:xnu-13432.61.2~6/RELEASE_ARM64_T8132",
+			"arch": "arm64"
+		},
+		"cpu": {
+			"model": "Apple M4",
+			"logicalProcessors": 10
+		},
+		"totalMemoryBytes": 17179869184,
+		"ci": {
+			"active": false,
+			"runnerOs": null,
+			"runnerArch": null,
+			"runnerName": null
+		},
+		"loadAverage": {
+			"atStart": [
+				2.529296875,
+				4.546875,
+				4.12255859375
+			],
+			"atEnd": [
+				6.63232421875,
+				4.89013671875,
+				4.32666015625
+			]
+		}
+	},
+	"summary": {
+		"documentSwitch": {
+			"syncMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 0,
+				"p95": 1,
+				"min": 0,
+				"max": 1
+			},
+			"contentMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 21,
+				"p95": 29,
+				"min": 19,
+				"max": 31
+			},
+			"frameMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 50,
+				"p95": 63,
+				"min": 38,
+				"max": 65
+			},
+			"mainThreadMs": {
+				"runs": 0,
+				"unit": "ms",
+				"measured": false
+			}
+		},
+		"documentFirstOpen": {
+			"syncMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 0,
+				"p95": 1,
+				"min": 0,
+				"max": 1
+			},
+			"contentMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 25,
+				"p95": 34,
+				"min": 22,
+				"max": 36
+			},
+			"frameMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 51,
+				"p95": 68,
+				"min": 35,
+				"max": 69
+			},
+			"mainThreadMs": {
+				"runs": 0,
+				"unit": "ms",
+				"measured": false
+			}
+		},
+		"largeDocumentOpen": {
+			"syncMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 1,
+				"p95": 1,
+				"min": 0,
+				"max": 1
+			},
+			"contentMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 28,
+				"p95": 37,
+				"min": 21,
+				"max": 41
+			},
+			"frameMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 54,
+				"p95": 69,
+				"min": 46,
+				"max": 72
+			},
+			"mainThreadMs": {
+				"runs": 0,
+				"unit": "ms",
+				"measured": false
+			}
+		},
+		"search": {
+			"syncMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 0,
+				"p95": 1,
+				"min": 0,
+				"max": 1
+			},
+			"contentMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 153,
+				"p95": 159,
+				"min": 145,
+				"max": 165
+			},
+			"frameMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 168,
+				"p95": 175,
+				"min": 158,
+				"max": 182
+			},
+			"mainThreadMs": {
+				"runs": 0,
+				"unit": "ms",
+				"measured": false
+			}
+		},
+		"modeSwitchRead": {
+			"syncMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 0,
+				"p95": 1,
+				"min": 0,
+				"max": 1
+			},
+			"contentMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 59,
+				"p95": 69,
+				"min": 54,
+				"max": 71
+			},
+			"frameMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 66,
+				"p95": 77,
+				"min": 61,
+				"max": 80
+			},
+			"mainThreadMs": {
+				"runs": 0,
+				"unit": "ms",
+				"measured": false
+			}
+		},
+		"modeSwitchEdit": {
+			"syncMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 0,
+				"p95": 1,
+				"min": 0,
+				"max": 1
+			},
+			"contentMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 95,
+				"p95": 100,
+				"min": 85,
+				"max": 101
+			},
+			"frameMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 151,
+				"p95": 164,
+				"min": 140,
+				"max": 164
+			},
+			"mainThreadMs": {
+				"runs": 0,
+				"unit": "ms",
+				"measured": false
+			}
+		},
+		"modeSwitchReadLarge": {
+			"syncMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 0,
+				"p95": 1,
+				"min": 0,
+				"max": 1
+			},
+			"contentMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 605,
+				"p95": 630,
+				"min": 532,
+				"max": 632
+			},
+			"frameMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 623,
+				"p95": 649,
+				"min": 549,
+				"max": 653
+			},
+			"mainThreadMs": {
+				"runs": 0,
+				"unit": "ms",
+				"measured": false
+			}
+		},
+		"modeSwitchEditLarge": {
+			"syncMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 0,
+				"p95": 1,
+				"min": 0,
+				"max": 1
+			},
+			"contentMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 1261,
+				"p95": 1401,
+				"min": 959,
+				"max": 1417
+			},
+			"frameMs": {
+				"runs": 20,
+				"unit": "ms",
+				"measured": true,
+				"complete": true,
+				"p50": 1673,
+				"p95": 1780,
+				"min": 1413,
+				"max": 1854
+			},
+			"mainThreadMs": {
+				"runs": 0,
+				"unit": "ms",
+				"measured": false
+			}
+		}
+	},
+	"samples": {
+		"documentSwitch": [
+			{
+				"syncMs": 1,
+				"contentMs": 31,
+				"frameMs": 51,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 23,
+				"frameMs": 52,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 28,
+				"frameMs": 63,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 1,
+				"contentMs": 29,
+				"frameMs": 65,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 1,
+				"contentMs": 20,
+				"frameMs": 42,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 19,
+				"frameMs": 38,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 21,
+				"frameMs": 51,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 20,
+				"frameMs": 50,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 1,
+				"contentMs": 20,
+				"frameMs": 50,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 1,
+				"contentMs": 20,
+				"frameMs": 41,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 22,
+				"frameMs": 50,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 20,
+				"frameMs": 46,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 21,
+				"frameMs": 38,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 22,
+				"frameMs": 54,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 21,
+				"frameMs": 49,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 19,
+				"frameMs": 48,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 1,
+				"contentMs": 22,
+				"frameMs": 55,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 1,
+				"contentMs": 22,
+				"frameMs": 46,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 20,
+				"frameMs": 41,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 1,
+				"contentMs": 23,
+				"frameMs": 55,
+				"mainThreadMs": null
+			}
+		],
+		"documentFirstOpen": [
+			{
+				"syncMs": 0,
+				"contentMs": 27,
+				"frameMs": 53,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 1,
+				"contentMs": 26,
+				"frameMs": 59,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 1,
+				"contentMs": 22,
+				"frameMs": 55,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 23,
+				"frameMs": 46,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 1,
+				"contentMs": 26,
+				"frameMs": 44,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 1,
+				"contentMs": 33,
+				"frameMs": 55,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 25,
+				"frameMs": 46,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 24,
+				"frameMs": 57,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 23,
+				"frameMs": 53,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 25,
+				"frameMs": 49,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 1,
+				"contentMs": 34,
+				"frameMs": 69,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 1,
+				"contentMs": 36,
+				"frameMs": 68,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 25,
+				"frameMs": 48,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 1,
+				"contentMs": 24,
+				"frameMs": 51,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 1,
+				"contentMs": 23,
+				"frameMs": 45,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 25,
+				"frameMs": 35,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 25,
+				"frameMs": 58,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 23,
+				"frameMs": 56,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 23,
+				"frameMs": 45,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 1,
+				"contentMs": 23,
+				"frameMs": 47,
+				"mainThreadMs": null
+			}
+		],
+		"largeDocumentOpen": [
+			{
+				"syncMs": 1,
+				"contentMs": 27,
+				"frameMs": 47,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 1,
+				"contentMs": 36,
+				"frameMs": 72,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 1,
+				"contentMs": 34,
+				"frameMs": 60,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 28,
+				"frameMs": 53,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 1,
+				"contentMs": 26,
+				"frameMs": 60,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 1,
+				"contentMs": 28,
+				"frameMs": 51,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 1,
+				"contentMs": 27,
+				"frameMs": 49,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 1,
+				"contentMs": 25,
+				"frameMs": 56,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 28,
+				"frameMs": 61,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 1,
+				"contentMs": 31,
+				"frameMs": 46,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 26,
+				"frameMs": 52,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 28,
+				"frameMs": 57,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 1,
+				"contentMs": 41,
+				"frameMs": 51,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 34,
+				"frameMs": 55,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 37,
+				"frameMs": 69,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 21,
+				"frameMs": 50,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 1,
+				"contentMs": 29,
+				"frameMs": 58,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 30,
+				"frameMs": 50,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 1,
+				"contentMs": 29,
+				"frameMs": 59,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 1,
+				"contentMs": 32,
+				"frameMs": 54,
+				"mainThreadMs": null
+			}
+		],
+		"search": [
+			{
+				"syncMs": 0,
+				"contentMs": 151,
+				"frameMs": 168,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 159,
+				"frameMs": 175,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 146,
+				"frameMs": 161,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 155,
+				"frameMs": 171,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 151,
+				"frameMs": 168,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 1,
+				"contentMs": 147,
+				"frameMs": 163,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 145,
+				"frameMs": 159,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 155,
+				"frameMs": 171,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 155,
+				"frameMs": 171,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 158,
+				"frameMs": 174,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 157,
+				"frameMs": 168,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 1,
+				"contentMs": 165,
+				"frameMs": 182,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 157,
+				"frameMs": 174,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 148,
+				"frameMs": 164,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 1,
+				"contentMs": 147,
+				"frameMs": 158,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 156,
+				"frameMs": 173,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 147,
+				"frameMs": 160,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 154,
+				"frameMs": 171,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 153,
+				"frameMs": 169,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 151,
+				"frameMs": 168,
+				"mainThreadMs": null
+			}
+		],
+		"modeSwitchRead": [
+			{
+				"syncMs": 0,
+				"contentMs": 59,
+				"frameMs": 64,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 1,
+				"contentMs": 61,
+				"frameMs": 70,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 1,
+				"contentMs": 64,
+				"frameMs": 80,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 62,
+				"frameMs": 70,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 1,
+				"contentMs": 63,
+				"frameMs": 71,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 58,
+				"frameMs": 65,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 57,
+				"frameMs": 65,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 60,
+				"frameMs": 69,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 57,
+				"frameMs": 65,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 63,
+				"frameMs": 70,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 1,
+				"contentMs": 59,
+				"frameMs": 66,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 55,
+				"frameMs": 62,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 58,
+				"frameMs": 66,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 69,
+				"frameMs": 76,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 71,
+				"frameMs": 77,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 56,
+				"frameMs": 63,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 59,
+				"frameMs": 67,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 1,
+				"contentMs": 58,
+				"frameMs": 66,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 1,
+				"contentMs": 54,
+				"frameMs": 61,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 1,
+				"contentMs": 57,
+				"frameMs": 66,
+				"mainThreadMs": null
+			}
+		],
+		"modeSwitchEdit": [
+			{
+				"syncMs": 1,
+				"contentMs": 99,
+				"frameMs": 151,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 93,
+				"frameMs": 160,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 96,
+				"frameMs": 157,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 87,
+				"frameMs": 147,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 90,
+				"frameMs": 149,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 96,
+				"frameMs": 147,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 101,
+				"frameMs": 162,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 1,
+				"contentMs": 96,
+				"frameMs": 147,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 1,
+				"contentMs": 91,
+				"frameMs": 143,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 1,
+				"contentMs": 88,
+				"frameMs": 140,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 1,
+				"contentMs": 85,
+				"frameMs": 148,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 1,
+				"contentMs": 92,
+				"frameMs": 164,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 95,
+				"frameMs": 157,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 1,
+				"contentMs": 92,
+				"frameMs": 162,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 88,
+				"frameMs": 149,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 97,
+				"frameMs": 150,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 1,
+				"contentMs": 100,
+				"frameMs": 153,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 98,
+				"frameMs": 152,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 99,
+				"frameMs": 151,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 96,
+				"frameMs": 164,
+				"mainThreadMs": null
+			}
+		],
+		"modeSwitchReadLarge": [
+			{
+				"syncMs": 0,
+				"contentMs": 616,
+				"frameMs": 634,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 604,
+				"frameMs": 622,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 616,
+				"frameMs": 636,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 607,
+				"frameMs": 626,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 593,
+				"frameMs": 612,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 1,
+				"contentMs": 553,
+				"frameMs": 569,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 544,
+				"frameMs": 560,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 532,
+				"frameMs": 549,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 603,
+				"frameMs": 621,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 598,
+				"frameMs": 616,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 630,
+				"frameMs": 649,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 605,
+				"frameMs": 623,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 1,
+				"contentMs": 545,
+				"frameMs": 561,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 1,
+				"contentMs": 583,
+				"frameMs": 604,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 1,
+				"contentMs": 620,
+				"frameMs": 640,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 623,
+				"frameMs": 645,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 1,
+				"contentMs": 619,
+				"frameMs": 640,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 627,
+				"frameMs": 648,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 632,
+				"frameMs": 653,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 626,
+				"frameMs": 648,
+				"mainThreadMs": null
+			}
+		],
+		"modeSwitchEditLarge": [
+			{
+				"syncMs": 0,
+				"contentMs": 1261,
+				"frameMs": 1613,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 1126,
+				"frameMs": 1413,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 1312,
+				"frameMs": 1653,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 1,
+				"contentMs": 1349,
+				"frameMs": 1700,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 1084,
+				"frameMs": 1678,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 1,
+				"contentMs": 1350,
+				"frameMs": 1705,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 1105,
+				"frameMs": 1656,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 1277,
+				"frameMs": 1633,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 1082,
+				"frameMs": 1632,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 1309,
+				"frameMs": 1673,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 1299,
+				"frameMs": 1653,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 1081,
+				"frameMs": 1659,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 1112,
+				"frameMs": 1697,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 969,
+				"frameMs": 1742,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 959,
+				"frameMs": 1533,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 1119,
+				"frameMs": 1733,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 1288,
+				"frameMs": 1854,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 1417,
+				"frameMs": 1780,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 1401,
+				"frameMs": 1766,
+				"mainThreadMs": null
+			},
+			{
+				"syncMs": 0,
+				"contentMs": 1396,
+				"frameMs": 1759,
+				"mainThreadMs": null
+			}
+		]
+	},
+	"budget": {
+		"status": "invalid",
+		"problems": [
+			"machine-class-without-budget"
+		],
+		"metric": "frameMs",
+		"statistic": "p95",
+		"interactions": {
+			"documentSwitch": {
+				"limit": 100,
+				"value": 63,
+				"status": "ok"
+			},
+			"documentFirstOpen": {
+				"limit": 100,
+				"value": 68,
+				"status": "ok"
+			},
+			"largeDocumentOpen": {
+				"limit": 100,
+				"value": 69,
+				"status": "ok"
+			},
+			"search": {
+				"limit": 300,
+				"value": 175,
+				"status": "ok"
+			},
+			"modeSwitchRead": {
+				"limit": 300,
+				"value": 77,
+				"status": "ok"
+			},
+			"modeSwitchEdit": {
+				"limit": 300,
+				"value": 164,
+				"status": "ok"
+			},
+			"modeSwitchReadLarge": {
+				"limit": 1000,
+				"value": 649,
+				"status": "ok"
+			},
+			"modeSwitchEditLarge": {
+				"limit": 1000,
+				"value": 1780,
+				"status": "over-budget"
+			}
+		}
+	}
+}
