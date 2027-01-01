@@ -860,11 +860,15 @@ test.describe('a save writes the exact text to the exact file', () => {
 		await treeRow(page, 'plain.txt').click();
 		await expect(badge(page)).toHaveAttribute('data-origin', 'folder');
 		await page.evaluate((selector) => {
-			const dataTransfer = new DataTransfer();
-			dataTransfer.items.add(new File(['let a = 1;\n'], 'code.js', { type: 'text/javascript' }));
+			// A plain object: WebKit gives an entry that it cannot read for a file
+			// that a script made, and it drops the files of a constructor.
+			const dataTransfer = {
+				types: ['Files'],
+				items: [],
+				files: [new File(['let a = 1;\n'], 'code.js', { type: 'text/javascript' })]
+			};
 			for (const type of ['dragover', 'drop']) {
 				const event = new DragEvent(type, { bubbles: true, cancelable: true });
-				// WebKit drops the files of a dataTransfer that the constructor gets.
 				Object.defineProperty(event, 'dataTransfer', { value: dataTransfer });
 				document.querySelector(selector)!.dispatchEvent(event);
 			}
