@@ -52,6 +52,7 @@ export const performanceDesktopFr: Partial<Record<PerformanceMessageKey, string>
 		'Le corpus, la classe de machine et le moteur web correspondent aux échantillons locaux. Les valeurs peuvent être comparées.',
 	'performance.notComparable':
 		'Le rapport utilise un autre corpus, une autre classe de machine ou un autre moteur web. Ne comparez pas les valeurs.',
-	'performance.budgetNote': 'Aucun budget ne s’applique à une bibliothèque personnelle.',
+	'performance.budgetNote':
+		'Ces temps sont indicatifs : ils dépendent de votre ordinateur et de votre bibliothèque.',
 	'performance.storageError': 'Impossible d’enregistrer les échantillons sur cet ordinateur.'
 };

@@ -176,7 +176,7 @@ export const fr: Record<MessageKey, string> = {
 	'settings.aiKeyPlaceholderNative':
 		'Collez une clé à conserver dans le magasin d’identifiants du système',
 	'settings.aiKeyHintNative':
-		'La clé va dans le magasin d’identifiants du système. Cette page ne peut pas la lire et elle n’est pas écrite dans IndexedDB, les sauvegardes ou les exports.',
+		'La clé va dans le magasin d’identifiants du système. L’interface ne peut pas la lire et elle n’est pas écrite dans la bibliothèque, les sauvegardes ou les exports.',
 	'settings.aiKeyClearNative': 'Supprimer la clé',
 	'settings.aiKeyConfiguredNative': 'Clé conservée dans le magasin d’identifiants du système',
 	'settings.aiTemperature': 'Température',
@@ -417,7 +417,7 @@ export const fr: Record<MessageKey, string> = {
 	'settings.shortcutInstructions':
 		'Placez le focus dans un champ, puis appuyez sur Ctrl (Cmd sur Mac), éventuellement Maj, et une lettre ou ponctuation. Les combinaisons du navigateur et d’édition sont réservées. Les changements restent locaux.',
 	'settings.shortcutsDesktop':
-		'Application desktop : les menus natifs proposent aussi ces actions. Les champs, la composition et les dialogues ouverts sont prioritaires sur les raccourcis de l’application.',
+		'Application de bureau : les menus natifs proposent aussi ces actions. Les champs, la composition et les dialogues ouverts sont prioritaires sur les raccourcis de l’application.',
 	'settings.shortcutsWeb':
 		'Navigateur web : certaines combinaisons sont réservées par le navigateur ou la disposition du clavier. Le bouton Commandes donne accès à chaque action. Les champs, la composition et les dialogues ouverts sont prioritaires.',
 	'settings.shortcuts': 'Raccourcis clavier',
@@ -732,7 +732,7 @@ export const fr: Record<MessageKey, string> = {
 	'semantic.preferenceNote':
 		'Le navigateur a bloqué les préférences locales. Les choix s’appliquent à cette session seulement.',
 	'semantic.offline':
-		'L’index reste dans IndexedDB. La modification d’un document invalide son entrée à la prochaine construction.',
+		'L’index reste sur cet appareil. La modification d’un document invalide son entrée à la prochaine construction.',
 	'blocks.title': 'Blocs de contenu liés',
 	'blocks.command': 'Gérer les blocs de contenu liés',
 	'blocks.commandHint': 'Réutiliser un bloc canonique avec un choix de mise à jour explicite',

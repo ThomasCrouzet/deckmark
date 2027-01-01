@@ -175,7 +175,7 @@ export const en = {
 	'settings.aiKeyConfigured': 'Key configured for this session',
 	'settings.aiKeyPlaceholderNative': 'Paste a key to store in the system credential store',
 	'settings.aiKeyHintNative':
-		'The key goes to the operating system credential store. This page cannot read it, and it is not written to IndexedDB, backups or exports.',
+		'The key goes to the operating system credential store. The interface cannot read it, and it is not written to the library, backups or exports.',
 	'settings.aiKeyClearNative': 'Delete key',
 	'settings.aiKeyConfiguredNative': 'Key stored in the system credential store',
 	'settings.aiTemperature': 'Temperature',
@@ -705,7 +705,7 @@ export const en = {
 	'semantic.preferenceNote':
 		'The browser blocked local preferences. The choices apply to this session only.',
 	'semantic.offline':
-		'The index stays in IndexedDB. Editing a document invalidates its entry on the next build.',
+		'The index stays on this device. Editing a document invalidates its entry on the next build.',
 	'blocks.title': 'Linked content blocks',
 	'blocks.command': 'Manage linked content blocks',
 	'blocks.commandHint': 'Reuse a canonical block with an explicit update choice',

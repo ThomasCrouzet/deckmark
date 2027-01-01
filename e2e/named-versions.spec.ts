@@ -405,7 +405,7 @@ test('upgrades a schema 19 history and names an existing version', async ({ page
 	await expect(
 		history.getByRole('list', { name: 'Versions nommées' }).getByRole('button')
 	).toContainText('from schema 19');
-	expect(upgraded.version).toBe(200);
+	expect(upgraded.version).toBe(210);
 	expect(upgraded.indexes).toContain('[draftId+createdAt+label]');
 	const after = (await databaseState(page)).versions;
 	expect(after).toEqual(

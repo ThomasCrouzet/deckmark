@@ -51,6 +51,7 @@ export const performanceDesktopEn: Partial<Record<PerformanceMessageKey, string>
 		'The corpus, machine class and web engine match the local samples. The values can be compared.',
 	'performance.notComparable':
 		'The report uses a different corpus, machine class or web engine. Do not compare the values.',
-	'performance.budgetNote': 'No budget applies to a personal library.',
+	'performance.budgetNote':
+		'These times are indicative. They depend on your computer and your library.',
 	'performance.storageError': 'The samples could not be stored on this computer.'
 };
