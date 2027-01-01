@@ -104,7 +104,8 @@ export async function createProjectDocument(
 		createdAt: now,
 		updatedAt: now,
 		order: filesStore.library.length,
-		open: true
+		open: true,
+		origin: 'created'
 	};
 	await db.transaction('rw', db.projects, db.projectAssets, db.drafts, async () => {
 		if (!(await db.projects.get(projectId))) throw new Error('Project no longer exists');

@@ -12,7 +12,6 @@ import {
 	documentKind,
 	documentKindForFile,
 	imageMimeForName,
-	isBinaryDocument,
 	isCodeExtension,
 	isImageExtension,
 	isMarkdownExtension,
@@ -543,9 +542,13 @@ class FilesStore {
 		return this.saveErrorIds.includes(id);
 	}
 
-	/** Name of the folder on disk that owns the document through its project. */
-	diskFolder(file: Pick<FileItem, 'projectId'>): string | undefined {
+	/**
+	 * Name of the folder on disk that owns the document through its project. The
+	 * native command writes these text extensions only.
+	 */
+	diskFolder(file: Pick<FileItem, 'projectId' | 'relativePath'>): string | undefined {
 		if (!file.projectId || !isDesktop()) return undefined;
+		if (file.relativePath && !/\.(md|markdown|mdx|txt)$/i.test(file.relativePath)) return undefined;
 		const project = projectExplorer.projects.find((entry) => entry.id === file.projectId);
 		return project?.nativeRootId ? project.name : undefined;
 	}
@@ -2422,7 +2425,7 @@ class FilesStore {
 	async saveActive(): Promise<boolean> {
 		if (!browser || !this.active) return false;
 		const active = this.active;
-		const inFolder = this.diskFolder(active) !== undefined && !isBinaryDocument(active);
+		const inFolder = this.diskFolder(active) !== undefined;
 		if (inFolder || (active.linkedToDisk && isDiskLinkingAvailable()))
 			return this.saveToDisk(active.id);
 		this.dispatchEditorFlush();
@@ -2437,7 +2440,7 @@ class FilesStore {
 	async saveToDisk(id: string): Promise<boolean> {
 		this.dispatchEditorFlush();
 		const file = this.library.find((entry) => entry.id === id);
-		if (file && this.diskFolder(file) && !isBinaryDocument(file)) {
+		if (file && this.diskFolder(file)) {
 			// The project lock orders this write. The disk queue must not hold it:
 			// the project save waits for that queue before it reads the draft.
 			const { saveNativeProjectDocument } = await import('./projects-native');
@@ -2445,7 +2448,11 @@ class FilesStore {
 		}
 		return this.queueDiskOperation(id, async () => {
 			const { saveToDisk } = await import('./disk-sync');
-			return saveToDisk(id, this.diskDeps);
+			// A closed body can be out of memory. Its placeholder is not the text.
+			return this.pinned('operation', [id], async () => {
+				await this.ensureContent([id]);
+				return saveToDisk(id, this.diskDeps);
+			});
 		});
 	}
 

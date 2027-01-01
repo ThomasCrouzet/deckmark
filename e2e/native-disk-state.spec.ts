@@ -694,3 +694,185 @@ test.describe('#1056 one document for one file on disk', () => {
 		for (const path of paths) await expect(library.getByText(path, { exact: true })).toBeVisible();
 	});
 });
+
+test.describe('a save writes the exact text to the exact file', () => {
+	const prompt = (page: Page) =>
+		page
+			.getByRole('dialog')
+			.filter({ has: page.locator('input') })
+			.last();
+	const rootRow = (page: Page) => page.locator(`#files-panel ${diskRoot}`);
+
+	async function openTree(page: Page): Promise<void> {
+		if ((await rootRow(page).locator('details').first().getAttribute('open')) === null)
+			await rootRow(page).locator('summary').first().click();
+	}
+
+	// A closed body above the memory budget leaves the store. The durable row is
+	// then the only source, and an empty placeholder must never reach the disk.
+	test('Save now writes the full text of a closed file that left the memory', async ({ page }) => {
+		const large = `# Guide\n\n[[complet]]\n\n${'Long text. '.repeat(120_000)}\n`;
+		await mockNativeDisk(page, {
+			'/work/guide.md': large,
+			'/work/complet.md': '# Complet\n',
+			'/work/last.md': '# Last\n'
+		});
+		await resetAppState(page);
+		await openFileAlone(page, '/work/guide.md');
+		await page.keyboard.press('ControlOrMeta+w');
+		await openFileAlone(page, '/work/last.md');
+		await openFileAlone(page, '/work/complet.md');
+		const title = page.locator('#app-toolbar input[type="text"]');
+		await title.fill('complet2');
+		await title.press('Enter');
+		await expect(page.getByText('Fichiers non écrits sur le disque : guide.md')).toBeVisible();
+		// A later close releases the closed bodies that are above the budget.
+		await page.keyboard.press('ControlOrMeta+w');
+		await page.waitForTimeout(1_500);
+		await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+		await expect
+			.poll(async () => (await diskRead(page, '/work/guide.md')) !== large, { timeout: 10_000 })
+			.toBe(true);
+		const written = (await diskRead(page, '/work/guide.md'))!;
+		expect(written.length).toBe(large.length + 1);
+		expect(written.startsWith('# Guide\n\n[[complet2]]\n')).toBe(true);
+	});
+
+	test('text typed while a save runs does not stop the save', async ({ page }) => {
+		await mockNativeDisk(page, { [file('note.md')]: '# Note\n' });
+		await resetAppState(page);
+		await openFolder(page);
+		await closeProjects(page);
+		await openFromTree(page, 'note.md');
+		await typeAtEnd(page, 'First.\n');
+		// A large folder needs time for its list.
+		await page.evaluate(() => {
+			const internals = (
+				window as unknown as {
+					__TAURI_INTERNALS__: { invoke: (command: string, args?: unknown) => Promise<unknown> };
+				}
+			).__TAURI_INTERNALS__;
+			const invoke = internals.invoke;
+			internals.invoke = async (command, args) => {
+				if (command === 'project_manifest') await new Promise((done) => setTimeout(done, 300));
+				return invoke(command, args);
+			};
+		});
+		await save(page);
+		await page.waitForTimeout(150);
+		await page.keyboard.insertText('Second.\n');
+		await expect.poll(() => diskRead(page, file('note.md'))).toContain('First.\n');
+		await expect(page.getByText(/Échec de l'enregistrement/)).toHaveCount(0);
+		await save(page);
+		await expect.poll(() => diskRead(page, file('note.md'))).toBe('# Note\nFirst.\nSecond.\n');
+		await expectDiskState(page, 'saved');
+	});
+
+	test('a new document at the path of a deleted one is not shown as saved', async ({ page }) => {
+		await mockNativeDisk(page, { [file('note.md')]: '# Old\n', [file('other.md')]: '# Other\n' });
+		await resetAppState(page);
+		await openFolder(page);
+		await closeProjects(page);
+		await openTree(page);
+		await rootRow(page).locator('[data-project-document="note.md"]').hover();
+		await rootRow(page)
+			.locator('[data-project-document="note.md"] [data-project-action="delete-document"]')
+			.click();
+		await page.getByRole('dialog').last().getByRole('button').last().click();
+		await expect(rootRow(page).locator('[data-project-document="note.md"]')).toHaveCount(0);
+		await rootRow(page).locator('summary').first().hover();
+		await rootRow(page).locator('[data-project-action="new-document"]').first().click();
+		await prompt(page).locator('input').fill('note.md');
+		await page.keyboard.press('Enter');
+		await expect(page.locator('#app-toolbar input[type="text"]')).toHaveValue('note');
+		// The file still holds the text of the deleted document.
+		expect(await diskRead(page, file('note.md'))).toBe('# Old\n');
+		await expectDiskState(page, 'pending');
+	});
+
+	test('names that differ only in case are two files', async ({ page }) => {
+		await mockNativeDisk(page, { [file('README.md')]: '# Upper\n' });
+		await resetAppState(page);
+		await openFolder(page);
+		await closeProjects(page);
+		await diskWrite(page, file('readme.md'), '# Lower\n');
+		await openFileAlone(page, file('readme.md')).catch(() => undefined);
+		await page.locator('button[data-mode="source"]').click();
+		await expect(page.locator('.cm-content').first()).toContainText('Lower');
+	});
+
+	test('a linked file that moves into a disk folder leaves its first file', async ({ page }) => {
+		await mockNativeDisk(page, {
+			[file('other.md')]: '# Other\n',
+			'/elsewhere/note.md': '# Note\n'
+		});
+		await resetAppState(page);
+		await openFolder(page);
+		await closeProjects(page);
+		await openFileAlone(page, '/elsewhere/note.md');
+		await openTree(page);
+		await page
+			.locator('aside .mdsh-file-row:not([data-project-document])')
+			.filter({ hasText: 'note' })
+			.locator('button[data-file-id]')
+			.dragTo(rootRow(page).locator('summary').first());
+		await expect(rootRow(page).locator('[data-project-document="note.md"]')).toBeVisible();
+		await typeAtEnd(page, 'Folder copy.\n');
+		await save(page);
+		await expect.poll(() => diskRead(page, file('note.md'))).toBe('# Note\nFolder copy.\n');
+		expect(await diskRead(page, '/elsewhere/note.md')).toBe('# Note\n');
+		// The user opens the first file again. Save must write that file.
+		await openFileAlone(page, '/elsewhere/note.md');
+		await expect(badge(page)).toHaveAttribute('data-origin', 'disk');
+		await typeAtEnd(page, 'First file.\n');
+		await save(page);
+		await expect.poll(() => diskRead(page, '/elsewhere/note.md')).toBe('# Note\nFirst file.\n');
+		expect(await diskRead(page, file('note.md'))).toBe('# Note\nFolder copy.\n');
+	});
+
+	test('a folder with two names that differ only in case changes no open file', async ({
+		page
+	}) => {
+		await mockNativeDisk(page, {
+			[file('README.md')]: '# Upper\n',
+			[file('readme.md')]: '# Lower\n'
+		});
+		await resetAppState(page);
+		await openFileAlone(page, file('readme.md'));
+		await page.getByTestId('projects-open').click();
+		await projects(page).getByRole('button', { name: 'Ouvrir un dossier du disque' }).click();
+		await expect(projects(page).getByRole('alert')).toBeVisible();
+		await closeProjects(page);
+		await page.locator('button[data-mode="source"]').click();
+		await expect(page.locator('.cm-content').first()).toContainText('Lower');
+		await expect(badge(page)).toHaveAttribute('data-origin', 'disk');
+		await expectDiskState(page, 'saved');
+	});
+
+	// The folder holds Markdown and images only. A code file stays a local draft.
+	test('Save on a code file of a disk folder makes a copy', async ({ page }) => {
+		await mockNativeDisk(page, { [file('note.md')]: '# Note\n', [file('plain.txt')]: 'Plain\n' });
+		await resetAppState(page);
+		await openFolder(page);
+		await closeProjects(page);
+		await openTree(page);
+		// A text file belongs to the folder.
+		await treeRow(page, 'plain.txt').click();
+		await expect(badge(page)).toHaveAttribute('data-origin', 'folder');
+		await page.evaluate((selector) => {
+			const dataTransfer = new DataTransfer();
+			dataTransfer.items.add(new File(['let a = 1;\n'], 'code.js', { type: 'text/javascript' }));
+			for (const type of ['dragover', 'drop'])
+				document
+					.querySelector(selector)!
+					.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer }));
+		}, `#files-panel ${diskRoot}`);
+		await treeRow(page, 'code.js').click();
+		await expect(page.locator('#app-toolbar input[type="text"]')).toHaveValue(/^code/);
+		await expect(badge(page)).not.toHaveAttribute('data-origin', 'folder');
+		await clearDiskCalls(page);
+		await save(page);
+		await expect.poll(() => diskCalls(page)).toContain('disk_save_dialog');
+		await expect(page.getByText(/Échec de l'enregistrement/)).toHaveCount(0);
+	});
+});

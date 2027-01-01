@@ -513,16 +513,19 @@ export async function pickAndImportNativeProject(): Promise<ProjectRow | null> {
 		return linked;
 	}
 	try {
+		// The import below does not see the documents that are already open.
+		const keys = new Set(snapshot.entries.map((entry) => pathKey(entry.relativePath)));
+		if (keys.size !== snapshot.entries.length) throw new Error('Duplicate project path');
 		await filesStore.flushPendingAwait();
 		const open = await linkedDocumentsInRoot(snapshot.rootId);
 		const input = projectInput(snapshot);
 		const imported = await importProject({
 			...input,
-			documents: input.documents.filter((entry) => !open.has(pathKey(entry.relativePath)))
+			documents: input.documents.filter((entry) => !open.has(entry.relativePath))
 		});
 		const baseline = new BaselineChanges(imported.id, revisions(snapshot));
 		for (const entry of snapshot.entries) {
-			const id = open.get(pathKey(entry.relativePath));
+			const id = open.get(projectPath(entry.relativePath));
 			if (!id || entry.kind !== 'markdown') continue;
 			try {
 				await adoptLinkedDocument(imported.id, id, entry, baseline);
@@ -593,22 +596,23 @@ export async function locateProjectDocuments(
 		])
 	);
 	if (projects.size === 0) return result;
+	// Two names that differ only in case can be two files, so the spelling counts.
 	const documents = new Map(
 		filesStore.library
 			.filter((file) => file.projectId && file.relativePath)
-			.map((file) => [`${file.projectId}:${pathKey(file.relativePath!)}`, file.id])
+			.map((file) => [`${file.projectId}:${projectPath(file.relativePath!)}`, file.id])
 	);
 	const found = await locateNativeProjectFiles(paths);
 	for (const [index, path] of paths.entries()) {
 		const location = found[index];
 		const projectId = location && projects.get(location.rootId);
-		const id = projectId && documents.get(`${projectId}:${pathKey(location.relativePath)}`);
+		const id = projectId && documents.get(`${projectId}:${projectPath(location.relativePath)}`);
 		if (id) result.set(path, id);
 	}
 	return result;
 }
 
-/** Documents that the user opened alone from this folder, by project path. */
+/** Documents that the user opened alone from this folder, by exact project path. */
 async function linkedDocumentsInRoot(rootId: string): Promise<Map<string, string>> {
 	const result = new Map<string, string>();
 	const loose = new Set(
@@ -622,8 +626,8 @@ async function linkedDocumentsInRoot(rootId: string): Promise<Map<string, string
 	for (const [index, link] of links.entries()) {
 		const location = found[index];
 		if (location?.rootId !== rootId) continue;
-		const key = pathKey(location.relativePath);
-		if (!result.has(key)) result.set(key, link.id);
+		const path = projectPath(location.relativePath);
+		if (!result.has(path)) result.set(path, link.id);
 	}
 	return result;
 }
@@ -1258,7 +1262,7 @@ async function refreshNativeProjectFromDiskInternal(
 					}
 				}
 				opened ??= await linkedDocumentsInRoot(session.rootId);
-				const openId = entry.kind === 'markdown' ? opened.get(key) : undefined;
+				const openId = entry.kind === 'markdown' ? opened.get(path) : undefined;
 				if (openId && entry.kind === 'markdown') {
 					const row = await adoptLinkedDocument(projectId, openId, entry, baseline);
 					local.paths.add(key);
@@ -1649,13 +1653,18 @@ async function saveDocumentsInternal(
 	const report: NativeProjectReport = { succeeded: [], failed: [], cancelled: [], missing: [] };
 	let found = false;
 	for (const id of ids) {
-		await filesStore.ensureContent([id], 'project');
-		const row = await db.drafts.get(id);
-		if (!row?.relativePath || row.projectId !== projectId) continue;
-		const path = projectPath(row.relativePath);
+		const file = filesStore.library.find((candidate) => candidate.id === id);
+		if (!file?.relativePath || file.projectId !== projectId) continue;
+		const path = projectPath(file.relativePath);
 		try {
 			const known = disk.get(pathKey(path));
 			const entry = known && (await readNativeProjectEntry(session.token, known.relativePath));
+			// The user can type while the folder is read. Take the text last.
+			await filesStore.flushPendingAwait();
+			await filesStore.ensureContent([id], 'project');
+			const row = await db.drafts.get(id);
+			if (!row || row.relativePath !== file.relativePath)
+				throw new Error('Local document changed during save');
 			const saved = await saveDocumentRow(session.token, row, entry, baseline, (next) =>
 				stored?.set(next.relativePath, storedEntry(next, next.revision))
 			);
