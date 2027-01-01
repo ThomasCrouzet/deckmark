@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { createFirstFile, resetAppState, writeSourceContent } from './helpers';
-import { editSentence, placeCaretBefore } from './source-fidelity-harness';
+import { editSentence, placeCaretBefore, selectText } from './source-fidelity-harness';
 
 // resetAppState sets the mode and the locale before the first app boot.
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -393,6 +393,34 @@ test.describe('#1034 links and URLs typed in Edit mode', () => {
 			.toEqual([...links, 'https://e.fr -> https://e.fr']);
 	});
 
+	test('keeps the angle brackets that an address needs', async ({ page }) => {
+		const source =
+			'Tom<tom@b.fr> <a@b.fr>x <a@b.fr>.fr <me@a.b1> see<https://a.fr>suite (<c@d.fr>) word';
+		await openInEdit(page, source);
+		await editSentence(page, 'word', 'last');
+		// A new mark writes the complete paragraph again.
+		await selectText(page, page.locator('.ProseMirror'), 'last');
+		await page.keyboard.press('ControlOrMeta+b');
+		await expect.poll(() => savedNote(page)).toContain('**last**');
+		const note = await savedNote(page);
+		for (const address of source.split(' ').slice(0, 5)) expect(note).toContain(address);
+		const links = [
+			'tom@b.fr -> mailto:tom@b.fr',
+			'a@b.fr -> mailto:a@b.fr',
+			'a@b.fr -> mailto:a@b.fr',
+			'me@a.b1 -> mailto:me@a.b1',
+			'https://a.fr -> https://a.fr',
+			'c@d.fr -> mailto:c@d.fr'
+		];
+		await page.locator('button[data-mode="source"]').click();
+		await page.locator('button[data-mode="wysiwyg"]').click();
+		await expect.poll(() => linksIn(page, '.ProseMirror').then((all) => all.length)).toBe(5);
+		const shown = await page
+			.locator('.ProseMirror a[href]')
+			.evaluateAll((all) => all.map((a) => `${a.textContent} -> ${a.getAttribute('href')}`));
+		expect(shown).toEqual(links);
+	});
+
 	test('keeps a URL as text after the user removes its link', async ({ page }) => {
 		await openInEdit(page, '');
 		await caretAfter(page, '');
@@ -466,4 +494,36 @@ test.describe('#1034 links and URLs typed in Edit mode', () => {
 		await page.keyboard.press('ControlOrMeta+z');
 		await expectSaved(page, 'Start');
 	});
+});
+
+test('an undone word does not come back in the file with the next edit', async ({ page }) => {
+	const source = 'The first word here.\n\nThe second place here.';
+	await openInEdit(page, source);
+	// The new word has the same length, so the length of the note cannot show the change.
+	await editSentence(page, 'word', 'WORD');
+	await expectSaved(page, source.replace('word', 'WORD'));
+	const editor = page.locator('.ProseMirror');
+	await expect(async () => {
+		await page.keyboard.press('ControlOrMeta+z');
+		await expect(editor).toContainText('first word', { timeout: 200 });
+	}).toPass();
+	await expectSaved(page, source);
+	await editSentence(page, 'place', 'line');
+	await expectSaved(page, source.replace('place', 'line'));
+});
+
+test('Source: the redo key with Caps Lock does not run undo', async ({ page }) => {
+	await openInEdit(page, 'Start');
+	await page.locator('button[data-mode="source"]').click();
+	const source = page.locator('.cm-content');
+	await source.click();
+	await page.keyboard.press('ControlOrMeta+End');
+	await page.keyboard.type(' one');
+	await page.keyboard.press('ControlOrMeta+z');
+	await expect(source).toHaveText('Start');
+	// The browser reports `z` for Shift+Z with Caps Lock on, as Playwright does.
+	await page.keyboard.press('ControlOrMeta+Shift+z');
+	await expect(source).toHaveText('Start one');
+	await page.keyboard.press('ControlOrMeta+Shift+z');
+	await expect(source).toHaveText('Start one');
 });

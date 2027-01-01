@@ -831,6 +831,30 @@
 		/** Returns the restore state. The first call parses the note. */
 		let fidelity: (() => SourceFidelity) | null = null;
 		/**
+		 * The editor text that each restore state holds. Undo can go back to a text
+		 * whose source is known, and the restore state then stays on the undone text.
+		 */
+		const heldMarkdown = new WeakMap<ImageMarkdownRoundTrip, string>();
+		/** The last accepted editor text. An edit hint starts from it. */
+		let previousMarkdown = '';
+		interface AcceptedState {
+			markdown: string;
+			/** The source without its front matter. */
+			body: string;
+			roundTrip: ImageMarkdownRoundTrip;
+			fidelity: (() => SourceFidelity) | null;
+		}
+		/** Each state holds a parsed note, so keep only the last ones. */
+		const MAX_AGENT_STATES = 10;
+		/** The texts that undo and redo of an agent change bring back. */
+		let agentStates: AcceptedState[] = [];
+		const baselineState = (): AcceptedState => ({
+			markdown: editorBaseline ?? '',
+			body: sourceMarkdown.slice(frontmatter.raw.length),
+			roundTrip,
+			fidelity
+		});
+		/**
 		 * Restore the accepted source for `markdown`.
 		 *
 		 * `abort` is checked between the image and source stages. A publish that
@@ -844,7 +868,9 @@
 			measureEditorStage('restoreMarkdown', () => {
 				lastRestoreSpan = null;
 				const hint =
-					commit && pendingHint?.markdown === markdown
+					commit &&
+					pendingHint?.markdown === markdown &&
+					heldMarkdown.get(roundTrip) === previousMarkdown
 						? {
 								previousFrom: pendingHint.previousFrom,
 								previousTo: pendingHint.previousTo,
@@ -852,8 +878,22 @@
 								nextTo: pendingHint.nextTo
 							}
 						: undefined;
-				if (commit) pendingHint = null;
+				if (commit) {
+					pendingHint = null;
+					previousMarkdown = markdown;
+				}
 				if (editorBaseline === null || markdown === editorBaseline) return sourceMarkdown;
+				const known = agentStates.find((state) => state.markdown === markdown);
+				if (known) {
+					const source = frontmatter.raw + known.body;
+					if (commit) {
+						agentStates = [baselineState(), ...agentStates.filter((state) => state !== known)];
+						({ roundTrip, fidelity } = known);
+						editorBaseline = markdown;
+						sourceMarkdown = source;
+					}
+					return source;
+				}
 				const restored = roundTrip.restore(markdown, commit, hint);
 				if (abort?.()) return null;
 				// The serializer hint uses editor Markdown offsets. It stays valid
@@ -861,6 +901,7 @@
 				// not put back an alternative text the editor does not hold yet.
 				const restoredHint = roundTrip.lastScopedHint ?? (restored === markdown ? hint : undefined);
 				const content = fidelity?.().restore(restored, commit, restoredHint) ?? restored;
+				if (commit) heldMarkdown.set(roundTrip, markdown);
 				const scoped = fidelity?.().lastScopedSpan;
 				if (commit && scoped) {
 					// Offsets in the restored body, shifted by the unchanged
@@ -1767,8 +1808,12 @@
 				return result.state.markdown;
 			});
 		};
-		editorBaseline = resetIncrementalMarkdown();
-		let editorMarkdownSnapshot = editorBaseline;
+		const acceptBaseline = () => {
+			editorBaseline = previousMarkdown = resetIncrementalMarkdown();
+			heldMarkdown.set(roundTrip, editorBaseline);
+			return editorBaseline;
+		};
+		let editorMarkdownSnapshot = acceptBaseline();
 		serializeMountedMarkdown = serializeIncrementalMarkdown;
 		const resetFidelity = () => {
 			instance.editor.action((ctx) => {
@@ -2269,15 +2314,26 @@
 			if (token !== mountToken || markdown !== content || idForMount !== fileId) return;
 			acceptMarkdown?.(markdown);
 		};
-		acceptMarkdown = (markdown, replace = (text) => instance.editor.action(replaceAll(text))) => {
+		acceptMarkdown = (markdown, replace) => {
+			// Undo of an agent change gives the exact source back. Another program
+			// replaces the complete note, so its change starts again without states.
+			const source = lastEditorMarkdown.slice(frontmatter.raw.length);
+			agentStates = replace
+				? [
+						{ markdown: previousMarkdown, body: source, roundTrip, fidelity },
+						...(previousMarkdown === editorBaseline ? [] : [baselineState()]),
+						...agentStates
+					].slice(0, MAX_AGENT_STATES)
+				: [];
 			frontmatter = stripFrontmatter(markdown);
 			roundTrip = new ImageMarkdownRoundTrip(frontmatter.content);
 			lastEditorMarkdown = markdown;
 			sourceMarkdown = markdown;
 			editorBaseline = null;
 			fidelity = null;
-			replace(roundTrip.editorMarkdown);
-			editorBaseline = resetIncrementalMarkdown();
+			if (replace) replace(roundTrip.editorMarkdown);
+			else instance.editor.action(replaceAll(roundTrip.editorMarkdown));
+			acceptBaseline();
 			resetFidelity();
 			applyImageAlternatives();
 		};

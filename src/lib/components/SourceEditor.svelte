@@ -9,6 +9,7 @@
 	import { consumeEditorFocus } from '#lib/ui/editor-focus.js';
 	import { documentKind } from '#lib/document-kind.js';
 	import { notify } from '#lib/notify.svelte.js';
+	import { isMac } from '#lib/platform.js';
 	import { themedHighlightSpecs } from '#lib/editor-labels.js';
 	import type { SourceText } from '#lib/code/source-text.js';
 	import {
@@ -474,6 +475,15 @@
 					if (event.inputType !== 'historyUndo' && event.inputType !== 'historyRedo') return false;
 					event.preventDefault();
 					(event.inputType === 'historyUndo' ? cm.undo : cm.redo)(currentView);
+					return true;
+				},
+				// With Caps Lock on, the browser reports `z` for Shift+Z. The key map
+				// then reads the key without Shift, and that key is undo.
+				keydown: (event, currentView) => {
+					const mod = isMac() ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
+					if (!mod || !event.shiftKey || event.altKey || event.key !== 'z') return false;
+					event.preventDefault();
+					cm.redo(currentView);
 					return true;
 				},
 				focus: (_event, focusedView) => {

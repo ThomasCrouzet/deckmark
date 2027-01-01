@@ -20,7 +20,12 @@ import { isMac } from '#lib/platform.js';
 import { isClosingEscape } from '#lib/ui/keyboard-escape.js';
 import { LINK_SHORTCUT } from '#lib/editor-labels.js';
 import { installInputRules } from './milkdown-input-rules';
-import { installTypedLinks, unescapeUrlEnd, writeTypedLinks } from './milkdown-typed-links';
+import {
+	installTypedLinks,
+	readsAsBareUrl,
+	unescapeUrlEnd,
+	writeTypedLinks
+} from './milkdown-typed-links';
 
 /**
  * Schema overrides that keep generated Markdown faithful to the source text.
@@ -32,7 +37,8 @@ const autolink =
 /**
  * remark-stringify writes a link whose label equals its URL as `<url>`.
  * A bare URL typed in the editor must stay bare, so strip those angle
- * brackets outside code spans and fences.
+ * brackets outside code spans and fences. An address keeps them when its bare
+ * form reads as another address, as in `Tom<tom@b.fr>`.
  */
 function unwrapAutolinks(markdown: string): string {
 	let fence: string | null = null;
@@ -54,7 +60,14 @@ function unwrapAutolinks(markdown: string): string {
 					? segment
 					: segment.replace(
 							autolink,
-							(_source, url: string, end = '') => `${url}${unescapeUrlEnd(end)}`
+							(source, url: string, end: string | undefined, offset: number) => {
+								const tail = unescapeUrlEnd(end ?? '');
+								const before = segment.slice(Math.max(0, offset - 1), offset);
+								const after = /^\S*/.exec(segment.slice(offset + source.length))![0];
+								return /^mailto:/i.test(url) || readsAsBareUrl(before, url, tail + after)
+									? url + tail
+									: source;
+							}
 						)
 			)
 			.join('');

@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { resetAppState, createFirstFile, openRowMenu, writeSourceContent } from './helpers';
 import { mockAgentBridge, type AgentMock } from './agent-helpers';
+import { selectText } from './source-fidelity-harness';
 
 // The before and after text of a suggestion, and the marks of agent text
 // (issue #1031). Serve a Desktop build and set AGENT_DESKTOP=1, as for the
@@ -354,6 +355,76 @@ test.describe('the marks of agent text (issue #1031)', () => {
 			]);
 		});
 	}
+
+	test('undo of an agent change gives the exact source back', async ({ page }) => {
+		const source =
+			'|a|b|\n|-|:-:|\n|TARGET|word|\n\n- one\n- NEXT\n\n\n\n1) <b@c.fr> LAST end\n\n\n';
+		const mock = await boot(page, source);
+		await setMode(page, 'wysiwyg');
+		await expect.poll(() => stored(page)).toBe(source);
+		const states = [source];
+		for (const word of ['TARGET', 'NEXT', 'LAST']) {
+			await edit(mock, word, 'agent\n\n\n\n* text');
+			states.push(states.at(-1)!.replace(word, 'agent\n\n\n\n* text'));
+			await expect.poll(() => stored(page)).toBe(states.at(-1));
+		}
+		await surface(page, 'wysiwyg').focus();
+		for (const state of states.slice(0, -1).reverse()) {
+			await page.keyboard.press('ControlOrMeta+z');
+			await expect.poll(() => stored(page)).toBe(state);
+		}
+		for (const state of states.slice(1)) {
+			await page.keyboard.press('ControlOrMeta+Shift+z');
+			await expect.poll(() => stored(page)).toBe(state);
+		}
+		for (const state of states.slice(0, -1).reverse()) {
+			await page.keyboard.press('ControlOrMeta+z');
+			await expect.poll(() => stored(page)).toBe(state);
+		}
+		// The next edit of the user keeps the other bytes too.
+		await selectText(page, surface(page, 'wysiwyg'), 'end');
+		await page.keyboard.type('END');
+		await expect.poll(() => stored(page)).toBe(source.replace('end', 'END'));
+	});
+
+	test('typing does not read the complete note again for the marks', async ({ page }) => {
+		// The place of the marks needs a list with one item for each character.
+		await page.addInitScript(() => {
+			const state = window as unknown as { fullReads: number };
+			state.fullReads = 0;
+			const { join } = Array.prototype;
+			Array.prototype.join = function (this: unknown[], separator?: string) {
+				if (this.length > 5000) state.fullReads += 1;
+				return join.call(this, separator);
+			};
+		});
+		const reads = () => page.evaluate(() => (window as unknown as { fullReads: number }).fullReads);
+		const mock = await boot(page, `first line\n\n${'Filler words. '.repeat(600)}\n\nlast line`);
+		await setMode(page, 'wysiwyg');
+		const typeAtEnd = async (text: string, line: string) => {
+			await surface(page, 'wysiwyg').focus();
+			await page.keyboard.press('ControlOrMeta+End');
+			await page.waitForTimeout(1500);
+			const before = await reads();
+			await page.keyboard.type(text);
+			await expect.poll(() => stored(page)).toContain(line);
+			await page.waitForTimeout(500);
+			return (await reads()) - before;
+		};
+		expect.soft(await typeAtEnd(' one', 'last line one'), 'without a mark').toBe(0);
+		await edit(mock, 'first line', 'agent words');
+		await expectMarked(page, 'wysiwyg', 'agent words');
+		await page.waitForTimeout(3000);
+		expect.soft(await typeAtEnd(' two', 'last line one two'), 'with a mark').toBe(0);
+		// The marks stay correct, and the toggle still works right after a key.
+		await expectMarked(page, 'wysiwyg', 'agent words');
+		await page.keyboard.type('!');
+		const toggle = page.getByTestId('agent-changes-toggle');
+		await toggle.click();
+		await expect(page.locator('.mdsh-agent-mark')).toHaveCount(0);
+		await toggle.click();
+		await expectMarked(page, 'wysiwyg', 'agent words');
+	});
 
 	test('after an external change only a mark that is found with certainty stays', async ({
 		page
