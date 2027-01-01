@@ -4,7 +4,11 @@
 		"targets": ["dmg"],
 		"macOS": {
 			"minimumSystemVersion": "14.0",
-			"signingIdentity": "-"
+			"signingIdentity": "-",
+			"files": {
+				"Resources/en.lproj/InfoPlist.strings": "macos/en.lproj/InfoPlist.strings",
+				"Resources/fr.lproj/InfoPlist.strings": "macos/fr.lproj/InfoPlist.strings"
+			}
 		}
 	}
 }

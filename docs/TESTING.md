@@ -5523,3 +5523,10 @@ CAPTURE_REVIEW_DESKTOP=1 npx playwright test -c playwright.capture.config.ts e2e
 ```
 
 A mock does not prove the system hotkey. Check it on the target system.
+
+## Native menus and system dialogs
+
+Issue #1039. Risks: a predefined menu item keeps its English label, or the macOS bundle does not
+declare a language, so the file and print dialogs stay in English. `src/lib/desktop-shell.test.ts`
+checks each predefined item in both languages. `scripts/desktop-release-policy.test.mjs` checks
+`src-tauri/Info.plist` and the `.lproj` files. Only a macOS bundle proves the dialog language.
