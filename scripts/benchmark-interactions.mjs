@@ -1,10 +1,18 @@
-// Measure the user-centered interactions of issue 993 in a desktop browser. The
+// Measure the user-centered interactions of issue 993 in a desktop browser, or in
+// the native WebView of DeckMark Desktop with `--native`. The
 // command reads local fixtures, writes one local JSON report, and sends no
 // telemetry. The report records the host load average at the start and at the
 // end of the run. docs/PERFORMANCE.md defines the budgets and the report format.
 //
 //   BASE_PATH='' npm run build
 //   node scripts/benchmark-interactions.mjs --output /tmp/interactions.json
+//
+// A native run needs the Desktop build in `build/`, a binary of it with the
+// `native-smoke` feature, and the identity of the device. It has no budget.
+//
+//   node scripts/benchmark-interactions.mjs --native PATH/release/deckmark \
+//     --device-model "MacBook Air M4" --webview-version "WKWebView 27.3" \
+//     --output /tmp/native-interactions.json
 //
 // `--profile FILE` also writes one Chromium CPU profile over all samples and
 // prints the named functions. Use it with `vite build --minify false` and one
@@ -13,10 +21,11 @@ import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { readFile, readdir, stat, writeFile } from 'node:fs/promises';
 import { extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { loadavg } from 'node:os';
+import { loadavg, platform, release, version as osVersion } from 'node:os';
 import { chromium, firefox, webkit } from '@playwright/test';
 import { attributeProfile, environmentIdentity, round, summarize } from './benchmark-shared.mjs';
 import { interactionCorpus } from './benchmark-fixtures/interactions.mjs';
+import { openNativePage } from './native-page.mjs';
 
 const projectRoot = resolve(import.meta.dirname, '..');
 const browserTypes = { chromium, firefox, webkit };
@@ -51,7 +60,10 @@ function parseArguments(args) {
 		interactions: names,
 		output: null,
 		profile: null,
-		enforce: false
+		enforce: false,
+		native: null,
+		deviceModel: null,
+		webviewVersion: null
 	};
 	for (let index = 0; index < args.length; index += 1) {
 		const arg = args[index];
@@ -70,6 +82,9 @@ function parseArguments(args) {
 		else if (arg === '--interactions') options.interactions = value.split(',');
 		else if (arg === '--output') options.output = value;
 		else if (arg === '--profile') options.profile = resolve(value);
+		else if (arg === '--native') options.native = resolve(value);
+		else if (arg === '--device-model') options.deviceModel = value;
+		else if (arg === '--webview-version') options.webviewVersion = value;
 		else throw new Error(`Unknown argument: ${arg}`);
 	}
 	if (!browserTypes[options.browser]) throw new Error('--browser is not supported.');
@@ -79,6 +94,10 @@ function parseArguments(args) {
 	if (unknown.length) throw new Error(`Unknown interaction: ${unknown.join(', ')}`);
 	if (options.output && !isAbsolute(options.output))
 		throw new Error('--output must be an absolute path.');
+	if (options.native && !(options.deviceModel && options.webviewVersion))
+		throw new Error('--native needs --device-model and --webview-version.');
+	if (options.native && (options.profile || options.enforce))
+		throw new Error('--native has no profile and no budget.');
 	return options;
 }
 
@@ -101,6 +120,21 @@ async function buildIdentity(root) {
 		source: edition.sourceSha,
 		files: files.length,
 		sha256: hash.digest('hex')
+	};
+}
+
+/** The identity that a native or physical result must have. */
+async function nativeDevice(options, build) {
+	// A debug binary is not a valid result, so the report names the profile.
+	const profile = /[\\/](release|debug)[\\/]/.exec(options.native)?.[1] ?? 'unknown profile';
+	const sha256 = createHash('sha256')
+		.update(await readFile(options.native))
+		.digest('hex');
+	return {
+		model: options.deviceModel,
+		os: `${platform()} ${osVersion()} ${release()}`,
+		webview: options.webviewVersion,
+		build: `${build.version} ${build.source} ${profile} ${sha256}`
 	};
 }
 
@@ -128,7 +162,17 @@ async function ready(page) {
 }
 
 async function seed(page, corpus) {
-	await page.evaluate(async ({ documents, project }) => {
+	// The native WebDriver refuses a large request, so write the rows in batches.
+	for (let offset = 0; offset < corpus.documents.length; offset += 20)
+		await seedRows(page, {
+			documents: corpus.documents.slice(offset, offset + 20),
+			project: offset === 0 ? corpus.project : null,
+			clear: offset === 0
+		});
+}
+
+async function seedRows(page, rows) {
+	await page.evaluate(async ({ documents, project, clear }) => {
 		const database = await new Promise((done, fail) => {
 			const request = indexedDB.open('mdsh');
 			request.onsuccess = () => done(request.result);
@@ -137,7 +181,7 @@ async function seed(page, corpus) {
 		await new Promise((done, fail) => {
 			const transaction = database.transaction(['drafts', 'projects'], 'readwrite');
 			const drafts = transaction.objectStore('drafts');
-			drafts.clear();
+			if (clear) drafts.clear();
 			for (const row of documents) drafts.put(row);
 			if (project) transaction.objectStore('projects').put(project);
 			transaction.oncomplete = () => done(undefined);
@@ -147,7 +191,7 @@ async function seed(page, corpus) {
 		localStorage.setItem('mdsh:activeId', 'bench-000');
 		localStorage.setItem('mdsh:mode', 'source');
 		localStorage.setItem('mdsh:locale', 'en');
-	}, corpus);
+	}, rows);
 }
 
 /**
@@ -157,6 +201,8 @@ async function seed(page, corpus) {
  */
 async function installClock(page) {
 	await page.evaluate(() => {
+		window.__interactionErrors = [];
+		window.addEventListener('error', (event) => window.__interactionErrors.push(event.message));
 		const visible = (selector) => {
 			const element = document.querySelector(selector);
 			return element && element.getClientRects().length > 0 ? element : null;
@@ -363,18 +409,24 @@ function evaluate(report, budgets, checked) {
 const options = parseArguments(process.argv.slice(2));
 const corpus = await interactionCorpus(options.corpus);
 const build = await buildIdentity(options.build);
-const { server, url } = await startServer(options.build);
-const browser = await browserTypes[options.browser].launch();
+const native = options.native
+	? await openNativePage(options.native, Number(process.env.TAURI_WEBDRIVER_PORT ?? 4465))
+	: null;
+const { server, url } = native ? {} : await startServer(options.build);
+const browser = native ? null : await browserTypes[options.browser].launch();
 try {
-	const context = await browser.newContext({
-		locale: 'en-US',
-		serviceWorkers: 'block',
-		viewport: { width: 1440, height: 1200 }
-	});
-	const page = await context.newPage();
 	const errors = [];
-	page.on('pageerror', (error) => errors.push(error.stack ?? error.message));
-	await page.goto(url);
+	let page = native;
+	if (browser) {
+		const context = await browser.newContext({
+			locale: 'en-US',
+			serviceWorkers: 'block',
+			viewport: { width: 1440, height: 1200 }
+		});
+		page = await context.newPage();
+		page.on('pageerror', (error) => errors.push(error.stack ?? error.message));
+		await page.goto(url);
+	}
 	await ready(page);
 	await seed(page, corpus);
 	// The first load fills the metadata projection. The second load reads it.
@@ -385,7 +437,8 @@ try {
 		await page.waitForTimeout(2_000);
 	}
 	await installClock(page);
-	const session = options.browser === 'chromium' ? await context.newCDPSession(page) : null;
+	const session =
+		browser && options.browser === 'chromium' ? await page.context().newCDPSession(page) : null;
 	await session?.send('Performance.enable');
 	if (options.profile) {
 		if (!session) throw new Error('--profile needs Chromium.');
@@ -402,6 +455,8 @@ try {
 		for (const metric of ['selfMs', 'totalMs'])
 			console.table(rows.sort((a, b) => b[metric] - a[metric]).slice(0, 45));
 	}
+	// Only a native page needs this list. The browser reports its errors above.
+	if (native) errors.push(...(await page.evaluate(() => window.__interactionErrors)));
 	if (errors.length) throw new Error(`Page errors: ${errors.join('\n')}`);
 	const summary = Object.fromEntries(
 		Object.entries(samples).map(([name, rows]) => [
@@ -416,13 +471,16 @@ try {
 	);
 	const report = {
 		schema: 'deckmark-interactions/1',
-		environmentClass: 'desktop-browser',
+		environmentClass: native ? 'native-webview' : 'desktop-browser',
 		machineClass: options.machineClass,
-		device: null,
+		device: native ? await nativeDevice(options, build) : null,
 		command: ['node', 'scripts/benchmark-interactions.mjs', ...process.argv.slice(2)],
 		corpus: corpus.descriptor,
 		build,
-		browser: { name: options.browser, version: browser.version(), headless: true },
+		browser: native
+			? { name: native.name, version: options.webviewVersion, headless: false }
+			: { name: options.browser, version: browser.version(), headless: true },
+		viewport: await page.evaluate(() => ({ width: innerWidth, height: innerHeight })),
 		environment: environmentIdentity({
 			loadAverage: { atStart: loadAtStart, atEnd: loadavg() }
 		}),
@@ -453,7 +511,8 @@ try {
 	if (options.output)
 		await writeFile(options.output, `${JSON.stringify(report, null, '\t')}\n`, 'utf8');
 } finally {
-	await browser.close();
-	server.closeAllConnections();
-	server.close();
+	await native?.close();
+	await browser?.close();
+	server?.closeAllConnections();
+	server?.close();
 }

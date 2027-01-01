@@ -1660,6 +1660,7 @@ and `browser` are equal.
 | --- | --- |
 | `schema` | `deckmark-interactions/1` |
 | `environmentClass` | `desktop-browser`, `installed-pwa`, `native-webview` or `physical-device` |
+| `viewport` | Inner width and height of the page in CSS pixels |
 | `machineClass` | Key of `machineClasses` in the budget file, or `unclassified` |
 | `device` | `null` for a desktop browser run. Otherwise `{ model, os, webview, build }`, all required |
 | `command` | Exact arguments |
@@ -1698,6 +1699,29 @@ browser value into a cell, and never infer a row from another row.
 5. Write the p95 of `frameMs` per interaction into the row with the exact
    identities. Keep `not run` when any step did not happen.
 
+#### Native rows
+
+`--native` runs the same interaction clock in the WebView of DeckMark Desktop
+through the embedded test WebDriver. Build on the target, then run on the target
+with no other work on it:
+
+```sh
+npm ci
+npm run build:desktop
+npm run tauri -- build --features native-smoke --no-bundle \
+  --config src-tauri/tauri.smoke.conf.json
+node scripts/benchmark-interactions.mjs \
+  --native src-tauri/target/release/deckmark --runs 20 \
+  --device-model "<exact model>" --webview-version "<name and version>" \
+  --output "<absolute path>/native-interactions.json"
+```
+
+Use `deckmark.exe` on Windows. Keep the window visible on an active display: a
+hidden window has no animation frames. The report has `environmentClass`
+`native-webview`, the identity in `device`, and the budget status `invalid`,
+because no native machine class has a budget. Copy `summary.<name>.frameMs.p95`
+into the row.
+
 #### Fields to record
 
 Device model, OS version, browser or WebView name and version, build version
@@ -1711,25 +1735,14 @@ of each interaction, the date and the tester.
 - Android: a physical phone or tablet. The Chrome row is the browser tab. The
   installed app row is the installed PWA.
 - Windows WebView2: the Tauri desktop build on Windows. Record the WebView2
-  runtime version. The native runner measures its own interaction set, so
-  drive the interaction clock through the embedded test WebDriver before a
-  value enters the row.
+  runtime version. Use the command of **Native rows**. The other native runner
+  measures its own interaction set, so its values do not enter the row.
 - Windows installed PWA: Edge or Chrome on Windows, installed as a PWA.
 - Linux WebKitGTK: the Tauri desktop build on Linux. Record the WebKitGTK
-  package version. The same WebDriver note as Windows WebView2 applies.
-- macOS WKWebView: the Tauri desktop build on macOS. The commands are:
-
-  ```sh
-  npm run tauri -- build --features native-smoke --no-bundle \
-    --config src-tauri/tauri.smoke.conf.json
-  NATIVE_BINARY=src-tauri/target/release/deckmark \
-    node scripts/benchmark-local.mjs --target native --build-mode release \
-    --runs 20 --output <evidence-dir>/native-wkwebview.json
-  ```
-
-  An optimized build and the interaction clock of
-  `scripts/benchmark-interactions.mjs` are still necessary before a value can
-  enter the row; the native runner measures its own interaction set.
+  package version. Use the command of **Native rows**.
+- macOS WKWebView: the Tauri desktop build on macOS. Use the command of
+  **Native rows**. `scripts/benchmark-local.mjs --target native` measures its own
+  interaction set, so its values do not enter the row.
 - macOS installed PWA: Safari or Chrome on macOS, installed as a PWA.
 
 | Target | Device model | OS version | Browser or WebView version | Build (version, commit) | Installed PWA | `documentSwitch` p95 | `largeDocumentOpen` p95 | `search` p95 | `modeSwitchReadLarge` p95 | `modeSwitchEditLarge` p95 | Date, tester | Status |
