@@ -47,7 +47,7 @@ test('the shortcut list uses French key names', async ({ page }) => {
 	const keys = dialog.locator('kbd.set-key');
 	await expect(keys.filter({ hasText: 'Échap' }).first()).toBeAttached();
 	await expect(keys.filter({ hasText: 'Entrée' }).first()).toBeAttached();
-	await expect(keys.filter({ hasText: /Escape|Enter|Shift/ })).toHaveCount(0);
+	await expect(keys.filter({ hasText: /Escape|Enter/ })).toHaveCount(0);
 });
 
 test('untouched default export profiles are translated, renamed ones stay', async ({ page }) => {

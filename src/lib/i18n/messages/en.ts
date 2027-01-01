@@ -36,7 +36,6 @@ export const en = {
 	'agentStop.stopAgent': 'Stop the agent',
 	'agentStop.resumeAgent': 'Resume the agent',
 	'keys.esc': 'Esc',
-	'keys.shift': 'Shift',
 	'keys.enter': 'Enter',
 	'keys.escape': 'Escape',
 	'brand.name': 'DeckMark',

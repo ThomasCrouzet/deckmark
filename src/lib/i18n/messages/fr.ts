@@ -36,7 +36,6 @@ export const fr: Record<MessageKey, string> = {
 	'agentStop.stopAgent': 'Arrêter l’agent',
 	'agentStop.resumeAgent': 'Reprendre l’agent',
 	'keys.esc': 'Échap',
-	'keys.shift': 'Maj',
 	'keys.enter': 'Entrée',
 	'keys.escape': 'Échap',
 	'brand.name': 'DeckMark',

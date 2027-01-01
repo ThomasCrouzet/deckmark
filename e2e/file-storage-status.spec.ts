@@ -190,7 +190,7 @@ for (const [name, content] of [
 		await openPalette(page);
 		await page
 			.getByRole('dialog', { name: 'Palette de commandes' })
-			.getByRole('option', { name: /Ouvrir un fichier/ })
+			.getByRole('option', { name: /Importer \.md/ })
 			.first()
 			.click();
 		await expect(toolbarStatus(page)).toHaveAttribute('data-origin', 'disk');

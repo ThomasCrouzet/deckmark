@@ -109,6 +109,7 @@ const words = {
 		remove: 'Delete selected',
 		confirm: 'Delete 2 documents?',
 		selected: '2 documents selected',
+		one: '1 document selected',
 		none: '0 documents selected',
 		retry: 'Retry saving',
 		dismiss: 'Close notification',
@@ -120,6 +121,7 @@ const words = {
 		remove: 'Supprimer la sélection',
 		confirm: 'Supprimer 2 documents ?',
 		selected: '2 documents sélectionnés',
+		one: '1 document sélectionné',
 		none: '0 document sélectionné',
 		retry: 'Réessayer l’enregistrement',
 		dismiss: 'Fermer la notification',
@@ -265,7 +267,7 @@ for (const locale of ['en', 'fr'] as const) {
 				await toggle(row('remove-one'));
 				await expect(row('remove-one')).not.toBeChecked();
 				await expect(row('remove-two')).toBeChecked();
-				await expect(selectionStatus).toHaveText(text.selected.replace('2', '1'));
+				await expect(selectionStatus).toHaveText(text.one);
 				await info.attach('library-row-reachable.png', {
 					body: await page.screenshot({ animations: 'disabled' }),
 					contentType: 'image/png'
@@ -276,7 +278,7 @@ for (const locale of ['en', 'fr'] as const) {
 				await toggle(row('remove-two'));
 				await expect(row('remove-two')).not.toBeChecked();
 				await expect(row('remove-one')).toBeChecked();
-				await expect(selectionStatus).toHaveText(text.selected.replace('2', '1'));
+				await expect(selectionStatus).toHaveText(text.one);
 				await toggle(all);
 				await expect(selectionStatus).toHaveText(text.selected);
 				await toggle(all);

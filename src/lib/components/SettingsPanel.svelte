@@ -361,10 +361,7 @@
 	const hc = $derived(hostCopy[i18n.locale === 'fr' ? 'fr' : 'en']);
 	/** Key names of the shortcut list in the interface language. */
 	function keyNames(binding: string): string {
-		return binding
-			.replace('Escape', t('keys.escape'))
-			.replace('Enter', t('keys.enter'))
-			.replace('Shift', t('keys.shift'));
+		return binding.replace('Escape', t('keys.escape')).replace('Enter', t('keys.enter'));
 	}
 	function showShortcutResult(error: ShortcutError | null, ownerId?: string): void {
 		const owner = ownerId ? coreCommands.find((command) => command.id === ownerId) : undefined;
