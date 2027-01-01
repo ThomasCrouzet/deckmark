@@ -1690,14 +1690,6 @@ async function renameNativeProjectDocumentInternal(
 			delete baseline[oldPath];
 			baseline[newPath] = renamed.revision;
 			await storeBaseline(projectId, baseline);
-
-			const current = filesStore.library.find(
-				(file) => file.projectId === projectId && file.relativePath === newPath
-			);
-
-			if (current && (await sha256(textBytes(current.content))) === renamed.revision) {
-				current.dirty = false;
-			}
 			settled = true;
 		}
 	};
@@ -1948,7 +1940,7 @@ export function renameProjectDocument(id: string, requested: string): Promise<bo
 						return { file, content, relativePath: file.id === id ? newPath : file.relativePath! };
 					})
 					.filter((entry) => entry.content !== entry.file.content || entry.file.id === id);
-				const { renameNativeProjectDocument } = await import('./projects-native');
+				const waiting = await documentsWithDiskChanges(document.projectId);
 				renameJournalId = newId();
 				await writeProjectRenameJournal({
 					id: renameJournalId,
@@ -2040,6 +2032,16 @@ export function renameProjectDocument(id: string, requested: string): Promise<bo
 				}
 				if (renameJournalId && baselineCommitted)
 					await removeProjectRenameJournal(renameJournalId).catch(() => {});
+				await filesStore.refreshProjectDiskState(document.projectId);
+				// No wait: a conflict review must not hold the rename.
+				if (baselineCommitted)
+					void saveRewrittenDocuments(
+						document.projectId,
+						rewritten
+							.filter((entry) => entry.content !== entry.file.content)
+							.map((entry) => entry.file.id),
+						waiting
+					);
 				return true;
 			} catch (error) {
 				if (nativeRename && !committed) {

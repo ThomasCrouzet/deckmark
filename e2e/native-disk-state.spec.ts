@@ -283,6 +283,97 @@ test.describe('#1035 Save on a file of a disk folder', () => {
 	});
 });
 
+test.describe('#1036 a rename updates the links on disk', () => {
+	async function renameFromHeader(page: Page, name: string) {
+		const input = page.locator('#app-toolbar input[type="text"]');
+		await input.fill(name);
+		await input.press('Enter');
+	}
+
+	test.beforeEach(async ({ page }) => {
+		await mockNativeDisk(page, {
+			[file('complet.md')]: '# Complet\n',
+			[file('guide.md')]: '# Guide\n\n[[complet]]\n',
+			[file('other.md')]: '# Other\n'
+		});
+		await resetAppState(page);
+		await openFolder(page);
+		await closeProjects(page);
+	});
+
+	test('the files with a changed link are written', async ({ page }) => {
+		await openFromTree(page, 'complet.md');
+		await renameFromHeader(page, 'complet2');
+		await expect.poll(() => diskRead(page, file('complet2.md'))).toBe('# Complet\n');
+		await expect.poll(() => diskRead(page, file('guide.md'))).toBe('# Guide\n\n[[complet2]]\n');
+		expect(await diskRead(page, file('complet.md'))).toBeNull();
+		await expectDiskState(page, 'saved');
+		await openFromTree(page, 'guide.md');
+		await expectDiskState(page, 'saved');
+	});
+
+	test('a folder rename writes the files with a changed link', async ({ page }) => {
+		await diskWrite(page, file('docs/page.md'), '# Page\n');
+		await diskWrite(page, file('index.md'), '# Index\n\n[page](docs/page.md)\n');
+		await page.getByTestId('projects-open').click();
+		await expect(projects(page).getByTestId('projects-busy')).toHaveCount(0);
+		await projects(page).getByRole('button', { name: 'Actualiser depuis le disque' }).click();
+		await expect(projects(page).locator('[data-project-document="index.md"]')).toBeVisible();
+		await expect(projects(page).getByTestId('projects-busy')).toHaveCount(0);
+		await closeProjects(page);
+		const root = page.locator(`#files-panel ${diskRoot}`);
+		if ((await root.locator('details').first().getAttribute('open')) === null)
+			await root.locator('summary').first().click();
+		const docs = root.locator('details details').first();
+		if ((await docs.getAttribute('open')) === null) await docs.locator('summary').click();
+		await docs.locator('[data-project-action="rename-folder"]').click();
+		const prompt = page
+			.getByRole('dialog')
+			.filter({ has: page.locator('input') })
+			.last();
+		await prompt.locator('input').fill('pages');
+		await page.keyboard.press('Enter');
+		await expect.poll(() => diskRead(page, file('pages/page.md'))).toBe('# Page\n');
+		await expect
+			.poll(() => diskRead(page, file('index.md')))
+			.toBe('# Index\n\n[page](pages/page.md)\n');
+		await openFromTree(page, 'index.md');
+		await expectDiskState(page, 'saved');
+	});
+
+	test('an external change in a linking file opens the conflict dialog', async ({ page }) => {
+		await openFromTree(page, 'complet.md');
+		await diskWrite(page, file('guide.md'), '# Guide\n\nExternal [[complet]]\n');
+		await renameFromHeader(page, 'complet2');
+		await expect(conflictDialog(page)).toBeVisible();
+		await expect(conflictDialog(page)).toContainText('guide.md');
+		await page.keyboard.press('Escape');
+		await expect(conflictDialog(page)).toBeHidden();
+		expect(await diskRead(page, file('guide.md'))).toBe('# Guide\n\nExternal [[complet]]\n');
+		// A message names the file that still has the old link.
+		await expect(page.getByText('Fichiers non écrits sur le disque : guide.md')).toBeVisible();
+		await openFromTree(page, 'guide.md');
+		await expectDiskState(page, 'pending');
+	});
+
+	test('a text edit that waits in a linking file is not written by the rename', async ({
+		page
+	}) => {
+		await openFromTree(page, 'guide.md');
+		await typeAtEnd(page, 'Draft only.\n');
+		await expectDiskState(page, 'pending');
+		await openFromTree(page, 'complet.md');
+		await renameFromHeader(page, 'complet2');
+		await expect.poll(() => diskRead(page, file('complet2.md'))).toBe('# Complet\n');
+		await expect(page.getByText('Fichiers non écrits sur le disque : guide.md')).toBeVisible();
+		expect(await diskRead(page, file('guide.md'))).toBe('# Guide\n\n[[complet]]\n');
+		await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+		await expect
+			.poll(() => diskRead(page, file('guide.md')))
+			.toBe('# Guide\n\n[[complet2]]\nDraft only.\n');
+	});
+});
+
 test.describe('#1038 one save state on each surface', () => {
 	test('the folder badge and the state text are not cut at 1280 px', async ({ page }) => {
 		await page.setViewportSize({ width: 1280, height: 800 });

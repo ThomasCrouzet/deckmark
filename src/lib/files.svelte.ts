@@ -1959,6 +1959,17 @@ class FilesStore {
 				this.updateContent(change.file.id, rewrite(change.file.content));
 			}
 			if (changes.length) notify.success(t('files.linksUpdated', { n: changes.length }));
+			const onDisk = changes.map((change) => change.file).filter((file) => this.hasDiskFile(file));
+			if (onDisk.length)
+				notify.actionable(
+					t('disk.notWritten', { files: onDisk.map((file) => file.name).join(', ') }),
+					{
+						label: t('disk.writeNow'),
+						run: async () => {
+							for (const file of onDisk) await this.saveToDisk(file.id);
+						}
+					}
+				);
 			return true;
 		});
 		const settled = operation.then(
