@@ -87,6 +87,7 @@
 		font-size: 12px;
 		cursor: pointer;
 		min-height: 24px;
+		margin: 4px 12px;
 	}
 	.agent-stop-button.stopped {
 		color: var(--color-success);
