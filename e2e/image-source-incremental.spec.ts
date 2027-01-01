@@ -647,7 +647,9 @@ test('appending text after a trailing embedded image stays on the scoped paths',
 	const saveLatencyMs = Date.now() - savedAt;
 	await page.waitForTimeout(400);
 	const change = delta(before, await readCounters(page));
-	const expected = `${source}\nAfter the image.\n`;
+	// The editor shows an empty paragraph after the image. Enter adds the next
+	// one, so the text comes after one blank paragraph.
+	const expected = `${source}\n\n\nAfter the image.\n`;
 	const exported = await stableExport(page);
 	await attachEvidence(info, 'image-trailing-append', {
 		noteBytes: source.length,

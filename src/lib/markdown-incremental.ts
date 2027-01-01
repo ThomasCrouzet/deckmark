@@ -28,12 +28,76 @@ function join(state: IncrementalMarkdownState): string {
 	return result + state.suffix;
 }
 
+/** The separator that the serializer writes before an empty paragraph. */
+const BLANK_LINE = '\n\n';
+
+function isEmptyParagraph(state: IncrementalMarkdownState, index: number): boolean {
+	return state.blockMarkdown[index] === '' && state.blocks[index]?.type.name === 'paragraph';
+}
+
+/**
+ * Give each empty paragraph the bytes that the full serializer gives it. The
+ * serializer drops an empty paragraph only when it is the last block. Every
+ * other one owns a blank line, also in a run at the end of the note, and a note
+ * that ends with such a blank line takes no final newline. An edit can change
+ * which paragraph is the last one, so apply the rule to the complete state.
+ */
+function settleEmptyParagraphs(state: IncrementalMarkdownState): IncrementalMarkdownState {
+	const last = state.blocks.length - 1;
+	if (state.suffix && !state.silent.includes(true) && !isEmptyParagraph(state, last)) return state;
+	const prefixes = [...state.prefixes];
+	const silent = [...state.silent];
+	// An empty image block writes nothing, so it does not count as a block here.
+	let first = true;
+	for (let index = 0; index <= last; index += 1) {
+		if (isEmptyParagraph(state, index)) {
+			silent[index] = index === last;
+			prefixes[index] = first || index === last ? '' : BLANK_LINE;
+		}
+		if (!silent[index]) first = false;
+	}
+	const endsBlank = isEmptyParagraph(state, last) && isEmptyParagraph(state, last - 1);
+	const next = { ...state, prefixes, silent, suffix: '' };
+	const body = join(next);
+	next.suffix = body && !endsBlank ? '\n' : '';
+	next.markdown = body + next.suffix;
+	return next;
+}
+
 /** Content span of one top-level block inside its joined Markdown. */
 function blockSpan(state: IncrementalMarkdownState, index: number): { from: number; to: number } {
 	let from = state.prefixes[index]?.length ?? 0;
 	for (let cursor = 0; cursor < index; cursor += 1)
 		from += (state.prefixes[cursor]?.length ?? 0) + (state.blockMarkdown[cursor]?.length ?? 0);
 	return { from, to: from + (state.blockMarkdown[index]?.length ?? 0) };
+}
+
+/**
+ * Return a span that holds the complete difference between the two notes. A
+ * change at the end can also move the final newline or a blank line outside the
+ * changed blocks. The span then goes from the last text to the end of the note.
+ */
+function completeScope(
+	previous: IncrementalMarkdownState,
+	next: IncrementalMarkdownState,
+	start: number,
+	scope: IncrementalBlockScope | undefined
+): IncrementalBlockScope | undefined {
+	if (!scope) return undefined;
+	if (
+		next.markdown.slice(scope.nextTo) === previous.markdown.slice(scope.previousTo) &&
+		next.markdown.slice(0, scope.nextFrom) === previous.markdown.slice(0, scope.previousFrom)
+	)
+		return scope;
+	const last = previous.blockMarkdown.findLastIndex((markdown) => markdown !== '');
+	if (last < 0 || start <= last) return undefined;
+	const from = blockSpan(previous, last).to;
+	return {
+		previousFrom: from,
+		previousTo: previous.markdown.length,
+		nextFrom: from,
+		nextTo: next.markdown.length
+	};
 }
 
 /** Splits one full serialization into reusable top-level block strings. */
@@ -130,7 +194,7 @@ export function createIncrementalMarkdown(
 		silent.push(false);
 		cursor = found + markdown.length;
 	}
-	return {
+	const state: IncrementalMarkdownState = {
 		doc,
 		blocks,
 		prefixes,
@@ -139,6 +203,9 @@ export function createIncrementalMarkdown(
 		suffix: full.slice(cursor),
 		markdown: full
 	};
+	// The full serializer stays the reference for the note as it is now.
+	const settled = settleEmptyParagraphs(state);
+	return settled.markdown === full ? settled : state;
 }
 
 export interface IncrementalBlockChange {
@@ -311,7 +378,7 @@ function buildStructuralState(
 		markdown: ''
 	};
 	next.markdown = join(next);
-	return next;
+	return settleEmptyParagraphs(next);
 }
 
 /**
@@ -372,19 +439,19 @@ function updateStructuralSpan(
 	const left = start > 0 ? state.blocks[start - 1]! : null;
 	const right = oldEnd < oldCount ? state.blocks[oldEnd]! : null;
 	const insertedMarkdown = inserted.map((node) => serializeBlock(doc, node, serialize));
-	// The serializer drops trailing empty paragraphs at the document end.
+	// Empty paragraphs at the document end have no content span.
 	let kept = inserted.length;
 	if (!right) while (kept > 0 && insertedMarkdown[kept - 1] === '') kept -= 1;
 	if (kept === 0 && !right) {
-		// Empty paragraphs at the end own no bytes yet. The next first character
-		// gives them a separator and a content span.
+		// Only blank lines can change here. The next first character gives an
+		// empty paragraph a content span.
 		const next = buildStructuralState(state, doc, start, oldEnd, inserted, insertedMarkdown, '', 0);
 		return { state: next, scope: structuralScope(state, next, start, oldEnd, newEnd, 0) };
 	}
 	let separator = cachedSeparator(state);
 	// The span oracle cannot include a trailing empty block that a following
-	// block keeps in the document, because the serializer trims it when it is
-	// serialized alone. Validate the non-empty prefix of the span instead.
+	// block keeps in the document, because the serializer drops it when it is
+	// the last block. Validate the non-empty prefix of the span instead.
 	let validated = kept;
 	while (validated > 0 && insertedMarkdown[validated - 1] === '') validated -= 1;
 	if (validated > 1) {
@@ -476,7 +543,7 @@ export function updateIncrementalMarkdown(
 				state: structural.state,
 				full: false,
 				changed: { start, end: newEnd, previousEnd: oldEnd },
-				scope: structural.scope
+				scope: completeScope(state, structural.state, start, structural.scope)
 			};
 		}
 		return { state: createIncrementalMarkdown(doc, serialize), full: true };
@@ -526,7 +593,7 @@ export function updateIncrementalMarkdown(
 		blocks[index] = next;
 		blockMarkdown[index] = markdown;
 	}
-	const next: IncrementalMarkdownState = {
+	const joined: IncrementalMarkdownState = {
 		doc,
 		blocks,
 		prefixes,
@@ -535,30 +602,32 @@ export function updateIncrementalMarkdown(
 		suffix: state.suffix,
 		markdown: ''
 	};
-	next.markdown = join(next);
+	joined.markdown = join(joined);
+	const next = settleEmptyParagraphs(joined);
 	const single = start < newEnd && newEnd - start === 1 && oldEnd - start === 1;
 	const previousSpan = single ? blockSpan(state, start) : null;
 	const currentSpan = single ? blockSpan(next, start) : null;
+	const scope: IncrementalBlockScope | undefined =
+		previousSpan && currentSpan
+			? materialized === start
+				? {
+						previousFrom: previousSpan.from,
+						previousTo: previousSpan.from,
+						nextFrom: previousSpan.from,
+						nextTo: currentSpan.to,
+						insert: true
+					}
+				: {
+						previousFrom: previousSpan.from,
+						previousTo: previousSpan.to,
+						nextFrom: currentSpan.from,
+						nextTo: currentSpan.to
+					}
+			: undefined;
 	return {
 		state: next,
 		full: false,
 		changed: start < newEnd ? { start, end: newEnd, previousEnd: oldEnd } : undefined,
-		scope:
-			previousSpan && currentSpan
-				? materialized === start
-					? {
-							previousFrom: previousSpan.from,
-							previousTo: previousSpan.from,
-							nextFrom: previousSpan.from,
-							nextTo: currentSpan.to,
-							insert: true
-						}
-					: {
-							previousFrom: previousSpan.from,
-							previousTo: previousSpan.to,
-							nextFrom: currentSpan.from,
-							nextTo: currentSpan.to
-						}
-				: undefined
+		scope: next === joined ? scope : completeScope(state, next, start, scope)
 	};
 }

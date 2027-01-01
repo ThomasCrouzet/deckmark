@@ -356,19 +356,45 @@ export function copyTypedLink(from: Transaction, to: Transaction): void {
 
 // Unicode reserves 32 noncharacters for internal use, and ASCII has 32
 // punctuation characters. The stringifier does not escape a noncharacter, so a
-// replaced character reaches the output as it was typed.
+// replaced character reaches the output as it was typed. A note can hold these
+// characters too. It then uses 32 private use characters that it does not hold.
 const punctuation = '!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~';
-const firstNoncharacter = 0xfdd0;
+const noncharacters = 0xfdd0;
+const privateUse = { first: 0xe000, last: 0xf8ff };
+/** The first placeholder of the note that is parsed or serialized now. */
+let placeholders = noncharacters;
+
+function placeholderPattern(flags = ''): RegExp {
+	const last = placeholders + punctuation.length - 1;
+	return new RegExp(`[${String.fromCharCode(placeholders)}-${String.fromCharCode(last)}]`, flags);
+}
+
+/** Run a step with placeholders that `text` does not hold. */
+function withFreePlaceholders<T>(text: string, run: () => T): T {
+	const previous = placeholders;
+	placeholders = noncharacters;
+	try {
+		for (
+			let first = privateUse.first;
+			placeholderPattern().test(text) && first + punctuation.length - 1 <= privateUse.last;
+			first += punctuation.length
+		)
+			placeholders = first;
+		return run();
+	} finally {
+		placeholders = previous;
+	}
+}
 
 function protect(text: string, characters: RegExp): string {
 	return text.replace(characters, (character) =>
-		String.fromCharCode(firstNoncharacter + punctuation.indexOf(character))
+		String.fromCharCode(placeholders + punctuation.indexOf(character))
 	);
 }
 
 function unprotect(text: string): string {
-	return text.replace(/[\uFDD0-\uFDEF]/g, (character) =>
-		punctuation.charAt(character.charCodeAt(0) - firstNoncharacter)
+	return text.replace(placeholderPattern('g'), (character) =>
+		punctuation.charAt(character.charCodeAt(0) - placeholders)
 	);
 }
 
@@ -397,26 +423,34 @@ export function unescapeUrlEnd(text: string): string {
 	return text.replace(/\\(?=[*_~])/g, '');
 }
 
-const protectedUrl = new RegExp(
-	String.raw`\[((?:\\.|[^\\\]])*)\]\((http${protect('://', /[:/]/g)}[^)\s]*)\)` +
-		String.raw`((?:\\?[!"'*,.:;?_~)\]])*(?=\s|$))?`,
-	'gi'
-);
+const protectedUrl = () =>
+	new RegExp(
+		String.raw`\[((?:\\.|[^\\\]])*)\]\((http${protect('://', /[:/]/g)}[^)\s]*)\)` +
+			String.raw`((?:\\?[!"'*,.:;?_~)\]])*(?=\s|$))?`,
+		'gi'
+	);
 const unescape = (text: string) => text.replace(/\\(.)/g, '$1');
 
 /** Write a marked `www.` URL bare. It has no angle bracket form. */
 function unwrapWwwLinks(markdown: string): string {
-	return markdown.replace(protectedUrl, (source, label: string, target: string, end = '') =>
+	return markdown.replace(protectedUrl(), (source, label: string, target: string, end = '') =>
 		unprotect(target) === `http://${unescape(label)}`
 			? label.replace(/\\([^|])/g, '$1') + unescapeUrlEnd(end)
 			: source
 	);
 }
 
-/** Put the protected characters back and write `www.` URLs bare. */
-export function writeTypedLinks(markdown: string): string {
-	if (!/[\uFDD0-\uFDEF]/.test(markdown)) return markdown;
-	return unprotect(unwrapWwwLinks(markdown));
+/**
+ * Serialize a note, put the protected characters back and write `www.` URLs
+ * bare. Most notes hold no placeholder, so read the note only after a hit.
+ */
+export function writeTypedLinks(doc: ProseNode, serialize: (doc: ProseNode) => string): string {
+	const markdown = serialize(doc);
+	if (!placeholderPattern().test(markdown)) return markdown;
+	return withFreePlaceholders(JSON.stringify(doc.toJSON()), () => {
+		const source = placeholders === noncharacters ? markdown : serialize(doc);
+		return unprotect(unwrapWwwLinks(source));
+	});
 }
 
 /** Put the protected characters back in the text and the attributes of a tree. */
@@ -436,6 +470,9 @@ const escapedUrlRemark = $remark(
 	() =>
 		function () {
 			const data = this.data();
+			const { parser } = this;
+			if (parser)
+				this.parser = (text, file) => withFreePlaceholders(text, () => parser(text, file));
 			let found = false;
 			(data.fromMarkdownExtensions ??= []).push({
 				exit: {
