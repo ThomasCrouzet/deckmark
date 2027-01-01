@@ -263,6 +263,18 @@ test('1052: HTML and PDF exports keep footnotes and alerts', async ({ page, brow
 	}
 });
 
+test('1052: a footnote mark in an image description stays text', async ({ page }) => {
+	await note(
+		page,
+		`![Chart[^1]](data:image/png;base64,${png.toString('base64')})\n\n[^1]: Source.\n`
+	);
+	const exported = await page.context().newPage();
+	await exported.setContent(await exportHtml(page));
+	await expect(exported.locator('img')).toHaveAttribute('alt', 'Chart[^1]');
+	await expect(exported.locator('.footnotes')).toHaveCount(0);
+	await exported.close();
+});
+
 test('1053: a broken wiki link is marked until its target exists', async ({ page }) => {
 	await seedFiles(page, [
 		{ name: 'present', content: '# Present\n' },

@@ -70,6 +70,16 @@ function dropInline(tokens: Token[], length: number): void {
 	}
 }
 
+/** Gives each footnote mark its source text, for content that has no links. */
+function plainMarks(tokens: Token[]): Token[] {
+	return tokens.map((token) => {
+		if (token.type === 'footnoteReference')
+			return { type: 'text', raw: token.raw, text: token.raw } as Tokens.Text;
+		const children = (token as Tokens.Generic).tokens;
+		return children ? ({ ...token, tokens: plainMarks(children) } as Token) : token;
+	});
+}
+
 /** Adds the rules to `marked`. Call the result after the parse for the notes. */
 export function useNotes(marked: Marked, source: string, options: NoteOptions): () => string {
 	const prefix = options.idPrefix ?? '';
@@ -101,6 +111,13 @@ export function useNotes(marked: Marked, source: string, options: NoteOptions): 
 	if (!source.includes('[^')) return () => '';
 
 	marked.use({
+		renderer: {
+			// The alternative text is an attribute, so it cannot hold a link.
+			image(token) {
+				if (token.tokens) token.tokens = plainMarks(token.tokens);
+				return false;
+			}
+		},
 		extensions: [
 			{
 				name: 'footnoteDefinition',
