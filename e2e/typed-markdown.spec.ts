@@ -467,3 +467,19 @@ test.describe('#1034 links and URLs typed in Edit mode', () => {
 		await expectSaved(page, 'Start');
 	});
 });
+
+test('an undone word does not come back in the file with the next edit', async ({ page }) => {
+	const source = 'The first word here.\n\nThe second place here.';
+	await openInEdit(page, source);
+	// The new word has the same length, so the length of the note cannot show the change.
+	await editSentence(page, 'word', 'WORD');
+	await expectSaved(page, source.replace('word', 'WORD'));
+	const editor = page.locator('.ProseMirror');
+	await expect(async () => {
+		await page.keyboard.press('ControlOrMeta+z');
+		await expect(editor).toContainText('first word', { timeout: 200 });
+	}).toPass();
+	await expectSaved(page, source);
+	await editSentence(page, 'place', 'line');
+	await expectSaved(page, source.replace('place', 'line'));
+});

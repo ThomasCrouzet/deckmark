@@ -831,6 +831,13 @@
 		/** Returns the restore state. The first call parses the note. */
 		let fidelity: (() => SourceFidelity) | null = null;
 		/**
+		 * The editor text that each restore state holds. Undo can go back to a text
+		 * whose source is known, and the restore state then stays on the undone text.
+		 */
+		const heldMarkdown = new WeakMap<ImageMarkdownRoundTrip, string>();
+		/** The last accepted editor text. An edit hint starts from it. */
+		let previousMarkdown = '';
+		/**
 		 * Restore the accepted source for `markdown`.
 		 *
 		 * `abort` is checked between the image and source stages. A publish that
@@ -844,7 +851,9 @@
 			measureEditorStage('restoreMarkdown', () => {
 				lastRestoreSpan = null;
 				const hint =
-					commit && pendingHint?.markdown === markdown
+					commit &&
+					pendingHint?.markdown === markdown &&
+					heldMarkdown.get(roundTrip) === previousMarkdown
 						? {
 								previousFrom: pendingHint.previousFrom,
 								previousTo: pendingHint.previousTo,
@@ -852,7 +861,10 @@
 								nextTo: pendingHint.nextTo
 							}
 						: undefined;
-				if (commit) pendingHint = null;
+				if (commit) {
+					pendingHint = null;
+					previousMarkdown = markdown;
+				}
 				if (editorBaseline === null || markdown === editorBaseline) return sourceMarkdown;
 				const restored = roundTrip.restore(markdown, commit, hint);
 				if (abort?.()) return null;
@@ -861,6 +873,7 @@
 				// not put back an alternative text the editor does not hold yet.
 				const restoredHint = roundTrip.lastScopedHint ?? (restored === markdown ? hint : undefined);
 				const content = fidelity?.().restore(restored, commit, restoredHint) ?? restored;
+				if (commit) heldMarkdown.set(roundTrip, markdown);
 				const scoped = fidelity?.().lastScopedSpan;
 				if (commit && scoped) {
 					// Offsets in the restored body, shifted by the unchanged
@@ -1761,8 +1774,12 @@
 				return result.state.markdown;
 			});
 		};
-		editorBaseline = resetIncrementalMarkdown();
-		let editorMarkdownSnapshot = editorBaseline;
+		const acceptBaseline = () => {
+			editorBaseline = previousMarkdown = resetIncrementalMarkdown();
+			heldMarkdown.set(roundTrip, editorBaseline);
+			return editorBaseline;
+		};
+		let editorMarkdownSnapshot = acceptBaseline();
 		serializeMountedMarkdown = serializeIncrementalMarkdown;
 		const resetFidelity = () => {
 			instance.editor.action((ctx) => {
@@ -2263,7 +2280,7 @@
 			editorBaseline = null;
 			fidelity = null;
 			replace(roundTrip.editorMarkdown);
-			editorBaseline = resetIncrementalMarkdown();
+			acceptBaseline();
 			resetFidelity();
 			applyImageAlternatives();
 		};
