@@ -18,7 +18,7 @@ import type { Node as ProseNode } from '@milkdown/kit/prose/model';
 import type { EditorView as ProseView } from '@milkdown/kit/prose/view';
 import type { AgentRanges } from '#lib/milkdown-agent-marks.js';
 import { filesStore } from '#lib/files.svelte.js';
-import { noteTextOrigin, type AgentEditorAdapter } from './editor-bridge';
+import { noteTextOrigin, textOrigin, type AgentEditorAdapter } from './editor-bridge';
 import { alignRendered, isSpace, renderedRuns } from './mark-align';
 import { agentText, newTextElement } from './mark-labels';
 import { showInCodeMirror } from './mark-source';
@@ -204,6 +204,8 @@ export function createWysiwygAdapter(documentId: string, surface: EditSurface): 
 	const { view } = surface;
 	const codeViews = new WeakSet<EditorView>();
 	let lastShown: Parameters<AgentEditorAdapter['showAgentText']> | null = null;
+	/** The label of the marks while the editor moves them, or an empty text. */
+	let movedLabel = '';
 	// A code block starts its own editor only near the visible area.
 	const codeStarts = new MutationObserver((records) => {
 		const started = records.some((record) =>
@@ -213,7 +215,9 @@ export function createWysiwygAdapter(documentId: string, surface: EditSurface): 
 					(node.matches('.cm-editor') || node.querySelector('.cm-editor'))
 			)
 		);
-		if (started && lastShown && !view.isDestroyed) adapter.showAgentText(...lastShown);
+		if (!started || !lastShown || view.isDestroyed) return;
+		movedLabel = '';
+		adapter.showAgentText(...lastShown);
 	});
 
 	const liveContent = (): string => {
@@ -243,6 +247,25 @@ export function createWysiwygAdapter(documentId: string, surface: EditSurface): 
 			return { ok: true, content: next };
 		},
 		showAgentText(content, marks, preview) {
+			// A search for the marks reads the complete note. While the user types,
+			// it must not run on each save: the editor moves the marks that it shows.
+			const label = agentText('agent.markLabel');
+			const [shownContent, shownMarks, shownPreview] = lastShown ?? ['', [], null];
+			const empty = !marks.length && !shownMarks.length;
+			const typed = content !== shownContent && textOrigin(documentId) === 'typed';
+			// The new place of the marks arrives after the text, in a second call.
+			const again =
+				movedLabel === label &&
+				content === shownContent &&
+				marks.length === shownMarks.length &&
+				marks.every(({ from, to }, index) => {
+					const shown = shownMarks[index]!;
+					return shown.from === from && shown.to === to;
+				});
+			const moved = !!marks.length && !!shownMarks.length && (typed || again);
+			lastShown = [content, marks, preview];
+			movedLabel = moved && !preview && !shownPreview ? label : '';
+			if (!preview && !shownPreview && (empty || moved)) return true;
 			const doc = view.state.doc;
 			const { text, positions, codeBlocks } = editText(doc);
 			const offsets =
@@ -258,7 +281,6 @@ export function createWysiwygAdapter(documentId: string, surface: EditSurface): 
 			const place = last ? range(last).to : doc.content.size;
 			const visible = !preview || !!last || preview.to === preview.from;
 			let inCode = false;
-			lastShown = [content, marks, preview];
 			codeStarts.disconnect();
 			if (
 				codeBlocks.some((block) =>

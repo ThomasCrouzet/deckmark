@@ -387,6 +387,45 @@ test.describe('the marks of agent text (issue #1031)', () => {
 		await expect.poll(() => stored(page)).toBe(source.replace('end', 'END'));
 	});
 
+	test('typing does not read the complete note again for the marks', async ({ page }) => {
+		// The place of the marks needs a list with one item for each character.
+		await page.addInitScript(() => {
+			const state = window as unknown as { fullReads: number };
+			state.fullReads = 0;
+			const { join } = Array.prototype;
+			Array.prototype.join = function (this: unknown[], separator?: string) {
+				if (this.length > 5000) state.fullReads += 1;
+				return join.call(this, separator);
+			};
+		});
+		const reads = () => page.evaluate(() => (window as unknown as { fullReads: number }).fullReads);
+		const mock = await boot(page, `first line\n\n${'Filler words. '.repeat(600)}\n\nlast line`);
+		await setMode(page, 'wysiwyg');
+		const typeAtEnd = async (text: string, line: string) => {
+			await surface(page, 'wysiwyg').focus();
+			await page.keyboard.press('ControlOrMeta+End');
+			await page.waitForTimeout(1500);
+			const before = await reads();
+			await page.keyboard.type(text);
+			await expect.poll(() => stored(page)).toContain(line);
+			await page.waitForTimeout(500);
+			return (await reads()) - before;
+		};
+		expect.soft(await typeAtEnd(' one', 'last line one'), 'without a mark').toBe(0);
+		await edit(mock, 'first line', 'agent words');
+		await expectMarked(page, 'wysiwyg', 'agent words');
+		await page.waitForTimeout(3000);
+		expect.soft(await typeAtEnd(' two', 'last line one two'), 'with a mark').toBe(0);
+		// The marks stay correct, and the toggle still works right after a key.
+		await expectMarked(page, 'wysiwyg', 'agent words');
+		await page.keyboard.type('!');
+		const toggle = page.getByTestId('agent-changes-toggle');
+		await toggle.click();
+		await expect(page.locator('.mdsh-agent-mark')).toHaveCount(0);
+		await toggle.click();
+		await expectMarked(page, 'wysiwyg', 'agent words');
+	});
+
 	test('after an external change only a mark that is found with certainty stays', async ({
 		page
 	}) => {
