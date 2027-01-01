@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { createFirstFile, resetAppState, writeSourceContent } from './helpers';
-import { editSentence, placeCaretBefore } from './source-fidelity-harness';
+import { editSentence, placeCaretBefore, selectText } from './source-fidelity-harness';
 
 // resetAppState sets the mode and the locale before the first app boot.
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -391,6 +391,34 @@ test.describe('#1034 links and URLs typed in Edit mode', () => {
 		await expect
 			.poll(() => linksIn(page, '.mdsh-preview'))
 			.toEqual([...links, 'https://e.fr -> https://e.fr']);
+	});
+
+	test('keeps the angle brackets that an address needs', async ({ page }) => {
+		const source =
+			'Tom<tom@b.fr> <a@b.fr>x <a@b.fr>.fr <me@a.b1> see<https://a.fr>suite (<c@d.fr>) word';
+		await openInEdit(page, source);
+		await editSentence(page, 'word', 'last');
+		// A new mark writes the complete paragraph again.
+		await selectText(page, page.locator('.ProseMirror'), 'last');
+		await page.keyboard.press('ControlOrMeta+b');
+		await expect.poll(() => savedNote(page)).toContain('**last**');
+		const note = await savedNote(page);
+		for (const address of source.split(' ').slice(0, 5)) expect(note).toContain(address);
+		const links = [
+			'tom@b.fr -> mailto:tom@b.fr',
+			'a@b.fr -> mailto:a@b.fr',
+			'a@b.fr -> mailto:a@b.fr',
+			'me@a.b1 -> mailto:me@a.b1',
+			'https://a.fr -> https://a.fr',
+			'c@d.fr -> mailto:c@d.fr'
+		];
+		await page.locator('button[data-mode="source"]').click();
+		await page.locator('button[data-mode="wysiwyg"]').click();
+		await expect.poll(() => linksIn(page, '.ProseMirror').then((all) => all.length)).toBe(5);
+		const shown = await page
+			.locator('.ProseMirror a[href]')
+			.evaluateAll((all) => all.map((a) => `${a.textContent} -> ${a.getAttribute('href')}`));
+		expect(shown).toEqual(links);
 	});
 
 	test('keeps a URL as text after the user removes its link', async ({ page }) => {

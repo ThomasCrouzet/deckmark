@@ -81,6 +81,13 @@ function isBareLink(label: string, href: string): boolean {
 	return url?.from === 0 && url.to === label.length && url.href === href;
 }
 
+/** True when `url` is a bare link of the same extent between its neighbors. */
+export function readsAsBareUrl(before: string, url: string, after: string): boolean {
+	return findBareUrls(before + url + after).some(
+		({ from, to }) => from === before.length && to === from + url.length
+	);
+}
+
 /** The text between spaces that contains or touches a range of one block. */
 function tokenAt(doc: ProseNode, from: number, to: number): (Range & { text: string }) | null {
 	const $from = doc.resolve(from);
