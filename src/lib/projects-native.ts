@@ -504,7 +504,9 @@ export async function pickAndImportNativeProject(): Promise<ProjectRow | null> {
 		.first();
 	if (linked) {
 		sessions.set(linked.id, { rootId: snapshot.rootId, token: snapshot.token });
-		await refreshNativeProjectFromDisk(linked.id, snapshot);
+		const report = await refreshNativeProjectFromDisk(linked.id, snapshot);
+		if (report.cancelled.length)
+			notify.info(t('disk.notRefreshed', { files: report.cancelled.join(', ') }));
 		return linked;
 	}
 	try {
@@ -542,7 +544,9 @@ export async function reopenNativeProjects(): Promise<NativeProjectFailure[]> {
 			...(await recoverPendingProjectRenames(async (id, journal) => {
 				// Every pending move of the project pairs its old and new paths.
 				const moves = (await listProjectRenameJournals()).filter((entry) => entry.projectId === id);
-				await refreshNativeProjectFromDiskInternal(id, undefined, false, moves);
+				const report = await refreshNativeProjectFromDiskInternal(id, undefined, false, moves);
+				// The journal stays until the review of each conflict ends.
+				if (report.cancelled.length) throw new Error('Conflict review was cancelled');
 				await repairRenamedLinks(journal, moves);
 			}))
 		);
@@ -1182,7 +1186,10 @@ async function refreshNativeProjectFromDiskInternal(
 					: known.kind === 'asset' && entry.kind === 'asset'
 						? await resolveAssetConflict(session.token, known.row, entry, baseline)
 						: 'cancelled';
-			if (resolved === 'cancelled') throw new Error('Conflict review was cancelled');
+			if (resolved === 'cancelled') {
+				report.cancelled.push(path);
+				continue;
+			}
 			remember(entry, entry.revision);
 			report.succeeded.push(path);
 		} catch (error) {
@@ -1425,7 +1432,10 @@ async function saveNativeProjectInternal(projectId: string): Promise<NativeProje
 			}
 			if (entry && baseline.values[path] !== entry.revision) {
 				const resolved = await resolveAssetConflict(session.token, row, entry, baseline);
-				if (resolved === 'cancelled') throw new Error('Conflict review was cancelled');
+				if (resolved === 'cancelled') {
+					report.cancelled.push(path);
+					continue;
+				}
 				remember({ ...entry, revision: baseline.values[path]! });
 				report.succeeded.push(path);
 				continue;
@@ -1433,7 +1443,8 @@ async function saveNativeProjectInternal(projectId: string): Promise<NativeProje
 			let expectedRevision: string | null = entry?.revision ?? null;
 			if (!entry && baseline.values[path]) {
 				if ((await reviewMissingAsset(row)) === 'cancelled') {
-					throw new Error('Disk deletion review was cancelled');
+					report.cancelled.push(path);
+					continue;
 				}
 				expectedRevision = null;
 			}

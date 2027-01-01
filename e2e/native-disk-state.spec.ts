@@ -374,6 +374,59 @@ test.describe('#1036 a rename updates the links on disk', () => {
 	});
 });
 
+test.describe('#1042 Cancel in the conflict dialog of a project', () => {
+	test('shows one neutral message that lists the files', async ({ page }) => {
+		await mockNativeDisk(page, {
+			[file('a.md')]: '# A\n',
+			[file('b.md')]: '# B\n'
+		});
+		await resetAppState(page);
+		await openFolder(page);
+		await closeProjects(page);
+		await openFromTree(page, 'a.md');
+		await typeAtEnd(page, 'Local A.\n');
+		await openFromTree(page, 'b.md');
+		await typeAtEnd(page, 'Local B.\n');
+		await diskWrite(page, file('a.md'), '# A external\n');
+		await page.getByTestId('projects-open').click();
+		await expect(projects(page).getByTestId('projects-busy')).toHaveCount(0);
+		await projects(page).getByRole('button', { name: 'Enregistrer le projet sur disque' }).click();
+		await expect(conflictDialog(page)).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(conflictDialog(page)).toBeHidden();
+		await expect(projects(page).getByTestId('projects-busy')).toHaveCount(0);
+
+		await expect(page.getByRole('alert')).toHaveCount(0);
+		const message = projects(page).locator('[data-native-project-cancelled]');
+		await expect(message).toHaveText('Fichiers non écrits sur le disque : a.md');
+		await expect(message).toHaveAttribute('role', 'status');
+		// The other file is still written and no success message hides the rest.
+		expect(await diskRead(page, file('b.md'))).toBe('# B\nLocal B.\n');
+		expect(await diskRead(page, file('a.md'))).toBe('# A external\n');
+		await expect(page.getByText('Projet enregistré sur disque.')).toHaveCount(0);
+	});
+
+	test('a cancelled refresh shows the same neutral message', async ({ page }) => {
+		await mockNativeDisk(page, { [file('a.md')]: '# A\n' });
+		await resetAppState(page);
+		await openFolder(page);
+		await closeProjects(page);
+		await openFromTree(page, 'a.md');
+		await typeAtEnd(page, 'Local A.\n');
+		await diskWrite(page, file('a.md'), '# A external\n');
+		await page.getByTestId('projects-open').click();
+		await expect(projects(page).getByTestId('projects-busy')).toHaveCount(0);
+		await projects(page).getByRole('button', { name: 'Actualiser depuis le disque' }).click();
+		await expect(conflictDialog(page)).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(projects(page).getByTestId('projects-busy')).toHaveCount(0);
+		await expect(page.getByRole('alert')).toHaveCount(0);
+		await expect(projects(page).locator('[data-native-project-cancelled]')).toHaveText(
+			'Fichiers non actualisés depuis le disque : a.md'
+		);
+	});
+});
+
 test.describe('#1038 one save state on each surface', () => {
 	test('the folder badge and the state text are not cut at 1280 px', async ({ page }) => {
 		await page.setViewportSize({ width: 1280, height: 800 });
