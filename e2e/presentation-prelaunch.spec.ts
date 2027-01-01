@@ -55,6 +55,83 @@ test('Present requests real fullscreen and Exit leaves it', async ({ page }, tes
 	});
 });
 
+/** Records each full-screen request and each loss of full screen, in page time. */
+async function recordFullscreen(page: Page) {
+	await page.evaluate(() => {
+		const log: { type: 'request' | 'exit'; at: number }[] = [];
+		Object.assign(window, { __fullscreenLog: log });
+		const original = Element.prototype.requestFullscreen;
+		Element.prototype.requestFullscreen = function (this: Element, options?: FullscreenOptions) {
+			log.push({ type: 'request', at: performance.now() });
+			return original.call(this, options);
+		};
+		document.addEventListener(
+			'fullscreenchange',
+			() => {
+				if (!document.fullscreenElement) log.push({ type: 'exit', at: performance.now() });
+			},
+			true
+		);
+	});
+	return () =>
+		page.evaluate(
+			() =>
+				(window as unknown as { __fullscreenLog: { type: 'request' | 'exit'; at: number }[] })
+					.__fullscreenLog
+		);
+}
+
+/** Presents, exits, and presents again in the event that reports the exit. */
+async function presentAgainAtExit(page: Page): Promise<void> {
+	await page.evaluate(() => {
+		document.addEventListener(
+			'fullscreenchange',
+			() => {
+				if (document.fullscreenElement) return;
+				document.querySelector<HTMLElement>('[data-testid="slide-present"]')?.click();
+			},
+			{ once: false }
+		);
+	});
+	await page.getByTestId('slide-present-exit').click();
+}
+
+// Issue #1028. WKWebView finishes an exit after the page has the exit event. A
+// request in that time can leave the WebView in no window, and the macOS window
+// library then panics. This test proves the order of the requests only.
+test('a new presentation waits for the full-screen exit to settle', async ({ page }) => {
+	await resetEnglishApp(page);
+	const editor = await createPresentation(page);
+	const log = await recordFullscreen(page);
+	await page.getByTestId('slide-present').click();
+	await expect.poll(() => fullscreenTestId(page)).toBe('presentation-editor');
+	await presentAgainAtExit(page);
+	await expect(editor).toHaveAttribute('aria-modal', 'true');
+	// The second presentation still gets its full screen.
+	await expect.poll(async () => (await log()).length, { timeout: 5_000 }).toBe(3);
+	await expect.poll(() => fullscreenTestId(page)).toBe('presentation-editor');
+	const [first, exit, second] = await log();
+	expect([first!.type, exit!.type, second!.type]).toEqual(['request', 'exit', 'request']);
+	expect(second!.at - exit!.at).toBeGreaterThanOrEqual(490);
+});
+
+test('a presentation that ends before the exit settles makes no full-screen request', async ({
+	page
+}) => {
+	await resetEnglishApp(page);
+	const editor = await createPresentation(page);
+	const log = await recordFullscreen(page);
+	await page.getByTestId('slide-present').click();
+	await expect.poll(() => fullscreenTestId(page)).toBe('presentation-editor');
+	await presentAgainAtExit(page);
+	await expect(editor).toHaveAttribute('aria-modal', 'true');
+	await page.getByTestId('slide-present-exit').click();
+	await expect(editor).toHaveAttribute('role', 'region');
+	await page.waitForTimeout(900);
+	expect((await log()).map((entry) => entry.type)).toEqual(['request', 'exit']);
+	expect(await fullscreenTestId(page)).toBeNull();
+});
+
 test('a placeholder stays empty on the projected and exported slide', async ({
 	page
 }, testInfo) => {
