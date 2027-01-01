@@ -78,6 +78,8 @@ function eventKeys(event: KeyboardEvent): string[] {
 		// QWERTZ: / is Shift with 7.
 		if (code === 'Digit7' && key === '7') return ['7', '/'];
 	}
+	// Issue #719: a layout that gives : with Shift on the US / key.
+	if (shift && code === 'Slash' && key === ':') return ['/'];
 	if (/^[a-z0-9/,.;]$/.test(key)) return [key];
 	const physical = PUNCTUATION_CODES[code];
 	if (shift && code === 'Period' && key === ':') return ['.'];
