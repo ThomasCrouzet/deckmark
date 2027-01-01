@@ -619,7 +619,7 @@ test.describe('Editor state isolation and restoration', () => {
 		await page.keyboard.press('ControlOrMeta+f');
 		await expect(page.locator('.cm-search input[name="search"]')).toHaveAttribute(
 			'placeholder',
-			'Rechercher'
+			'Rechercher dans ce document'
 		);
 		const searchInput = page.locator('.cm-search input[name="search"]');
 		const replaceInput = page.locator('.cm-search input[name="replace"]');
@@ -643,9 +643,9 @@ test.describe('Editor state isolation and restoration', () => {
 		);
 		await expect(page.locator('.cm-search input[name="search"]')).toHaveAttribute(
 			'placeholder',
-			'Find'
+			'Find in this document'
 		);
-		await expect(page.locator('.cm-search button[name="next"]')).toHaveText('next');
+		await expect(page.locator('.cm-search button[name="next"]')).toHaveAccessibleName('Next match');
 		await expect(searchInput).toHaveValue('line');
 		await expect(replaceInput).toHaveValue('row');
 		await expect(replaceInput).toHaveAttribute('placeholder', 'Replace');
@@ -689,7 +689,7 @@ test.describe('Editor state isolation and restoration', () => {
 			.getByRole('dialog', { name: 'Settings' })
 			.getByRole('button', { name: 'Close', exact: true })
 			.click();
-		await expect(replaceButton).toHaveText('replace');
+		await expect(replaceButton).toHaveText('Replace');
 		await expect(replaceButton).toBeFocused();
 		await expect(replaceInput).toHaveValue('BETA');
 		await page.keyboard.press('Space');

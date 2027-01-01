@@ -242,6 +242,7 @@
 		Compartment: typeof import('@codemirror/state').Compartment;
 		EditorView: typeof import('@codemirror/view').EditorView;
 		keymap: typeof import('@codemirror/view').keymap;
+		panels: typeof import('@codemirror/view').panels;
 		lineNumbers: typeof import('@codemirror/view').lineNumbers;
 		highlightActiveLine: typeof import('@codemirror/view').highlightActiveLine;
 		markdown: typeof import('../source-extensions').markdown;
@@ -255,6 +256,7 @@
 		syntaxHighlighting: typeof import('@codemirror/language').syntaxHighlighting;
 		defaultHighlightStyle: typeof import('@codemirror/language').defaultHighlightStyle;
 		search: typeof import('@codemirror/search').search;
+		createSearchPanel: typeof import('../source-extensions').createSearchPanel;
 		openSearchPanel: typeof import('@codemirror/search').openSearchPanel;
 		closeSearchPanel: typeof import('@codemirror/search').closeSearchPanel;
 		searchKeymap: typeof import('@codemirror/search').searchKeymap;
@@ -386,6 +388,7 @@
 					Compartment: state.Compartment,
 					EditorView: viewMod.EditorView,
 					keymap: viewMod.keymap,
+					panels: viewMod.panels,
 					lineNumbers: viewMod.lineNumbers,
 					highlightActiveLine: viewMod.highlightActiveLine,
 					markdown: lang.markdown,
@@ -402,6 +405,7 @@
 						themedHighlightSpecs(language.defaultHighlightStyle.specs)
 					),
 					search: searchMod.search,
+					createSearchPanel: lang.createSearchPanel,
 					openSearchPanel: searchMod.openSearchPanel,
 					closeSearchPanel: searchMod.closeSearchPanel,
 					searchKeymap: searchMod.searchKeymap,
@@ -457,6 +461,9 @@
 			}
 		});
 		degraded = monitor.initial;
+		const searchHost = host
+			.closest('.mdsh-content-col')
+			?.querySelector<HTMLElement>(':scope > [data-source-search-host]');
 		const typewriterCompartment = new cm.Compartment();
 		typewriterCompartmentRef = typewriterCompartment;
 		const localeCompartment = new cm.Compartment();
@@ -481,7 +488,9 @@
 			// `search()` adds the state fields + the panel widget. The
 			// keymap is merged into the `keymap.of()` below (mod-f ->
 			// openSearchPanel, F3 -> findNext, etc.).
-			cm.search({ top: false }),
+			cm.search({ top: true, createPanel: cm.createSearchPanel }),
+			// The search panel takes the full width of the pane, as the find bar does.
+			...(searchHost ? [cm.panels({ topContainer: searchHost })] : []),
 			cm.keymap.of([
 				cm.indentWithTab,
 				...cm.searchKeymap,

@@ -187,10 +187,10 @@
 		kind === 'presentation'
 			? t('documents.presentation')
 			: mode === 'wysiwyg'
-				? t('page.modeWysiwyg')
+				? t('toolbar.wysiwygMode')
 				: mode === 'source'
-					? t('page.modeSourceMarkdown')
-					: t('page.modeReading')
+					? t('toolbar.sourceMode')
+					: t('toolbar.readingMode')
 	);
 	let contextAnnounce = $state('');
 	let contextTimer: ReturnType<typeof setTimeout> | null = null;
@@ -319,7 +319,7 @@
 		const open = modals.anyOpen || promptStore.open || projectsOpen || !!diskConflictStore.pending;
 		if (open && !hadDialog) {
 			dialogTrigger = document.activeElement as HTMLElement | null;
-			const editor = dialogTrigger?.closest('.cm-search')?.closest('.cm-editor');
+			const editor = dialogTrigger?.closest('.cm-search')?.closest('.cm-editor, .mdsh-content-col');
 			const name = dialogTrigger?.getAttribute('name');
 			const tagName = dialogTrigger?.localName;
 			const type = dialogTrigger?.getAttribute('type') ?? null;
@@ -503,16 +503,16 @@
 				getLabels: () => ({
 					file: t('desktopMenu.file'),
 					edit: t('desktopMenu.edit'),
-					newFile: t('desktopMenu.new'),
-					open: t('desktopMenu.open'),
-					save: t('desktopMenu.save'),
-					saveAs: t('desktopMenu.saveAs'),
-					saveToDisk: t('desktopMenu.saveToDisk'),
-					exportMarkdown: t('desktopMenu.exportMarkdown'),
-					exportPdf: t('desktopMenu.exportPdf'),
-					exportHtml: t('desktopMenu.exportHtml'),
-					exportZip: t('desktopMenu.exportZip'),
-					settings: t('desktopMenu.settings')
+					newFile: t('documents.new'),
+					open: t('palette.importMd'),
+					save: t('palette.save'),
+					saveAs: t('palette.saveAs'),
+					saveToDisk: t('palette.saveToDisk'),
+					exportMarkdown: t('palette.download'),
+					exportPdf: t('palette.exportPdf'),
+					exportHtml: t('palette.exportHtml'),
+					exportZip: t('palette.exportAll'),
+					settings: t('palette.settings')
 				})
 			});
 			if (disposed) dispose();
@@ -1102,18 +1102,8 @@
 		onSetEditorWidth: editorWidth.setEditorWidth,
 		onNew: handleNew,
 		onImport: () => void handleImport(),
-		onEditOriginal: () => void handleEditOriginal(),
-		onEditCopy: handleEditCopy,
 		onOpenLibrary: modals.openLibrary,
 		onOpenSnippets: () => openSnippetPanel(),
-		onSaveSnippetSelection: () => {
-			const capture = snippetCapture('selection');
-			if (capture) openSnippetPanel(capture);
-		},
-		onSaveSnippetFile: () => {
-			const capture = snippetCapture('file');
-			if (capture) openSnippetPanel(capture);
-		},
 		onOpenSearch: modals.openSearch,
 		onOpenInFileSearch: openInFileSearch,
 		onOpenOutline: openOutline,

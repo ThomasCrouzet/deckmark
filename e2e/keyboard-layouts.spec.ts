@@ -76,7 +76,7 @@ test('the chord that types / opens Source mode on AZERTY, QWERTY and QWERTZ', as
 	await expect(source(page)).toHaveAttribute('aria-keyshortcuts', 'Meta+/');
 	await openPalette(page);
 	await page.getByRole('combobox').fill('source');
-	await expect(page.getByRole('option', { name: 'Mode source' })).toContainText('⌘/');
+	await expect(page.getByRole('option', { name: 'Mode : Source' })).toContainText('⌘/');
 	await attach(info, 'source-chords.json', SOURCE);
 });
 

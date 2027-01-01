@@ -404,15 +404,9 @@
 		{
 			id: 'import',
 			label: t('palette.importMd'),
+			keywords: t('palette.openLocalFileKeywords'),
 			kbd: formatKbd('⌘O'),
 			icon: Upload,
-			run: onImport
-		},
-		{
-			id: 'open-local',
-			label: t('palette.openLocalFile'),
-			keywords: t('palette.openLocalFileKeywords'),
-			icon: FolderOpen,
 			run: onImport
 		},
 		{
@@ -544,21 +538,24 @@
 		},
 		{
 			id: 'mode-wysiwyg',
-			label: t('palette.modeWysiwyg'),
+			label: t('toolbar.wysiwygMode'),
+			keywords: 'wysiwyg',
 			kbd: keyboardStore.label('mode-wysiwyg') ?? formatKbd('⌘⇧Y'),
 			icon: Pencil,
 			run: () => onSetMode('wysiwyg')
 		},
 		{
 			id: 'mode-source',
-			label: t('palette.modeSource'),
+			label: t('toolbar.sourceMode'),
+			keywords: 'markdown',
 			kbd: keyboardStore.label('mode-source'),
 			icon: Code2,
 			run: () => onSetMode('source')
 		},
 		{
 			id: 'mode-read',
-			label: t('palette.modeRead'),
+			label: t('toolbar.readingMode'),
+			keywords: 'lecture reading',
 			kbd: formatKbd('⌘R'),
 			icon: Eye,
 			run: () => onSetMode('read')

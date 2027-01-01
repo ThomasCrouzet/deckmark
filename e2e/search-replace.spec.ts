@@ -118,7 +118,7 @@ test.describe('§5.13 - Search & replace in-file (⌘F)', () => {
 	test('finds text in WYSIWYG without changing mode or content', async ({ page }) => {
 		await writeSourceContent(page, 'texte un\n\ntexte deux');
 		// Select WYSIWYG from the toolbar radio group.
-		await page.getByRole('radio', { name: 'Mode WYSIWYG' }).click();
+		await page.getByRole('radio', { name: 'Mode : Éditer' }).click();
 		// Wait for the lazy Milkdown module to mount ProseMirror.
 		const editor = page.locator('.ProseMirror');
 		await expect(editor.locator('p')).toHaveText(['texte un', 'texte deux'], {
@@ -135,7 +135,7 @@ test.describe('§5.13 - Search & replace in-file (⌘F)', () => {
 		await expect(results).toHaveText('1/2');
 		await find.press('Enter');
 		await expect(results).toHaveText('2/2');
-		await expect(page.getByRole('radio', { name: 'Mode WYSIWYG' })).toHaveAttribute(
+		await expect(page.getByRole('radio', { name: 'Mode : Éditer' })).toHaveAttribute(
 			'aria-checked',
 			'true'
 		);

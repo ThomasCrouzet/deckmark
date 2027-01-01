@@ -28,7 +28,7 @@ test.describe('Command palette', () => {
 		await openPalette(page);
 		const dialog = page.getByRole('dialog', { name: 'Palette de commandes' });
 		// Select the exact name because several commands contain "mode".
-		await dialog.getByRole('option', { name: /Mode lecture/i }).click();
+		await dialog.getByRole('option', { name: /Mode : Lire/i }).click();
 
 		// Read mode must show the preview.
 		await expect(page.locator('.mdsh-preview')).toBeVisible({ timeout: 15_000 });

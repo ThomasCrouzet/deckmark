@@ -16,6 +16,8 @@
 	import { readProjectFolder, readProjectZip } from '#lib/project-io.js';
 	import { normalizeImportedProject, type MigrationReport } from '#lib/import-vault.js';
 	import ProjectTree from './ProjectTree.svelte';
+	import { MAX_IMAGE_BYTES } from '#lib/config.js';
+	import { PROJECT_SCALE_LIMITS } from '#lib/project-limits.js';
 	import {
 		Archive,
 		Check,
@@ -80,6 +82,7 @@
 	let migration = $state<MigrationReport | null>(null);
 	let deckReport = $state.raw<DeckImportReport | null>(null);
 	let gitOpen = $state(false);
+	let gitButton = $state<HTMLButtonElement | null>(null);
 	let zipInput: HTMLInputElement;
 	let deckInput: HTMLInputElement;
 	let folderInput: HTMLInputElement;
@@ -297,6 +300,23 @@
 				onClose();
 			});
 	}
+
+	// The Git panel loads after this dialog becomes inert, so its focus trap
+	// cannot know the opener. Return the focus when the dialog is active again.
+	async function closeGit() {
+		gitOpen = false;
+		await tick();
+		gitButton?.focus();
+	}
+
+	const megabyte = 1024 * 1024;
+	const limits = $derived(
+		t('projects.limits', {
+			documents: PROJECT_SCALE_LIMITS.maxDocuments.toLocaleString(i18n.locale),
+			size: PROJECT_SCALE_LIMITS.maxBytes / megabyte,
+			image: MAX_IMAGE_BYTES / megabyte
+		})
+	);
 
 	async function openDocument(id: string) {
 		const opening = filesStore.openDocument(id);
@@ -603,6 +623,7 @@
 							{t('projects.save')}
 						</button>
 						<button
+							bind:this={gitButton}
 							class="ui-btn"
 							disabled={busy}
 							onclick={() => (gitOpen = true)}
@@ -649,35 +670,42 @@
 		</div>
 		<footer class="projects-foot">
 			<p>{t('projects.local')}</p>
-			<p>{t('projects.limits')}</p>
+			<p>{limits}</p>
 		</footer>
 	</div>
 	{#if gitOpen && gitRootId}
 		{#await loadGitPanel() then GitPanel}
-			<GitPanel
-				rootId={gitRootId}
-				projectName={selectedProject?.name ?? ''}
-				onClose={() => (gitOpen = false)}
-			/>
+			<GitPanel rootId={gitRootId} projectName={selectedProject?.name ?? ''} onClose={closeGit} />
 		{:catch _error}
 			<div role="alert" class="fixed inset-0 z-[var(--z-dialog-raised)] bg-bg p-6 text-fg">
 				{t('projects.operationFailed')}
-				<button class="ui-btn" onclick={() => (gitOpen = false)}>{t('projects.close')}</button>
+				<button class="ui-btn" onclick={closeGit}>{t('projects.close')}</button>
 			</div>
 		{/await}
 	{/if}
 </div>
 
 <style>
+	/* The title and Close share the first line at every width. The tools use the
+	   lines below. The tab order stays: tools, then Close. */
 	.projects-head {
-		flex-wrap: wrap;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: center;
 		padding-bottom: 12px;
 		border-bottom: 1px solid var(--color-line);
 	}
 	.projects-head .ui-dialog-title {
-		flex-basis: 10rem;
+		grid-row: 1;
+		grid-column: 1;
+	}
+	.projects-head > :global(.ui-icon-btn) {
+		grid-row: 1;
+		grid-column: 2;
 	}
 	.projects-tools {
+		grid-row: 2;
+		grid-column: 1 / -1;
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
@@ -685,27 +713,6 @@
 	}
 	.projects-new {
 		min-width: 136px;
-	}
-	/* On a phone the title and Close share the first line. The tools wrap on
-	   the lines below. The tab order stays: tools, then Close. */
-	@media (max-width: 599.98px) {
-		.projects-head {
-			display: grid;
-			grid-template-columns: minmax(0, 1fr) auto;
-			align-items: center;
-		}
-		.projects-head .ui-dialog-title {
-			grid-row: 1;
-			grid-column: 1;
-		}
-		.projects-head > :global(.ui-icon-btn) {
-			grid-row: 1;
-			grid-column: 2;
-		}
-		.projects-tools {
-			grid-row: 2;
-			grid-column: 1 / -1;
-		}
 	}
 	.projects-box {
 		margin: 12px 24px 0;

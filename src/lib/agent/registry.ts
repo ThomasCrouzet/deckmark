@@ -492,7 +492,7 @@ export const actionRegistry: RegistryAction[] = [
 		params: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'] },
 		result: OK_RESULT,
 		agent: exposed('Creates a snippet. At Suggest the user accepts first.'),
-		surfaces: ['palette', 'menu']
+		surfaces: ['palette']
 	},
 	{
 		name: 'snippet-save-file',
@@ -502,7 +502,7 @@ export const actionRegistry: RegistryAction[] = [
 		params: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'] },
 		result: OK_RESULT,
 		agent: exposed('Creates a snippet. At Suggest the user accepts first.'),
-		surfaces: ['palette', 'menu']
+		surfaces: ['palette']
 	},
 	{
 		name: 'backup',
@@ -562,7 +562,7 @@ export const actionRegistry: RegistryAction[] = [
 		params: { type: 'object', properties: { path: { type: 'string' } }, required: ['path'] },
 		result: OK_RESULT,
 		agent: exposed('Opens a file the user can see.'),
-		surfaces: ['palette', 'menu']
+		surfaces: []
 	},
 	{
 		name: 'edit-original',

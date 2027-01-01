@@ -10,7 +10,7 @@
 	import { t } from '#lib/i18n/index.js';
 	import { convertLineEndings, detectLineEnding } from '#lib/code/text-changes.js';
 	import { externalDocumentChange } from '#lib/code/external-changes.js';
-	import { SourceText, searchPanelTheme } from '#lib/source-extensions.js';
+	import { SourceText, createSearchPanel, searchPanelTheme } from '#lib/source-extensions.js';
 	import { themedHighlightSpecs } from '#lib/editor-labels.js';
 	import {
 		createNativeChanges,
@@ -470,7 +470,7 @@
 								if (effect.is(lineEndingEffect)) applyLineEnding(effect.value.after);
 					}),
 					features.of(featureExtensions()),
-					search({ top: false }),
+					search({ top: true, createPanel: createSearchPanel }),
 					// Mod-/ belongs to the global Source mode command. Keep the
 					// CodeMirror toggleComment binding out of the code block.
 					keymap.of([
