@@ -47,13 +47,13 @@ const labels = {
 	},
 	fr: {
 		settings: 'Réglages',
-		group: "Largeur de l'éditeur",
+		group: 'Largeur de l’éditeur',
 		close: 'Fermer',
 		medium: 'Moyenne',
 		palette: 'Palette de commandes',
 		pdfCommand: 'Largeur : PDF (A4)',
 		offlineReady: 'Prêt hors ligne',
-		help: /178 mm.*16 mm.*polices, les sauts de page et les réglages d'impression peuvent différer/
+		help: /178 mm.*16 mm.*polices, les sauts de page et les réglages d’impression peuvent différer/
 	}
 } as const;
 

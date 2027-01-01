@@ -129,8 +129,8 @@ test('converts a Marp deck in a project ZIP and keeps the original', async ({ pa
 	await expect(report).toBeVisible();
 	const entry = report.locator('[data-deck-path="talks/tides.md"]');
 	await expect(entry).toContainText('Marp');
-	await expect(entry).toContainText('4 slide(s)');
-	await expect(entry).toContainText('1 slide(s) with presenter notes');
+	await expect(entry).toContainText('4 slides');
+	await expect(entry).toContainText('1 slide with presenter notes');
 	await expect(entry).toContainText('talks/tides.original.md');
 	for (const loss of ['theme', 'style', 'script', 'class', 'paginate'])
 		await expect(entry.locator(`[data-deck-loss="${loss}"]`)).toHaveCount(1);
@@ -195,8 +195,8 @@ test('converts reveal.js Markdown with vertical slides and notes', async ({ page
 	await importZip(dialog, await zipOf({ 'night.md': revealDeck }));
 	const entry = dialog.locator('[data-deck-path="night.md"]');
 	await expect(entry).toContainText('reveal.js');
-	await expect(entry).toContainText('3 slide(s)');
-	await expect(entry).toContainText('2 slide(s) with presenter notes');
+	await expect(entry).toContainText('3 slides');
+	await expect(entry).toContainText('2 slides with presenter notes');
 	for (const loss of ['animation', 'vertical'])
 		await expect(entry.locator(`[data-deck-loss="${loss}"]`)).toHaveCount(1);
 	const rows = await projectRows(page);
@@ -223,7 +223,7 @@ test('converts a Slidev deck with slide headers and columns', async ({ page }, i
 	await importZip(dialog, await zipOf({ 'slides.md': slidevDeck }));
 	const entry = dialog.locator('[data-deck-path="slides.md"]');
 	await expect(entry).toContainText('Slidev');
-	await expect(entry).toContainText('4 slide(s)');
+	await expect(entry).toContainText('4 slides');
 	for (const loss of ['theme', 'animation', 'include'])
 		await expect(entry.locator(`[data-deck-loss="${loss}"]`)).toHaveCount(1);
 	await expect(entry.locator('[data-deck-loss="include"]')).toContainText('./pages/extra.md');
@@ -379,7 +379,7 @@ test('imports selected deck files, also without a deck marker', async ({ page },
 	const report = dialog.getByTestId('deck-import-report');
 	await expect(report.locator('[data-deck-path]')).toHaveCount(2);
 	const entry = report.locator('[data-deck-path="plain.md"]');
-	await expect(entry).toContainText('2 slide(s)');
+	await expect(entry).toContainText('2 slides');
 	const rows = await projectRows(page);
 	expect(rows['plain.original.md']).toBe(plain);
 	const deck = readDeck(rows['plain.md']!);
@@ -434,7 +434,7 @@ test('loads the converter only for an import and shows the French report', async
 	expect(loaded).toEqual([]);
 	await importZip(dialog, await zipOf({ 'tides.md': marpDeck }));
 	const report = dialog.getByTestId('deck-import-report');
-	await expect(report).toContainText('4 diapositive(s)');
+	await expect(report).toContainText('4 diapositives');
 	await expect(report).toContainText('Thème');
 	await expect.poll(() => loaded.length).toBeGreaterThan(0);
 	await record(info, page, 'converter-load', { loaded });

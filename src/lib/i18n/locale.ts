@@ -41,11 +41,18 @@ export function detectLocale(navigatorLang: string | undefined, saved: unknown):
 
 /**
  * Replaces a message's `{name}` placeholders with the values from `params`.
+ * `{name|one|other}` picks the plural form of the value for the locale.
  * Pure: a placeholder without a matching value is left as is.
  */
-export function interpolate(template: string, params?: Record<string, string | number>): string {
+export function interpolate(
+	template: string,
+	params?: Record<string, string | number>,
+	locale: string = DEFAULT_LOCALE
+): string {
 	if (!params) return template;
-	return template.replace(/\{(\w+)\}/g, (match, key) =>
-		key in params ? String(params[key]) : match
-	);
+	return template.replace(/\{(\w+)(?:\|([^{}|]*)\|([^{}]*))?\}/g, (match, key, one, other) => {
+		if (!(key in params)) return match;
+		if (one === undefined) return String(params[key]);
+		return new Intl.PluralRules(locale).select(Number(params[key])) === 'one' ? one : other;
+	});
 }

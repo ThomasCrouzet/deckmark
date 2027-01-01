@@ -7,9 +7,7 @@
 	// every new call answers stopped. A call already running can still take
 	// effect; its answer says that the outcome is unknown. The button is
 	// keyboard reachable and carries an aria label for screen readers.
-	import { i18n } from '#lib/i18n/index.js';
-	import { agentEn, type AgentMessageKey } from '#lib/i18n/messages/agent-en.js';
-	import { agentFr } from '#lib/i18n/messages/agent-fr.js';
+	import { t } from '#lib/i18n/index.js';
 	import {
 		agentEditState,
 		rejectQueuedAgentCalls,
@@ -18,11 +16,6 @@
 	import { isDesktop } from '#lib/desktop.js';
 	import { onMount } from 'svelte';
 	import { Square, Play } from '@lucide/svelte';
-
-	const messages: Record<string, Record<string, string>> = { en: agentEn, fr: agentFr };
-	function td(key: AgentMessageKey): string {
-		return messages[i18n.locale]?.[key] ?? agentEn[key] ?? key;
-	}
 
 	// The app keeps the stop flag across a web view reload, so the mount
 	// reads it back: the control shows while the app reports stopped.
@@ -59,17 +52,17 @@
 		type="button"
 		class="agent-stop-button"
 		class:stopped={agentEditState.stopped}
-		aria-label={agentEditState.stopped ? td('agent.resumeAgent') : td('agent.stopAgent')}
+		aria-label={agentEditState.stopped ? t('agentStop.resumeAgent') : t('agentStop.stopAgent')}
 		aria-pressed={agentEditState.stopped}
 		data-testid="agent-stop-button"
 		onclick={toggle}
 	>
 		{#if agentEditState.stopped}
 			<Play size={14} aria-hidden="true" />
-			{td('agent.resumeAgent')}
+			{t('agentStop.resumeAgent')}
 		{:else}
 			<Square size={14} aria-hidden="true" />
-			{td('agent.stopAgent')}
+			{t('agentStop.stopAgent')}
 		{/if}
 	</button>
 {/if}

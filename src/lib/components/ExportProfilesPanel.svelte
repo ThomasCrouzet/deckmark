@@ -5,6 +5,7 @@
 	import { isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import { i18n, t } from '#lib/i18n/index.js';
 	import {
+		DEFAULT_PROFILES,
 		activeProfile,
 		createProfile,
 		ExportProfileError,
@@ -53,6 +54,17 @@
 			fr: 'Le fichier est trop volumineux.'
 		}
 	};
+
+	/** An untouched built-in name follows the interface language. A rename stays. */
+	function profileName(profile: ExportProfile): string {
+		const builtin = DEFAULT_PROFILES.find((entry) => entry.id === profile.id);
+		if (builtin?.name !== profile.name) return profile.name;
+		return t(
+			profile.id === 'builtin:a4-document'
+				? 'exportProfiles.builtinA4'
+				: 'exportProfiles.builtinLetter'
+		);
+	}
 
 	function importErrorMessage(failure: unknown): string {
 		const code = failure instanceof ExportProfileError ? failure.code : 'import';
@@ -282,7 +294,7 @@
 							data-testid={`export-profile-${profile.id}`}
 						>
 							<span class="profile-option-name">
-								<span>{profile.name}</span>
+								<span>{profileName(profile)}</span>
 								{#if activeId === profile.id}<strong class="ui-badge">
 										{t('exportProfiles.active')}
 									</strong>{/if}
@@ -298,7 +310,7 @@
 							<input
 								class="ui-field"
 								type="text"
-								value={selected.name}
+								value={profileName(selected)}
 								oninput={(event) => update({ name: event.currentTarget.value })}
 								data-testid="export-profile-name"
 							/>

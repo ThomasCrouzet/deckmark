@@ -107,9 +107,9 @@ const words = {
 		library: 'Document library',
 		all: 'Select all results',
 		remove: 'Delete selected',
-		confirm: 'Delete 2 document(s)?',
-		selected: '2 document(s) selected',
-		none: '0 document(s) selected',
+		confirm: 'Delete 2 documents?',
+		selected: '2 documents selected',
+		none: '0 documents selected',
 		retry: 'Retry saving',
 		dismiss: 'Close notification',
 		failed: 'Local save failed'
@@ -118,10 +118,10 @@ const words = {
 		library: 'Bibliothèque de documents',
 		all: 'Sélectionner tous les résultats',
 		remove: 'Supprimer la sélection',
-		confirm: 'Supprimer 2 document(s) ?',
-		selected: '2 document(s) sélectionné(s)',
-		none: '0 document(s) sélectionné(s)',
-		retry: "Réessayer l'enregistrement",
+		confirm: 'Supprimer 2 documents ?',
+		selected: '2 documents sélectionnés',
+		none: '0 document sélectionné',
+		retry: 'Réessayer l’enregistrement',
 		dismiss: 'Fermer la notification',
 		failed: 'Échec de l’enregistrement local'
 	}
@@ -216,7 +216,7 @@ for (const locale of ['en', 'fr'] as const) {
 					.click();
 				await page.setViewportSize({ width, height: 844 });
 				const library = page.getByRole('dialog', { name: text.library, exact: true });
-				const selectionStatus = library.getByRole('status').filter({ hasText: /document\(s\)/ });
+				const selectionStatus = library.getByRole('status').filter({ hasText: /documents? / });
 				await library.getByRole('textbox').fill('remove-');
 				await library.getByRole('checkbox', { name: text.all, exact: true }).check();
 				const remove = library.getByRole('button', { name: text.remove, exact: true });

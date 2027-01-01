@@ -128,9 +128,9 @@ test('documentation site decodes escaped fragments once and keeps navigation', a
 	await openDocsSitePanel(page);
 
 	const zipPath = await saveDownload(page, testInfo, 'fragment-site.zip');
-	await expect(page.getByTestId('docs-site-summary')).toContainText('2 page(s)');
-	await expect(page.getByTestId('docs-site-summary')).toContainText('0 error(s)');
-	await expect(page.getByTestId('docs-site-summary')).toContainText('2 warning(s)');
+	await expect(page.getByTestId('docs-site-summary')).toContainText('2 pages');
+	await expect(page.getByTestId('docs-site-summary')).toContainText('0 errors');
+	await expect(page.getByTestId('docs-site-summary')).toContainText('2 warnings');
 
 	const reportPath = await saveReport(page, testInfo, 'fragment-report.json');
 	const report = JSON.parse(await readFile(reportPath, 'utf8'));

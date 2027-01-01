@@ -146,7 +146,7 @@ test('the workspaces footer gives no count when the list fails to load', async (
 	const footer = dialog.locator('footer');
 	const text = await footer.innerText();
 	await evidence(info, 'workspaces-footer.json', { text });
-	expect(text).not.toMatch(/\d+ espace\(s\) de travail/);
+	expect(text).not.toMatch(/\d+ espaces? de travail/);
 	await expect(footer).toContainText('Sauvegardez le jeu de fichiers ouverts');
 });
 
@@ -168,7 +168,11 @@ test.describe('without a service worker', () => {
 		await page.route('**/_app/immutable/**/*.js', async (route) => {
 			const response = await route.fetch();
 			const body = await response.text();
-			if (/stored item\(s\) are not valid|élément\(s\) enregistré\(s\)/.test(body)) {
+			if (
+				/\{count\|item is\|items are\} not valid|\{count\|élément enregistré n’est pas valide/.test(
+					body
+				)
+			) {
 				held.push(route.request().url());
 				await route.abort();
 				return;

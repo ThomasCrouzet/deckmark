@@ -164,9 +164,9 @@ test('documentation site export produces an offline navigable ZIP', async ({
 	await expect(panel.getByTestId('docs-site-search-toggle')).toBeChecked();
 
 	const zipPath = await saveDownload(page, testInfo, 'docs-site.zip');
-	await expect(panel.getByTestId('docs-site-summary')).toContainText('3 page(s)');
-	await expect(panel.getByTestId('docs-site-summary')).toContainText('0 erreur(s)');
-	await expect(panel.getByTestId('docs-site-summary')).toContainText('2 avertissement(s)');
+	await expect(panel.getByTestId('docs-site-summary')).toContainText('3 pages');
+	await expect(panel.getByTestId('docs-site-summary')).toContainText('0 erreur');
+	await expect(panel.getByTestId('docs-site-summary')).toContainText('2 avertissements');
 	const issueCodes = await panel
 		.locator('[data-docs-site-issue]')
 		.evaluateAll((elements) => elements.map((element) => element.getAttribute('data-code')));
@@ -383,7 +383,7 @@ test('documentation site avoids a user asset that has the internal directory nam
 	await expect(panel).toBeVisible();
 
 	const zipPath = await saveDownload(page, testInfo, 'collision-site.zip');
-	await expect(panel.getByTestId('docs-site-summary')).toContainText('0 erreur(s)');
+	await expect(panel.getByTestId('docs-site-summary')).toContainText('0 erreur');
 	const zipBuffer = await readFile(zipPath);
 	const JSZip = (await import('jszip')).default;
 	const zip = await JSZip.loadAsync(zipBuffer);
@@ -519,8 +519,8 @@ test('documentation site report stays bound to its origin project', async ({ pag
 
 	await selector.selectOption('alpha');
 	await saveDownload(page, testInfo, 'alpha-site.zip');
-	await expect(summary).toContainText('1 page(s)');
-	await expect(summary).toContainText('1 avertissement(s)');
+	await expect(summary).toContainText('1 page');
+	await expect(summary).toContainText('1 avertissement');
 
 	const alphaReportPath = await saveReport(page, testInfo, 'alpha-report.json');
 	expect(JSON.parse(await readFile(alphaReportPath, 'utf8')).siteName).toBe('Alpha');
@@ -530,7 +530,7 @@ test('documentation site report stays bound to its origin project', async ({ pag
 	await expect(reportButton).toBeDisabled();
 
 	await saveDownload(page, testInfo, 'beta-site.zip');
-	await expect(summary).toContainText('2 page(s)');
+	await expect(summary).toContainText('2 pages');
 	const betaReportDownload = page.waitForEvent('download');
 	await reportButton.click();
 	const betaDownload = await betaReportDownload;
@@ -555,7 +555,7 @@ test('documentation site report stays bound to its origin project', async ({ pag
 	await expect(summary).toHaveCount(0);
 	await expect(reportButton).toBeDisabled();
 	await panel.getByTestId('docs-site-run').click();
-	await expect(summary).toContainText('1 erreur(s)');
+	await expect(summary).toContainText('1 erreur');
 	await expect(reportButton).toBeEnabled();
 	await expect(panel.getByTestId('docs-site-report-origin')).toHaveText('Gamma');
 

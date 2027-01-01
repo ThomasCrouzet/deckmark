@@ -354,7 +354,7 @@ test('reviews the final hunk of a 2600-line diff and reports the native size lim
 	const genericError = gitPanel.getByTestId('git-operation-error');
 	await expect(genericError).toBeVisible();
 	// The panel shows the message for the typed code, not the native detail.
-	await expect(genericError).toContainText("Git n'a pas pu terminer l'opération.");
+	await expect(genericError).toContainText('Git n’a pas pu terminer l’opération.');
 	await expect(genericError).not.toContainText('Git permission denied');
 	await expect(gitPanel.getByTestId('git-diff-too-large')).toHaveCount(0);
 

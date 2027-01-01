@@ -1288,6 +1288,12 @@
 			],
 			previewLabel: t('editor.previewLabel'),
 			previewLoading: t('editor.previewLoading'),
+			copyText: t('editor.codeCopy'),
+			searchPlaceholder: t('editor.codeSearchLanguage'),
+			noResultText: t('editor.codeNoResult'),
+			noLanguageText: t('editor.codeNoLanguage'),
+			previewToggleText: (previewOnlyMode: boolean) =>
+				t(previewOnlyMode ? 'editor.codeEdit' : 'editor.codeHide'),
 			// A block of the opened note starts with its preview. Without a value,
 			// the block reads the editable state when its CodeMirror starts, and
 			// that can be before or after the end of the read-only mount.
@@ -1841,6 +1847,10 @@
 			imageBlockConfig.blockConfirmButton = t('prompt.confirm');
 			imageBlockConfig.inlineConfirmButton = t('prompt.confirm');
 			placeholderConfig.text = t('editor.placeholder');
+			codeMirrorConfig.copyText = t('editor.codeCopy');
+			codeMirrorConfig.searchPlaceholder = t('editor.codeSearchLanguage');
+			codeMirrorConfig.noResultText = t('editor.codeNoResult');
+			codeMirrorConfig.noLanguageText = t('editor.codeNoLanguage');
 			codeMirrorConfig.previewLabel = t('editor.previewLabel');
 			codeMirrorConfig.previewLoading = t('editor.previewLoading');
 
@@ -1870,6 +1880,10 @@
 						if (!config) continue;
 						config.previewLabel = codeMirrorConfig.previewLabel;
 						config.previewLoading = codeMirrorConfig.previewLoading;
+						config.copyText = codeMirrorConfig.copyText;
+						config.searchPlaceholder = codeMirrorConfig.searchPlaceholder;
+						config.noResultText = codeMirrorConfig.noResultText;
+						config.noLanguageText = codeMirrorConfig.noLanguageText;
 					}
 					return current;
 				});

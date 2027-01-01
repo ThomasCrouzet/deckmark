@@ -144,8 +144,8 @@ test('published SVG code documents and assets cannot execute as standalone docum
 	const download: Download = await downloadPromise;
 	const zipPath = testInfo.outputPath('svg-site.zip');
 	await download.saveAs(zipPath);
-	await expect(page.getByTestId('docs-site-summary')).toContainText('1 page(s)');
-	await expect(page.getByTestId('docs-site-summary')).toContainText('0 error(s)');
+	await expect(page.getByTestId('docs-site-summary')).toContainText('1 page');
+	await expect(page.getByTestId('docs-site-summary')).toContainText('0 errors');
 
 	const zipBuffer = await readFile(zipPath);
 	const JSZip = (await import('jszip')).default;
@@ -240,7 +240,7 @@ test('an unsafe SVG code document blocks the published ZIP', async ({ page }, te
 	const downloads: string[] = [];
 	page.on('download', (download) => downloads.push(download.suggestedFilename()));
 	await page.getByTestId('docs-site-run').click();
-	await expect(page.getByTestId('docs-site-summary')).toContainText('1 error(s)');
+	await expect(page.getByTestId('docs-site-summary')).toContainText('1 error');
 	await expect(page.getByText('Export stopped before the ZIP file was written.')).toBeVisible();
 	const issue = page.locator('[data-docs-site-issue][data-code="asset-unsafe"]');
 	await expect(issue).toHaveCount(1);

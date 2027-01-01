@@ -17,7 +17,7 @@ export const docsSiteEn = {
 	'docsSite.reportExported': 'Site report downloaded.',
 	'docsSite.reportFailed': 'The site report could not be saved.',
 	'docsSite.summary':
-		'{pages} page(s), {assets} asset(s), {errors} error(s), {warnings} warning(s)',
+		'{pages} {pages|page|pages}, {assets} {assets|asset|assets}, {errors} {errors|error|errors}, {warnings} {warnings|warning|warnings}',
 	'docsSite.pages': 'Pages',
 	'docsSite.assets': 'Assets',
 	'docsSite.issues': 'Resources',
@@ -46,7 +46,7 @@ export const docsSiteEn = {
 	'site.search': 'Search',
 	'site.searchPlaceholder': 'Search the documentation',
 	'site.searchEmpty': 'No page matches the search.',
-	'site.searchResults': '{n} page(s) found.',
+	'site.searchResults': '{n} {n|page|pages} found.',
 	'site.searchHint': 'Type at least two characters.',
 	'site.searchUnavailable': 'Search needs JavaScript.',
 	'site.theme': 'Toggle dark theme',

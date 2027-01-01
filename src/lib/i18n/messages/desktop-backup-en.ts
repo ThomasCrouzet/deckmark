@@ -26,12 +26,12 @@ export const desktopBackupEn = {
 	'settings.desktopBackupPreview': 'Preview',
 	'settings.desktopBackupRestore': 'Restore',
 	'settings.desktopBackupPreviewSummary':
-		'Snapshot from {date}: {drafts} file(s), {workspaces} workspace(s), {templates} template(s), {snippets} snippet(s), {projects} project(s), and {assets} asset(s).',
+		'Snapshot from {date}: {drafts} {drafts|file|files}, {workspaces} {workspaces|workspace|workspaces}, {templates} {templates|template|templates}, {snippets} {snippets|snippet|snippets}, {projects} {projects|project|projects}, and {assets} {assets|asset|assets}.',
 	'settings.desktopBackupPreviewHint':
 		'Check the counts before you restore. The restore asks for merge or replace.',
 	'settings.desktopBackupSaved': 'Local backup written.',
 	'settings.desktopBackupRetentionWarning':
-		'Backup saved to {path} ({size}) at {date}. Cleanup of {failed} old snapshot(s) failed: {error}',
+		'Backup saved to {path} ({size}) at {date}. Cleanup of {failed} old {failed|snapshot|snapshots} failed: {error}',
 	'settings.desktopBackupRetryCleanup': 'Retry cleanup',
 	'settings.desktopBackupCleanupDone': 'Old snapshots were removed.',
 	'settings.desktopBackupFailed': 'Backup failed.',

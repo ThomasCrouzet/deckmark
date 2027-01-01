@@ -7,9 +7,11 @@ export const diffFr = {
 	'diff.before': 'Avant',
 	'diff.lineTruncated': 'La ligne {line} est raccourcie dans cette vue.',
 	'diff.noChanges': 'Aucune ligne modifiée.',
-	'diff.omitted': '{old} ancienne(s) ligne(s) et {next} nouvelle(s) ligne(s) masquée(s)',
+	'diff.omitted':
+		'{old} {old|ancienne|anciennes} {old|ligne|lignes} et {next} {next|nouvelle|nouvelles} {next|ligne|lignes} {next|masquée|masquées}',
 	'diff.removed': 'Ligne {line} supprimée',
-	'diff.summary': '{added} ligne(s) ajoutée(s) et {removed} supprimée(s).',
+	'diff.summary':
+		'{added} {added|ligne|lignes} {added|ajoutée|ajoutées} et {removed} {removed|supprimée|supprimées}.',
 	'diff.unchanged': 'Ligne {line} inchangée',
 	'diskConflict.cancel': 'Annuler',
 	'diskConflict.description':
@@ -23,7 +25,8 @@ export const diffFr = {
 	'replacePreview.confirm': 'Confirmer le remplacement',
 	'replacePreview.description':
 		'Examine chaque fichier modifié. Aucun document ne change avant votre confirmation.',
-	'replacePreview.fileCount': '{files} fichier(s), {occurrences} remplacement(s)',
+	'replacePreview.fileCount':
+		'{files} {files|fichier|fichiers}, {occurrences} {occurrences|remplacement|remplacements}',
 	'replacePreview.stale':
 		'Un fichier de l’aperçu a changé. Créez un nouvel aperçu avant le remplacement.',
 	'replacePreview.title': 'Aperçu du remplacement'

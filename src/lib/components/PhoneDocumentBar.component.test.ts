@@ -26,7 +26,7 @@ describe('PhoneDocumentBar - mode radio group keyboard navigation', () => {
 		const props = defaultProps('wysiwyg');
 		render(ModeSwitch, { props });
 
-		const radioGroup = screen.getByRole('radiogroup', { name: /mode d'édition/i });
+		const radioGroup = screen.getByRole('radiogroup', { name: /mode d’édition/i });
 		radioGroup.focus();
 		await user.keyboard('{ArrowRight}');
 
@@ -38,7 +38,7 @@ describe('PhoneDocumentBar - mode radio group keyboard navigation', () => {
 		const props = defaultProps('wysiwyg');
 		render(ModeSwitch, { props });
 
-		const radioGroup = screen.getByRole('radiogroup', { name: /mode d'édition/i });
+		const radioGroup = screen.getByRole('radiogroup', { name: /mode d’édition/i });
 		radioGroup.focus();
 		await user.keyboard('{ArrowLeft}');
 

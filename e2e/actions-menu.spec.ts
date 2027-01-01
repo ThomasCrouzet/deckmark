@@ -32,7 +32,7 @@ const REMOVED = {
 		'export-all': 'Exporter tous les fichiers (ZIP)',
 		backup: 'Sauvegardes et restauration',
 		'open-local': 'Importer .md',
-		'edit-original': "Modifier l'original",
+		'edit-original': 'Modifier l’original',
 		'edit-copy': 'Modifier une copie',
 		'snippet-save-selection': 'Enregistrer la sélection comme extrait...',
 		'snippet-save-file': 'Enregistrer le fichier comme extrait...'

@@ -37,7 +37,7 @@
 
 	function tg(key: GitMessageKey, params?: Record<string, string | number>): string {
 		const dictionary = MESSAGES[i18n.locale] ?? gitEn;
-		return interpolate(dictionary[key] ?? gitEn[key] ?? key, params);
+		return interpolate(dictionary[key] ?? gitEn[key] ?? key, params, i18n.locale);
 	}
 
 	type GroupKey = 'conflicted' | 'staged' | 'modified' | 'untracked' | 'deleted';

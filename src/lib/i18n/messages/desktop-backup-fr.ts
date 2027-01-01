@@ -26,12 +26,12 @@ export const desktopBackupFr = {
 	'settings.desktopBackupPreview': 'Aperçu',
 	'settings.desktopBackupRestore': 'Restaurer',
 	'settings.desktopBackupPreviewSummary':
-		'Instantané du {date} : {drafts} fichier(s), {workspaces} espace(s) de travail, {templates} modèle(s), {snippets} extrait(s), {projects} projet(s) et {assets} ressource(s).',
+		'Instantané du {date} : {drafts} {drafts|fichier|fichiers}, {workspaces} {workspaces|espace|espaces} de travail, {templates} {templates|modèle|modèles}, {snippets} {snippets|extrait|extraits}, {projects} {projects|projet|projets} et {assets} {assets|ressource|ressources}.',
 	'settings.desktopBackupPreviewHint':
 		'Vérifiez les nombres avant de restaurer. La restauration demande de fusionner ou de remplacer.',
 	'settings.desktopBackupSaved': 'Sauvegarde locale écrite.',
 	'settings.desktopBackupRetentionWarning':
-		'Sauvegarde écrite dans {path} ({size}) le {date}. Le nettoyage de {failed} ancien(s) instantané(s) a échoué : {error}',
+		'Sauvegarde écrite dans {path} ({size}) le {date}. Le nettoyage de {failed} {failed|ancien|anciens} {failed|instantané|instantanés} a échoué : {error}',
 	'settings.desktopBackupRetryCleanup': 'Réessayer le nettoyage',
 	'settings.desktopBackupCleanupDone': 'Les anciens instantanés ont été supprimés.',
 	'settings.desktopBackupFailed': 'Échec de la sauvegarde.',

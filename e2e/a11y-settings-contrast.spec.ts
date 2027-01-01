@@ -13,7 +13,7 @@ type Measured = {
 	unselectedWeight: string;
 };
 
-const GROUPS = ['Choix du thème', 'Langue', "Largeur de l'éditeur", 'Mode de confidentialité IA'];
+const GROUPS = ['Choix du thème', 'Langue', 'Largeur de l’éditeur', 'Mode de confidentialité IA'];
 
 async function measureSegments(page: Page): Promise<Measured[]> {
 	return page.evaluate((groupNames) => {

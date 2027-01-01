@@ -202,9 +202,9 @@ test('published HTML code documents and assets cannot execute as site pages', as
 	expect(paths).toContain('examples/demo.html.txt');
 	expect(paths).toContain('assets/panel.html.txt');
 
-	await expect(page.getByTestId('docs-site-summary')).toContainText('1 page(s)');
-	await expect(page.getByTestId('docs-site-summary')).toContainText('0 error(s)');
-	await expect(page.getByTestId('docs-site-summary')).toContainText('2 warning(s)');
+	await expect(page.getByTestId('docs-site-summary')).toContainText('1 page');
+	await expect(page.getByTestId('docs-site-summary')).toContainText('0 errors');
+	await expect(page.getByTestId('docs-site-summary')).toContainText('2 warnings');
 	const renamed = page.locator('[data-docs-site-issue][data-code="document-renamed"]');
 	await expect(renamed).toHaveCount(2);
 	expect(

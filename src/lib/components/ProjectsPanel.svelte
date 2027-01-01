@@ -116,7 +116,7 @@
 	}
 	function td(key: DocsSiteMessageKey, params?: Record<string, string | number>): string {
 		const dictionary = DOCS_SITE_MESSAGES[i18n.locale] ?? docsSiteEn;
-		return interpolate(dictionary[key] ?? docsSiteEn[key] ?? key, params);
+		return interpolate(dictionary[key] ?? docsSiteEn[key] ?? key, params, i18n.locale);
 	}
 
 	async function load() {

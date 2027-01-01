@@ -4,7 +4,7 @@
 //
 // Keys are namespaced "area.label". Placeholders use `{name}` and are filled by
 // `t(key, params)`. Generated/merged from the i18n migration - keep grouped by
-// namespace. Plurals use the parenthetical "(s)" form in both locales.
+// namespace. `{name|one|other}` picks a plural form (see `interpolate`).
 
 import { splitEn } from './split-en';
 import { projectEn } from './project-en';
@@ -33,6 +33,12 @@ export const en = {
 	'error.title': 'Page unavailable',
 	'error.message': 'This page could not be opened. It may be missing, or it did not load.',
 	'error.backHome': 'Back to DeckMark',
+	'agentStop.stopAgent': 'Stop the agent',
+	'agentStop.resumeAgent': 'Resume the agent',
+	'keys.esc': 'Esc',
+	'keys.shift': 'Shift',
+	'keys.enter': 'Enter',
+	'keys.escape': 'Escape',
 	'brand.name': 'DeckMark',
 	'brand.localWorkspace': 'Local workspace',
 	'library.browseCount': 'Open your library ({n})',
@@ -59,7 +65,7 @@ export const en = {
 	'templates.builtinGroup': 'Built-in templates',
 	'templates.userGroup': 'Saved templates',
 	'templates.noMatch': 'No template matches the search.',
-	'templates.showAll': 'Show all {n} templates',
+	'templates.showAll': 'Show {n|the|all} {n} {n|template|templates}',
 	'templates.showFewer': 'Show fewer templates',
 	'templates.loading': 'Loading templates...',
 	'templates.readme': 'README',
@@ -160,7 +166,7 @@ export const en = {
 	'settings.aiModel': 'Model',
 	'settings.aiModelPlaceholder': 'Load models or type an identifier',
 	'settings.aiLoadModels': 'Load models',
-	'settings.aiModelsLoaded': '{n} model(s) loaded',
+	'settings.aiModelsLoaded': '{n} {n|model|models} loaded',
 	'settings.aiKey': 'API key',
 	'settings.aiKeyPlaceholder': 'Paste a key for this session',
 	'settings.aiKeyHint':
@@ -196,7 +202,7 @@ export const en = {
 	'actions.workspace': 'Workspace',
 	'actions.backups': 'Backups and recovery',
 	'files.nameExists': 'A document named "{name}" already exists. Choose another name.',
-	'files.linksUpdated': 'Updated links in {n} document(s).',
+	'files.linksUpdated': 'Updated links in {n} {n|document|documents}.',
 	'files.ambiguousLink':
 		'Several documents match "{name}". Open the library and select the document.',
 	'library.title': 'Document library',
@@ -206,28 +212,28 @@ export const en = {
 	'library.closed': 'Closed documents',
 	'library.filter': 'Filter by title, filename, or tag',
 	'library.empty': 'No matching documents.',
-	'library.loadMore': 'Show {n} more documents',
+	'library.loadMore': 'Show {n} more {n|document|documents}',
 	'library.openDocument': 'Open {name}',
 	'bulkDelete.libraryActions': 'Library deletion actions',
 	'bulkDelete.trashActions': 'Trash deletion actions',
 	'bulkDelete.selectDocument': 'Select {name}',
 	'bulkDelete.selectResults': 'Select all results',
 	'bulkDelete.selectTrash': 'Select all trash documents',
-	'bulkDelete.selectedCount': '{n} document(s) selected',
+	'bulkDelete.selectedCount': '{n} {n|document|documents} selected',
 	'bulkDelete.deleteSelected': 'Delete selected',
 	'bulkDelete.deleteAll': 'Delete all',
-	'bulkDelete.librarySelectedConfirm': 'Delete {n} document(s)?',
+	'bulkDelete.librarySelectedConfirm': 'Delete {n} {n|document|documents}?',
 	'bulkDelete.librarySelectedMessage':
 		'The selected documents will move to Trash. You can restore them for 30 days. Disk files will stay in place.',
-	'bulkDelete.libraryAllConfirm': 'Delete all {n} library document(s)?',
+	'bulkDelete.libraryAllConfirm': '{n|Delete|Delete all} {n} library {n|document|documents}?',
 	'bulkDelete.libraryAllMessage':
 		'All documents in the library, including closed documents and documents outside the current filter, will move to Trash. You can restore them for 30 days. Disk files will stay in place.',
-	'bulkDelete.purgeSelectedConfirm': 'Permanently delete {n} document(s)?',
+	'bulkDelete.purgeSelectedConfirm': 'Permanently delete {n} {n|document|documents}?',
 	'bulkDelete.purgeMessage':
 		'This deletes the trash documents and their version history. You cannot undo this action. Disk files will stay in place.',
 	'bulkDelete.purge': 'Permanently delete',
 	'bulkDelete.emptyTrash': 'Empty trash',
-	'bulkDelete.emptyConfirm': 'Empty trash ({n} document(s))?',
+	'bulkDelete.emptyConfirm': 'Empty trash ({n} {n|document|documents})?',
 	'search.limited':
 		'Showing the first {n} matching lines. Refine your search for more specific results.',
 	'palette.exportOpen': 'Export open tabs as ZIP',
@@ -238,7 +244,7 @@ export const en = {
 		'This browser cannot rename the disk file. Save the renamed draft to a new file. The original file stays on disk.',
 	'export.cancel': 'Cancel export',
 	// backup
-	'settings.restoreUnchangedSuffix': ' {n} unchanged item(s) kept.',
+	'settings.restoreUnchangedSuffix': ' {n} unchanged {n|item|items} kept.',
 	'source.cmReplace': 'Replace',
 	'source.cmAll': 'Select all matches',
 	'source.cmMatchCase': 'Match case',
@@ -282,7 +288,7 @@ export const en = {
 		'Backup created by a newer version of DeckMark (schema v{version}). Update the app.',
 	'backup.invalidJson': 'Unreadable file: this is not valid JSON.',
 	'backup.invalidRows':
-		'Invalid backup: {count} stored item(s) are not valid. First invalid item: {entry}. Nothing was restored.',
+		'Invalid backup: {count} stored {count|item is|items are} not valid. First invalid item: {entry}. Nothing was restored.',
 	'backup.invalidItem': '{kind} {position}',
 	'backup.invalidItemTitled': '{kind} {position} "{title}"',
 	'backup.itemDocument': 'document',
@@ -324,6 +330,12 @@ export const en = {
 	'page.largeDocumentTitle': 'Render this large document?',
 	'palette.unavailable':
 		'This command is unavailable in the current context. Wait for ongoing work or use another export format.',
+	'editor.codeNoLanguage': 'Text',
+	'editor.codeNoResult': 'No result',
+	'editor.codeSearchLanguage': 'Search language',
+	'editor.codeHide': 'Hide',
+	'editor.codeEdit': 'Edit',
+	'editor.codeCopy': 'Copy',
 	'editor.linkPlaceholder': 'Paste link...',
 	'editor.strikethrough': 'Strikethrough',
 	'editor.link': 'Link',
@@ -412,7 +424,7 @@ export const en = {
 	'toolbar.modeEdit': 'Edit',
 	'graph.textView': 'Documents and links',
 	'graph.linksTo': 'links to',
-	'read.imagesEmbedded': '{n} image(s) included in the document.',
+	'read.imagesEmbedded': '{n} {n|image|images} included in the document.',
 	'read.imageContentChanged':
 		'The document changed while images were loading. Retry to keep your latest edits.',
 	'read.importImageFolder': 'Select image folder',
@@ -457,8 +469,8 @@ export const en = {
 	'settings.passphraseMismatch': 'The passphrases do not match. No backup was created.',
 	'page.exitFocusMode': 'Exit focus mode',
 	'palette.commandFailed': 'The command could not finish.',
-	'palette.showMore': 'Show {n} more commands',
-	'palette.moreShown': 'Showing {shown} of {total} commands.',
+	'palette.showMore': 'Show {n} more {n|command|commands}',
+	'palette.moreShown': 'Showing {shown} of {total} {total|command|commands}.',
 	'palette.commandIndex': 'Commands',
 	'palette.availableCount': '{n} available',
 	'palette.requiresDocument': 'Open a document to use this command.',
@@ -498,14 +510,15 @@ export const en = {
 	'statusBar.otherSaveFailed': 'Not saved locally: {name}',
 	'statusBar.retrySave': 'Retry saving',
 	'export.remoteImagesPrompt':
-		'{n} external image(s) will be downloaded. Their hosts will receive a request.',
+		'{n} external {n|image|images} will be downloaded. {n|Its host|Their hosts} will receive a request.',
 	'export.remoteImagesConfirm': 'Allow and export',
 	'export.failedImagesTitle': 'Images not prepared',
 	'export.failedImagesPrompt':
-		'{n} image(s) could not be prepared: {sources}.\n\nIf you continue, the file shows the alternative text in place of each one.',
+		'{n} {n|image|images} could not be prepared: {sources}.\n\nIf you continue, the file shows the alternative text in place of each one.',
 	'export.failedImagesConfirm': 'Continue without them',
 	'export.imageOmitted': 'Image not available',
-	'export.mediaFailed': '{n} image(s) could not be prepared: {sources}. The export was cancelled.',
+	'export.mediaFailed':
+		'{n} {n|image|images} could not be prepared: {sources}. The export was cancelled.',
 	'export.printDialogOpened': 'Print dialog opened. Choose Save as PDF to create the file.',
 
 	// crypto
@@ -521,7 +534,7 @@ export const en = {
 	'disk.notRefreshed': 'Files not refreshed from disk: {files}',
 	'disk.notWritten': 'Files not written to disk: {files}',
 	'disk.writeNow': 'Save',
-	'disk.openPartial': '{n} file(s) opened, {failed} skipped (unreadable).',
+	'disk.openPartial': '{n} {n|file|files} opened, {failed} skipped (unreadable).',
 	'disk.downloadedCopy': 'Downloaded a copy of "{name}". The disk source was not changed.',
 	'disk.permissionDenied':
 		'Permission denied for "{name}". The disk file was not changed. Use Save As to keep a copy.',
@@ -557,7 +570,7 @@ export const en = {
 
 	// diskLinks
 	'diskLinks.close': 'Close',
-	'diskLinks.count': '{n} link(s)',
+	'diskLinks.count': '{n} {n|link|links}',
 	'diskLinks.emptyNoShortcut':
 		'No file linked to disk. Open a local file or use Save to create a link.',
 	'diskLinks.empty':
@@ -610,14 +623,14 @@ export const en = {
 	'export.pdfFailed': 'The PDF export failed.',
 	'export.preparingHtml': 'Preparing the HTML…',
 	'export.preparingPdf': 'Preparing the PDF…',
-	'export.zipCreated': 'ZIP created - {n} file(s).',
+	'export.zipCreated': 'ZIP created - {n} {n|file|files}.',
 	'export.zipFailed': 'Creating the ZIP failed.',
 
 	// fileIntents
 	'fileIntents.confirmUntrustedCancel': 'Refuse',
 	'fileIntents.confirmUntrustedConfirm': 'Add',
 	'fileIntents.confirmUntrustedMessage':
-		'Another site or app sent {n} document(s) to DeckMark. Add them to your library?',
+		'Another site or app sent {n} {n|document|documents} to DeckMark. Add them to your library?',
 	'fileIntents.confirmUntrustedTitle': 'Add the shared documents?',
 	'fileIntents.openReceivedFailed': 'Cannot open a file received from the system.',
 	'fileIntents.sharedFilename': 'Shared.md',
@@ -640,7 +653,7 @@ export const en = {
 
 	// graph
 	'graph.close': 'Close',
-	'graph.counts': '{nodes} node(s) · {edges} link(s)',
+	'graph.counts': '{nodes} {nodes|node|nodes} · {edges} {edges|link|links}',
 	'graph.empty': 'No file open.',
 	'graph.help': 'Click a node to open the file. Links come from wiki-links',
 	'graph.openNode': 'Open {label}',
@@ -648,11 +661,11 @@ export const en = {
 	'graph.title': 'Link graph',
 
 	// imageDrop
-	'imageDrop.markdownUnreadable': '{n} unreadable markdown file(s) skipped.',
+	'imageDrop.markdownUnreadable': '{n} unreadable markdown {n|file|files} skipped.',
 	'imageDrop.noMarkdown': 'No markdown file recognized.',
 	'imageDrop.tooLargeMany': '{n} images skipped: they exceed {limitMb} MB.',
 	'imageDrop.tooLargeOne': 'Image "{name}" skipped: exceeds {limitMb} MB.',
-	'imageDrop.unreadable': '{n} unreadable image(s) skipped.',
+	'imageDrop.unreadable': '{n} unreadable {n|image|images} skipped.',
 
 	// modals
 	'modals.labelDiskLinks': 'Disk links',
@@ -684,7 +697,7 @@ export const en = {
 	'semantic.project': 'Current project',
 	'semantic.build': 'Build or refresh index',
 	'semantic.clear': 'Clear index',
-	'semantic.count': '{n} indexed document(s)',
+	'semantic.count': '{n} indexed {n|document|documents}',
 	'semantic.query': 'Search',
 	'semantic.results': 'Search results',
 	'semantic.line': 'line {line} · score {score}',
@@ -716,6 +729,8 @@ export const en = {
 	'blocks.state_cycle': 'cycle detected',
 	'blocks.state_ambiguous': 'ambiguous source',
 	'blocks.stale': 'The document changed. Refresh the panel and try again.',
+	'exportProfiles.builtinLetter': 'Letter report',
+	'exportProfiles.builtinA4': 'A4 document',
 	'exportProfiles.title': 'Export profiles',
 	'exportProfiles.command': 'Manage export profiles',
 	'exportProfiles.commandHint': 'Set page size, margins, font, cover, header and footer',
@@ -778,7 +793,7 @@ export const en = {
 	'comments.add': 'Add comment',
 	'comments.list': 'Comments',
 	'comments.empty': 'No comments for this document.',
-	'comments.showMore': 'Show {n} more comments',
+	'comments.showMore': 'Show {n} more {n|comment|comments}',
 	'comments.resolve': 'Resolve',
 	'comments.reopen': 'Reopen',
 	'comments.delete': 'Delete',
@@ -836,7 +851,7 @@ export const en = {
 	'ai.scopeFiles': 'Selected files',
 	'ai.scopeProject': 'Entire project',
 	'ai.refreshSelection': 'Refresh selection',
-	'ai.selectionSize': '{n} selected characters',
+	'ai.selectionSize': '{n} selected {n|character|characters}',
 	'ai.contextFiles': 'Files to include',
 	'ai.ignorePatterns': 'Ignore patterns',
 	'ai.budget': 'Estimated {used} of {max} tokens.',
@@ -900,7 +915,7 @@ export const en = {
 	'ai.patchRejected': '{path}: {reason}',
 	'ai.patchApply': 'Apply selected changes',
 	'ai.patchRevert': 'Revert applied changes',
-	'ai.patchApplied': '{n} file(s) updated. A version checkpoint was saved.',
+	'ai.patchApplied': '{n} {n|file|files} updated. A version checkpoint was saved.',
 	'ai.patchReverted': 'Applied changes reverted.',
 	'ai.patchConflict': 'A file changed after the proposal. Reload it and propose the patch again.',
 	'ai.patchCheckpointFailed': 'The version checkpoint failed. No file was changed.',
@@ -915,7 +930,7 @@ export const en = {
 	// page
 	'page.focusModeOff': 'Focus mode off',
 	'page.focusModeOn': 'Focus mode on',
-	'page.importFailed': '{n} unreadable markdown file(s) skipped.',
+	'page.importFailed': '{n} unreadable markdown {n|file|files} skipped.',
 	'page.importNoneRecognized': 'No markdown file recognized.',
 	'page.openFromDiskError': 'Unable to open the file from disk.',
 	'page.saveToDiskError': 'Unable to save to disk.',
@@ -949,8 +964,9 @@ export const en = {
 		'Select a folder, not single files. This browser may not let you select a folder.',
 	'palette.importDirectoryDesktopHint': 'All .md in a folder (recursive)',
 	'palette.importMd': 'Import .md',
-	'palette.importedFiles': '{n} file(s) imported.',
-	'palette.importedFilesTruncated': '{n} file(s) imported (limit reached, folder truncated).',
+	'palette.importedFiles': '{n} {n|file|files} imported.',
+	'palette.importedFilesTruncated':
+		'{n} {n|file|files} imported (limit reached, folder truncated).',
 	'palette.importingDirectory': 'Importing folder...',
 	'palette.inputLabel': 'Search for a command or a file',
 	'palette.inputPlaceholder': 'Type a command or a file…',
@@ -997,7 +1013,7 @@ export const en = {
 	'palette.widthProseHint': 'Optimal for long-form reading',
 	'palette.widthReset': 'Reset the editor width',
 	'palette.widthWide': 'Width: wide ({px} px)',
-	'palette.workspaceFileCount': '{n} file(s)',
+	'palette.workspaceFileCount': '{n} {n|file|files}',
 	'palette.workspaceNamePlaceholder': 'e.g. Meeting notes',
 	'palette.workspaceNamePrompt': 'Workspace name?',
 	'palette.workspaceSaved': 'Workspace saved.',
@@ -1035,7 +1051,7 @@ export const en = {
 	'read.imageMissing': 'Image not found',
 	'read.imageFailed': 'Image could not load',
 	'read.imageLoad': 'Download this image',
-	'read.imagesFailed': '{n} image(s) could not be prepared: {sources}.',
+	'read.imagesFailed': '{n} {n|image|images} could not be prepared: {sources}.',
 	'read.frontmatterMeta': 'Document metadata',
 	'read.mermaidError': 'Mermaid error',
 	'read.mermaidUnsafeMedia':
@@ -1062,9 +1078,9 @@ export const en = {
 	'search.replaceInFiles': 'Replace across all files',
 	'search.replaceToggleLabel': 'Show cross-file replace',
 	'search.replaceWith': 'Replace with…',
-	'search.replacedSummary': '{n} replacement(s) in {files} file(s).',
+	'search.replacedSummary': '{n} {n|replacement|replacements} in {files} {files|file|files}.',
 	'search.replacementLabel': 'Replacement text',
-	'search.resultCount': '{n} result(s)',
+	'search.resultCount': '{n} {n|result|results}',
 	'search.resultsLabel': 'Search results',
 	'search.unavailable': 'Search unavailable.',
 	'search.wholeWord': 'Whole word',
@@ -1209,7 +1225,7 @@ export const en = {
 
 	// statusBar
 	'statusBar.chars': '{n} char.',
-	'statusBar.lines': '{n} lines',
+	'statusBar.lines': '{n} {n|line|lines}',
 	'statusBar.readMinutes': '~{n} min read',
 	'statusBar.selection': 'Selection',
 	'storage.originDraft': 'Local draft',
@@ -1248,7 +1264,7 @@ export const en = {
 	'json.valid': 'Valid JSON',
 	'json.invalid': 'Invalid JSON at line {line}, column {column}',
 	'json.duplicates': 'Duplicate keys: {keys}',
-	'json.schemaIssues': '{n} schema issue(s)',
+	'json.schemaIssues': '{n} schema {n|issue|issues}',
 	'json.schemaFailed': 'Schema validation failed.',
 	'json.schemaUnavailable': 'Schema validation is unavailable for this large document.',
 	'json.format': 'Format',
@@ -1262,7 +1278,7 @@ export const en = {
 	'scroll.toTop': 'Scroll to the top',
 	'scroll.toBottom': 'Scroll to the bottom',
 	'statusBar.saving': 'saving...',
-	'statusBar.words': '{n} words',
+	'statusBar.words': '{n} {n|word|words}',
 
 	// editing
 	'editing.copy': 'Editing a copy',
@@ -1323,7 +1339,7 @@ export const en = {
 	'versionHistory.close': 'Close',
 	'versionHistory.empty':
 		'No version saved for this file. The history builds up as you make changes (a snapshot every few minutes).',
-	'versionHistory.kept': '{n} version(s) kept',
+	'versionHistory.kept': '{n} {n|version|versions} kept',
 	'versionHistory.loadError': 'Could not load the version history.',
 	'versionHistory.missing': 'This version is no longer in local storage.',
 	'versionHistory.refresh': 'Refresh versions',
@@ -1387,8 +1403,8 @@ export const en = {
 	'workspaces.deleteAria': 'Delete the {name} workspace',
 	'workspaces.deleteTitle': 'Delete',
 	'workspaces.empty': 'No workspace. Click "Save" to remember the current set of tabs.',
-	'workspaces.fileCount': '{n} file(s)',
-	'workspaces.footerCount': '{n} workspace(s)',
+	'workspaces.fileCount': '{n} {n|file|files}',
+	'workspaces.footerCount': '{n} {n|workspace|workspaces}',
 	'workspaces.footerHint': 'Saves the set of open files so you can return to it in one click.',
 	'workspaces.listAria': 'Workspace list',
 	'workspaces.loading': 'Loading...',

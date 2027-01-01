@@ -392,7 +392,7 @@ test.describe('Editor state isolation and restoration', () => {
 			.poll(() => page.evaluate(() => sessionStorage.getItem('cache-blocked-write') ?? ''))
 			.toContain('UNSAVED');
 		await page.evaluate(() => sessionStorage.setItem('cache-allow-save', '1'));
-		await warning.getByRole('button', { name: "Réessayer l'enregistrement" }).click();
+		await warning.getByRole('button', { name: 'Réessayer l’enregistrement' }).click();
 		await expect.poll(() => storedByName(page, 'failure-a.txt')).toBe(original + 'UNSAVED');
 		await info.attach('retry-text.txt', {
 			body: await storedByName(page, 'failure-a.txt'),

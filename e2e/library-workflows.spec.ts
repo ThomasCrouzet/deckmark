@@ -226,7 +226,7 @@ test('library Replace All previews and applies a deferred closed note', async ({
 	await page.getByRole('button', { name: 'Remplacer tout' }).click();
 
 	// Both notes must enter the preview, including the deferred closed body.
-	await expect(page.getByText('2 fichier(s), 2 remplacement(s)')).toBeVisible({
+	await expect(page.getByText('2 fichiers, 2 remplacements')).toBeVisible({
 		timeout: 15_000
 	});
 	await page.getByRole('button', { name: 'Confirmer le remplacement' }).click();
@@ -433,9 +433,9 @@ test('backup verification reports its contents without changing the library', as
 	const summary = page.getByRole('dialog', {
 		name: 'Sauvegarde vérifiée. Votre bibliothèque est inchangée.'
 	});
-	await expect(summary).toContainText('0 fichier(s)');
-	await expect(summary).toContainText('0 projet(s)');
-	await expect(summary).toContainText('0 ressource(s) de projet');
+	await expect(summary).toContainText('0 fichier');
+	await expect(summary).toContainText('0 projet');
+	await expect(summary).toContainText('0 ressource de projet');
 	await page.keyboard.press('Escape');
 	await page.keyboard.press('Escape');
 	await expect(page.locator('.cm-content')).toContainText('Keep my work');
