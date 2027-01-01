@@ -71,8 +71,11 @@ for (const [locale, theme] of [
 		await expectAccessible(page, 'agent-suggestion-bar');
 		await expectAccessible(page, 'agent-stop-button');
 		await capture('suggestion');
-		await page.getByTestId('agent-suggestion-accept').focus();
+		// The bar shows Reject before Accept, and the focus follows that order.
+		await page.getByTestId('agent-suggestion-reject').focus();
 		await page.keyboard.press('Tab');
+		await expect(page.getByTestId('agent-suggestion-accept')).toBeFocused();
+		await page.keyboard.press('Shift+Tab');
 		await expect(page.getByTestId('agent-suggestion-reject')).toBeFocused();
 		await page.keyboard.press('Enter');
 		await expect(bar).toBeHidden();
