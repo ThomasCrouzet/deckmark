@@ -13,6 +13,12 @@ export const agentEn = {
 	'agent.addFolder': 'Add folder',
 	'agent.removeFolder': 'Remove folder {name}',
 	'agent.noFolders': 'No folder is available to agents.',
+	'agent.folderRelative': 'Enter the full path of the folder. “{folder}” is not a full path.',
+	'agent.folderMissing': 'The folder “{folder}” does not exist.',
+	'agent.folderNotDirectory': '“{folder}” is a file, not a folder.',
+	'agent.folderUnreadable': 'DeckMark cannot read the folder “{folder}”. Check its permissions.',
+	'agent.folderNotApproved':
+		'“{folder}” is not in the folders available to agents. Add the folder first.',
 	'agent.clients': 'Connected clients',
 	'agent.noClients': 'No client has connected yet.',
 	'agent.level': 'Level',

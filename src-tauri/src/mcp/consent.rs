@@ -355,6 +355,17 @@ fn save_unlocked(file: &ConsentFile) -> Result<(), PathError> {
 /// lock. This is the only mutation path of the store: a
 /// revocation can never be overwritten by a writer that read before it.
 pub fn update(mutator: impl FnOnce(&mut ConsentFile)) -> Result<(), PathError> {
+    try_update(|file| {
+        mutator(file);
+        Ok(())
+    })
+}
+
+/// Runs `update` with a mutator that can refuse the change. A refusal writes
+/// nothing: the store on disk stays as it was.
+pub fn try_update(
+    mutator: impl FnOnce(&mut ConsentFile) -> Result<(), PathError>,
+) -> Result<(), PathError> {
     let _guard = lock_store()?;
     let mut file = load_for_update()?;
     // An expired session ends at the next store write: the record clears and
@@ -377,7 +388,7 @@ pub fn update(mutator: impl FnOnce(&mut ConsentFile)) -> Result<(), PathError> {
             record.session = None;
         }
     }
-    mutator(&mut file);
+    mutator(&mut file)?;
     save_unlocked(&file)?;
     // Remove the token file only when the mutator did not start a new
     // session for the same client.
@@ -1151,21 +1162,123 @@ fn save_roots(roots: &RootsFile) -> Result<(), PathError> {
     Ok(())
 }
 
-/// Pins the identities of the approved folders at approval time. Called by
-/// the panel command that sets the folders.
-pub fn pin_roots(folders: &[String]) -> Result<(), PathError> {
-    let _guard = lock_store()?;
-    let mut roots = load_roots();
-    for folder in folders {
-        if let Ok(pinned) = crate::mcp::paths::PinnedRoot::pin(std::path::Path::new(folder)) {
-            roots.roots.retain(|entry| entry.folder != *folder);
-            roots.roots.push(RootPin {
-                folder: folder.clone(),
-                root: pinned,
-            });
-        }
+/// Resolves one folder that the user gives now: a full path to a directory
+/// that exists. Returns the path to store and its identity. The error code
+/// names the cause, so the panel can show its own text.
+fn resolve_folder(folder: &str) -> Result<RootPin, PathError> {
+    let path = std::path::Path::new(folder);
+    if !path.is_absolute() {
+        return Err(PathError::new(
+            "folder-relative",
+            format!("The folder needs its full path: {folder}"),
+        ));
     }
-    save_roots(&roots)
+    match fs::metadata(path) {
+        Ok(metadata) if metadata.is_dir() => {}
+        Ok(_) => {
+            return Err(PathError::new(
+                "folder-not-directory",
+                format!("Not a directory: {folder}"),
+            ));
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Err(PathError::new(
+                "folder-missing",
+                format!("The folder does not exist: {folder}"),
+            ));
+        }
+        Err(error) => return Err(PathError::new("folder-unreadable", error.to_string())),
+    }
+    let root = crate::mcp::paths::PinnedRoot::pin(path)
+        .map_err(|error| PathError::new("folder-unreadable", error.to_string()))?;
+    Ok(RootPin {
+        folder: crate::disk::display_path(&root.path),
+        root,
+    })
+}
+
+/// Sets the approved folders and pins the identity of each new one.
+///
+/// A folder that is already approved keeps its entry and its pin. It is not
+/// resolved again, so a folder that is missing for a time blocks no change,
+/// and a folder that was replaced on disk gets no approval from a change to
+/// another folder. An entry that the list holds a second time is a new
+/// approval of that folder. One refused folder refuses the whole change, and
+/// neither file changes.
+pub fn set_folders(folders: &[String]) -> Result<(), PathError> {
+    try_update(|file| {
+        let mut approved: Vec<String> = Vec::new();
+        let mut roots = load_roots();
+        for folder in folders {
+            if file.folders.contains(folder) && !approved.contains(folder) {
+                approved.push(folder.clone());
+                continue;
+            }
+            let pin = resolve_folder(folder)?;
+            // An older entry can name the same directory with other text.
+            // The new entry replaces it, so one folder has one approval.
+            approved.retain(|entry| entry == &pin.folder || entry != folder);
+            if !approved.contains(&pin.folder) {
+                approved.push(pin.folder.clone());
+            }
+            roots.roots.retain(|entry| entry.folder != pin.folder);
+            roots.roots.push(pin);
+        }
+        roots.roots.retain(|entry| approved.contains(&entry.folder));
+        // The pins go first. A later failure of the consent write leaves the
+        // approved folders as they were.
+        save_roots(&roots)?;
+        file.folders = approved;
+        Ok(())
+    })
+}
+
+/// Sets the scopes of one client. A scope must name an approved folder,
+/// because any other scope locks the client out. A scope that the client
+/// already has is kept without a new check, so a folder that is missing for
+/// a time blocks no change. One refused scope changes nothing.
+pub fn set_scopes(client: &str, scopes: &[String]) -> Result<(), PathError> {
+    try_update(|file| {
+        let current = file
+            .clients
+            .get(client)
+            .map(|entry| entry.scopes.clone())
+            .unwrap_or_default();
+        let mut accepted: Vec<String> = Vec::new();
+        for scope in scopes {
+            let scope = if current.contains(scope) {
+                scope.clone()
+            } else {
+                let folder = resolve_folder(scope)?.folder;
+                let path = normalize_scope_path(&folder);
+                if !file
+                    .folders
+                    .iter()
+                    .any(|entry| normalize_scope_path(entry) == path)
+                {
+                    return Err(PathError::new(
+                        "folder-not-approved",
+                        format!("The folder is not available to agents: {scope}"),
+                    ));
+                }
+                folder
+            };
+            if !accepted.contains(&scope) {
+                accepted.push(scope);
+            }
+        }
+        file.clients
+            .entry(client.to_string())
+            .or_insert(ClientConsent {
+                level: Level::Suggest,
+                consented_at: now_seconds(),
+                revoked: false,
+                scopes: Vec::new(),
+                session: None,
+            })
+            .scopes = accepted;
+        Ok(())
+    })
 }
 
 /// Verifies one approved folder against its pinned identity. Returns the
@@ -1613,6 +1726,19 @@ pub(crate) mod tests {
             std::process::id(),
             now_seconds()
         ))
+    }
+
+    /// Pins the folders of a store that the test wrote by hand.
+    pub(crate) fn pin_roots(folders: &[String]) -> Result<(), PathError> {
+        let mut roots = load_roots();
+        for folder in folders {
+            roots.roots.retain(|entry| entry.folder != *folder);
+            roots.roots.push(RootPin {
+                folder: folder.clone(),
+                root: crate::mcp::paths::PinnedRoot::pin(std::path::Path::new(folder))?,
+            });
+        }
+        save_roots(&roots)
     }
 
     fn with_temp_dir(test: impl FnOnce()) {

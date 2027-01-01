@@ -22,8 +22,13 @@ The panel also shows two safety rules:
 ## 2. Choose the folders
 
 Under **Folders available to agents**, add the folders the agent may read and
-change. By default the agent sees the projects open in DeckMark. Each entry
-is removable.
+change. **Add folder** opens the system folder dialog and saves the full path.
+Each entry is removable.
+
+The approval belongs to the folder that you select, not to its path. If another
+folder takes the same path, agents cannot use it until you add it again. A
+folder that is missing for a time, such as a folder on an unmounted disk, keeps
+its approval and does not block a change to the other folders.
 
 ## 3. Connect a client
 
@@ -36,7 +41,9 @@ DeckMark --mcp --client hermes
 The client name appears under **Connected clients**. For each client you can:
 
 - set the consent level: **Read**, **Suggest**, or **Collaborate**;
-- add or remove **scopes** (the folders this client can reach);
+- add or remove **scopes** (the folders this client can reach). Enter the full
+  path of an approved folder. The panel refuses any other text and shows the
+  cause;
 - **Revoke** the client. Revocation clears its session. The next call is
   refused;
 - start a **session**. The app shows a token one time and writes it to an

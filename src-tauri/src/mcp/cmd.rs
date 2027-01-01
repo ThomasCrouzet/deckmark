@@ -1283,7 +1283,7 @@ mod tests {
                 },
             );
             consent::save(&file).unwrap();
-            consent::pin_roots(std::slice::from_ref(&folder)).unwrap();
+            consent::tests::pin_roots(std::slice::from_ref(&folder)).unwrap();
             // Replace the directory: the same path, a different identity.
             fs::remove_dir_all(&root).unwrap();
             fs::create_dir_all(&root).unwrap();
@@ -1576,7 +1576,7 @@ mod tests {
             consent::save(&file).unwrap();
             // The consent approves the folder object: the pin is written
             // at the consent, like the panel command that sets the folders.
-            consent::pin_roots(&["/tmp".to_string()]).unwrap();
+            consent::tests::pin_roots(&["/tmp".to_string()]).unwrap();
             let report = doctor_report(Some("hermes"));
             let codes: Vec<&str> = report
                 .get("problems")
@@ -1616,7 +1616,7 @@ mod tests {
             consent::save(&file).unwrap();
             // The consent approves the folder object: the pin is written
             // at the consent, like the panel command that sets the folders.
-            consent::pin_roots(&["/tmp".to_string()]).unwrap();
+            consent::tests::pin_roots(&["/tmp".to_string()]).unwrap();
             let report = doctor_report(Some("hermes"));
             let codes: Vec<&str> = report
                 .get("problems")
@@ -1660,7 +1660,7 @@ mod tests {
             consent::save(&file).unwrap();
             // The consent approves the folder object: the pin is written
             // at the consent, like the panel command that sets the folders.
-            consent::pin_roots(&["/tmp".to_string()]).unwrap();
+            consent::tests::pin_roots(&["/tmp".to_string()]).unwrap();
             let report = doctor_report(Some("hermes"));
             let problems = report.get("problems").and_then(Value::as_array).unwrap();
             // Only the app-not-running problem can remain in a test process.

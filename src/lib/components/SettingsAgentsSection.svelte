@@ -13,7 +13,7 @@
 		type AgentSetupPreview,
 		type AgentSkillInfo
 	} from '#lib/agent/panel.js';
-	import { Bot, Copy, Plug, RefreshCw, Trash2 } from '@lucide/svelte';
+	import { Bot, Copy, FolderPlus, Plug, RefreshCw, Trash2 } from '@lucide/svelte';
 
 	const messages: Record<string, Record<string, string>> = { en: agentEn, fr: agentFr };
 	function td(key: AgentMessageKey, params?: Record<string, string | number>): string {
@@ -48,13 +48,14 @@
 	let skillInfo = $state<AgentSkillInfo | null>(null);
 	let status = $state('');
 	let busy = $state(false);
-	let folderDraft = $state('');
+	let folderError = $state('');
 	let preview = $state<AgentSetupPreview | null>(null);
 	let previewClient = $state('');
 	let copied = $state(false);
 	// Per-client scope drafts and the session tokens shown once
 	// (docs/AGENT-THREAT-MODEL.md, Enforcement rules).
 	let scopeDrafts = $state<Record<string, string>>({});
+	let scopeErrors = $state<Record<string, string>>({});
 	let sessionTokens = $state<
 		Record<string, { token: string; expiresAt: number; tokenFile: string }>
 	>({});
@@ -95,14 +96,36 @@
 		void run(() => agentPanel.setAllow(!consent.allowAgents));
 	}
 
+	// The refusal codes of the consent store (src-tauri/src/mcp/consent.rs).
+	// The code names the cause; the text stays in the catalogs (issue #1030).
+	const FOLDER_ERRORS: Record<string, AgentMessageKey> = {
+		'folder-relative': 'agent.folderRelative',
+		'folder-missing': 'agent.folderMissing',
+		'folder-not-directory': 'agent.folderNotDirectory',
+		'folder-unreadable': 'agent.folderUnreadable',
+		'folder-not-approved': 'agent.folderNotApproved'
+	};
+
+	function folderErrorText(error: unknown, folder: string): string {
+		const key = FOLDER_ERRORS[String(error)];
+		return key ? td(key, { folder }) : String(error);
+	}
+
 	function addFolder() {
-		const folder = folderDraft.trim();
-		if (!folder) return;
-		folderDraft = '';
-		void run(() => agentPanel.setFolders([...consent.folders, folder]));
+		void run(async () => {
+			folderError = '';
+			const folder = await agentPanel.pickFolder(td('agent.addFolder'));
+			if (!folder) return;
+			try {
+				await agentPanel.setFolders([...consent.folders, folder]);
+			} catch (error) {
+				folderError = folderErrorText(error, folder);
+			}
+		});
 	}
 
 	function removeFolder(folder: string) {
+		folderError = '';
 		void run(() => agentPanel.setFolders(consent.folders.filter((entry) => entry !== folder)));
 	}
 
@@ -119,8 +142,16 @@
 		if (!scope) return;
 		const current = consent.clients.find((entry) => entry.name === client);
 		const scopes = [...(current?.scopes ?? []), scope];
-		scopeDrafts[client] = '';
-		void run(() => agentPanel.setScopes(client, scopes));
+		void run(async () => {
+			scopeErrors[client] = '';
+			try {
+				await agentPanel.setScopes(client, scopes);
+				scopeDrafts[client] = '';
+			} catch (error) {
+				// The text stays in the field, so the user can correct it.
+				scopeErrors[client] = folderErrorText(error, scope);
+			}
+		});
 	}
 
 	function removeScope(client: string, scope: string) {
@@ -237,20 +268,16 @@
 		{/each}
 	</ul>
 	<div class="set-row">
-		<label class="set-row-text" for="agent-folder-draft">
-			<span class="set-row-label">{td('agent.addFolder')}</span>
-		</label>
-		<input
-			id="agent-folder-draft"
-			type="text"
-			bind:value={folderDraft}
-			class="ui-input"
-			data-testid="agent-folder-draft"
-		/>
 		<button type="button" class="ui-btn" onclick={addFolder} data-testid="agent-add-folder">
+			<FolderPlus size={14} aria-hidden="true" />
 			{td('agent.addFolder')}
 		</button>
 	</div>
+	{#if folderError}
+		<p class="set-note set-note--warning" role="alert" data-testid="agent-folder-error">
+			{folderError}
+		</p>
+	{/if}
 
 	<h3 class="set-heading">{td('agent.clients')}</h3>
 	{#if consent.clients.length === 0}
@@ -323,10 +350,14 @@
 					<div class="set-row set-row--wrap">
 						<input
 							type="text"
-							class="ui-input"
+							class="ui-field"
 							bind:value={scopeDrafts[client.name]}
 							placeholder={td('agent.scopePlaceholder')}
 							aria-label={td('agent.scopePlaceholder')}
+							aria-invalid={scopeErrors[client.name] ? 'true' : undefined}
+							aria-describedby={scopeErrors[client.name]
+								? `agent-scope-error-${client.name}`
+								: undefined}
 							data-testid="agent-scope-draft-{client.name}"
 						/>
 						<button
@@ -346,6 +377,16 @@
 							{td('agent.startSession')}
 						</button>
 					</div>
+					{#if scopeErrors[client.name]}
+						<p
+							class="set-note set-note--warning"
+							role="alert"
+							id="agent-scope-error-{client.name}"
+							data-testid="agent-scope-error-{client.name}"
+						>
+							{scopeErrors[client.name]}
+						</p>
+					{/if}
 					{#if sessionTokens[client.name]}
 						{@const session = sessionTokens[client.name] as {
 							token: string;

@@ -414,14 +414,14 @@ test.describe('agent live link (issue #976)', () => {
 		await settings.locator('[data-settings-section="agents"]').click();
 		await expect(page.getByTestId('agents-settings')).toBeVisible({ timeout: 10000 });
 		const scopeDraft = page.getByTestId('agent-scope-draft-hermes');
-		await scopeDraft.fill('/tmp/agent-fixture/notes');
+		await scopeDraft.fill('/tmp/agent-fixture');
 		await page.getByTestId('agent-scope-add-hermes').click();
 		await expect
 			.poll(async () =>
 				(await mock.invocations()).some(
 					(entry) =>
 						entry.command === 'agent_set_scopes' &&
-						JSON.stringify(entry.args.scopes).includes('/tmp/agent-fixture/notes')
+						JSON.stringify(entry.args.scopes).includes('/tmp/agent-fixture')
 				)
 			)
 			.toBe(true);

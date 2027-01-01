@@ -110,6 +110,11 @@ export const agentPanel = {
 	revoke(client: string): Promise<void> {
 		return invoke<void>('agent_revoke', { client });
 	},
+	/** Opens the system folder dialog. Returns null when the user cancels. */
+	pickFolder(title: string): Promise<string | null> {
+		return invoke<string | null>('agent_pick_folder', { title });
+	},
+	/** Rejects with a `folder-*` code when a new folder is refused. */
 	setFolders(folders: string[]): Promise<void> {
 		return invoke<void>('agent_set_folders', { folders });
 	},

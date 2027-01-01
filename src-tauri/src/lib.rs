@@ -202,6 +202,7 @@ pub fn run() {
                 agent::agent_set_allow,
                 agent::agent_set_level,
                 agent::agent_revoke,
+                agent::agent_pick_folder,
                 agent::agent_set_folders,
                 agent::agent_set_scopes,
                 agent::agent_start_session,
