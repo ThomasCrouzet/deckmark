@@ -100,6 +100,8 @@ export async function mockAgentBridge(
 	page: Page,
 	options: {
 		consent?: Partial<AgentMockState['consent']>;
+		/** The answer of the system folder dialog; null is a cancel. */
+		pickedFolder?: string | null;
 		skillInfo?: {
 			name: string;
 			version: string;
@@ -116,7 +118,7 @@ export async function mockAgentBridge(
 	} = {}
 ): Promise<AgentMock> {
 	await page.context().addInitScript(
-		({ consentOverride, alwaysConfirm, skillInfo }) => {
+		({ consentOverride, alwaysConfirm, skillInfo, pickedFolder }) => {
 			let nextCallback = 1;
 			let nextEventId = 1;
 			const callbacks = new Map<number, (value: unknown) => void>();
@@ -150,6 +152,12 @@ export async function mockAgentBridge(
 				stopped: sessionStorage.getItem('__agentStopped') === '1'
 			};
 			const alwaysConfirmSet = new Set<string>(alwaysConfirm);
+			const refusedFolder = (folder: string): string | null => {
+				if (!folder.startsWith('/')) return 'folder-relative';
+				if (folder.endsWith('/missing')) return 'folder-missing';
+				if (folder.endsWith('.md')) return 'folder-not-directory';
+				return null;
+			};
 
 			const invoke = async (command: string, args: Record<string, unknown> = {}) => {
 				calls.push(command);
@@ -207,15 +215,34 @@ export async function mockAgentBridge(
 					if (client) client.level = String(args.level ?? 'suggest');
 					return null;
 				}
+				// Like the app: the dialog answers the full path, and a folder
+				// that is new must be a directory that exists.
+				if (command === 'agent_pick_folder') return pickedFolder;
 				if (command === 'agent_set_folders') {
-					state.consent.folders = (args.folders as string[]) ?? [];
+					const folders = (args.folders as string[]) ?? [];
+					const refusal = folders
+						.filter((folder) => !state.consent.folders.includes(folder))
+						.map(refusedFolder)
+						.find((code) => code !== null);
+					if (refusal) throw refusal;
+					state.consent.folders = folders;
 					return null;
 				}
 				if (command === 'agent_set_scopes') {
 					const client = state.consent.clients.find(
 						(entry) => entry.name === String(args.client ?? '')
 					);
-					if (client) client.scopes = (args.scopes as string[]) ?? [];
+					const scopes = (args.scopes as string[]) ?? [];
+					const refusal = scopes
+						.filter((scope) => !client?.scopes.includes(scope))
+						.map(
+							(scope) =>
+								refusedFolder(scope) ??
+								(state.consent.folders.includes(scope) ? null : 'folder-not-approved')
+						)
+						.find((code) => code !== null);
+					if (refusal) throw refusal;
+					if (client) client.scopes = scopes;
 					return null;
 				}
 				if (command === 'agent_start_session') {
@@ -296,6 +323,11 @@ export async function mockAgentBridge(
 				if (command === 'git_stage' || command === 'git_unstage') return null;
 				if (command === 'git_commit') return { hash: 'deadbeef' };
 				if (command === 'desktop_request_quit') return null;
+				// An export always gets a place, and the test reads the bytes.
+				if (command === 'disk_save_dialog' && args.export === true)
+					return { token: 'export-token', path: `/tmp/${String(args.suggestedName)}`, stat: null };
+				if (command === 'disk_write' || command === 'disk_write_bytes')
+					return { mtimeMs: 1, size: 1, revision: 'export-revision' };
 				if (command === 'desktop_capture_status') {
 					return { registered: false, shortcut: null };
 				}
@@ -398,7 +430,8 @@ export async function mockAgentBridge(
 		{
 			consentOverride: options.consent ?? {},
 			alwaysConfirm: [...ALWAYS_CONFIRM],
-			skillInfo: options.skillInfo ?? null
+			skillInfo: options.skillInfo ?? null,
+			pickedFolder: options.pickedFolder ?? null
 		}
 	);
 

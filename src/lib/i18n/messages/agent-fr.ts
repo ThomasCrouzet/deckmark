@@ -15,6 +15,14 @@ export const agentFr: Record<AgentMessageKey, string> = {
 	'agent.addFolder': 'Ajouter un dossier',
 	'agent.removeFolder': 'Retirer le dossier {name}',
 	'agent.noFolders': "Aucun dossier n'est accessible aux agents.",
+	'agent.folderRelative':
+		'Saisissez le chemin complet du dossier. « {folder} » n’est pas un chemin complet.',
+	'agent.folderMissing': 'Le dossier « {folder} » n’existe pas.',
+	'agent.folderNotDirectory': '« {folder} » est un fichier, pas un dossier.',
+	'agent.folderUnreadable':
+		'DeckMark ne peut pas lire le dossier « {folder} ». Vérifiez ses autorisations.',
+	'agent.folderNotApproved':
+		'« {folder} » ne fait pas partie des dossiers accessibles aux agents. Ajoutez d’abord le dossier.',
 	'agent.clients': 'Clients connectés',
 	'agent.noClients': "Aucun client ne s'est encore connecté.",
 	'agent.level': 'Niveau',
@@ -101,7 +109,20 @@ export const agentFr: Record<AgentMessageKey, string> = {
 	'agent.rejectSuggestion': 'Refuser la suggestion',
 	'agent.suggestionStale':
 		'Cette suggestion est périmée : le document a changé depuis la lecture de l’agent.',
-	'agent.suggestionsPending': '{count} suggestion(s) d’agent en attente',
+	'agent.closeStale': 'Fermer ce message',
+	'agent.currentText': 'Texte actuel',
+	'agent.newText': 'Nouveau texte',
+	'agent.suggestionPosition': 'Suggestion {n} sur {count}',
+	'agent.previousSuggestion': 'Suggestion précédente',
+	'agent.nextSuggestion': 'Suggestion suivante',
+	'agent.showSuggestion': 'Afficher dans le document',
+	'agent.notInView':
+		'Cette vue ne peut pas afficher le changement à sa place. Le texte complet est ici.',
+	'agent.markLabel': 'Texte de l’agent : ',
+	'agent.showChanges': 'Afficher les changements de l’agent',
+	'agent.previousChange': 'Changement précédent de l’agent',
+	'agent.nextChange': 'Changement suivant de l’agent',
+	'agent.changePosition': 'Changement de l’agent {n} sur {count} : {text}',
 	'agent.stopAgent': 'Arrêter l’agent',
 	'agent.resumeAgent': 'Reprendre l’agent',
 	'agent.stoppedLabel': 'Agent arrêté'

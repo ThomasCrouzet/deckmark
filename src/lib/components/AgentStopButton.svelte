@@ -80,7 +80,7 @@
 		align-items: center;
 		gap: 4px;
 		padding: 2px 8px;
-		border: 1px solid var(--color-border);
+		border: 1px solid var(--color-edge);
 		border-radius: 4px;
 		background: transparent;
 		color: var(--color-danger);
@@ -95,7 +95,7 @@
 		background: var(--color-danger-tint);
 	}
 	.agent-stop-button:focus-visible {
-		outline: 2px solid var(--color-accent);
+		outline: 2px solid var(--color-focus);
 		outline-offset: 2px;
 	}
 </style>

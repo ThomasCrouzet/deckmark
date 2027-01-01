@@ -30,6 +30,24 @@ export interface DraftRow {
 }
 
 /**
+ * The ranges of one document that come from an agent (issue #1031). The row
+ * stays on this device: no document, export or backup contains it. `hash`
+ * names the exact text that the offsets belong to.
+ */
+export interface AgentMarksRow {
+	draftId: string;
+	hash: string;
+	marks: {
+		from: number;
+		to: number;
+		text: string;
+		before: string;
+		after: string;
+	}[];
+	updatedAt: number;
+}
+
+/**
  * Persists trash during the undo period. This prevents a close or crash from
  * leaving a draft row without a UI entry.
  */
@@ -220,6 +238,7 @@ class MdshDB extends Dexie {
 	projectAssets!: Table<ProjectAssetRow, string>;
 	comments!: Table<CommentRow, string>;
 	semanticIndex!: Table<SemanticIndexRow, string>;
+	agentMarks!: Table<AgentMarksRow, string>;
 
 	constructor() {
 		super('mdsh');
@@ -422,6 +441,9 @@ class MdshDB extends Dexie {
 		this.version(20).stores({
 			versions: 'id, draftId, createdAt, [draftId+createdAt], [draftId+createdAt+label]'
 		});
+		// Agent marks live in their own table (issue #1031). Existing rows do not
+		// change, and a document without agent text has no row.
+		this.version(21).stores({ agentMarks: 'draftId' });
 
 		this.projectAssets.hook('creating', (_primaryKey, row) => {
 			row.bytes = row.data.byteLength;

@@ -38,12 +38,14 @@ async function fullPurge(id: string): Promise<void> {
 		db.trashed,
 		db.versions,
 		db.comments,
+		db.agentMarks,
 		async () => {
 			const current = await db.drafts.get(id);
 			await db.trashed.delete(id);
 			if (!current) {
 				await db.versions.where('draftId').equals(id).delete();
 				await db.comments.where('draftId').equals(id).delete();
+				await db.agentMarks.delete(id);
 			}
 			return Boolean(current);
 		}
@@ -285,6 +287,7 @@ export async function purgeManyPermanently(ids: readonly string[]): Promise<void
 		db.trashed,
 		db.versions,
 		db.comments,
+		db.agentMarks,
 		async () => {
 			const entries = (await db.trashed.bulkGet(unique)).filter(
 				(row): row is TrashedRow => row !== undefined
@@ -296,6 +299,7 @@ export async function purgeManyPermanently(ids: readonly string[]): Promise<void
 				await db.versions.where('draftId').anyOf(removedIds).delete();
 				const commentIds = await db.comments.where('draftId').anyOf(removedIds).primaryKeys();
 				if (commentIds.length) await db.comments.bulkDelete(commentIds);
+				await db.agentMarks.bulkDelete(removedIds);
 			}
 			return removedIds;
 		}

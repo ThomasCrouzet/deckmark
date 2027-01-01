@@ -707,6 +707,7 @@
 				remarkPreserveEmptyLinePlugin,
 				syncHeadingIdPlugin,
 				incrementalHeadingIds,
+				agentMarksPlugin,
 				linkTooltipConfig: linkTooltipConfigCtx,
 				imageBlockConfig: imageBlockConfigCtx,
 				inlineImageConfig: inlineImageConfigCtx,
@@ -1669,6 +1670,7 @@
 		instance.editor.use(wikiLinkNavigationPlugin);
 		instance.editor.use(noteTypePlugin);
 		instance.editor.use(markdownRevisionPlugin);
+		instance.editor.use(agentMarksPlugin(idForMount));
 		// Crepe builds the language loader when the first code block view starts.
 		// Add the plain text entry while the feature configuration is still open.
 		instance.editor.config((ctx) => {
@@ -1694,6 +1696,8 @@
 			await instance.destroy().catch(() => {});
 			return;
 		}
+		let acceptMarkdown:
+			((markdown: string, replace?: (editorMarkdown: string) => void) => void) | null = null;
 		// The live collaboration link (issue #976): the visual editor registers
 		// its adapter so an agent edit applies as one attributed ProseMirror
 		// transaction with its own undo step. The adapter module loads on
@@ -1702,13 +1706,20 @@
 			void import('#lib/milkdown-editor-plugins.js').then((plugins) => {
 				if (token !== mountToken) return;
 				unregisterAgentEditor = registerAgentEditor(
-					createWysiwygAdapter(idForMount, (run) => instance.editor.action(run as never) as never, {
-						editorViewCtx: plugins.editorViewCtx,
-						serializerCtx: plugins.serializerCtx,
-						closeHistory: plugins.closeHistory as never,
-						replaceAll: plugins.replaceAll as never,
-						TextSelection: plugins.TextSelection as never
-					})
+					instance.editor.action((ctx) =>
+						createWysiwygAdapter(idForMount, {
+							view: ctx.get(plugins.editorViewCtx),
+							parse: ctx.get(plugins.parserCtx),
+							closeHistory: plugins.closeHistory,
+							showRanges: (ranges) => {
+								const view = ctx.get(plugins.editorViewCtx);
+								if (!plugins.showsRanges(view.state, ranges))
+									view.dispatch(view.state.tr.setMeta(plugins.agentMarksKey, ranges));
+							},
+							createSelection: (doc, position) => plugins.TextSelection.create(doc, position),
+							acceptMarkdown: (markdown, replace) => acceptMarkdown?.(markdown, replace)
+						})
+					)
 				);
 			});
 		});
@@ -2238,13 +2249,16 @@
 		updateExternalContent = async (markdown: string) => {
 			if (markdown === lastEditorMarkdown) return;
 			if (token !== mountToken || markdown !== content || idForMount !== fileId) return;
+			acceptMarkdown?.(markdown);
+		};
+		acceptMarkdown = (markdown, replace = (text) => instance.editor.action(replaceAll(text))) => {
 			frontmatter = stripFrontmatter(markdown);
 			roundTrip = new ImageMarkdownRoundTrip(frontmatter.content);
 			lastEditorMarkdown = markdown;
 			sourceMarkdown = markdown;
 			editorBaseline = null;
 			fidelity = null;
-			instance.editor.action(replaceAll(roundTrip.editorMarkdown));
+			replace(roundTrip.editorMarkdown);
 			editorBaseline = resetIncrementalMarkdown();
 			resetFidelity();
 			applyImageAlternatives();

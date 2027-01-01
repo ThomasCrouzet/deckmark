@@ -4959,8 +4959,9 @@ Run them from the repository root.
    empty, so a leg cannot skip the contract without a notice.
 3. The browser specs of the Desktop edition: `npm run build:desktop`, then
    `AGENT_DESKTOP=1 AGENT_E2E_PORT=4431 npx playwright test --config=playwright.agent.config.ts`.
-   The specs are `e2e/agent-actions.spec.ts` and `e2e/agent-live.spec.ts` and
-   run on Chromium and WebKit. They write `test-results/` and
+   The specs are the `e2e/agent-*.spec.ts` files. `agent-folders` covers the
+   folder and scope refusals, and `agent-changes` covers the suggestion preview
+   and the marks of agent text. They run on Chromium and WebKit. They write `test-results/` and
    `playwright-report/`.
 4. The native checks on macOS, after the native-smoke build:
    - `NATIVE_BINARY=<target>/debug/deckmark NATIVE_TEST_OUTPUT=native-test-results/agent-link node scripts/native-agent-link.mjs`

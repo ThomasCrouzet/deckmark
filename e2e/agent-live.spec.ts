@@ -24,9 +24,20 @@ async function boot(page: Page, content = 'alpha beta'): Promise<AgentMock> {
 	return mock;
 }
 
-/** The visible text of the source editor. */
+/** The document text of the source editor, without the new text of a suggestion. */
 async function editorText(page: Page): Promise<string> {
-	return (await page.locator('.cm-content').first().innerText()).replace(/\n/g, ' ');
+	return page
+		.locator('.cm-content')
+		.first()
+		.evaluate((content) =>
+			[...content.querySelectorAll('.cm-line')]
+				.map((line) => {
+					const copy = line.cloneNode(true) as HTMLElement;
+					for (const added of copy.querySelectorAll('.mdsh-agent-ins')) added.remove();
+					return copy.textContent;
+				})
+				.join(' ')
+		);
 }
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -65,6 +76,7 @@ test.describe('agent live link (issue #976)', () => {
 		await expect(bar).toBeVisible();
 		// The document is unchanged while the suggestion waits.
 		expect(await editorText(page)).toContain('alpha beta');
+		expect(await editorText(page)).not.toContain('ALPHA');
 		await page.getByTestId('agent-suggestion-accept').click();
 		await expect(page.getByTestId('agent-suggestion-bar')).toBeHidden();
 		await expect.poll(() => editorText(page)).toContain('ALPHA beta');
@@ -414,14 +426,14 @@ test.describe('agent live link (issue #976)', () => {
 		await settings.locator('[data-settings-section="agents"]').click();
 		await expect(page.getByTestId('agents-settings')).toBeVisible({ timeout: 10000 });
 		const scopeDraft = page.getByTestId('agent-scope-draft-hermes');
-		await scopeDraft.fill('/tmp/agent-fixture/notes');
+		await scopeDraft.fill('/tmp/agent-fixture');
 		await page.getByTestId('agent-scope-add-hermes').click();
 		await expect
 			.poll(async () =>
 				(await mock.invocations()).some(
 					(entry) =>
 						entry.command === 'agent_set_scopes' &&
-						JSON.stringify(entry.args.scopes).includes('/tmp/agent-fixture/notes')
+						JSON.stringify(entry.args.scopes).includes('/tmp/agent-fixture')
 				)
 			)
 			.toBe(true);
