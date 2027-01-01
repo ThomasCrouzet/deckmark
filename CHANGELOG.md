@@ -5,6 +5,37 @@ All notable changes to **DeckMark** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.4.0](https://github.com/ThomasCrouzet/deckmark/compare/v4.3.0...v4.4.0) (2027-01-01)
+
+
+### Features
+
+* **agent:** add the action registry, the dispatcher and the shortcut projection ([#975](https://github.com/ThomasCrouzet/deckmark/issues/975)) ([bbb4576](https://github.com/ThomasCrouzet/deckmark/commit/bbb45763f24439d33ab65c3dd024e2abea9d8631))
+* **agent:** add the Agents panel, the one-step connection and the published skill ([#975](https://github.com/ThomasCrouzet/deckmark/issues/975), [#994](https://github.com/ThomasCrouzet/deckmark/issues/994)) ([bbb4576](https://github.com/ThomasCrouzet/deckmark/commit/bbb45763f24439d33ab65c3dd024e2abea9d8631))
+* **agent:** enforce consent, levels and sessions in the MCP layer ([#975](https://github.com/ThomasCrouzet/deckmark/issues/975), [#994](https://github.com/ThomasCrouzet/deckmark/issues/994)) ([bbb4576](https://github.com/ThomasCrouzet/deckmark/commit/bbb45763f24439d33ab65c3dd024e2abea9d8631))
+* **agent:** link the MCP server to the running app over a local socket ([#976](https://github.com/ThomasCrouzet/deckmark/issues/976)) ([bbb4576](https://github.com/ThomasCrouzet/deckmark/commit/bbb45763f24439d33ab65c3dd024e2abea9d8631))
+* **agent:** route the app surfaces through the registry dispatcher ([#975](https://github.com/ThomasCrouzet/deckmark/issues/975)) ([bbb4576](https://github.com/ThomasCrouzet/deckmark/commit/bbb45763f24439d33ab65c3dd024e2abea9d8631))
+* **agent:** serve the MCP contract from the app binary ([#975](https://github.com/ThomasCrouzet/deckmark/issues/975)) ([bbb4576](https://github.com/ThomasCrouzet/deckmark/commit/bbb45763f24439d33ab65c3dd024e2abea9d8631))
+* **agent:** verify the installed skill copy and fail closed on a silent update ([#994](https://github.com/ThomasCrouzet/deckmark/issues/994)) ([bbb4576](https://github.com/ThomasCrouzet/deckmark/commit/bbb45763f24439d33ab65c3dd024e2abea9d8631))
+* **benchmark:** verify the interaction corpus features and record the host load ([#993](https://github.com/ThomasCrouzet/deckmark/issues/993)) ([4369d70](https://github.com/ThomasCrouzet/deckmark/commit/4369d70c0b975cd0864c75577e37d7cce8c7ddfc))
+
+
+### Bug Fixes
+
+* **ci:** keep the application log in the native benchmark failure artifact ([65fba13](https://github.com/ThomasCrouzet/deckmark/commit/65fba131621e7518766e444b0c24b02e00322ccf))
+* **ci:** render the packaging check without CLI archives ([bbb4576](https://github.com/ThomasCrouzet/deckmark/commit/bbb45763f24439d33ab65c3dd024e2abea9d8631))
+* **deps:** update zbus to 5.19.3 (RUSTSEC-2026-0752) ([65fba13](https://github.com/ThomasCrouzet/deckmark/commit/65fba131621e7518766e444b0c24b02e00322ccf))
+* **editor:** count table cells without a leading pipe in the source scan ([#993](https://github.com/ThomasCrouzet/deckmark/issues/993)) ([04bfd6b](https://github.com/ThomasCrouzet/deckmark/commit/04bfd6b68acf575dd31945d4cbef7f7782eda4a1))
+* **editor:** keep the source view at the top after a Read visit ([#1020](https://github.com/ThomasCrouzet/deckmark/issues/1020)) ([0fdf045](https://github.com/ThomasCrouzet/deckmark/commit/0fdf045bc4bd676c2473d5fa48a5e0f53e65863f))
+* **editor:** open notes with their Mermaid previews, and keep new diagrams editable ([#1017](https://github.com/ThomasCrouzet/deckmark/issues/1017)) ([f362380](https://github.com/ThomasCrouzet/deckmark/commit/f362380e3c5a01df0db59b6b914b97b0c79cb735))
+* **editor:** stop the ProseMirror observer during the containment sample ([#993](https://github.com/ThomasCrouzet/deckmark/issues/993)) ([04bfd6b](https://github.com/ThomasCrouzet/deckmark/commit/04bfd6b68acf575dd31945d4cbef7f7782eda4a1))
+* **sidebar:** keep the documents reachable below many tags ([2269bc3](https://github.com/ThomasCrouzet/deckmark/commit/2269bc3c40b11cb7ace47d8d713d1508ef287241))
+
+
+### Performance Improvements
+
+* **editor:** contain a long note before the editor connects ([#993](https://github.com/ThomasCrouzet/deckmark/issues/993)) ([04bfd6b](https://github.com/ThomasCrouzet/deckmark/commit/04bfd6b68acf575dd31945d4cbef7f7782eda4a1))
+
 ## [4.3.0](https://github.com/ThomasCrouzet/deckmark/compare/v4.2.0...v4.3.0) (2026-12-30)
 
 
