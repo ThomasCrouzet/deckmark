@@ -533,6 +533,9 @@ export const fr: Record<MessageKey, string> = {
 
 	// disk
 	'disk.fileFilter': 'Markdown et texte',
+	'disk.notRefreshed': 'Fichiers non actualisés depuis le disque : {files}',
+	'disk.notWritten': 'Fichiers non écrits sur le disque : {files}',
+	'disk.writeNow': 'Enregistrer',
 	'disk.openPartial': '{n} fichier(s) ouvert(s), {failed} ignoré(s) (illisibles).',
 	'disk.downloadedCopy':
 		'Copie de « {name} » téléchargée. La source sur le disque reste inchangée.',

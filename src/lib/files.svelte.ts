@@ -12,6 +12,7 @@ import {
 	documentKind,
 	documentKindForFile,
 	imageMimeForName,
+	isBinaryDocument,
 	isCodeExtension,
 	isImageExtension,
 	isMarkdownExtension,
@@ -2399,13 +2400,16 @@ class FilesStore {
 	}
 	/**
 	 * Saves the active document. A linked original receives the content through
-	 * its granted disk link. Every other document is downloaded as a copy. The
-	 * action never claims a disk write for an unlinked document.
+	 * its granted disk link, and a file of a disk folder through its project.
+	 * Every other document is downloaded as a copy. The action never claims a
+	 * disk write for an unlinked document.
 	 */
 	async saveActive(): Promise<boolean> {
 		if (!browser || !this.active) return false;
 		const active = this.active;
-		if (active.linkedToDisk && isDiskLinkingAvailable()) return this.saveToDisk(active.id);
+		const inFolder = this.diskFolder(active) !== undefined && !isBinaryDocument(active);
+		if (inFolder || (active.linkedToDisk && isDiskLinkingAvailable()))
+			return this.saveToDisk(active.id);
 		this.dispatchEditorFlush();
 		const { exportUnlinkedMarkdown } = await import('./draft-access');
 		return exportUnlinkedMarkdown(active.id, this.exportDeps);
@@ -2417,6 +2421,13 @@ class FilesStore {
 	}
 	async saveToDisk(id: string): Promise<boolean> {
 		this.dispatchEditorFlush();
+		const file = this.library.find((entry) => entry.id === id);
+		if (file && this.diskFolder(file) && !isBinaryDocument(file)) {
+			// The project lock orders this write. The disk queue must not hold it:
+			// the project save waits for that queue before it reads the draft.
+			const { saveNativeProjectDocument } = await import('./projects-native');
+			return saveNativeProjectDocument(id);
+		}
 		return this.queueDiskOperation(id, async () => {
 			const { saveToDisk } = await import('./disk-sync');
 			return saveToDisk(id, this.diskDeps);
@@ -2472,7 +2483,7 @@ class FilesStore {
 	async editOriginal(id: string): Promise<boolean> {
 		const file = this.library.find((entry) => entry.id === id);
 		if (!browser || !file) return false;
-		if (file.linkedToDisk) {
+		if (this.hasDiskFile(file)) {
 			notify.info(t('files.alreadyOriginal', { name: file.name }));
 			return true;
 		}

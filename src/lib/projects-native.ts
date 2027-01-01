@@ -21,7 +21,7 @@ import { rewriteWikiLinkTargets } from './wiki-links';
 import { notify } from './notify.svelte';
 import { t } from './i18n';
 import { nativeErrorCode, nativeErrorDetail, nativeErrorMessage } from './native-error';
-import { reportError } from './report';
+import { reportError, reportWarning } from './report';
 import {
 	listProjectRenameJournals,
 	removeProjectRenameJournal,
@@ -77,6 +77,8 @@ export interface NativeProjectMissingEntry {
 export interface NativeProjectReport {
 	succeeded: string[];
 	failed: NativeProjectFailure[];
+	/** Paths that the user left as they are in a conflict review. */
+	cancelled: string[];
 	missing: NativeProjectMissingEntry[];
 }
 
@@ -824,6 +826,7 @@ async function resolveDocumentConflict(
 		throw new Error('Disk document changed during conflict review');
 	}
 	const resolution = await diskConflictStore.resolve({
+		fileId: row.id,
 		name: row.relativePath ?? row.name,
 		localContent: row.content,
 		diskContent: freshDisk.content
@@ -1084,6 +1087,7 @@ async function refreshNativeProjectFromDiskInternal(
 	const report: NativeProjectReport = {
 		succeeded: [],
 		failed: [],
+		cancelled: [],
 		missing: []
 	};
 	if (!delta.changed.length && !delta.removed.length) {
@@ -1293,6 +1297,7 @@ export function resolveNativeProjectMissingEntry(
 
 async function reviewMissingDocument(row: DraftRow): Promise<'overwrite' | 'cancelled'> {
 	const resolution = await diskConflictStore.resolve({
+		fileId: row.id,
 		name: row.relativePath ?? row.name,
 		localContent: row.content,
 		diskContent: ''
@@ -1309,6 +1314,41 @@ async function reviewMissingAsset(row: ProjectAssetRow): Promise<'overwrite' | '
 		diskContent: ''
 	});
 	return resolution === 'overwrite' ? 'overwrite' : 'cancelled';
+}
+
+/**
+ * Writes one document to its file. A disk content that DeckMark does not know
+ * opens the conflict review, so this step never replaces an external change.
+ */
+async function saveDocumentRow(
+	token: string,
+	row: DraftRow,
+	entry: DiskEntry | undefined,
+	baseline: BaselineChanges,
+	remember: (entry: NativeProjectManifestEntry & { revision: string }) => void
+): Promise<'saved' | 'cancelled'> {
+	const path = projectPath(row.relativePath!);
+	const localRevision = await sha256(textBytes(row.content));
+	if (entry && entry.kind !== 'markdown') throw new Error('Project entry type changed on disk');
+	if (entry?.revision === localRevision) {
+		baseline.set(path, entry.revision);
+		remember(entry);
+		return 'saved';
+	}
+	if (entry && baseline.values[path] !== entry.revision) {
+		const resolved = await resolveDocumentConflict(token, row, entry, baseline);
+		if (resolved === 'cancelled') return 'cancelled';
+		remember({ ...entry, revision: baseline.values[path]! });
+		return 'saved';
+	}
+	if (!entry && baseline.values[path] && (await reviewMissingDocument(row)) === 'cancelled')
+		return 'cancelled';
+	const current = filesStore.library.find((file) => file.id === row.id);
+	if (!fileMatchesRow(current, row)) throw new Error('Local document changed during save');
+	const written = await writeNativeProjectText(token, path, row.content, entry?.revision ?? null);
+	baseline.set(path, written.revision);
+	remember(written);
+	return 'saved';
 }
 
 async function saveNativeProjectInternal(projectId: string): Promise<NativeProjectReport> {
@@ -1338,7 +1378,12 @@ async function saveNativeProjectInternal(projectId: string): Promise<NativeProje
 			.filter((entry) => entry.localOnly)
 			.map((entry) => pathKey(entry.path))
 	);
-	const report: NativeProjectReport = { succeeded: [], failed: [], missing: [] };
+	const report: NativeProjectReport = {
+		succeeded: [],
+		failed: [],
+		cancelled: [],
+		missing: []
+	};
 	for (const indexed of local.entries.values()) {
 		if (indexed.kind !== 'markdown') continue;
 		const path = projectPath(indexed.relativePath);
@@ -1349,49 +1394,8 @@ async function saveNativeProjectInternal(projectId: string): Promise<NativeProje
 			if (!dirty.has(key) && entry && baseline.values[path] === entry.revision) continue;
 			const loaded = await loadLocalEntry(projectId, indexed);
 			if (!loaded || loaded.kind !== 'markdown') throw new Error('Local document is missing');
-			const row = loaded.row;
-			const localRevision = await sha256(textBytes(row.content));
-			if (entry && entry.kind !== 'markdown') throw new Error('Project entry type changed on disk');
-			if (entry?.revision === localRevision) {
-				baseline.set(path, entry.revision);
-				remember(entry);
-				report.succeeded.push(path);
-				continue;
-			}
-			if (entry && baseline.values[path] !== entry.revision) {
-				const resolved = await resolveDocumentConflict(session.token, row, entry, baseline);
-				if (resolved === 'cancelled') throw new Error('Conflict review was cancelled');
-				remember({ ...entry, revision: baseline.values[path]! });
-				report.succeeded.push(path);
-				continue;
-			}
-			let expectedRevision: string | null = entry?.revision ?? null;
-			if (!entry && baseline.values[path]) {
-				if ((await reviewMissingDocument(row)) === 'cancelled') {
-					throw new Error('Disk deletion review was cancelled');
-				}
-				expectedRevision = null;
-			}
-			const current = filesStore.library.find((file) => file.id === row.id);
-			if (!fileMatchesRow(current, row)) throw new Error('Local document changed during save');
-			const expected = expectedFile(current!);
-			const written = await writeNativeProjectText(
-				session.token,
-				path,
-				row.content,
-				expectedRevision
-			);
-			baseline.set(path, written.revision);
-			remember(written);
-			const after = filesStore.library.find((file) => file.id === row.id);
-			if (
-				after &&
-				after.content === expected.content &&
-				after.relativePath === expected.relativePath &&
-				after.updatedAt === expected.updatedAt
-			)
-				after.dirty = false;
-			report.succeeded.push(path);
+			const saved = await saveDocumentRow(session.token, loaded.row, entry, baseline, remember);
+			(saved === 'saved' ? report.succeeded : report.cancelled).push(path);
 		} catch (error) {
 			report.failed.push({
 				path,
@@ -1462,12 +1466,150 @@ async function saveNativeProjectInternal(projectId: string): Promise<NativeProje
 	return report;
 }
 
+function announceSave(): void {
+	if (typeof window !== 'undefined') window.dispatchEvent(new Event('mdsh:native-project-saved'));
+}
+
 export async function saveNativeProject(projectId: string): Promise<NativeProjectReport> {
-	const report = await runProjectOperation(projectId, () => saveNativeProjectInternal(projectId));
-	if (typeof window !== 'undefined') {
-		window.dispatchEvent(new Event('mdsh:native-project-saved'));
-	}
+	const report = await thenRefreshState(
+		projectId,
+		runProjectOperation(projectId, () => saveNativeProjectInternal(projectId))
+	);
+	announceSave();
 	return report;
+}
+
+/** Reads the folder list. An expired session opens the folder again once. */
+async function currentManifest(projectId: string) {
+	try {
+		const session = await ensureSession(projectId);
+		return { session, manifest: await manifestNativeProject(session.token) };
+	} catch {
+		sessions.delete(projectId);
+		const session = await ensureSession(projectId);
+		return { session, manifest: await manifestNativeProject(session.token) };
+	}
+}
+
+async function saveDocumentsInternal(
+	projectId: string,
+	ids: readonly string[]
+): Promise<NativeProjectReport> {
+	await filesStore.flushPendingAwait();
+	const { session, manifest } = await currentManifest(projectId);
+	const disk = new Map(manifest.entries.map((entry) => [pathKey(entry.relativePath), entry]));
+	const baseline = new BaselineChanges(projectId, await loadBaseline(projectId));
+	const stored = await loadManifest(projectId);
+	const missing = await loadMissing(projectId);
+	const report: NativeProjectReport = { succeeded: [], failed: [], cancelled: [], missing: [] };
+	let found = false;
+	for (const id of ids) {
+		await filesStore.ensureContent([id], 'project');
+		const row = await db.drafts.get(id);
+		if (!row?.relativePath || row.projectId !== projectId) continue;
+		const path = projectPath(row.relativePath);
+		try {
+			const known = disk.get(pathKey(path));
+			const entry = known && (await readNativeProjectEntry(session.token, known.relativePath));
+			const saved = await saveDocumentRow(session.token, row, entry, baseline, (next) =>
+				stored?.set(next.relativePath, storedEntry(next, next.revision))
+			);
+			if (saved === 'saved' && missing.delete(pathKey(path))) found = true;
+			(saved === 'saved' ? report.succeeded : report.cancelled).push(path);
+		} catch (error) {
+			report.failed.push({
+				path,
+				operation: 'save',
+				message: nativeErrorMessage(error),
+				detail: nativeErrorDetail(error)
+			});
+		}
+	}
+	await baseline.flush(true);
+	if (stored) await storeManifest(projectId, stored.values()).catch(() => {});
+	if (found) await storeMissing(projectId, missing.values());
+	report.missing = publicMissing(missing.values());
+	return report;
+}
+
+/** Writes only these documents of a disk folder. */
+function saveNativeProjectDocuments(
+	projectId: string,
+	ids: readonly string[]
+): Promise<NativeProjectReport> {
+	return thenRefreshState(
+		projectId,
+		runProjectOperation(projectId, () => saveDocumentsInternal(projectId, ids))
+	);
+}
+
+/** Save for one file of a disk folder. It writes the original file. */
+export async function saveNativeProjectDocument(id: string): Promise<boolean> {
+	const file = filesStore.library.find((entry) => entry.id === id);
+	if (!file?.projectId) return false;
+	const name = file.name;
+	try {
+		const report = await saveNativeProjectDocuments(file.projectId, [id]);
+		if (report.cancelled.length) {
+			notify.info(t('disk.saveCancelled', { name }));
+			return false;
+		}
+		if (report.failed.length)
+			throw new NativeProjectOperationError('Native document save failed', report);
+		if (!report.succeeded.length) return false;
+		notify.success(t('disk.saved', { name }));
+		announceSave();
+		return true;
+	} catch (error) {
+		reportError('disk save', error, { notifyUser: t('disk.saveFailed', { name }) });
+		return false;
+	}
+}
+
+/**
+ * Writes the files whose links a rename or a move changed. Each file passes
+ * the same conflict check as Save. A file that already had an edit waits for
+ * the user, because this action must not publish that edit. One message lists
+ * each file that is not written.
+ */
+export async function saveRewrittenDocuments(
+	projectId: string,
+	ids: readonly string[],
+	waiting: ReadonlySet<string>
+): Promise<void> {
+	if (ids.length === 0 || !filesStore.diskFolder({ projectId })) return;
+	const left = ids.filter((id) => waiting.has(id));
+	const clean = ids.filter((id) => !waiting.has(id));
+	try {
+		if (clean.length) {
+			const report = await saveNativeProjectDocuments(projectId, clean);
+			if (report.succeeded.length) announceSave();
+			if (report.failed.length) reportWarning('project link files', report.failed);
+			const open = new Set([...report.cancelled, ...report.failed.map((entry) => entry.path)]);
+			left.push(...clean.filter((id) => open.has(documentPath(id))));
+		}
+	} catch (error) {
+		reportError('project link files', error);
+		left.push(...clean);
+	}
+	if (left.length === 0) return;
+	notify.actionable(t('disk.notWritten', { files: left.map(documentPath).join(', ') }), {
+		label: t('disk.writeNow'),
+		run: () => void saveRewrittenDocuments(projectId, left, new Set())
+	});
+}
+
+function documentPath(id: string): string {
+	const file = filesStore.library.find((entry) => entry.id === id);
+	return file?.relativePath ?? file?.name ?? id;
+}
+
+/** Documents of a project whose last change is not in their file yet. */
+export async function documentsWithDiskChanges(projectId: string): Promise<Set<string>> {
+	await filesStore.refreshProjectDiskState(projectId);
+	return new Set(
+		filesStore.library.filter((file) => file.projectId === projectId && file.dirty).map((f) => f.id)
+	);
 }
 
 async function disconnectNativeProjectInternal(projectId: string): Promise<void> {

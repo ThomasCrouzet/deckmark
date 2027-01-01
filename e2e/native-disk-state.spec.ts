@@ -177,6 +177,112 @@ test.describe('#1037 a file is changed only by an edit', () => {
 	});
 });
 
+test.describe('#1035 Save on a file of a disk folder', () => {
+	test.beforeEach(async ({ page }) => {
+		await mockNativeDisk(page, {
+			[file('README.md')]: '# Home\n',
+			[file('notes/guide.md')]: '# Guide\n'
+		});
+		await resetAppState(page);
+		await openFolder(page);
+		await closeProjects(page);
+		await openFromTree(page, 'README.md');
+	});
+
+	test('Save writes the original file without a Save As dialog', async ({ page }) => {
+		await expect(badge(page)).toHaveAttribute('data-origin', 'folder');
+		await expect(badge(page)).toContainText('Dossier du disque');
+		await expect(badge(page)).toHaveAttribute('aria-label', /Disk project/);
+		await expect(page.getByTestId('disk-edit-mode')).toHaveAttribute('data-mode', 'in-place');
+
+		await typeAtEnd(page, 'Edited.\n');
+		await expectDiskState(page, 'pending');
+		await clearDiskCalls(page);
+		await save(page);
+		await expect.poll(() => diskRead(page, file('README.md'))).toBe('# Home\nEdited.\n');
+		await expectDiskState(page, 'saved');
+		expect(await diskCalls(page)).not.toContain('disk_save_dialog');
+		// Only the saved file is written.
+		expect((await diskCalls(page)).filter((call) => call === 'project_write_text')).toHaveLength(1);
+
+		// A second save proves that the new revision is the baseline.
+		await typeAtEnd(page, 'Again.\n');
+		await save(page);
+		await expect.poll(() => diskRead(page, file('README.md'))).toBe('# Home\nEdited.\nAgain.\n');
+		await expect(conflictDialog(page)).toHaveCount(0);
+	});
+
+	test('an external change opens the conflict dialog and nothing is overwritten', async ({
+		page
+	}) => {
+		await typeAtEnd(page, 'Local.\n');
+		await diskWrite(page, file('README.md'), '# Home\nExternal.\n');
+		await save(page);
+		await expect(conflictDialog(page)).toBeVisible();
+		expect(await diskRead(page, file('README.md'))).toBe('# Home\nExternal.\n');
+		await page.keyboard.press('Escape');
+		await expect(conflictDialog(page)).toBeHidden();
+		expect(await diskRead(page, file('README.md'))).toBe('# Home\nExternal.\n');
+		await expectDiskState(page, 'pending');
+		await expect(page.locator('.cm-content').first()).toContainText('Local.');
+
+		// The user can still choose each side.
+		await save(page);
+		await conflictDialog(page)
+			.getByRole('button', { name: 'Utiliser la révision du disque' })
+			.click();
+		await expect(page.locator('.cm-content').first()).toContainText('External.');
+		await expectDiskState(page, 'saved');
+
+		await typeAtEnd(page, 'Mine.\n');
+		await diskWrite(page, file('README.md'), '# Home\nExternal again.\n');
+		await save(page);
+		await conflictDialog(page).getByRole('button', { name: 'Écraser le disque' }).click();
+		await expect.poll(() => diskRead(page, file('README.md'))).toBe('# Home\nExternal.\nMine.\n');
+		await expectDiskState(page, 'saved');
+	});
+
+	test('Save works after a restart without the Projects dialog', async ({ page }) => {
+		await typeAtEnd(page, 'Before restart.\n');
+		await page.waitForTimeout(700);
+		await page.reload();
+		await expect(page.locator('.cm-content').first()).toContainText('Before restart.');
+		await expectDiskState(page, 'pending');
+		await save(page);
+		await expect.poll(() => diskRead(page, file('README.md'))).toBe('# Home\nBefore restart.\n');
+		await expectDiskState(page, 'saved');
+	});
+
+	test('Save asks before it creates a file that was deleted on disk', async ({ page }) => {
+		await typeAtEnd(page, 'Local.\n');
+		await diskDelete(page, file('README.md'));
+		await save(page);
+		await expect(conflictDialog(page)).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(conflictDialog(page)).toBeHidden();
+		expect(await diskRead(page, file('README.md'))).toBeNull();
+		await expectDiskState(page, 'pending');
+		await save(page);
+		await conflictDialog(page).getByRole('button', { name: 'Écraser le disque' }).click();
+		await expect.poll(() => diskRead(page, file('README.md'))).toBe('# Home\nLocal.\n');
+		await expectDiskState(page, 'saved');
+	});
+
+	test('an unsaved change stays visible and stays savable after a restart', async ({ page }) => {
+		await typeAtEnd(page, 'Before restart.\n');
+		await page.waitForTimeout(700);
+		await page.reload();
+		await expect(page.locator('.cm-content').first()).toContainText('Before restart.');
+		await expectDiskState(page, 'pending');
+		await page.getByTestId('projects-open').click();
+		await expect(projects(page).getByTestId('projects-busy')).toHaveCount(0);
+		await projects(page).getByRole('button', { name: 'Enregistrer le projet sur disque' }).click();
+		await expect.poll(() => diskRead(page, file('README.md'))).toBe('# Home\nBefore restart.\n');
+		await closeProjects(page);
+		await expectDiskState(page, 'saved');
+	});
+});
+
 test.describe('#1038 one save state on each surface', () => {
 	test('the folder badge and the state text are not cut at 1280 px', async ({ page }) => {
 		await page.setViewportSize({ width: 1280, height: 800 });

@@ -516,6 +516,9 @@ export const en = {
 
 	// disk
 	'disk.fileFilter': 'Markdown and text',
+	'disk.notRefreshed': 'Files not refreshed from disk: {files}',
+	'disk.notWritten': 'Files not written to disk: {files}',
+	'disk.writeNow': 'Save',
 	'disk.openPartial': '{n} file(s) opened, {failed} skipped (unreadable).',
 	'disk.downloadedCopy': 'Downloaded a copy of "{name}". The disk source was not changed.',
 	'disk.permissionDenied':
