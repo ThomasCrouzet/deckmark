@@ -7,7 +7,8 @@
 
 import { isDesktop } from './desktop';
 import { reportError, reportWarning } from './report';
-import { t } from './i18n';
+import { t, type MessageKey } from './i18n';
+import type { PredefinedMenuItemOptions } from '@tauri-apps/api/menu';
 import type { NativeDiskGrant } from './disk-tauri';
 import { isMac } from './platform';
 import { keyboardStore } from './ui/keyboard.svelte';
@@ -238,6 +239,13 @@ async function installAppMenu(
 			}
 		});
 
+	// A predefined item has an English label. Give each one a text in the app
+	// language. The menu is rebuilt when the language changes.
+	const native = (
+		item: Exclude<NonNullable<PredefinedMenuItemOptions>['item'], 'Separator'>,
+		key: MessageKey
+	) => PredefinedMenuItem.new({ item, text: t(key, { app: t('brand.name') }) });
+
 	const closeWindowItem = () =>
 		linux
 			? MenuItem.new({
@@ -253,7 +261,7 @@ async function installAppMenu(
 							});
 					}
 				})
-			: PredefinedMenuItem.new({ item: 'CloseWindow' });
+			: native('CloseWindow', 'desktopMenu.closeWindow');
 
 	const editItem = (id: 'cut' | 'copy' | 'paste' | 'selectAll') =>
 		MenuItem.new({
@@ -319,10 +327,10 @@ async function installAppMenu(
 						await editItem('selectAll')
 					]
 				: [
-						await PredefinedMenuItem.new({ item: 'Cut' }),
-						await PredefinedMenuItem.new({ item: 'Copy' }),
-						await PredefinedMenuItem.new({ item: 'Paste' }),
-						await PredefinedMenuItem.new({ item: 'SelectAll' })
+						await native('Cut', 'desktopMenu.cut'),
+						await native('Copy', 'desktopMenu.copy'),
+						await native('Paste', 'desktopMenu.paste'),
+						await native('SelectAll', 'desktopMenu.selectAll')
 					])
 		]
 	});
@@ -334,15 +342,15 @@ async function installAppMenu(
 			await Submenu.new({
 				text: t('brand.name'),
 				items: [
-					await PredefinedMenuItem.new({ item: { About: { name: t('brand.name') } } }),
+					await native({ About: { name: t('brand.name') } }, 'desktopMenu.about'),
 					await PredefinedMenuItem.new({ item: 'Separator' }),
 					await item('settings', labels.settings),
 					await PredefinedMenuItem.new({ item: 'Separator' }),
-					await PredefinedMenuItem.new({ item: 'Services' }),
+					await native('Services', 'desktopMenu.services'),
 					await PredefinedMenuItem.new({ item: 'Separator' }),
-					await PredefinedMenuItem.new({ item: 'Hide' }),
-					await PredefinedMenuItem.new({ item: 'HideOthers' }),
-					await PredefinedMenuItem.new({ item: 'ShowAll' }),
+					await native('Hide', 'desktopMenu.hide'),
+					await native('HideOthers', 'desktopMenu.hideOthers'),
+					await native('ShowAll', 'desktopMenu.showAll'),
 					await PredefinedMenuItem.new({ item: 'Separator' }),
 					await quitItem()
 				]
@@ -351,10 +359,10 @@ async function installAppMenu(
 		windowMenu = await Submenu.new({
 			text: t('desktopMenu.window'),
 			items: [
-				await PredefinedMenuItem.new({ item: 'Minimize' }),
-				await PredefinedMenuItem.new({ item: 'Fullscreen' }),
+				await native('Minimize', 'desktopMenu.minimize'),
+				await native('Fullscreen', 'desktopMenu.fullscreen'),
 				await PredefinedMenuItem.new({ item: 'Separator' }),
-				await PredefinedMenuItem.new({ item: 'BringAllToFront' })
+				await native('BringAllToFront', 'desktopMenu.bringAllToFront')
 			]
 		});
 		menus.push(windowMenu);

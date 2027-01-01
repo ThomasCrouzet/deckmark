@@ -14,6 +14,7 @@
 	import {
 		buildGraph,
 		computeLayoutAsync,
+		SMALL_GRAPH,
 		type GraphData,
 		type PositionedNode,
 		type GraphEdge
@@ -203,9 +204,10 @@
 		return edge.source === filesStore.activeId || edge.target === filesStore.activeId;
 	}
 
-	// A label sits at the right of its dot, or at the left near the right edge.
+	// A label of a small graph goes away from the center. In a large graph, it
+	// sits at the right of its dot, or at the left near the right edge.
 	function labelEnd(node: PositionedNode): boolean {
-		return node.x > WIDTH - 160;
+		return positions.length <= SMALL_GRAPH ? node.x < WIDTH / 2 - 1 : node.x > WIDTH - 160;
 	}
 
 	function openNode(id: string) {
@@ -517,6 +519,13 @@
 		color: var(--color-muted);
 		text-overflow: ellipsis;
 		white-space: nowrap;
+	}
+	/* A label stays readable where a link passes under it. */
+	.graph-node text {
+		paint-order: stroke;
+		stroke: var(--color-page);
+		stroke-width: 4px;
+		stroke-linejoin: round;
 	}
 	.graph-node-dot.is-current {
 		stroke: var(--color-focus);

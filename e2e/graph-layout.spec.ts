@@ -1,0 +1,103 @@
+import { expect, test, type Page } from '@playwright/test';
+import { openPalette, resetAppState } from './helpers';
+
+// Issue #1051. The graph of a few linked notes must not draw a link through an
+// unrelated node, and its labels must not overlap.
+
+const NOTES: Record<string, string> = {
+	guide: '# guide\n\n[[README]] [[Document complet]]\n',
+	README: '# README\n',
+	'Document complet': '# Document complet\n',
+	Idées: '# Idées\n',
+	Notes: '# Notes\n',
+	'Compte rendu de la réunion': '# Compte rendu de la réunion\n\n[[README]]\n',
+	Brouillon: '# Brouillon\n\n[[Idées]] [[guide]]\n',
+	Journal: '# Journal\n',
+	Liste: '# Liste\n\n[[Journal]]\n',
+	Archive: '# Archive\n\n[[README]]\n'
+};
+
+/** Nodes, links and label boxes of the drawn graph, in viewBox units. */
+const geometry = (page: Page) =>
+	page.evaluate(() => {
+		const svg = document.querySelector('.graph-canvas svg')!;
+		const number = (element: Element, name: string) => Number(element.getAttribute(name));
+		return {
+			nodes: [...svg.querySelectorAll('.graph-node-dot')].map((dot) => ({
+				x: number(dot, 'cx'),
+				y: number(dot, 'cy')
+			})),
+			links: [...svg.querySelectorAll('line')].map((line) => ({
+				x1: number(line, 'x1'),
+				y1: number(line, 'y1'),
+				x2: number(line, 'x2'),
+				y2: number(line, 'y2')
+			})),
+			labels: [...svg.querySelectorAll('text')].map((text) => {
+				const box = text.getBBox();
+				return { x: box.x, y: box.y, width: box.width, height: box.height };
+			})
+		};
+	});
+
+for (const count of [3, 5, 10]) {
+	test(`draws ${count} linked notes without a false connection`, async ({ page }, info) => {
+		await resetAppState(page);
+		await page.locator('input[type="file"][accept*="text/markdown"]').setInputFiles(
+			Object.entries(NOTES)
+				.slice(0, count)
+				.map(([name, content]) => ({
+					name: `${name}.md`,
+					mimeType: 'text/markdown',
+					buffer: Buffer.from(content)
+				}))
+		);
+		await openPalette(page);
+		await page.getByRole('combobox').fill('Graphe des liens');
+		await page.keyboard.press('Enter');
+		const dialog = page.getByRole('dialog', { name: 'Graphe des liens' });
+		await expect(dialog.locator('.graph-node-dot')).toHaveCount(count);
+
+		const graph = await geometry(page);
+		expect(graph.links.length).toBeGreaterThanOrEqual(2);
+		for (const link of graph.links) {
+			const dx = link.x2 - link.x1;
+			const dy = link.y2 - link.y1;
+			for (const node of graph.nodes) {
+				const t = Math.max(
+					0,
+					Math.min(1, ((node.x - link.x1) * dx + (node.y - link.y1) * dy) / (dx * dx + dy * dy))
+				);
+				const distance = Math.hypot(node.x - link.x1 - t * dx, node.y - link.y1 - t * dy);
+				// A node on its own link is at an end of it.
+				if (t > 0.01 && t < 0.99) expect(distance).toBeGreaterThan(20);
+			}
+		}
+		for (const [i, a] of graph.labels.entries()) {
+			expect(a.x).toBeGreaterThanOrEqual(0);
+			expect(a.x + a.width).toBeLessThanOrEqual(900);
+			for (const b of graph.labels.slice(i + 1)) {
+				const apart =
+					a.x + a.width <= b.x ||
+					b.x + b.width <= a.x ||
+					a.y + a.height <= b.y ||
+					b.y + b.height <= a.y;
+				expect(apart, 'two labels overlap').toBe(true);
+			}
+		}
+
+		for (const theme of ['light', 'dark']) {
+			await page.evaluate((value) => {
+				document.documentElement.setAttribute('data-theme', value);
+			}, theme);
+			for (const width of [1280, 390]) {
+				await page.setViewportSize({ width, height: 800 });
+				await page.screenshot({ path: info.outputPath(`graph-${count}-${theme}-${width}.png`) });
+			}
+		}
+		await info.attach(`graph-${count}.json`, {
+			body: JSON.stringify(graph),
+			contentType: 'application/json'
+		});
+	});
+}

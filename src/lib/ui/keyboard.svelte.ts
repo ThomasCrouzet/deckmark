@@ -48,32 +48,72 @@ function isBinding(value: unknown): value is ShortcutBinding {
 }
 
 /**
- * Physical keys for the punctuation bindings. Some layouts produce these
- * characters with Shift (AZERTY needs Shift for '/'), so the character alone
- * cannot identify the chord.
+ * US keys of the punctuation bindings, with the character that Shift gives on
+ * that keyboard.
  */
-const PUNCTUATION_CODES: Record<string, string> = {
-	'/': 'Slash',
-	',': 'Comma',
-	'.': 'Period',
-	';': 'Semicolon'
+const PUNCTUATION_CODES: Record<string, { char: string; shifted: string }> = {
+	Slash: { char: '/', shifted: '?' },
+	Comma: { char: ',', shifted: '<' },
+	Period: { char: '.', shifted: '>' },
+	Semicolon: { char: ';', shifted: ':' }
 };
+
+/**
+ * Binding keys that a key event can mean, the most probable one first.
+ *
+ * The character that the layout reports identifies the chord. With Command,
+ * macOS can report the character of the key without Shift, so a few French
+ * (AZERTY) and German (QWERTZ) keys need their physical code too. The physical
+ * US key is the fallback only for its US Shift character and for a layout that
+ * gives no ASCII character. A different ASCII character, such as the AZERTY =
+ * on the Slash key, is not that binding.
+ */
+function eventKeys(event: KeyboardEvent): string[] {
+	const key = event.key.toLowerCase();
+	const { code, shiftKey: shift } = event;
+	if (shift && isMac()) {
+		// AZERTY: / is Shift with the : key, and . is Shift with the ; key.
+		if (code === 'Period' && key === ':') return ['/'];
+		if (code === 'Comma' && key === ';') return ['.', ';'];
+		// QWERTZ: / is Shift with 7.
+		if (code === 'Digit7' && key === '7') return ['7', '/'];
+	}
+	// Issue #719: a layout that gives : with Shift on the US / key.
+	if (shift && code === 'Slash' && key === ':') return ['/'];
+	if (/^[a-z0-9/,.;]$/.test(key)) return [key];
+	const physical = PUNCTUATION_CODES[code];
+	if (shift && code === 'Period' && key === ':') return ['.'];
+	if (physical && (key === physical.shifted || !/^[ -~]$/.test(key))) return [physical.char];
+	return [key];
+}
+
+/**
+ * Bindings that a recorded key event can mean. The first one is stored. Shift
+ * is not part of a chord when the layout needs it only to type /, so the stored
+ * chord is the same as the one of a US keyboard.
+ */
+export function eventBindings(event: KeyboardEvent): ShortcutBinding[] {
+	return eventKeys(event).map((key) => ({
+		key,
+		shift: event.shiftKey && !(key === '/' && ['Period', 'Digit7'].includes(event.code))
+	}));
+}
 
 /**
  * `exact` also requires the Shift state of the binding. Without it, a
  * punctuation chord without Shift accepts Shift, because another layout can
- * need Shift for the character (AZERTY needs Shift for '/').
+ * need Shift for the character.
  */
-function matchesBinding(binding: ShortcutBinding, event: KeyboardEvent, exact: boolean): boolean {
-	const code = PUNCTUATION_CODES[binding.key];
-	if (code) {
-		// The physical key is the identity.
-		if (event.code !== code && event.key.toLowerCase() !== binding.key) return false;
-		// A chord with Shift needs Shift: Ctrl+. must not run Ctrl+Shift+. .
-		if (binding.shift) return event.shiftKey;
-		return !exact || !event.shiftKey;
-	}
-	return binding.shift === event.shiftKey && binding.key === event.key.toLowerCase();
+function matchesBinding(
+	binding: ShortcutBinding,
+	key: string,
+	shift: boolean,
+	exact: boolean
+): boolean {
+	if (binding.key !== key) return false;
+	if (binding.shift === shift) return true;
+	// A chord with Shift needs Shift: Ctrl+. must not run Ctrl+Shift+. .
+	return !exact && !binding.shift && !/^[a-z0-9]$/.test(key);
 }
 
 class KeyboardStore {
@@ -105,12 +145,17 @@ class KeyboardStore {
 		if (!primary || (event.metaKey && event.ctrlKey)) return undefined;
 		// An exact chord wins, so a binding that differs from another one
 		// only by Shift stays reachable.
-		const find = (exact: boolean) =>
-			coreCommands.find((command) => {
-				const binding = this.binding(command.id);
-				return binding !== null && matchesBinding(binding, event, exact);
-			});
-		return find(true) ?? find(false);
+		const keys = eventKeys(event);
+		for (const exact of [true, false]) {
+			for (const key of keys) {
+				const found = coreCommands.find((command) => {
+					const binding = this.binding(command.id);
+					return binding !== null && matchesBinding(binding, key, event.shiftKey, exact);
+				});
+				if (found) return found;
+			}
+		}
+		return undefined;
 	}
 	/** Command that already uses this chord, when it is not the edited command. */
 	conflictOwner(id: string, binding: ShortcutBinding): string | undefined {

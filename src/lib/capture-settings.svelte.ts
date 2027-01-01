@@ -5,6 +5,10 @@
 import { browser } from '$app/env';
 import { IS_DESKTOP_EDITION } from './edition';
 import { readPreference, writePreference } from './preferences';
+import { t } from './i18n';
+import { isMac } from './platform';
+import { reportWarning } from './report';
+import { formatAccelerator, type RecordedAccelerator } from './capture-accelerator';
 import {
 	captureErrorMessage,
 	captureStatus,
@@ -15,11 +19,14 @@ import {
 } from './capture';
 
 export const CAPTURE_SHORTCUT_KEY = 'mdsh:capture-shortcut';
+export const CAPTURE_LABEL_KEY = 'mdsh:capture-shortcut-label';
 export const CAPTURE_ENABLED_KEY = 'mdsh:capture-enabled';
 export const DEFAULT_CAPTURE_SHORTCUT = 'CommandOrControl+Shift+Space';
 
 class CaptureSettingsStore {
 	shortcut = $state(DEFAULT_CAPTURE_SHORTCUT);
+	/** Key of the recorded shortcut, as the keyboard layout shows it. */
+	keyLabel = $state<string | null>(null);
 	enabled = $state(false);
 	status = $state<CaptureStatus>({ registered: false, shortcut: null });
 	busy = $state(false);
@@ -29,6 +36,7 @@ class CaptureSettingsStore {
 	load(): void {
 		if (!browser) return;
 		this.shortcut = readPreference(CAPTURE_SHORTCUT_KEY) ?? DEFAULT_CAPTURE_SHORTCUT;
+		this.keyLabel = readPreference(CAPTURE_LABEL_KEY) || null;
 		this.enabled = readPreference(CAPTURE_ENABLED_KEY) === '1';
 		this.loaded = true;
 	}
@@ -67,7 +75,20 @@ class CaptureSettingsStore {
 
 	private persist(): void {
 		writePreference(CAPTURE_SHORTCUT_KEY, this.shortcut);
+		writePreference(CAPTURE_LABEL_KEY, this.keyLabel ?? '');
 		writePreference(CAPTURE_ENABLED_KEY, this.enabled ? '1' : '0');
+	}
+
+	/** Readable form of the stored shortcut, or of another accelerator. */
+	display(accelerator = this.shortcut, key = this.keyLabel): string {
+		const label = accelerator.endsWith('+Space') ? t('settings.captureKeySpace') : key;
+		return formatAccelerator(accelerator, label, isMac());
+	}
+
+	/** The system refused a registration. The previous one stays active. */
+	private reportUnavailable(error: unknown, shortcut: string): void {
+		reportWarning('register quick capture shortcut', error);
+		this.error = t('settings.captureShortcutUnavailable', { shortcut });
 	}
 
 	private async register(): Promise<boolean> {
@@ -78,9 +99,9 @@ class CaptureSettingsStore {
 			await this.refreshStatus();
 			return this.status.registered;
 		} catch (error) {
-			this.error = captureErrorMessage(error);
 			await this.refreshStatus();
 			this.reconcile();
+			this.reportUnavailable(error, this.display());
 			return false;
 		} finally {
 			this.busy = false;
@@ -121,35 +142,28 @@ class CaptureSettingsStore {
 		this.persist();
 	}
 
-	async setShortcut(shortcut: string): Promise<void> {
-		const next = shortcut.trim();
+	async setShortcut({ accelerator, key }: RecordedAccelerator): Promise<void> {
+		const apply = () => {
+			this.shortcut = accelerator;
+			this.keyLabel = key;
+		};
 		if (!IS_DESKTOP_EDITION) {
-			this.shortcut = next;
+			apply();
 			this.persist();
 			return;
 		}
-		if (!this.enabled) {
-			this.shortcut = next;
-			this.persist();
-			await this.refreshStatus();
-			return;
-		}
-		const previous = this.shortcut;
 		this.busy = true;
 		this.error = '';
 		try {
-			await registerCaptureShortcut(next);
-			this.shortcut = next;
+			await registerCaptureShortcut(accelerator);
+			// A disabled shortcut is registered only to learn that it is free.
+			if (!this.enabled) await unregisterCaptureShortcut();
+			apply();
 			await this.refreshStatus();
-			if (!this.status.registered) {
-				this.shortcut = previous;
-				this.enabled = false;
-			}
 		} catch (error) {
-			this.shortcut = previous;
-			this.error = captureErrorMessage(error);
 			await this.refreshStatus();
 			this.reconcile();
+			this.reportUnavailable(error, this.display(accelerator, key));
 		} finally {
 			this.busy = false;
 			this.persist();

@@ -86,7 +86,7 @@
 		id: string;
 		label: string;
 		hint?: string;
-		kbd?: string;
+		kbd?: string | undefined;
 		keywords?: string;
 		enabled?: () => boolean;
 		icon: typeof FilePlus;
@@ -552,7 +552,7 @@
 		{
 			id: 'mode-source',
 			label: t('palette.modeSource'),
-			kbd: formatKbd('⌘/'),
+			kbd: keyboardStore.label('mode-source'),
 			icon: Code2,
 			run: () => onSetMode('source')
 		},
@@ -589,7 +589,7 @@
 			id: 'focus',
 			label: focusMode ? t('palette.disableFocusMode') : t('palette.enableFocusMode'),
 			hint: t('palette.focusModeHint'),
-			kbd: formatKbd('⌘⇧.'),
+			kbd: keyboardStore.label('focus'),
 			icon: Focus,
 			run: onToggleFocus
 		},

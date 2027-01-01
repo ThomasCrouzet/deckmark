@@ -2313,6 +2313,14 @@ textarea.ui-field.set-mono {
 	width: 280px;
 	max-width: 100%;
 }
+/* On a narrow window, the control goes under its text. */
+.set-capture-row {
+	flex-wrap: wrap;
+	row-gap: 8px;
+}
+.set-capture-row > .set-row-text {
+	flex-basis: 15rem;
+}
 .set-seg-wide {
 	max-width: 100%;
 }

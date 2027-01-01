@@ -5502,3 +5502,37 @@ Settings About line and capability labels, the palette entries, the French home 
 and a scan of the French catalogs for a lowercase product name, the spelling
 `hors-ligne`, English terms, and an informal imperative. Run `npx playwright test
 e2e/fr-catalog.spec.ts --project=chromium --workers=1 --retries=0`.
+
+## Keyboard layouts
+
+Issue #1033. Risks: the chord that types `/` runs Focus mode or nothing on a French keyboard, a key
+beside `/` runs Source mode, or a recorded chord hides a conflict. `e2e/keyboard-layouts.spec.ts`
+dispatches the French, US and German events and attaches the chords. A synthetic event does not prove
+the event that a physical keyboard gives on macOS.
+
+## Quick capture recorder
+
+Issue #1058. Risks: an AZERTY chord registers another physical key, a refused shortcut removes the
+active one, or a global shortcut takes a chord of an app command.
+`src/lib/capture-accelerator.test.ts` and the Rust tests of `capture.rs` cover the native mapping.
+`e2e/capture-shortcut-desktop.spec.ts` covers the control with a mocked native layer. Run it with a
+Desktop build:
+
+```bash
+CAPTURE_REVIEW_DESKTOP=1 npx playwright test -c playwright.capture.config.ts e2e/capture-shortcut-desktop.spec.ts --project=chromium
+```
+
+A mock does not prove the system hotkey. Check it on the target system.
+
+## Native menus and system dialogs
+
+Issue #1039. Risks: a predefined menu item keeps its English label, or the macOS bundle does not
+declare a language, so the file and print dialogs stay in English. `src/lib/desktop-shell.test.ts`
+checks each predefined item in both languages. `scripts/desktop-release-policy.test.mjs` checks
+`src-tauri/Info.plist` and the `.lproj` files. Only a macOS bundle proves the dialog language.
+
+## Graph layout
+
+Issue #1051. Risk: a link passes through an unrelated node and reads as two links.
+`src/lib/graph.test.ts` checks many graphs of 3 to 10 nodes for crossings, label room, centering and
+repeatable positions. `e2e/graph-layout.spec.ts` measures the drawn graph and saves screenshots.

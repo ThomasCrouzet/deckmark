@@ -48,6 +48,7 @@ import {
 import { actionNameForId, clearActionHandlers, dispatchAction } from './ui/dispatcher';
 import { registerNativeMenuActionHandlers } from './ui/app-action-handlers';
 import type { NativeDiskGrant } from './disk-tauri';
+import { i18n } from './i18n';
 
 const disposers: Array<() => void> = [];
 
@@ -210,6 +211,61 @@ describe('initDesktopShell', () => {
 		quit?.action?.();
 		await vi.waitFor(() => expect(mocks.invoke).toHaveBeenCalledWith('desktop_request_quit'));
 		expect(onMenuAction).toHaveBeenCalledWith('quit');
+	});
+
+	// Issue #1039. Without a text, a predefined item keeps its English label.
+	it('translates each predefined macOS item and follows the app language', async () => {
+		mocks.isDesktop.mockReturnValue(true);
+		vi.spyOn(window.navigator, 'platform', 'get').mockReturnValue('MacIntel');
+		const predefinedTexts = () =>
+			(
+				mocks.predefinedMenuItemNew.mock.calls as unknown as Array<
+					[{ item: string | object; text?: string }]
+				>
+			)
+				.map(([options]) => options)
+				.filter((options) => options.item !== 'Separator')
+				.map((options) => [
+					typeof options.item === 'string' ? options.item : 'About',
+					options.text
+				]);
+		i18n.set('en');
+		await initDesktopShell({ onMenuAction: vi.fn(), onOpenPaths: vi.fn(), labels });
+		expect(Object.fromEntries(predefinedTexts())).toEqual({
+			About: 'About DeckMark',
+			Services: 'Services',
+			Hide: 'Hide DeckMark',
+			HideOthers: 'Hide Others',
+			ShowAll: 'Show All',
+			Cut: 'Cut',
+			Copy: 'Copy',
+			Paste: 'Paste',
+			SelectAll: 'Select all',
+			Minimize: 'Minimize',
+			Fullscreen: 'Toggle Full Screen',
+			BringAllToFront: 'Bring All to Front'
+		});
+		mocks.predefinedMenuItemNew.mockClear();
+		i18n.set('fr');
+		await vi.waitFor(() => expect(predefinedTexts()).toHaveLength(12));
+		expect(Object.fromEntries(predefinedTexts())).toEqual({
+			About: 'À propos de DeckMark',
+			Services: 'Services',
+			Hide: 'Masquer DeckMark',
+			HideOthers: 'Masquer les autres',
+			ShowAll: 'Tout afficher',
+			Cut: 'Couper',
+			Copy: 'Copier',
+			Paste: 'Coller',
+			SelectAll: 'Tout sélectionner',
+			Minimize: 'Placer dans le Dock',
+			Fullscreen: 'Activer le mode plein écran',
+			BringAllToFront: 'Tout ramener au premier plan'
+		});
+		// Let the last rebuild end, so it does not run in the next test.
+		mocks.setAsAppMenu.mockClear();
+		i18n.set('en');
+		await vi.waitFor(() => expect(mocks.setAsAppMenu).toHaveBeenCalled());
 	});
 
 	it('uses custom Linux edit and window items that work without libxdo', async () => {

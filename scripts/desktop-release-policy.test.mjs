@@ -370,3 +370,27 @@ test('the Homebrew cask template agrees with the application bundle', () => {
 	assert.ok(paths.some((path) => path.endsWith('.plist')));
 	assert.ok(paths.some((path) => path.endsWith('.savedState')));
 });
+
+// Issue #1039. macOS draws its file and print dialogs in a language that the
+// bundle declares. The bundler merges src-tauri/Info.plist into the produced
+// Info.plist and copies the listed files into the application.
+test('the macOS application declares the languages of the app', () => {
+	const declared = /export const LOCALES = \[([^\]]*)\]/.exec(read('src/lib/i18n/locale.ts'))?.[1];
+	const locales = [...(declared ?? '').matchAll(/'([a-z]+)'/g)].map((match) => match[1]);
+	assert.deepEqual(locales.sort(), ['en', 'fr']);
+
+	const plist = read('src-tauri/Info.plist');
+	const list = /<key>CFBundleLocalizations<\/key>\s*<array>([\s\S]*?)<\/array>/.exec(plist)?.[1];
+	assert.deepEqual(
+		[...(list ?? '').matchAll(/<string>([^<]+)<\/string>/g)].map((match) => match[1]).sort(),
+		locales
+	);
+	assert.match(plist, /<key>CFBundleDevelopmentRegion<\/key>\s*<string>en<\/string>/);
+
+	const files = JSON.parse(read('src-tauri/tauri.macos.conf.json')).bundle.macOS.files ?? {};
+	for (const locale of locales) {
+		const source = files[`Resources/${locale}.lproj/InfoPlist.strings`];
+		assert.equal(source, `macos/${locale}.lproj/InfoPlist.strings`, locale);
+		assert.match(read(`src-tauri/${source}`), /CFBundleDisplayName = "DeckMark";/, locale);
+	}
+});

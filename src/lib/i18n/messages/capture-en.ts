@@ -33,8 +33,11 @@ export const captureEn = {
 		'Open a small capture window from any application with a global shortcut. The shortcut is off by default.',
 	'settings.captureEnable': 'Enable the global shortcut',
 	'settings.captureShortcut': 'Shortcut',
-	'settings.captureShortcutHelp':
-		'Use the Tauri accelerator form, for example CommandOrControl+Shift+Space.',
+	'settings.captureShortcutHelp': 'Select the field, then press the new shortcut.',
+	'settings.captureShortcutInvalid': 'Use Command, Control or Alt with a key, or a function key.',
+	'settings.captureShortcutUnavailable':
+		'{shortcut} is not available. The system or another application can own it. The previous shortcut stays.',
+	'settings.captureKeySpace': 'Space',
 	'settings.captureRegistered': 'The shortcut is registered: {shortcut}.',
 	'settings.captureNotRegistered': 'The shortcut is not registered.',
 	'settings.captureOpen': 'Open the capture window now'

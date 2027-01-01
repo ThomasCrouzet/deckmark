@@ -38,8 +38,12 @@ export const captureFr: Record<keyof typeof captureEn, string> = {
 		'Ouvrez une petite fenêtre de capture depuis toute application avec un raccourci global. Le raccourci est désactivé par défaut.',
 	'settings.captureEnable': 'Activer le raccourci global',
 	'settings.captureShortcut': 'Raccourci',
-	'settings.captureShortcutHelp':
-		"Utilisez la forme d'accélérateur Tauri, par exemple CommandOrControl+Shift+Space.",
+	'settings.captureShortcutHelp': 'Sélectionnez le champ, puis appuyez sur le nouveau raccourci.',
+	'settings.captureShortcutInvalid':
+		'Utilisez Commande, Contrôle ou Alt avec une touche, ou une touche de fonction.',
+	'settings.captureShortcutUnavailable':
+		"{shortcut} n’est pas disponible. Le système ou une autre application l'utilise peut-être. Le raccourci précédent reste actif.",
+	'settings.captureKeySpace': 'Espace',
 	'settings.captureRegistered': 'Le raccourci est enregistré : {shortcut}.',
 	'settings.captureNotRegistered': "Le raccourci n'est pas enregistré.",
 	'settings.captureOpen': 'Ouvrir la fenêtre de capture maintenant'
