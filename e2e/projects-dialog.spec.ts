@@ -61,9 +61,22 @@ test('each panel opened from Projects returns the focus and Escape closes both l
 	});
 });
 
+// The Desktop build has its own limits. The same variable selects that build.
+const desktop = process.env.GIT_REVIEW_DESKTOP === '1';
+
 for (const [locale, title, close, limits] of [
-	['fr', 'Projets Markdown', 'Fermer les projets', /300 documents, 64 Mo/],
-	['en', 'Markdown projects', 'Close projects', /300 documents, 64 MB/]
+	[
+		'fr',
+		'Projets Markdown',
+		'Fermer les projets',
+		desktop ? /3\s?000 documents, 256 Mo/ : /300 documents, 64 Mo/
+	],
+	[
+		'en',
+		'Markdown projects',
+		'Close projects',
+		desktop ? /3,?000 documents, 256 MB/ : /300 documents, 64 MB/
+	]
 ] as const) {
 	test(`the Projects header keeps Close in the top right corner (${locale})`, async ({
 		page
