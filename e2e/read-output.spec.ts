@@ -265,6 +265,51 @@ test('1053: a broken wiki link is marked until its target exists', async ({ page
 	await expect(broken).not.toHaveClass(/wiki-link-missing/);
 });
 
+test('1054: blocked, missing and failed images have their own messages', async ({ page }) => {
+	let loads = 0;
+	await page.route('https://images-test.invalid/ok.png', (route) => {
+		loads++;
+		return route.fulfill({
+			body: png,
+			contentType: 'image/png',
+			headers: { 'Access-Control-Allow-Origin': '*' }
+		});
+	});
+	await note(page, '');
+	await read(
+		page,
+		[
+			'![Remote chart](https://images-test.invalid/ok.png)',
+			'![Local chart](images/absent.png)',
+			'![Broken chart](data:image/png;base64,AAAA)',
+			`![Dead chart](${DEAD})`
+		].join('\n\n')
+	);
+	const states = page.locator('.mdsh-preview .mdsh-image-state');
+	await expect(states).toHaveCount(4);
+	const state = (alt: string) => states.filter({ hasText: alt });
+	await expect(state('Remote chart')).toContainText('Image distante bloquée');
+	await expect(state('Local chart')).toContainText('Image introuvable');
+	await expect(state('Broken chart')).toContainText('Échec du chargement');
+	expect(loads).toBe(0);
+	for (const box of await states.evaluateAll((nodes) =>
+		nodes.map((node) => node.getBoundingClientRect().toJSON() as DOMRect)
+	)) {
+		expect(box.width).toBeGreaterThanOrEqual(200);
+		expect(box.height).toBeGreaterThanOrEqual(72);
+	}
+	await state('Dead chart').getByRole('button', { name: 'Télécharger cette image' }).click();
+	await expect(state('Dead chart')).toContainText('Échec du chargement');
+	expect(loads).toBe(0);
+	await state('Remote chart').getByRole('button', { name: 'Télécharger cette image' }).click();
+	await expect(page.locator('.mdsh-preview img[alt="Remote chart"]')).toHaveJSProperty(
+		'naturalWidth',
+		1
+	);
+	expect(loads).toBe(1);
+	await expect(states).toHaveCount(3);
+});
+
 for (const format of ['HTML', 'PDF'] as const) {
 	test(`1040: a failed image can be left out of the ${format} export`, async ({
 		page

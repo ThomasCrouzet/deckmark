@@ -1069,6 +1069,11 @@ export const fr: Record<MessageKey, string> = {
 	'read.footnotes': 'Notes de bas de page',
 	'read.footnoteBack': 'Retour au renvoi {n}',
 	'read.wikiLinkMissing': 'Aucun document pour ce lien',
+	'read.imageBlocked': 'Image distante bloquée',
+	'read.imageMissing': 'Image introuvable',
+	'read.imageFailed': 'Échec du chargement de l’image',
+	'read.imageLoad': 'Télécharger cette image',
+	'read.imagesFailed': '{n} image(s) n’ont pas pu être préparées : {sources}.',
 	'read.frontmatterMeta': 'Métadonnées du document',
 	'read.mermaidError': 'Erreur Mermaid',
 	'read.mermaidUnsafeMedia':

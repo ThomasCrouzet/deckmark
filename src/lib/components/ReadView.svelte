@@ -18,7 +18,7 @@
 	import { onDestroy, onMount, tick, untrack } from 'svelte';
 	import { createRenderInstanceId, nextRenderGeneration } from '../render/render-identity';
 	import { mountPreview, type PreviewMount } from '../render/preview-dom';
-	import { markWikiLinks } from '../render/preview-decorate';
+	import { markBrokenImage, markImages, markWikiLinks } from '../render/preview-decorate';
 	import { ReadInkIndex, strokeWidth, type InkPoint, type InkStroke } from '#lib/read-ink.js';
 
 	interface Props {
@@ -415,6 +415,17 @@
 	});
 	// Each complete mount replaces the marked nodes, so the marks run again.
 	let mountedVersion = $state(0);
+	let failedImages = $state.raw<ReadonlySet<string>>(new Set());
+	$effect(() => {
+		void fileId;
+		failedImages = new Set();
+	});
+	const imageOptions = () => ({
+		failed: failedImages,
+		busy: mediaBusy,
+		load: (source: string) => void incorporateImages({ allowNetwork: true, only: source })
+	});
+
 	$effect(() => {
 		void mountedVersion;
 		const article = articleEl;
@@ -425,6 +436,26 @@
 			(target) => filesStore.wikiLinkMissing(target, id),
 			`${instanceId}-wiki-missing`
 		);
+	});
+
+	$effect(() => {
+		void mountedVersion;
+		if (articleEl) markImages(articleEl, imageOptions());
+	});
+
+	$effect(() => {
+		void mountedVersion;
+		const article = articleEl;
+		if (!article) return;
+		// An image error does not bubble, so listen in the capture phase.
+		const broken = (event: Event) => {
+			if (event.target instanceof HTMLImageElement)
+				markBrokenImage(event.target, untrack(imageOptions));
+		};
+		article.addEventListener('error', broken, true);
+		return () => {
+			article.removeEventListener('error', broken, true);
+		};
 	});
 
 	let retryVersion = $state(0);
@@ -523,7 +554,11 @@
 		}
 	}
 
-	async function incorporateImages(options: { files?: readonly File[]; allowNetwork?: boolean }) {
+	async function incorporateImages(options: {
+		files?: readonly File[];
+		allowNetwork?: boolean;
+		only?: string;
+	}) {
 		if (mediaBusy) return;
 		const snapshot = content;
 		const id = fileId;
@@ -543,13 +578,17 @@
 				notify.error(t('read.imageContentChanged'));
 				return;
 			}
+			if (options.only && result.embedded === 0) {
+				failedImages = new Set([...failedImages, options.only]);
+				return;
+			}
 			if (result.embedded > 0) {
 				filesStore.updateContent(id, result.markdown);
 				notify.success(t('read.imagesEmbedded', { n: result.embedded }));
 			}
 			if (result.issues.length > 0) {
 				notify.error(
-					t('export.mediaFailed', {
+					t('read.imagesFailed', {
 						n: result.issues.length,
 						sources: result.issues
 							.map((issue) => issue.source)

@@ -1036,6 +1036,11 @@ export const en = {
 	'read.footnotes': 'Footnotes',
 	'read.footnoteBack': 'Back to reference {n}',
 	'read.wikiLinkMissing': 'No document for this link',
+	'read.imageBlocked': 'Remote image blocked',
+	'read.imageMissing': 'Image not found',
+	'read.imageFailed': 'Image could not load',
+	'read.imageLoad': 'Download this image',
+	'read.imagesFailed': '{n} image(s) could not be prepared: {sources}.',
 	'read.frontmatterMeta': 'Document metadata',
 	'read.mermaidError': 'Mermaid error',
 	'read.mermaidUnsafeMedia':
