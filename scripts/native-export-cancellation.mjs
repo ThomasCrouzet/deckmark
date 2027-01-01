@@ -34,7 +34,11 @@ export async function nativeExportCancellation({
 		'edited export fixture saved locally'
 	);
 	const before = await snapshot();
-	assert.match(before.dirty, /non exportées/, 'The export fixture must have unexported changes');
+	assert.match(
+		before.dirty,
+		/non enregistrées sur le disque/,
+		'The export fixture must have changes that are not on the disk'
+	);
 	for (const command of ['export-md', 'export-all', 'export-html', 'export-pdf']) {
 		writeFileSync(panelMarker, 'show native panel');
 		try {

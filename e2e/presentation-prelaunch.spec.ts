@@ -123,13 +123,64 @@ test('a presentation that ends before the exit settles makes no full-screen requ
 	const log = await recordFullscreen(page);
 	await page.getByTestId('slide-present').click();
 	await expect.poll(() => fullscreenTestId(page)).toBe('presentation-editor');
-	await presentAgainAtExit(page);
-	await expect(editor).toHaveAttribute('aria-modal', 'true');
+	// The page clicks Exit itself: a click of the test can come after the settle
+	// time on a loaded host.
+	await page.evaluate(() => {
+		const click = (id: string) =>
+			document.querySelector<HTMLElement>(`[data-testid="${id}"]`)?.click();
+		document.addEventListener(
+			'fullscreenchange',
+			() => {
+				click('slide-present');
+				setTimeout(() => {
+					Object.assign(window, { __secondExit: true });
+					click('slide-present-exit');
+				}, 100);
+			},
+			{ once: true }
+		);
+	});
 	await page.getByTestId('slide-present-exit').click();
+	await page.waitForFunction(() => '__secondExit' in window);
 	await expect(editor).toHaveAttribute('role', 'region');
 	await page.waitForTimeout(900);
 	expect((await log()).map((entry) => entry.type)).toEqual(['request', 'exit']);
 	expect(await fullscreenTestId(page)).toBeNull();
+});
+
+// A native exit has an animation, so its event comes up to 1.2 s after the
+// request. A wait that starts at the exit request ends before that event, and
+// WKWebView then loses the window of the WebView. The gate holds the exit.
+test('a new presentation waits for the event of a slow full-screen exit', async ({ page }) => {
+	await resetEnglishApp(page);
+	const editor = await createPresentation(page);
+	const log = await recordFullscreen(page);
+	await page.evaluate(() => {
+		const original = Document.prototype.exitFullscreen;
+		const gate = new Promise<void>((open) => Object.assign(window, { __endExit: open }));
+		Document.prototype.exitFullscreen = function (this: Document) {
+			return gate.then(() => original.call(this));
+		};
+	});
+	await page.getByTestId('slide-present').click();
+	await expect.poll(() => fullscreenTestId(page)).toBe('presentation-editor');
+	await page.getByTestId('slide-present-exit').click();
+	await expect(editor).toHaveAttribute('role', 'region');
+	// Longer than the settle time, so a wait from the exit request is over.
+	await page.waitForTimeout(700);
+	// The full-screen element covers the button, so send the click to the button,
+	// as the native scripts do.
+	await page.getByTestId('slide-present').dispatchEvent('click');
+	await expect(editor).toHaveAttribute('aria-modal', 'true');
+	await page.waitForTimeout(700);
+	expect((await log()).map((entry) => entry.type)).toEqual(['request']);
+	await page.evaluate(() => (window as unknown as { __endExit: () => void }).__endExit());
+	await expect.poll(async () => (await log()).length, { timeout: 5_000 }).toBe(3);
+	const [, exit, second] = await log();
+	expect([exit!.type, second!.type]).toEqual(['exit', 'request']);
+	expect(second!.at - exit!.at).toBeGreaterThanOrEqual(490);
+	await expect.poll(() => fullscreenTestId(page)).toBe('presentation-editor');
+	await expect(editor).toHaveAttribute('aria-modal', 'true');
 });
 
 test('a placeholder stays empty on the projected and exported slide', async ({
