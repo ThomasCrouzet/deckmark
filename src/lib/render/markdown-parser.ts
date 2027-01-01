@@ -3,13 +3,14 @@ import hljs from 'highlight.js/lib/common';
 import { escapeHTML } from '../html-escape';
 import { HeadingIdAllocator, preprocessWikiLinks, slugify } from '../wiki-links';
 import { hasMath } from './markdown-source';
+import { useNotes, type NoteOptions } from './markdown-notes';
 import { RenderCache } from './render-cache';
 import type { RenderStageSample } from './render-stages';
 
 const MAX_HIGHLIGHT_CHARS = 100_000;
 const cache = new RenderCache(8 * 1024 * 1024, 512);
 
-export interface MarkdownParserInput {
+export interface MarkdownParserInput extends NoteOptions {
 	content: string;
 	wikiLinks: boolean;
 	headingPermalinks: boolean;
@@ -241,6 +242,7 @@ export async function parseMarkdownSource(
 			}
 		]
 	});
+	const notes = useNotes(marked, source, input);
 	started = performance.now();
 	// Keep document-global references and heading deduplication in one lexer/parser.
 	const tokens = marked.lexer(source);
@@ -250,7 +252,7 @@ export async function parseMarkdownSource(
 		thread: executionThread
 	});
 	started = performance.now();
-	const html = marked.parser(tokens);
+	const html = marked.parser(tokens) + notes();
 	stages.push(
 		{ stage: 'parse', durationMs: performance.now() - started, thread: executionThread },
 		{ stage: 'highlight', durationMs: highlightMs, thread: executionThread },

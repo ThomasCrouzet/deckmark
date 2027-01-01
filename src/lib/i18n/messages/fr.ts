@@ -1056,6 +1056,13 @@ export const fr: Record<MessageKey, string> = {
 	// read
 	'read.codeBlock': 'Bloc de code',
 	'read.codeBlockLang': 'Code {lang}',
+	'read.alertNote': 'Note',
+	'read.alertTip': 'Astuce',
+	'read.alertImportant': 'Important',
+	'read.alertWarning': 'Avertissement',
+	'read.alertCaution': 'Attention',
+	'read.footnotes': 'Notes de bas de page',
+	'read.footnoteBack': 'Retour au renvoi {n}',
 	'read.frontmatterMeta': 'Métadonnées du document',
 	'read.mermaidError': 'Erreur Mermaid',
 	'read.mermaidUnsafeMedia':

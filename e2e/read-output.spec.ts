@@ -110,3 +110,131 @@ test('1041: a footnote definition is not a link, a reference definition is', asy
 	await expect(panel.getByText('footnote-gone.md')).toBeVisible();
 	await expect(panel.getByText(/Texte/)).toHaveCount(0);
 });
+
+test('1052: footnotes link both ways in Read and split, and stay inert', async ({ page }) => {
+	await note(page, footnotes);
+	await page.locator('button[data-mode="read"]').click();
+	const preview = page.locator('.mdsh-preview');
+	const refs = preview.locator('sup.footnote-ref a');
+	await expect(refs).toHaveText(['1', '2', '1']);
+	const items = preview.locator('section.footnotes li');
+	await expect(items).toHaveCount(2);
+	await expect(items.nth(0)).toContainText('First note.');
+	await expect(items.nth(1)).toContainText('A second paragraph of the second note.');
+	await expect(preview).toContainText('Literal [^absent] and [^1].');
+	await expect(preview.locator('[onerror], [onmouseover]')).toHaveCount(0);
+	expect(await page.evaluate(() => (window as unknown as { __xss?: number }).__xss)).toBeFalsy();
+	// One back link for each reference, and each link reaches its target.
+	await expect(items.nth(0).locator('a.footnote-backref')).toHaveCount(2);
+	await refs.nth(0).click();
+	await expect(items.nth(0)).toBeInViewport();
+	await items.nth(0).locator('a.footnote-backref').nth(0).click();
+	await expect(refs.nth(0)).toBeInViewport();
+	const ids = await preview.locator('[id]').evaluateAll((nodes) => nodes.map((node) => node.id));
+	expect(new Set(ids).size).toBe(ids.length);
+
+	await page.locator('button[data-mode="source"]').click();
+	await page.getByRole('button', { name: 'Afficher l’aperçu' }).click();
+	await expect(preview.locator('sup.footnote-ref a')).toHaveText(['1', '2', '1']);
+	await expect(preview.locator('section.footnotes li')).toHaveCount(2);
+
+	// An edit renders again and numbers the notes in the new reference order.
+	await page.locator('.cm-content').click();
+	await page.keyboard.press('ControlOrMeta+Home');
+	await page.keyboard.insertText('Start[^note].\n\n');
+	await expect(preview.locator('sup.footnote-ref a')).toHaveText(['1', '2', '1', '2']);
+	await expect(preview.locator('section.footnotes li').first()).toContainText('Second note');
+});
+
+test('1052: the documentation site keeps footnotes and alerts', async ({ page }) => {
+	const zip = new (await import('jszip')).default();
+	zip.file('README.md', `${footnotes}\n${alerts}`);
+	await page.getByTestId('projects-open').click();
+	const panel = page.getByRole('dialog', { name: 'Projets Markdown' });
+	await panel.locator('input[type=file][accept=".zip"]').setInputFiles({
+		name: 'site.zip',
+		mimeType: 'application/zip',
+		buffer: await zip.generateAsync({ type: 'nodebuffer' })
+	});
+	await panel.getByRole('button', { name: 'Exporter le site de documentation' }).click();
+	const downloading = page.waitForEvent('download');
+	await page.getByTestId('docs-site-run').click();
+	const site = await (
+		await import('jszip')
+	).default.loadAsync(await readFile(await (await downloading).path()));
+	// A footnote link is not a missing anchor.
+	await expect(page.getByTestId('docs-site-summary')).toContainText('0 avertissement(s)');
+	const html = await site.files['index.html']!.async('string');
+	expect(html).toContain('href="#mdsh-fn-1"');
+	expect(html).toContain('id="mdsh-fn-1"');
+	expect(html.match(/class="mdsh-alert-title"/g)).toHaveLength(5);
+});
+
+test('1052: five alerts have a title, and the source does not change', async ({ page }) => {
+	await note(page, alerts);
+	await page.locator('button[data-mode="read"]').click();
+	const preview = page.locator('.mdsh-preview');
+	await expect(preview.locator('.mdsh-alert-title')).toHaveText([
+		'Note',
+		'Astuce',
+		'Important',
+		'Avertissement',
+		'Attention'
+	]);
+	await expect(preview.locator('.mdsh-alert').first()).toHaveText(/^\s*Note\s*Note body\.\s*$/);
+	await expect(preview.locator('.mdsh-alert li')).toHaveText('Caution item.');
+	await expect(preview.locator('blockquote')).toHaveText('[!NOTE] same line stays a quote.');
+
+	await page.locator('button[data-mode="wysiwyg"]').click();
+	const editor = page.locator('.ProseMirror');
+	await expect(editor.locator('.mdsh-alert-title')).toHaveText([
+		'Note',
+		'Astuce',
+		'Important',
+		'Avertissement',
+		'Attention'
+	]);
+	await expect(editor.getByText('[!TIP]')).toBeHidden();
+	await page.locator('button[data-mode="source"]').click();
+	await expect
+		.poll(() => page.locator('.cm-content').evaluate((node) => (node as HTMLElement).innerText))
+		.toContain('> [!NOTE]\n> Note body.');
+
+	// An edit of an alert body keeps the marker in the file.
+	await page.locator('button[data-mode="wysiwyg"]').click();
+	await editor.getByText('Tip body.').click();
+	await page.keyboard.press('End');
+	await page.keyboard.insertText(' Edited.');
+	// The neighbor alerts keep their titles after the edit.
+	await expect(editor.locator('.mdsh-alert-title')).toHaveCount(5);
+	await expect(editor.getByText('[!NOTE]').first()).toBeHidden();
+	// The marker shows at the start of the text, so the keyboard can reach it.
+	await page.keyboard.press('Home');
+	await expect(editor.getByText('[!TIP]')).toBeVisible();
+	await page.locator('button[data-mode="source"]').click();
+	await expect(page.locator('.cm-content')).toContainText('Tip body. Edited.');
+	await expect(page.locator('.cm-content')).toContainText('> [!TIP]');
+	await expect(page.locator('.cm-content')).not.toContainText('\\[');
+});
+
+test('1052: HTML and PDF exports keep footnotes and alerts', async ({ page, browser }) => {
+	await note(page, `${footnotes}\n${alerts}`);
+	const html = await exportHtml(page);
+	await capturePrint(page);
+	await runCommand(page, 'Exporter en PDF');
+	await expect.poll(() => printed(page)).toContain('footnotes');
+	for (const output of [html, await printed(page)]) {
+		const exported = await browser.newPage();
+		await exported.setContent(output);
+		await expect(exported.locator('sup.footnote-ref a')).toHaveCount(3);
+		await expect(exported.locator('.mdsh-alert-title')).toHaveCount(5);
+		const targets = await exported
+			.locator('sup.footnote-ref a, a.footnote-backref')
+			.evaluateAll((links) =>
+				links.map((link) => !!document.getElementById(link.getAttribute('href')!.slice(1)))
+			);
+		expect(targets).toHaveLength(6);
+		expect(targets.every(Boolean)).toBe(true);
+		await exported.close();
+	}
+});

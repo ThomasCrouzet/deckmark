@@ -1023,6 +1023,13 @@ export const en = {
 	// read
 	'read.codeBlock': 'Code block',
 	'read.codeBlockLang': 'Code {lang}',
+	'read.alertNote': 'Note',
+	'read.alertTip': 'Tip',
+	'read.alertImportant': 'Important',
+	'read.alertWarning': 'Warning',
+	'read.alertCaution': 'Caution',
+	'read.footnotes': 'Footnotes',
+	'read.footnoteBack': 'Back to reference {n}',
 	'read.frontmatterMeta': 'Document metadata',
 	'read.mermaidError': 'Mermaid error',
 	'read.mermaidUnsafeMedia':

@@ -305,6 +305,7 @@ export async function exportHTML(
 				? { projectContext: { projectId: file.projectId, relativePath: file.relativePath } }
 				: {}),
 			allowRemoteImages: options.allowNetworkImages === true,
+			idPrefix: '',
 			...(options.signal ? { signal: options.signal } : {})
 		}),
 		options.signal
@@ -370,6 +371,7 @@ export async function exportPDF(
 				: {}),
 			showFrontmatter: false,
 			allowRemoteImages: options.allowNetworkImages === true,
+			idPrefix: '',
 			...(options.signal ? { signal: options.signal } : {})
 		}),
 		options.signal

@@ -290,6 +290,41 @@
 	background: var(--color-accent-tint);
 }
 
+/* --- GitHub alerts and footnotes ------------------------------------------ */
+/* The title names the type, so the color only adds to it. */
+.mdsh-preview .mdsh-alert {
+	--alert: var(--color-accent);
+	margin: 0.75em 0;
+	padding: 0.1em 0 0.1em 14px;
+	border-left: 3px solid var(--alert);
+}
+.mdsh-preview .mdsh-alert-important {
+	--alert: var(--syntax-keyword);
+}
+.mdsh-preview .mdsh-alert-warning {
+	--alert: var(--syntax-number);
+}
+.mdsh-preview .mdsh-alert-caution {
+	--alert: var(--color-danger);
+}
+.mdsh-preview .mdsh-alert-title {
+	margin: 0.3em 0;
+	color: var(--alert);
+	font-weight: 600;
+}
+.mdsh-preview .footnotes {
+	margin-top: 2em;
+	border-top: 1px solid var(--color-line);
+	color: var(--color-muted);
+	font-size: 0.875em;
+}
+.mdsh-preview .footnote-ref a {
+	padding: 0 2px;
+}
+.mdsh-preview .footnote-backref {
+	text-decoration: none;
+}
+
 /* --- Math (KaTeX) -------------------------------------------------------- */
 .mdsh-preview .math-block {
 	margin: 1.2em 0;

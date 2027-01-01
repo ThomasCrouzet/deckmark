@@ -707,6 +707,7 @@
 				remarkPreserveEmptyLinePlugin,
 				syncHeadingIdPlugin,
 				incrementalHeadingIds,
+				alertDisplay,
 				linkTooltipConfig: linkTooltipConfigCtx,
 				imageBlockConfig: imageBlockConfigCtx,
 				inlineImageConfig: inlineImageConfigCtx,
@@ -1653,6 +1654,7 @@
 		await instance.editor.remove(syncHeadingIdPlugin);
 		instance.editor.use(incrementalHeadingIds);
 		instance.editor.use(wikiLinkPlugins);
+		instance.editor.use(alertDisplay);
 		installCompositionEnter(instance.editor);
 		installTableBreaks(instance.editor);
 		installTableParagraph(instance.editor);
