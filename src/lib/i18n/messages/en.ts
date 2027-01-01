@@ -500,6 +500,11 @@ export const en = {
 	'export.remoteImagesPrompt':
 		'{n} external image(s) will be downloaded. Their hosts will receive a request.',
 	'export.remoteImagesConfirm': 'Allow and export',
+	'export.failedImagesTitle': 'Images not prepared',
+	'export.failedImagesPrompt':
+		'{n} image(s) could not be prepared: {sources}.\n\nIf you continue, the file shows the alternative text in place of each one.',
+	'export.failedImagesConfirm': 'Continue without them',
+	'export.imageOmitted': 'Image not available',
 	'export.mediaFailed': '{n} image(s) could not be prepared: {sources}. The export was cancelled.',
 	'export.printDialogOpened': 'Print dialog opened. Choose Save as PDF to create the file.',
 

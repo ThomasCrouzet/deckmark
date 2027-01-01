@@ -59,6 +59,9 @@ export interface MediaIssue {
 	reason: MediaIssueReason;
 }
 
+/** Issues of one image. An export can leave such an image out. */
+const omittableIssues = new WeakSet<MediaIssue>();
+
 export interface PreparedMedia {
 	html: string;
 	issues: MediaIssue[];
@@ -69,6 +72,11 @@ export class MediaPreparationError extends Error {
 	constructor(public readonly issues: readonly MediaIssue[]) {
 		super(`Media preparation failed for ${issues.length} source(s)`);
 		this.name = 'MediaPreparationError';
+	}
+
+	/** True when each issue is an image that has an alternative text. */
+	get canOmitImages(): boolean {
+		return this.issues.every((issue) => omittableIssues.has(issue));
 	}
 
 	get needsNetworkConsent(): boolean {
@@ -482,9 +490,20 @@ function collectMediaReferences(root: DocumentFragment): MediaReference[] {
 	return references;
 }
 
+export interface PrepareMediaOptions {
+	allowNetwork: boolean;
+	maxTotalBytes?: number;
+	signal?: AbortSignal | undefined;
+	/**
+	 * Replaces each failed image with its alternative text. This value is the
+	 * text of an image that has none.
+	 */
+	omitFailed?: string | undefined;
+}
+
 export async function prepareHtmlMedia(
 	html: string,
-	opts: { allowNetwork: boolean; maxTotalBytes?: number; signal?: AbortSignal | undefined }
+	opts: PrepareMediaOptions
 ): Promise<PreparedMedia> {
 	if (typeof document === 'undefined') return { html, issues: [], embedded: 0 };
 	const template = document.createElement('template');
@@ -493,13 +512,26 @@ export async function prepareHtmlMedia(
 	const issues: MediaIssue[] = [];
 	let embedded = 0;
 	let totalBytes = 0;
+	const fail = (node: Element, source: string, reason: MediaIssueReason) => {
+		const image = node.tagName.toLowerCase();
+		if (opts.omitFailed === undefined) {
+			const issue = { source, reason };
+			omittableIssues.add(issue);
+			issues.push(issue);
+		} else if (image === 'img') {
+			const text = document.createElement('span');
+			text.className = 'mdsh-image-omitted';
+			text.textContent = node.getAttribute('alt') || opts.omitFailed;
+			node.replaceWith(text);
+		} else node.remove();
+	};
 	for (const image of template.content.querySelectorAll('img')) {
 		if (
 			!image.getAttribute('src') &&
 			!image.getAttribute('data-mdsh-remote-src') &&
 			!image.getAttribute('data-mdsh-media-src')
 		) {
-			issues.push({ source: image.getAttribute('alt') ?? '', reason: 'unreadable' });
+			fail(image, image.getAttribute('alt') ?? '', 'unreadable');
 		}
 	}
 
@@ -523,7 +555,7 @@ export async function prepareHtmlMedia(
 		const source = reference.source.trim();
 		if (source.startsWith('#')) {
 			if (reference.node.tagName.toLowerCase() === 'img') {
-				issues.push({ source, reason: 'invalid-content' });
+				fail(reference.node, source, 'invalid-content');
 			}
 			continue;
 		}
@@ -544,10 +576,11 @@ export async function prepareHtmlMedia(
 				}
 			} catch (error) {
 				checkAborted(opts.signal);
-				issues.push({
-					source: reference.node.getAttribute('alt') || source.slice(0, 80),
-					reason: errorReason(error)
-				});
+				fail(
+					reference.node,
+					reference.node.getAttribute('alt') || source.slice(0, 80),
+					errorReason(error)
+				);
 			}
 			continue;
 		}
@@ -571,7 +604,7 @@ export async function prepareHtmlMedia(
 			reference.node.classList.remove('mdsh-remote-image-blocked');
 		} catch (error) {
 			checkAborted(opts.signal);
-			issues.push({ source, reason: errorReason(error) });
+			fail(reference.node, source, errorReason(error));
 			if (/^blob:/i.test(source)) {
 				reference.node.setAttribute('data-mdsh-media-src', source);
 				reference.node.removeAttribute(reference.attribute);
@@ -584,7 +617,7 @@ export async function prepareHtmlMedia(
 
 export async function prepareHtmlMediaOrThrow(
 	html: string,
-	opts: { allowNetwork: boolean; maxTotalBytes?: number; signal?: AbortSignal | undefined }
+	opts: PrepareMediaOptions
 ): Promise<string> {
 	const prepared = await prepareHtmlMedia(html, opts);
 	if (prepared.issues.length > 0) throw new MediaPreparationError(prepared.issues);

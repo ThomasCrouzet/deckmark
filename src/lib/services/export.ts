@@ -21,9 +21,12 @@ import { IMPORT_LIMITS, MAX_IMAGE_BYTES } from '../config';
 import { isPresentation } from '../presentation/detect';
 import { documentKindForFile, isBinaryDocument } from '../document-kind';
 import { activeProfile, applyExportProfile } from '../export-profiles';
+import { t } from '#lib/i18n/index.js';
 
 export interface MediaExportOptions {
 	allowNetworkImages?: boolean;
+	/** Exports without the images that fail, after the user accepts it. */
+	omitFailedImages?: boolean;
 	signal?: AbortSignal;
 	onDialog?: () => void;
 }
@@ -42,6 +45,10 @@ function presentationBasename(title: string, fallback: string): string {
 		.replace(/^-+|-+$/g, '')
 		.slice(0, 120);
 	return basename || fallback;
+}
+
+function omittedText(options: MediaExportOptions): string | undefined {
+	return options.omitFailedImages ? t('export.imageOmitted') : undefined;
 }
 
 async function exportPresentationHTML(
@@ -75,7 +82,8 @@ async function exportPresentationHTML(
 	});
 	const htmlWithEmbeddedMedia = await media.prepareHtmlMediaOrThrow(rendered.html, {
 		allowNetwork: options.allowNetworkImages === true,
-		signal: options.signal
+		signal: options.signal,
+		omitFailed: omittedText(options)
 	});
 	const html = await presentation.buildPresentationHtmlDocument(
 		docTitle,
@@ -123,7 +131,8 @@ async function exportPresentationPDF(
 	});
 	const htmlWithEmbeddedMedia = await media.prepareHtmlMediaOrThrow(rendered.html, {
 		allowNetwork: options.allowNetworkImages === true,
-		signal: options.signal
+		signal: options.signal,
+		omitFailed: omittedText(options)
 	});
 	const html = presentation.buildPresentationPrintDocument(
 		docTitle,
@@ -312,7 +321,8 @@ export async function exportHTML(
 	);
 	const bodyHtml = await prepareHtmlMediaOrThrow(renderedHtml, {
 		allowNetwork: options.allowNetworkImages === true,
-		signal: options.signal
+		signal: options.signal,
+		omitFailed: omittedText(options)
 	});
 	const docTitle = title || fallback;
 	const builtHtml = await buildStandaloneHtmlDocument(
@@ -378,7 +388,8 @@ export async function exportPDF(
 	);
 	const bodyHtml = await prepareHtmlMediaOrThrow(renderedHtml, {
 		allowNetwork: options.allowNetworkImages === true,
-		signal: options.signal
+		signal: options.signal,
+		omitFailed: omittedText(options)
 	});
 	const docTitle = title || fallback;
 	const builtPrint = buildPrintDocument({

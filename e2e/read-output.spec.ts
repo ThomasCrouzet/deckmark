@@ -238,3 +238,42 @@ test('1052: HTML and PDF exports keep footnotes and alerts', async ({ page, brow
 		await exported.close();
 	}
 });
+
+for (const format of ['HTML', 'PDF'] as const) {
+	test(`1040: a failed image can be left out of the ${format} export`, async ({
+		page
+	}, testInfo) => {
+		await note(page, `# Report\n\nBefore.\n\n![Dead diagram](${DEAD})\n\nAfter.\n`);
+		if (format === 'PDF') await capturePrint(page);
+		const downloads: string[] = [];
+		page.on('download', (download) => downloads.push(download.suggestedFilename()));
+		const start = async () => {
+			await runCommand(page, `Exporter en ${format}`);
+			await page
+				.getByRole('dialog', { name: 'Incorporer les images externes ?' })
+				.getByRole('button', { name: 'Autoriser et exporter' })
+				.click();
+			return page.getByRole('dialog', { name: 'Images non préparées' });
+		};
+		const first = await start();
+		await expect(first).toContainText(DEAD);
+		await first.getByRole('button', { name: 'Annuler' }).click();
+		await expect(first).toBeHidden();
+		expect(downloads).toEqual([]);
+		expect(await printed(page)).toBe('');
+
+		const second = await start();
+		const downloading = format === 'HTML' ? page.waitForEvent('download') : null;
+		await second.getByRole('button', { name: 'Continuer sans ces images' }).click();
+		let output: string;
+		if (downloading) output = await readFile(await (await downloading).path(), 'utf8');
+		else {
+			await expect.poll(() => printed(page)).toContain('After.');
+			output = await printed(page);
+		}
+		expect(output).toContain('Dead diagram');
+		expect(output).not.toContain('images-test.invalid');
+		expect(output).toMatch(/Before\.[\s\S]*class="mdsh-image-omitted">Dead diagram<[\s\S]*After\./);
+		await testInfo.attach(`export-${format}`, { body: output, contentType: 'text/html' });
+	});
+}
