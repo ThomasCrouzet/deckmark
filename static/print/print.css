@@ -249,6 +249,16 @@ tr:nth-child(even) td {
 	background: #fafafa;
 }
 
+/* The words of this table fit (src/lib/render/print-tables.ts). Only a cell with
+   a long string, such as a URL, breaks at any point. A narrow window keeps the
+   general rule, because the page must not become wider than the window. */
+@media print, (min-width: 21cm) {
+	.mdsh-whole-words :is(th, td):not(.mdsh-breakable),
+	.mdsh-whole-words :is(th, td):not(.mdsh-breakable) a {
+		overflow-wrap: break-word;
+	}
+}
+
 /* --- Images -------------------------------------------------------------- */
 img {
 	max-width: 100%;

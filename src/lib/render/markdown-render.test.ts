@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { renderMarkdown, renderMarkdownDetailed } from './markdown';
+import { parseMarkdownSource } from './markdown-parser';
 
 describe('renderMarkdown - front-matter fields, dates, and chips', () => {
 	it('renders known fields in author, date, created, updated, and description order', async () => {
@@ -82,5 +83,31 @@ author: Thomas
 		const res = await renderMarkdownDetailed('# Mon H1\n\ncorps');
 		expect(res.title).toBe('Mon H1');
 		expect(res.frontmatter).toEqual({});
+	});
+});
+
+describe('renderMarkdown - footnote search', () => {
+	// An E2E test cannot separate this cost from the load of the page.
+	it('does not read the rest of a note without blank lines for each paragraph', async () => {
+		const parse = async (mark: string) => {
+			const started = performance.now();
+			await parseMarkdownSource({
+				content: `Text ${mark}\n# Title\n`.repeat(10_000),
+				wikiLinks: false,
+				headingPermalinks: false,
+				codeLabel: '',
+				codeLanguageLabel: ''
+			});
+			return performance.now() - started;
+		};
+		await parse('[x1]');
+		const plain = await parse('[x1]');
+		expect(await parse('[^1]')).toBeLessThan(plain * 5 + 100);
+	});
+
+	it('finds a definition after the lines of its paragraph', async () => {
+		const html = await renderMarkdown('Text[^1]\n<b>more</b>\n2. same\n[^1]: Note.\n');
+		expect(html).toContain('<li id=');
+		expect(html).not.toContain('[^1]');
 	});
 });

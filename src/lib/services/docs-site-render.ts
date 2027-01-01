@@ -255,8 +255,13 @@ function applyLinkPolicy(
 			continue;
 		}
 		const href = anchor.getAttribute('href');
-		// The renderer owns both ends of a footnote link.
-		if (!href || anchor.matches('.footnote-ref a, a.footnote-backref')) continue;
+		// The renderer owns both ends of a footnote link. The class alone is not
+		// enough, because a document can hold it.
+		if (
+			!href ||
+			(/^#mdsh-fn(?:ref)?-\d/.test(href) && anchor.matches('.footnote-ref a, a.footnote-backref'))
+		)
+			continue;
 		const resolved = resolveSiteDestination(plan, page.sourcePath, href, 'link');
 		if (resolved.kind === 'page' || resolved.kind === 'asset' || resolved.kind === 'file') {
 			if (resolved.href) anchor.setAttribute('href', resolved.href);

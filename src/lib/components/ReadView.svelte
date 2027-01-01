@@ -8,7 +8,7 @@
 	import '../render/preview.css';
 	import { filesStore } from '#lib/files.svelte.js';
 	import { decodeWikiTarget } from '#lib/wiki-links.js';
-	import { t, type MessageKey } from '#lib/i18n/index.js';
+	import { i18n, t, type MessageKey } from '#lib/i18n/index.js';
 	import { mermaidThemeFromDataTheme } from '#lib/theme.js';
 	import { themeStore } from '#lib/ui/theme.svelte.js';
 	import { notify } from '#lib/notify.svelte.js';
@@ -646,6 +646,8 @@
 		void retryVersion;
 		// Subscribe to theme pref so light/dark toggles re-run Mermaid.
 		void themeStore.effective;
+		// The rendered HTML holds interface text, such as the alert titles.
+		void i18n.locale;
 		void doRender(c, f, projectId, relativePath);
 		return () => renderController?.abort();
 	});
