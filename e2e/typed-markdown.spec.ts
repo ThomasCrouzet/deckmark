@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { createFirstFile, resetAppState, writeSourceContent } from './helpers';
+import { editSentence, placeCaretBefore } from './source-fidelity-harness';
 
 // resetAppState sets the mode and the locale before the first app boot.
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -411,6 +412,41 @@ test.describe('#1034 links and URLs typed in Edit mode', () => {
 		await page.keyboard.type('a `https://a.fr [b](c)` d');
 		await expectSaved(page, 'a `https://a.fr [b](c)` d');
 		expect(await linksIn(page, '.ProseMirror')).toEqual([]);
+	});
+
+	// The serializer uses U+FDD0 to U+FDEF for itself. A note can hold them too.
+	test('keeps the reserved characters that a note already holds', async ({ page }) => {
+		const blocks = [
+			'Alpha [site](https://a.fr/x_(y)?a=1&b=2) \uFDD0\uFDE7 end.',
+			'Bravo https\\://b.fr and \uFDEF `\uFDDA` end.',
+			'Charlie www.c.fr and [\uFDE1](https://c.fr/\uFDE2?a&b) end.',
+			'Delta end.'
+		];
+		await openInEdit(page, blocks.join('\n\n'));
+		const editor = page.locator('.ProseMirror');
+		const shown = ['\uFDD0\uFDE7', '\uFDEF \uFDDA', '\uFDE1', 'Delta'];
+		for (const [index, text] of shown.entries())
+			await expect(editor.locator('> p').nth(index)).toContainText(text);
+		// The last block first: an edit elsewhere. Then an edit in each block.
+		for (const index of [3, 2, 1, 0]) {
+			await editSentence(page, blocks[index]!.split(' ')[0]!, `Edited${index}`);
+			blocks[index] = blocks[index]!.replace(/^\w+/, `Edited${index}`);
+			await expectSaved(page, blocks.join('\n\n'));
+		}
+		// A new block type makes the serializer write the block again.
+		await placeCaretBefore(page, 'Edited0');
+		await page.keyboard.type('## ');
+		await expect(editor.locator('h2')).toContainText('Edited0');
+		blocks[0] = `## ${blocks[0]}`;
+		await expectSaved(page, blocks.join('\n\n'));
+	});
+
+	test('keeps reserved characters typed beside links', async ({ page }) => {
+		await openInEdit(page, '');
+		await caretAfter(page, '');
+		await page.keyboard.insertText('\uFDD0 \uFDEF ');
+		await page.keyboard.type('[a](https://a.fr/(b)?c&d) www.a.fr/?c&d end');
+		await expectSaved(page, '\uFDD0 \uFDEF [a](https://a.fr/(b)?c&d) www.a.fr/?c&d end');
 	});
 
 	test('saves a composed URL without an escape', async ({ page, browserName }) => {

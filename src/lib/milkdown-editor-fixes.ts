@@ -101,7 +101,9 @@ export function installEditorSchemaFixes(editor: Editor): void {
 	const fixSerializer: MilkdownPlugin = (ctx) => async () => {
 		await ctx.wait(SerializerReady);
 		const previous = ctx.get(serializerCtx);
-		ctx.set(serializerCtx, (doc) => writeTypedLinks(unwrapAutolinks(previous(doc))));
+		ctx.set(serializerCtx, (doc) =>
+			writeTypedLinks(doc, (node) => unwrapAutolinks(previous(node)))
+		);
 	};
 	editor.use(fixSerializer);
 	editor.use(
