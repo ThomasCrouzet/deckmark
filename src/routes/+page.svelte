@@ -320,7 +320,7 @@
 		const open = modals.anyOpen || promptStore.open || projectsOpen || !!diskConflictStore.pending;
 		if (open && !hadDialog) {
 			dialogTrigger = document.activeElement as HTMLElement | null;
-			const editor = dialogTrigger?.closest('.cm-search')?.closest('.cm-editor');
+			const editor = dialogTrigger?.closest('.cm-search')?.closest('.cm-editor, .mdsh-content-col');
 			const name = dialogTrigger?.getAttribute('name');
 			const tagName = dialogTrigger?.localName;
 			const type = dialogTrigger?.getAttribute('type') ?? null;

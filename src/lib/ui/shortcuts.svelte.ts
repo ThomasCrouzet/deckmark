@@ -35,7 +35,10 @@ export function buildKeydownHandler(cb: ShortcutCallbacks) {
 			target?.tagName === 'TEXTAREA' ||
 			target?.tagName === 'SELECT' ||
 			target?.isContentEditable;
-		if (editable && !target?.closest?.('.cm-editor, .milkdown, .ProseMirror, .presentation-editor'))
+		if (
+			editable &&
+			!target?.closest?.('.cm-editor, .cm-search, .milkdown, .ProseMirror, .presentation-editor')
+		)
 			return;
 		// App commands use the platform primary modifier. On macOS this is
 		// Command. Control-only keys keep their native text navigation in the
