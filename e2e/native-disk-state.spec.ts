@@ -126,6 +126,57 @@ async function expectDiskState(page: Page, state: 'saved' | 'pending'): Promise<
 	else await expect(row).toHaveAttribute('aria-label', /non enregistrées sur le disque/);
 }
 
+test.describe('#1037 a file is changed only by an edit', () => {
+	test('a file opened alone stays saved after each mode', async ({ page }) => {
+		await mockNativeDisk(page, { '/work/mixed.md': MIXED });
+		await resetAppState(page);
+		await openFileAlone(page, '/work/mixed.md');
+		await expectDiskState(page, 'saved');
+		await visitModes(page);
+		await expectDiskState(page, 'saved');
+
+		await typeAtEnd(page, 'A real edit.\n');
+		await expectDiskState(page, 'pending');
+		await save(page);
+		await expectDiskState(page, 'saved');
+		expect(await diskRead(page, '/work/mixed.md')).toBe(`${MIXED}A real edit.\n`);
+	});
+
+	test('a file of a disk folder stays saved after each mode', async ({ page }) => {
+		await mockNativeDisk(page, { [file('mixed.md')]: MIXED });
+		await resetAppState(page);
+		await openFolder(page);
+		await closeProjects(page);
+		await openFromTree(page, 'mixed.md');
+		await visitModes(page);
+		await expectDiskState(page, 'saved');
+		expect(await diskRead(page, file('mixed.md'))).toBe(MIXED);
+	});
+
+	test('a file with CRLF line ends stays saved after each mode', async ({ page }) => {
+		const windows = MIXED.replaceAll('\n', '\r\n');
+		await mockNativeDisk(page, { '/work/windows.md': windows });
+		await resetAppState(page);
+		await openFileAlone(page, '/work/windows.md');
+		await visitModes(page);
+		await expectDiskState(page, 'saved');
+		await page.reload();
+		await page.locator('.mdsh-shell[aria-busy="false"]:not([inert])').waitFor();
+		await expectDiskState(page, 'saved');
+		expect(await diskRead(page, '/work/windows.md')).toBe(windows);
+	});
+
+	test('an edit that restores the text of the disk clears the mark', async ({ page }) => {
+		await mockNativeDisk(page, { '/work/note.md': '# Note\n' });
+		await resetAppState(page);
+		await openFileAlone(page, '/work/note.md');
+		await typeAtEnd(page, 'x');
+		await expectDiskState(page, 'pending');
+		await page.keyboard.press('Backspace');
+		await expectDiskState(page, 'saved');
+	});
+});
+
 test.describe('#1038 one save state on each surface', () => {
 	test('the folder badge and the state text are not cut at 1280 px', async ({ page }) => {
 		await page.setViewportSize({ width: 1280, height: 800 });

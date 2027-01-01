@@ -305,6 +305,7 @@ class FilesStore {
 			// Throttled: a backup limit warning never costs a keystroke.
 			scheduleBackupCapacityCheck();
 			this.crossTab.post({ type: 'draft-written', id, updatedAt });
+			void this.refreshDiskState([id]);
 		},
 		onDraftReconciled: (row) => {
 			const file = this.library.find((entry) => entry.id === row.id);
@@ -568,6 +569,35 @@ class FilesStore {
 	}
 
 	/**
+	 * Compares documents with the last known content of their disk file. After
+	 * it, `dirty` tells if that file contains the last change. Without `ids`,
+	 * the comparison covers the library.
+	 */
+	async refreshDiskState(ids?: readonly string[]): Promise<void> {
+		const wanted = ids && new Set(ids);
+		const files = this.library.filter(
+			(file) => (!wanted || wanted.has(file.id)) && this.hasDiskFile(file)
+		);
+		if (files.length === 0) return;
+		try {
+			const { refreshDiskState } = await import('./disk-state');
+			await refreshDiskState(files, {
+				getFile: (id) => this.library.find((file) => file.id === id),
+				inFolder: (file) => this.diskFolder(file) !== undefined
+			});
+		} catch (error) {
+			reportError('disk state', error);
+		}
+	}
+
+	/** The same comparison for each document of one project. */
+	refreshProjectDiskState(projectId: string): Promise<void> {
+		return this.refreshDiskState(
+			this.library.filter((file) => file.projectId === projectId).map((file) => file.id)
+		);
+	}
+
+	/**
 	 * §M3 - Receives a message from ANOTHER tab (never from the sender:
 	 * BroadcastChannel does not echo back to itself → no loop).
 	 *
@@ -670,6 +700,7 @@ class FilesStore {
 				this.saveQueue.trackPersisted(row);
 				this.metaIndex.invalidateMeta(id);
 				void this.refreshBrokenLinks();
+				void this.refreshDiskState([id]);
 				return;
 			}
 			if (![...this.files, ...this.closedFiles].some((entry) => entry === file)) return;
@@ -693,6 +724,7 @@ class FilesStore {
 			this.locallyDirty.delete(id);
 			this.saveQueue.trackPersisted(row);
 			this.metaIndex.invalidateMeta(id);
+			void this.refreshDiskState([id]);
 			if (row.open === false) {
 				this.detachFromView(id, file);
 				if (!this.closedFiles.some((entry) => entry.id === id)) this.closedFiles.push(file);
@@ -768,6 +800,8 @@ class FilesStore {
 		void this.reclaimClosedBodies().catch(() => undefined);
 		// Background FSA check - no await (must not block the display).
 		void this.refreshBrokenLinks();
+		// A change that waited for a disk save in the last session still waits.
+		void this.refreshDiskState();
 		return true;
 	}
 
@@ -926,6 +960,7 @@ class FilesStore {
 		} = {}
 	): FileItem {
 		const kind = options.kind ?? documentKindForFile({ name, content });
+		const now = Date.now();
 		const file: FileItem = {
 			id: newId(),
 			name: uniqueName(
@@ -938,8 +973,8 @@ class FilesStore {
 			...(options.data ? { data: options.data } : {}),
 			...(options.sourceFileId ? { sourceFileId: options.sourceFileId } : {}),
 			origin: options.origin ?? (content.length > 0 || options.data ? 'imported' : 'created'),
-			createdAt: Date.now(),
-			updatedAt: Date.now(),
+			createdAt: now,
+			updatedAt: now,
 			dirty: content.length > 0 || !!options.data
 		};
 		this.rememberActive();
@@ -1558,6 +1593,7 @@ class FilesStore {
 						}
 					}
 					if (any) void this.refreshBrokenLinks();
+					void this.refreshDiskState(addedIds);
 				})
 				.catch((error: unknown) => reportPersistenceError(error, 'load'));
 		}
@@ -1996,6 +2032,7 @@ class FilesStore {
 		}
 		for (const row of rows) this.metaIndex.invalidateMeta(row.id);
 		this.crossTab.post({ type: 'reorder' });
+		void this.refreshDiskState(rows.map((row) => row.id));
 		return applied;
 	}
 
@@ -2025,7 +2062,8 @@ class FilesStore {
 	private get exportDeps() {
 		return {
 			getFiles: () => this.library,
-			scheduleSave: (id: string) => this.scheduleSave(id)
+			scheduleSave: (id: string) => this.scheduleSave(id),
+			hasDiskFile: (file: FileItem) => this.hasDiskFile(file)
 		};
 	}
 

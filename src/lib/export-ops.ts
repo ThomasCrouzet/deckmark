@@ -59,6 +59,8 @@ async function reportMediaFailure(error: unknown, fallback: string): Promise<voi
 export interface ExportDeps {
 	getFiles: () => readonly FileItem[];
 	scheduleSave: (id: string) => void;
+	/** True when a file on disk holds the document. */
+	hasDiskFile?: (file: FileItem) => boolean;
 }
 
 /**
@@ -125,7 +127,8 @@ export async function exportAllZip(deps: ExportDeps): Promise<void> {
 			f.mime !== file.mime
 		)
 			continue;
-		f.dirty = false;
+		// A copy does not put the change in the file on disk.
+		if (!deps.hasDiskFile?.(f)) f.dirty = false;
 		deps.scheduleSave(f.id);
 	}
 }

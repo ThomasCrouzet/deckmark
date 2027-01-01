@@ -239,7 +239,8 @@ test('a failed link revision keeps the repair state and the written bytes', asyn
 	await expect(toolbarStatus(page)).toHaveAttribute('data-origin', 'broken');
 	await expect(toolbarStatus(page)).toHaveAttribute('data-sync', 'broken');
 	await expect(page.getByText(/Stockage plein/)).toBeVisible();
-	await expect(page.getByText(/enregistré sur le disque/)).toHaveCount(0);
+	// The success message starts with the quoted file name.
+	await expect(page.getByText(/» enregistré sur le disque/)).toHaveCount(0);
 	await expect(page.getByRole('dialog', { name: /Résoudre le conflit disque/ })).toHaveCount(0);
 
 	await page.evaluate(() =>

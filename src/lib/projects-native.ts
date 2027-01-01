@@ -205,6 +205,26 @@ async function storeBaseline(projectId: string, baseline: Record<string, string>
 	await db.metadata.put({ key: baselineKey(projectId), value: JSON.stringify(baseline) });
 }
 
+/** The last known disk content of each path, and the paths without a file. */
+export async function readNativeProjectRevisions(
+	projectId: string
+): Promise<{ baseline: Record<string, string>; missing: ReadonlySet<string> }> {
+	const missing = new Set((await loadMissing(projectId)).keys());
+	return { baseline: await loadBaseline(projectId), missing };
+}
+
+/**
+ * Ends an operation with the save state of its documents. The stored baseline
+ * is then complete, so the comparison sees the real content of the disk.
+ */
+async function thenRefreshState<T>(projectId: string, operation: Promise<T>): Promise<T> {
+	try {
+		return await operation;
+	} finally {
+		await filesStore.refreshProjectDiskState(projectId);
+	}
+}
+
 const MANIFEST_PREFIX = 'project-native-manifest:';
 const MISSING_PREFIX = 'project-native-missing:';
 
@@ -527,6 +547,7 @@ export async function reopenNativeProjects(): Promise<NativeProjectFailure[]> {
 	} catch {
 		/* Recovery stays best effort. The journal remains for the next start. */
 	}
+	for (const project of linked) await filesStore.refreshProjectDiskState(project.id);
 	return failed;
 }
 
@@ -1183,11 +1204,14 @@ export function refreshNativeProjectFromDisk(
 	providedSnapshot?: NativeProjectSnapshot,
 	options?: { authoritative?: boolean }
 ): Promise<NativeProjectReport> {
-	return runProjectOperation(projectId, () =>
-		refreshNativeProjectFromDiskInternal(
-			projectId,
-			providedSnapshot,
-			options?.authoritative === true
+	return thenRefreshState(
+		projectId,
+		runProjectOperation(projectId, () =>
+			refreshNativeProjectFromDiskInternal(
+				projectId,
+				providedSnapshot,
+				options?.authoritative === true
+			)
 		)
 	);
 }
@@ -1261,8 +1285,9 @@ export function resolveNativeProjectMissingEntry(
 	path: string,
 	resolution: 'recreate' | 'retain'
 ): Promise<NativeProjectMissingEntry[]> {
-	return runProjectOperation(projectId, () =>
-		resolveMissingEntryInternal(projectId, path, resolution)
+	return thenRefreshState(
+		projectId,
+		runProjectOperation(projectId, () => resolveMissingEntryInternal(projectId, path, resolution))
 	);
 }
 
@@ -1295,6 +1320,8 @@ async function saveNativeProjectInternal(projectId: string): Promise<NativeProje
 	const remember = (entry: NativeProjectManifestEntry & { revision: string }): void => {
 		delta.stored.set(entry.relativePath, storedEntry(entry, entry.revision));
 	};
+	// The mark of a change from an earlier session comes from this comparison.
+	await filesStore.refreshProjectDiskState(projectId);
 	// Only a dirty document, a changed disk entry or an unresolved path needs a
 	// body read. Clean documents whose baseline matches the disk are skipped
 	// before any hydration.

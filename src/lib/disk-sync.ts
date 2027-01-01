@@ -136,6 +136,8 @@ async function openFromDiskFsa(deps: DiskSyncDeps, options: ImportOptions): Prom
 			const epoch = await getDiskLinkEpoch();
 			item = deps.onCreate(file.name, content);
 			item.linkedToDisk = true;
+			// The text is the text of the file. Only an edit changes it.
+			item.dirty = false;
 			// §C2 - Records the disk state (mtime + size) at open time. Serves as a
 			// reference to detect an external modification before a future write.
 			item.diskLastModified = file.lastModified;
@@ -288,6 +290,9 @@ async function ingestDesktopOpens(
 			const item = deps.onCreate(file.name, file.content);
 			createdItem = item;
 			item.linkedToDisk = true;
+			// The text is the text of the file. Only an edit changes it.
+			item.dirty = false;
+			item.diskPath = file.path;
 			item.diskLastModified = file.lastModified;
 			item.diskSize = file.size;
 			item.diskRevision = file.revision;
