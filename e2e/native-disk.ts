@@ -246,7 +246,7 @@ export async function openFileAlone(page: Page, path: string): Promise<void> {
 	await page.locator('[data-actions-trigger]').click();
 	await page
 		.getByRole('menu', { name: 'Actions', exact: true })
-		.locator('[data-menu-item="open-local"]')
+		.locator('[data-menu-item="import"]')
 		.click();
 	const name = path.split('/').pop()!.replace(/\.md$/, '');
 	// The library numbers a second document with the same name.
