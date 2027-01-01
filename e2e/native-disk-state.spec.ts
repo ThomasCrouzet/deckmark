@@ -801,6 +801,35 @@ test.describe('a save writes the exact text to the exact file', () => {
 		await expect(page.locator('.cm-content').first()).toContainText('Lower');
 	});
 
+	test('a linked file that moves into a disk folder leaves its first file', async ({ page }) => {
+		await mockNativeDisk(page, {
+			[file('other.md')]: '# Other\n',
+			'/elsewhere/note.md': '# Note\n'
+		});
+		await resetAppState(page);
+		await openFolder(page);
+		await closeProjects(page);
+		await openFileAlone(page, '/elsewhere/note.md');
+		await openTree(page);
+		await page
+			.locator('aside .mdsh-file-row:not([data-project-document])')
+			.filter({ hasText: 'note' })
+			.locator('button[data-file-id]')
+			.dragTo(rootRow(page).locator('summary').first());
+		await expect(rootRow(page).locator('[data-project-document="note.md"]')).toBeVisible();
+		await typeAtEnd(page, 'Folder copy.\n');
+		await save(page);
+		await expect.poll(() => diskRead(page, file('note.md'))).toBe('# Note\nFolder copy.\n');
+		expect(await diskRead(page, '/elsewhere/note.md')).toBe('# Note\n');
+		// The user opens the first file again. Save must write that file.
+		await openFileAlone(page, '/elsewhere/note.md');
+		await expect(badge(page)).toHaveAttribute('data-origin', 'disk');
+		await typeAtEnd(page, 'First file.\n');
+		await save(page);
+		await expect.poll(() => diskRead(page, '/elsewhere/note.md')).toBe('# Note\nFirst file.\n');
+		expect(await diskRead(page, file('note.md'))).toBe('# Note\nFolder copy.\n');
+	});
+
 	test('a folder with two names that differ only in case changes no open file', async ({
 		page
 	}) => {

@@ -797,6 +797,17 @@ export async function transferProjectSelection(
 		options.mode === 'move' ? expected : undefined,
 		options.mode === 'move' ? rewriteLive : undefined
 	);
+	if (!sourceProjectId && options.mode === 'move') {
+		// The folder link replaces the link to the single file, as for a file that
+		// joins its project. Two links would send Save and a new open to two files.
+		for (const { source } of plannedDocuments) {
+			const file = filesStore.library.find((entry) => entry.id === source.id);
+			if (!file?.linkedToDisk || !filesStore.diskFolder(file)) continue;
+			await filesStore
+				.unlinkFromDisk(file.id)
+				.catch((error) => reportError('project move disk link', error));
+		}
+	}
 	if (nativeMove && sourceProjectId) {
 		await filesStore.refreshProjectDiskState(sourceProjectId);
 		const { saveRewrittenDocuments } = await import('./projects-native');
