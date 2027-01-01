@@ -217,6 +217,30 @@ test('1052: five alerts have a title, and the source does not change', async ({ 
 	await expect(page.locator('.cm-content')).not.toContainText('\\[');
 });
 
+for (const [name, key] of [
+	['a line break', 'Shift+Enter'],
+	['a new paragraph', 'Enter']
+] as const) {
+	test(`1052: an alert typed in Edit mode with ${name} is saved as an alert`, async ({ page }) => {
+		await note(page, 'Start.\n');
+		await page.locator('button[data-mode="wysiwyg"]').click();
+		const editor = page.locator('.ProseMirror');
+		await editor.getByText('Start.').click();
+		await page.keyboard.press('End');
+		await page.keyboard.press('Enter');
+		await page.keyboard.type('> [!NOTE]');
+		await page.keyboard.press(key);
+		await page.keyboard.type('Typed body.');
+		await expect(editor.locator('.mdsh-alert-title')).toHaveText('Note');
+		await page.locator('button[data-mode="source"]').click();
+		await expect
+			.poll(() => page.locator('.cm-content').evaluate((node) => (node as HTMLElement).innerText))
+			.toMatch(/> \[!NOTE\]\n(>\n)?> Typed body\./);
+		await page.locator('button[data-mode="read"]').click();
+		await expect(page.locator('.mdsh-preview .mdsh-alert-title')).toHaveText('Note');
+	});
+}
+
 test('1052: HTML and PDF exports keep footnotes and alerts', async ({ page, browser }) => {
 	await note(page, `${footnotes}\n${alerts}`);
 	const html = await exportHtml(page);

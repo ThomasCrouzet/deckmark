@@ -1,8 +1,10 @@
-// GitHub alerts in the visual editor. Decorations only: the document and the
-// Markdown keep the `[!NOTE]` marker.
+// GitHub alerts in the visual editor. The display uses decorations only, so
+// the Markdown keeps the `[!NOTE]` marker. The serializer must not escape it.
 
+import type { Ctx } from '@milkdown/kit/ctx';
+import { remarkStringifyOptionsCtx } from '@milkdown/kit/core';
 import type { Node as ProseNode } from '@milkdown/kit/prose/model';
-import { Plugin, PluginKey, type EditorState } from '@milkdown/kit/prose/state';
+import { Plugin, PluginKey, type EditorState, type Transaction } from '@milkdown/kit/prose/state';
 import { Decoration, DecorationSet } from '@milkdown/kit/prose/view';
 import { $prose } from '@milkdown/kit/utils';
 import { t, type MessageKey } from '#lib/i18n/index.js';
@@ -15,6 +17,48 @@ const TITLES: Record<AlertType, MessageKey> = {
 	warning: 'read.alertWarning',
 	caution: 'read.alertCaution'
 };
+
+type StringifyOptions = (typeof remarkStringifyOptionsCtx)['_defaultValue'];
+type TextHandler = NonNullable<NonNullable<StringifyOptions['handlers']>['text']>;
+
+/** Writes a typed marker as `[!NOTE]`, not as the escaped `\[!NOTE]`. */
+export function configureAlertMarker(ctx: Ctx): void {
+	ctx.update(remarkStringifyOptionsCtx, (current: StringifyOptions) => {
+		const upstream = current.handlers?.text;
+		const text: TextHandler = (node, parent, state, info) => {
+			const write = (value: string, before: string) =>
+				upstream
+					? upstream({ ...node, value }, parent, state, { ...info, before })
+					: state.safe(value, { ...info, before });
+			const marker = ALERT_MARKER.exec(node.value)?.[0].trimEnd();
+			// The first text of the first paragraph of a quote.
+			const opensQuote =
+				state.stack.at(-3) === 'blockquote' &&
+				state.stack.at(-2) === 'paragraph' &&
+				state.indexStack.at(-2) === 0 &&
+				state.indexStack.at(-1) === 0;
+			if (!marker || !opensQuote) return write(node.value, info.before);
+			const rest = node.value.slice(marker.length);
+			return marker + (rest ? write(rest, ']') : '');
+		};
+		return { ...current, handlers: { ...current.handlers, text } };
+	});
+}
+
+/** A hard break after the marker would write `[!NOTE]\`, which is not an alert. */
+function softenMarkerBreak(state: EditorState): Transaction | null {
+	const { $head } = state.selection;
+	if ($head.depth < 2 || $head.node(-1).type.name !== 'blockquote' || $head.index(-1) !== 0)
+		return null;
+	const lead = $head.parent.firstChild;
+	const next = $head.parent.childCount > 1 ? $head.parent.child(1) : null;
+	if (!lead?.isText || next?.type.name !== 'hardbreak' || next.attrs.isInline) return null;
+	if (ALERT_MARKER.exec(lead.text!)?.[0] !== lead.text) return null;
+	return state.tr.setNodeMarkup($head.start() + lead.nodeSize, undefined, {
+		...next.attrs,
+		isInline: true
+	});
+}
 
 function alertDecorations(node: ProseNode, position: number): Decoration[] {
 	const paragraph = node.firstChild;
@@ -66,6 +110,8 @@ export const alertDisplay = $prose(() => {
 	const key = new PluginKey<DecorationSet>('mdsh-alerts');
 	return new Plugin<DecorationSet>({
 		key,
+		appendTransaction: (transactions, _before, state) =>
+			transactions.some((tr) => tr.docChanged) ? softenMarkerBreak(state) : null,
 		state: {
 			init: (_config, state) =>
 				DecorationSet.create(state.doc, scan(state.doc, 0, state.doc.content.size)),

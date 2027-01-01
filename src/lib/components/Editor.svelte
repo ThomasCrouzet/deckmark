@@ -708,6 +708,7 @@
 				syncHeadingIdPlugin,
 				incrementalHeadingIds,
 				alertDisplay,
+				configureAlertMarker,
 				linkTooltipConfig: linkTooltipConfigCtx,
 				imageBlockConfig: imageBlockConfigCtx,
 				inlineImageConfig: inlineImageConfigCtx,
@@ -1682,6 +1683,7 @@
 		// A space or a tab that touches a line end stays literal. The source
 		// restore compares the serializer form with the accepted source bytes.
 		instance.editor.config(configureByteFaithfulTextWhitespace);
+		instance.editor.config(configureAlertMarker);
 		instance.setReadonly(true);
 		try {
 			await instance.create();
