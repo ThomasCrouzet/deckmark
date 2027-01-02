@@ -299,7 +299,7 @@ test.describe('the marks of agent text (issue #1031)', () => {
 			await expect(surface(page, mode)).toContainText('alpha beta GAMMA');
 			await expectMarked(page, mode, 'GAMMA');
 			await expect.poll(() => stored(page)).toBe('alpha beta GAMMA');
-			await page.keyboard.press(mode === 'source' ? 'ControlOrMeta+y' : 'ControlOrMeta+Shift+z');
+			await page.keyboard.press('ControlOrMeta+Shift+z');
 			await expect(surface(page, mode)).toContainText('ALPHA');
 			await expect.poll(() => stored(page)).toBe('**ALPHA** beta GAMMA');
 			await expectMarked(page, mode, mode === 'source' ? '**ALPHA**GAMMA' : 'ALPHAGAMMA');
