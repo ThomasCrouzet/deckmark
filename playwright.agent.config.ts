@@ -21,6 +21,8 @@ const port = Number(process.env.AGENT_E2E_PORT ?? 4431);
 
 export default defineConfig({
 	...rest,
+	// The macOS runner has three cores. One worker needs about 20 minutes here.
+	...(process.env.CI ? { workers: 2 } : {}),
 	testMatch: [
 		'**/agent-*.spec.ts',
 		'**/native-disk-state.spec.ts',
