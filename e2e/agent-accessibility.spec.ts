@@ -58,6 +58,9 @@ for (const [locale, theme] of [
 	test(`the agent controls work with the keyboard and pass axe (${locale}, ${theme})`, async ({
 		page
 	}, testInfo) => {
+		// Safari on macOS gives the focus to a button with Option+Tab.
+		const tab =
+			process.platform === 'darwin' && testInfo.project.name === 'webkit' ? 'Alt+Tab' : 'Tab';
 		const mock = await boot(page, locale, theme);
 		const capture = async (name: string) => {
 			const path = testInfo.outputPath(`${name}-${locale}-${theme}.png`);
@@ -73,9 +76,9 @@ for (const [locale, theme] of [
 		await capture('suggestion');
 		// The bar shows Reject before Accept, and the focus follows that order.
 		await page.getByTestId('agent-suggestion-reject').focus();
-		await page.keyboard.press('Tab');
+		await page.keyboard.press(tab);
 		await expect(page.getByTestId('agent-suggestion-accept')).toBeFocused();
-		await page.keyboard.press('Shift+Tab');
+		await page.keyboard.press(`Shift+${tab}`);
 		await expect(page.getByTestId('agent-suggestion-reject')).toBeFocused();
 		await page.keyboard.press('Enter');
 		await expect(bar).toBeHidden();
@@ -89,9 +92,9 @@ for (const [locale, theme] of [
 		await expect(confirm).toHaveAccessibleName(/hermes/);
 		await expectAccessible(page, 'agent-confirm-dialog');
 		await capture('confirmation');
-		await page.keyboard.press('Tab');
+		await page.keyboard.press(tab);
 		await expect(allow).toBeFocused();
-		await page.keyboard.press('Tab');
+		await page.keyboard.press(tab);
 		await expect(refuse).toBeFocused();
 		await page.keyboard.press('Escape');
 		await expect(confirm).toBeHidden();
@@ -99,7 +102,7 @@ for (const [locale, theme] of [
 
 		const approved = mock.deliverAction('git-commit', { message: 'test commit' });
 		await expect(refuse).toBeFocused();
-		await page.keyboard.press('Tab');
+		await page.keyboard.press(tab);
 		await page.keyboard.press('Enter');
 		await expect(confirm).toBeHidden();
 		await approved;

@@ -92,6 +92,8 @@ for (const [language, names] of [
 		await section.getByTestId('capture-enabled').click();
 		await expect(section.getByTestId('capture-enabled')).toBeChecked();
 
+		// The field ignores a key until the registration ends.
+		await expect(section.getByTestId('capture-enabled')).toBeEnabled();
 		// AZERTY: A is on the US Q key.
 		await field.focus();
 		await press(page, { code: 'KeyQ', key: 'a', metaKey: true, shiftKey: true });

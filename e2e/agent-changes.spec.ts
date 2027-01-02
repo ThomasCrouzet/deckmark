@@ -207,7 +207,7 @@ test.describe('the marks of agent text (issue #1031)', () => {
 				await expectMarked(page, 'wysiwyg', MARKUP_TEXT);
 				await setMode(page, 'source');
 				await expectMarked(page, 'source', MARKUP);
-				expect(await stored(page)).toBe(`Intro.\n\n${MARKUP}\n\nOutro.`);
+				await expect.poll(() => stored(page)).toBe(`Intro.\n\n${MARKUP}\n\nOutro.`);
 			});
 		}
 	}
@@ -281,7 +281,7 @@ test.describe('the marks of agent text (issue #1031)', () => {
 		await expect(page.locator('.mdsh-agent-mark')).toHaveCount(0);
 		await toggle.click();
 		await expectMarked(page, 'source', 'ALPHAGAMMA');
-		expect(await stored(page)).toBe(before.replace('gamma', 'GAMMA'));
+		await expect.poll(() => stored(page)).toBe(before.replace('gamma', 'GAMMA'));
 	});
 
 	for (const mode of ['source', 'wysiwyg'] as const) {
