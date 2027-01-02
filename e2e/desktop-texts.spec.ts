@@ -73,6 +73,7 @@ for (const [language, names] of [
 
 		await page.keyboard.press('ControlOrMeta+,');
 		const dialog = page.getByRole('dialog', { name: names.settings, exact: true });
+		await expect(dialog.locator('[data-settings-section]').first()).toBeVisible();
 		const sections = await dialog
 			.locator('[data-settings-section]')
 			.evaluateAll((rows) => rows.map((row) => row.getAttribute('data-settings-section')!));

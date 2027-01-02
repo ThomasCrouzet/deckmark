@@ -138,13 +138,17 @@ export async function setBarCase(page: Page, { width, sidebar, outline }: BarCas
 	await page.setViewportSize({ width, height: 800 });
 	const panel = page.locator('#app-toolbar button[aria-controls="files-panel"]');
 	await expect(panel).toBeVisible();
-	// A new width can open or close the panel after this read, so try again.
+	// The application opens or closes the panel itself after a new width. A click
+	// before that has the opposite effect, so wait for a stable state first.
+	let state = '';
 	await expect(async () => {
-		if (((await panel.getAttribute('aria-expanded')) === 'true') !== sidebar) await panel.click();
-		await expect(panel).toHaveAttribute('aria-expanded', String(sidebar), { timeout: 1_000 });
+		const before = state;
 		await page.waitForTimeout(100);
-		await expect(panel).toHaveAttribute('aria-expanded', String(sidebar), { timeout: 100 });
-	}).toPass({ timeout: 15_000 });
+		state = `${await panel.getAttribute('aria-label')} ${await panel.getAttribute('aria-expanded')}`;
+		expect(state).toBe(before);
+	}).toPass({ timeout: 5_000, intervals: [0] });
+	if (((await panel.getAttribute('aria-expanded')) === 'true') !== sidebar) await panel.click();
+	await expect(panel).toHaveAttribute('aria-expanded', String(sidebar));
 	if (width >= 1024) {
 		const toggle = page.locator('#app-toolbar .inspector-toggle');
 		if (((await toggle.getAttribute('aria-pressed')) === 'true') !== outline) await toggle.click();
