@@ -5,6 +5,63 @@ All notable changes to **DeckMark** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.5.0](https://github.com/ThomasCrouzet/deckmark/compare/v4.4.0...v4.5.0) (2027-01-02)
+
+
+### Features
+
+* **agents:** show the text of an agent change before and after you accept it ([#1031](https://github.com/ThomasCrouzet/deckmark/issues/1031)) ([5581e74](https://github.com/ThomasCrouzet/deckmark/commit/5581e7495aadada71cc37d9cb99714c9532add3b))
+* **capture:** record the quick capture shortcut with the keyboard ([#1058](https://github.com/ThomasCrouzet/deckmark/issues/1058)) ([5581e74](https://github.com/ThomasCrouzet/deckmark/commit/5581e7495aadada71cc37d9cb99714c9532add3b))
+* **editor:** show the match count in Source search and align it with Edit search ([#1055](https://github.com/ThomasCrouzet/deckmark/issues/1055)) ([5581e74](https://github.com/ThomasCrouzet/deckmark/commit/5581e7495aadada71cc37d9cb99714c9532add3b))
+* **read:** explain why an image is not shown ([#1054](https://github.com/ThomasCrouzet/deckmark/issues/1054)) ([5581e74](https://github.com/ThomasCrouzet/deckmark/commit/5581e7495aadada71cc37d9cb99714c9532add3b))
+* **read:** render footnotes and GitHub alerts ([#1052](https://github.com/ThomasCrouzet/deckmark/issues/1052)) ([5581e74](https://github.com/ThomasCrouzet/deckmark/commit/5581e7495aadada71cc37d9cb99714c9532add3b))
+* **read:** show broken wiki links ([#1053](https://github.com/ThomasCrouzet/deckmark/issues/1053)) ([5581e74](https://github.com/ThomasCrouzet/deckmark/commit/5581e7495aadada71cc37d9cb99714c9532add3b))
+
+
+### Bug Fixes
+
+* **a11y:** give each status bar button a 24 px target ([#1045](https://github.com/ThomasCrouzet/deckmark/issues/1045)) ([5581e74](https://github.com/ThomasCrouzet/deckmark/commit/5581e7495aadada71cc37d9cb99714c9532add3b))
+* **a11y:** name row buttons and use one name for each editor mode ([#1044](https://github.com/ThomasCrouzet/deckmark/issues/1044)) ([5581e74](https://github.com/ThomasCrouzet/deckmark/commit/5581e7495aadada71cc37d9cb99714c9532add3b))
+* **agent:** give the Stop control a readable color in the light theme ([#976](https://github.com/ThomasCrouzet/deckmark/issues/976)) ([5581e74](https://github.com/ThomasCrouzet/deckmark/commit/5581e7495aadada71cc37d9cb99714c9532add3b))
+* **agent:** keep the agent bridge out of the audience and capture windows ([#976](https://github.com/ThomasCrouzet/deckmark/issues/976)) ([5581e74](https://github.com/ThomasCrouzet/deckmark/commit/5581e7495aadada71cc37d9cb99714c9532add3b))
+* **agents:** refuse a folder or a scope that agents cannot use ([#1030](https://github.com/ThomasCrouzet/deckmark/issues/1030)) ([5581e74](https://github.com/ThomasCrouzet/deckmark/commit/5581e7495aadada71cc37d9cb99714c9532add3b))
+* **desktop:** save a file of a disk folder to its original place ([#1035](https://github.com/ThomasCrouzet/deckmark/issues/1035)) ([5581e74](https://github.com/ThomasCrouzet/deckmark/commit/5581e7495aadada71cc37d9cb99714c9532add3b))
+* **desktop:** translate the native macOS menu items and declare the app languages ([#1039](https://github.com/ThomasCrouzet/deckmark/issues/1039)) ([5581e74](https://github.com/ThomasCrouzet/deckmark/commit/5581e7495aadada71cc37d9cb99714c9532add3b))
+* **disk:** mark a file as changed only after an edit ([#1037](https://github.com/ThomasCrouzet/deckmark/issues/1037)) ([5581e74](https://github.com/ThomasCrouzet/deckmark/commit/5581e7495aadada71cc37d9cb99714c9532add3b))
+* **disk:** open one document for one file and show paths for equal names ([#1056](https://github.com/ThomasCrouzet/deckmark/issues/1056)) ([5581e74](https://github.com/ThomasCrouzet/deckmark/commit/5581e7495aadada71cc37d9cb99714c9532add3b))
+* **editor:** keep blank lines typed slowly in a note ([5581e74](https://github.com/ThomasCrouzet/deckmark/commit/5581e7495aadada71cc37d9cb99714c9532add3b))
+* **editor:** keep reserved characters of a note beside links ([#1034](https://github.com/ThomasCrouzet/deckmark/issues/1034)) ([5581e74](https://github.com/ThomasCrouzet/deckmark/commit/5581e7495aadada71cc37d9cb99714c9532add3b))
+* **editor:** keep text that one input event inserts before inline Markdown ([#1032](https://github.com/ThomasCrouzet/deckmark/issues/1032)) ([5581e74](https://github.com/ThomasCrouzet/deckmark/commit/5581e7495aadada71cc37d9cb99714c9532add3b))
+* **editor:** keep the caret that moves during a heading update ([5581e74](https://github.com/ThomasCrouzet/deckmark/commit/5581e7495aadada71cc37d9cb99714c9532add3b))
+* **editor:** keep the redo key from running undo in a code file ([5581e74](https://github.com/ThomasCrouzet/deckmark/commit/5581e7495aadada71cc37d9cb99714c9532add3b))
+* **editor:** keep the redo key from running undo in Source mode ([5581e74](https://github.com/ThomasCrouzet/deckmark/commit/5581e7495aadada71cc37d9cb99714c9532add3b))
+* **editor:** keep the redo keys from running undo ([5581e74](https://github.com/ThomasCrouzet/deckmark/commit/5581e7495aadada71cc37d9cb99714c9532add3b))
+* **editor:** keep undone text out of the saved note ([5581e74](https://github.com/ThomasCrouzet/deckmark/commit/5581e7495aadada71cc37d9cb99714c9532add3b))
+* **editor:** save a typed alert marker without an escape ([#1052](https://github.com/ThomasCrouzet/deckmark/issues/1052)) ([5581e74](https://github.com/ThomasCrouzet/deckmark/commit/5581e7495aadada71cc37d9cb99714c9532add3b))
+* **editor:** save a typed link or URL without escapes ([#1034](https://github.com/ThomasCrouzet/deckmark/issues/1034)) ([5581e74](https://github.com/ThomasCrouzet/deckmark/commit/5581e7495aadada71cc37d9cb99714c9532add3b))
+* **export:** continue without the images that fail ([#1040](https://github.com/ThomasCrouzet/deckmark/issues/1040)) ([5581e74](https://github.com/ThomasCrouzet/deckmark/commit/5581e7495aadada71cc37d9cb99714c9532add3b))
+* **export:** keep table words whole in HTML and PDF ([#1050](https://github.com/ThomasCrouzet/deckmark/issues/1050)) ([5581e74](https://github.com/ThomasCrouzet/deckmark/commit/5581e7495aadada71cc37d9cb99714c9532add3b))
+* **graph:** draw no link through an unrelated node of a small graph ([#1051](https://github.com/ThomasCrouzet/deckmark/issues/1051)) ([5581e74](https://github.com/ThomasCrouzet/deckmark/commit/5581e7495aadada71cc37d9cb99714c9532add3b))
+* **graph:** show readable labels in a narrow panel ([#1051](https://github.com/ThomasCrouzet/deckmark/issues/1051)) ([5581e74](https://github.com/ThomasCrouzet/deckmark/commit/5581e7495aadada71cc37d9cb99714c9532add3b))
+* **i18n:** give DeckMark Desktop its own texts without developer details ([#1048](https://github.com/ThomasCrouzet/deckmark/issues/1048)) ([5581e74](https://github.com/ThomasCrouzet/deckmark/commit/5581e7495aadada71cc37d9cb99714c9532add3b))
+* **i18n:** remove storage and budget jargon from the settings ([#1048](https://github.com/ThomasCrouzet/deckmark/issues/1048)) ([5581e74](https://github.com/ThomasCrouzet/deckmark/commit/5581e7495aadada71cc37d9cb99714c9532add3b))
+* **i18n:** translate block buttons, keys and profiles and use plural forms ([#1049](https://github.com/ThomasCrouzet/deckmark/issues/1049)) ([5581e74](https://github.com/ThomasCrouzet/deckmark/commit/5581e7495aadada71cc37d9cb99714c9532add3b))
+* **layout:** keep the top bar on one row with no cut text ([#1046](https://github.com/ThomasCrouzet/deckmark/issues/1046)) ([5581e74](https://github.com/ThomasCrouzet/deckmark/commit/5581e7495aadada71cc37d9cb99714c9532add3b))
+* **links:** do not report a footnote definition as a broken link ([#1041](https://github.com/ThomasCrouzet/deckmark/issues/1041)) ([5581e74](https://github.com/ThomasCrouzet/deckmark/commit/5581e7495aadada71cc37d9cb99714c9532add3b))
+* **presentation:** keep the web view in its window after a full-screen exit ([#1028](https://github.com/ThomasCrouzet/deckmark/issues/1028)) ([5581e74](https://github.com/ThomasCrouzet/deckmark/commit/5581e7495aadada71cc37d9cb99714c9532add3b))
+* **projects:** keep Close in the header corner and show the edition limits ([#1047](https://github.com/ThomasCrouzet/deckmark/issues/1047)) ([5581e74](https://github.com/ThomasCrouzet/deckmark/commit/5581e7495aadada71cc37d9cb99714c9532add3b))
+* **projects:** return the focus when the Git panel closes ([#1043](https://github.com/ThomasCrouzet/deckmark/issues/1043)) ([5581e74](https://github.com/ThomasCrouzet/deckmark/commit/5581e7495aadada71cc37d9cb99714c9532add3b))
+* **projects:** show a neutral message after Cancel in a disk conflict ([#1042](https://github.com/ThomasCrouzet/deckmark/issues/1042)) ([5581e74](https://github.com/ThomasCrouzet/deckmark/commit/5581e7495aadada71cc37d9cb99714c9532add3b))
+* **projects:** write the files whose links a rename changed ([#1036](https://github.com/ThomasCrouzet/deckmark/issues/1036)) ([5581e74](https://github.com/ThomasCrouzet/deckmark/commit/5581e7495aadada71cc37d9cb99714c9532add3b))
+* **read:** keep the remote images notice clear of the Annotate button ([#1054](https://github.com/ThomasCrouzet/deckmark/issues/1054)) ([5581e74](https://github.com/ThomasCrouzet/deckmark/commit/5581e7495aadada71cc37d9cb99714c9532add3b))
+* **read:** keep the words of table cells whole ([#1050](https://github.com/ThomasCrouzet/deckmark/issues/1050)) ([5581e74](https://github.com/ThomasCrouzet/deckmark/commit/5581e7495aadada71cc37d9cb99714c9532add3b))
+* **shortcuts:** keep the section sign and the German colon off the Source chord ([#1033](https://github.com/ThomasCrouzet/deckmark/issues/1033)) ([5581e74](https://github.com/ThomasCrouzet/deckmark/commit/5581e7495aadada71cc37d9cb99714c9532add3b))
+* **shortcuts:** open Source mode with the chord that types / ([#1033](https://github.com/ThomasCrouzet/deckmark/issues/1033)) ([5581e74](https://github.com/ThomasCrouzet/deckmark/commit/5581e7495aadada71cc37d9cb99714c9532add3b))
+* **source:** show the first search match while the user types ([#1055](https://github.com/ThomasCrouzet/deckmark/issues/1055)) ([5581e74](https://github.com/ThomasCrouzet/deckmark/commit/5581e7495aadada71cc37d9cb99714c9532add3b))
+* **ui:** shorten the Actions menu and use one name for each command ([#1057](https://github.com/ThomasCrouzet/deckmark/issues/1057)) ([5581e74](https://github.com/ThomasCrouzet/deckmark/commit/5581e7495aadada71cc37d9cb99714c9532add3b))
+* **ui:** show one save state for the file on disk on each surface ([#1038](https://github.com/ThomasCrouzet/deckmark/issues/1038)) ([5581e74](https://github.com/ThomasCrouzet/deckmark/commit/5581e7495aadada71cc37d9cb99714c9532add3b))
+
+
 ## [4.4.0](https://github.com/ThomasCrouzet/deckmark/compare/v4.3.0...v4.4.0) (2027-01-01)
 
 
