@@ -7,10 +7,11 @@
 	import { consumeEditorFocus } from '#lib/ui/editor-focus.js';
 	import { reportError } from '#lib/report.js';
 	import { notify } from '#lib/notify.svelte.js';
+	import { isMac } from '#lib/platform.js';
 	import { t } from '#lib/i18n/index.js';
 	import { convertLineEndings, detectLineEnding } from '#lib/code/text-changes.js';
 	import { externalDocumentChange } from '#lib/code/external-changes.js';
-	import { SourceText, searchPanelTheme } from '#lib/source-extensions.js';
+	import { SourceText, createSearchPanel, searchPanelTheme } from '#lib/source-extensions.js';
 	import { themedHighlightSpecs } from '#lib/editor-labels.js';
 	import {
 		createNativeChanges,
@@ -404,7 +405,15 @@
 				degraded = initialDegraded;
 				const [
 					{ EditorState, Compartment },
-					{ indentWithTab, defaultKeymap, history, historyField, historyKeymap, isolateHistory },
+					{
+						indentWithTab,
+						defaultKeymap,
+						history,
+						historyField,
+						historyKeymap,
+						isolateHistory,
+						redo
+					},
 					{ search, searchKeymap },
 					{
 						syntaxHighlighting,
@@ -470,7 +479,20 @@
 								if (effect.is(lineEndingEffect)) applyLineEnding(effect.value.after);
 					}),
 					features.of(featureExtensions()),
-					search({ top: false }),
+					search({ top: true, createPanel: createSearchPanel }),
+					// With Caps Lock on, the browser reports `z` for Shift+Z. The key map
+					// then reads the key without Shift, and that key is undo.
+					EditorView.domEventHandlers({
+						keydown: (event, currentView) => {
+							const mod = isMac()
+								? event.metaKey && !event.ctrlKey
+								: event.ctrlKey && !event.metaKey;
+							if (!mod || !event.shiftKey || event.altKey || event.key !== 'z') return false;
+							event.preventDefault();
+							redo(currentView);
+							return true;
+						}
+					}),
 					// Mod-/ belongs to the global Source mode command. Keep the
 					// CodeMirror toggleComment binding out of the code block.
 					keymap.of([

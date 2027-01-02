@@ -44,9 +44,9 @@ test('Escape closes the find bar after a click in the document', async ({ page }
 	await resetAppState(page);
 	await createFirstFile(page);
 	await savedNote(page, 'texte un\n\ntexte deux\n');
-	for (const mode of ['Mode WYSIWYG', 'Mode lecture']) {
+	for (const mode of ['Mode : Éditer', 'Mode : Lire']) {
 		await page.getByRole('radio', { name: mode }).click();
-		const surface = page.locator(mode === 'Mode WYSIWYG' ? '.ProseMirror' : '.mdsh-preview');
+		const surface = page.locator(mode === 'Mode : Éditer' ? '.ProseMirror' : '.mdsh-preview');
 		await expect(surface).toContainText('texte deux', { timeout: 15_000 });
 		await page.keyboard.press('ControlOrMeta+f');
 		const find = page.getByRole('searchbox', { name: 'Rechercher dans ce document' });
@@ -64,7 +64,7 @@ test('Escape that closes the slash menu keeps the find bar open', async ({ page 
 	await resetAppState(page);
 	await createFirstFile(page);
 	await savedNote(page, 'texte un\n\ntexte deux\n');
-	await page.getByRole('radio', { name: 'Mode WYSIWYG' }).click();
+	await page.getByRole('radio', { name: 'Mode : Éditer' }).click();
 	const surface = page.locator('.ProseMirror');
 	await expect(surface).toContainText('texte deux', { timeout: 15_000 });
 	await page.keyboard.press('ControlOrMeta+f');
@@ -146,7 +146,7 @@ test('the workspaces footer gives no count when the list fails to load', async (
 	const footer = dialog.locator('footer');
 	const text = await footer.innerText();
 	await evidence(info, 'workspaces-footer.json', { text });
-	expect(text).not.toMatch(/\d+ espace\(s\) de travail/);
+	expect(text).not.toMatch(/\d+ espaces? de travail/);
 	await expect(footer).toContainText('Sauvegardez le jeu de fichiers ouverts');
 });
 
@@ -168,7 +168,11 @@ test.describe('without a service worker', () => {
 		await page.route('**/_app/immutable/**/*.js', async (route) => {
 			const response = await route.fetch();
 			const body = await response.text();
-			if (/stored item\(s\) are not valid|élément\(s\) enregistré\(s\)/.test(body)) {
+			if (
+				/\{count\|item is\|items are\} not valid|\{count\|élément enregistré n’est pas valide/.test(
+					body
+				)
+			) {
 				held.push(route.request().url());
 				await route.abort();
 				return;
@@ -257,6 +261,6 @@ test('a disabled shortcut leaves no empty brackets in toolbar and phone bar titl
 		.evaluateAll((buttons) => buttons.map((button) => button.getAttribute('title')));
 	await evidence(info, 'disabled-shortcut-titles.json', { toolbar, phone });
 	expect(toolbar).toEqual(expect.arrayContaining(['Panneau', 'Palette de commandes']));
-	expect(phone).toEqual(expect.arrayContaining(['Édition WYSIWYG', 'Source markdown', 'Lecture']));
+	expect(phone).toEqual(expect.arrayContaining(['Mode : Éditer', 'Mode : Source', 'Mode : Lire']));
 	for (const title of [...toolbar, ...phone]) expect(title).not.toMatch(/\(\s*\)/);
 });

@@ -51,7 +51,7 @@ export const slidesFr: Record<SlidesMessageKey, string> = {
 	'slides.sourceApplied': 'Source appliquée.',
 	'slides.presentActive': 'Présenter le fichier actif',
 	'slides.presentationRequired': 'Ouvrez une présentation.',
-	'slides.slideCount': '{n} diapositives',
+	'slides.slideCount': '{n} {n|diapositive|diapositives}',
 	'slides.open': 'Slides',
 	'slides.openHint': 'Modifier les diapositives du document actif',
 	'slides.title': 'Éditeur de présentations',
@@ -177,7 +177,7 @@ export const slidesFr: Record<SlidesMessageKey, string> = {
 	'slides.fit': 'Ajuster',
 	'slides.snap': 'Alignement magnétique',
 	'slides.multiSelect': 'Sélection multiple',
-	'slides.selectionCount': '{n} objet(s) sélectionné(s)',
+	'slides.selectionCount': '{n} {n|objet|objets} {n|sélectionné|sélectionnés}',
 	'slides.selectToEdit': 'Sélectionnez un objet pour le modifier.',
 	'slides.selectionHint':
 		'Sélectionnez un objet. Maj+clic pour en ajouter. Glissez pour déplacer. Les flèches permettent un placement précis.',

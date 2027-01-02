@@ -61,6 +61,14 @@ pub fn parse_accelerator(value: &str) -> Result<Shortcut, String> {
     Shortcut::from_str(trimmed).map_err(|error| format!("Invalid shortcut: {error}"))
 }
 
+/// A typed preference and a recorded one can spell the same shortcut. The
+/// system refuses a second registration of it.
+fn is_active(previous: Option<&str>, next: &Shortcut) -> bool {
+    previous
+        .and_then(|value| parse_accelerator(value).ok())
+        .is_some_and(|value| value.id() == next.id())
+}
+
 fn capture_url(app: &AppHandle) -> Result<Url, String> {
     let main = app
         .get_webview_window("main")
@@ -156,7 +164,8 @@ pub fn desktop_capture_register(
     let parsed = parse_accelerator(&shortcut)?;
     let normalized = shortcut.trim().to_string();
     let previous = state.shortcut();
-    if previous.as_deref() == Some(normalized.as_str()) {
+    if is_active(previous.as_deref(), &parsed) {
+        state.set(Some(normalized));
         return Ok(());
     }
     let previous_shortcut = previous.as_deref().map(parse_accelerator).transpose()?;
@@ -232,6 +241,15 @@ mod tests {
                 shortcut: Some("CommandOrControl+Shift+Space".to_string()),
             }
         );
+    }
+
+    #[test]
+    fn another_spelling_of_the_active_shortcut_is_the_same_binding() {
+        // The recorder writes key codes. An older typed preference does not.
+        let recorded = parse_accelerator("CommandOrControl+Shift+KeyK").unwrap();
+        assert!(is_active(Some("CommandOrControl+Shift+K"), &recorded));
+        assert!(!is_active(Some("CommandOrControl+Shift+J"), &recorded));
+        assert!(!is_active(None, &recorded));
     }
 
     #[test]

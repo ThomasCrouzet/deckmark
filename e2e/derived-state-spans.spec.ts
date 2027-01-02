@@ -277,7 +277,7 @@ async function waitForStatsFresh(
 					return (
 						text.includes(`${expected.words} mots`) &&
 						text.includes(`${expected.chars} car.`) &&
-						text.includes(`${expected.lines} lignes`)
+						text.includes(`${expected.lines} ligne${expected.lines > 1 ? 's' : ''}`)
 					);
 				},
 				{ timeout: 30_000 }

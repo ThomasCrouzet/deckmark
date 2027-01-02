@@ -573,7 +573,7 @@ fn rename_without_replace_fallback(_source: &Path, _target: &Path) -> Result<(),
     Err("rename without replace is unavailable".to_string())
 }
 
-fn display_path(path: &Path) -> String {
+pub(crate) fn display_path(path: &Path) -> String {
     strip_windows_verbatim_prefix(&path.to_string_lossy())
 }
 

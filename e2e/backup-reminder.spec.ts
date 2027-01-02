@@ -564,12 +564,17 @@ test('a 500 to 510 px status bar keeps the save state whole with the reminder du
 				endClipped: end.scrollWidth - end.clientWidth,
 				saveClipped: save.scrollWidth - save.clientWidth,
 				saveRight: save.getBoundingClientRect().right - barBox.right,
-				labelTruncated: label.scrollWidth > label.clientWidth
+				labelCut: label.scrollWidth > label.clientWidth,
+				labelShown: (label as HTMLElement).innerText.trim(),
+				labelTitle: label.getAttribute('title')
 			};
 		});
 		expect(layout.endClipped).toBeLessThanOrEqual(1);
 		expect(layout.saveClipped).toBeLessThanOrEqual(1);
 		expect(layout.saveRight).toBeLessThanOrEqual(0.5);
-		expect(layout.labelTruncated).toBe(true);
+		// The label hides whole. It is never cut, and the title keeps its text.
+		expect(layout.labelCut).toBe(false);
+		expect(layout.labelShown).toBe('');
+		expect(layout.labelTitle).toBeTruthy();
 	}
 });

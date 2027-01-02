@@ -202,6 +202,8 @@
 				<button class="underline" onclick={onCloseTool}>{t('settings.close')}</button>
 			</p>{/await}
 	{/if}
+	<!-- The Source search panel opens here, in the place of the find bar. -->
+	<div class="source-search-host" data-source-search-host></div>
 	<div bind:this={contentRoot} class="relative min-h-0 flex-1">
 		{#if shellTitleVisible && activeFile}
 			<h1 class="sr-only">{filesStore.displayTitle(activeFile.id)}</h1>
@@ -373,6 +375,12 @@
 {/if}
 
 <style>
+	/* CodeMirror gives this container its editor theme classes. Their height
+	   must not apply here. */
+	.source-search-host {
+		flex: none;
+		height: auto;
+	}
 	.mdsh-source-mode {
 		display: flex;
 		flex-direction: column;

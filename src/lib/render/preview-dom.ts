@@ -31,6 +31,11 @@ function nodeKey(node: Node): string {
 const LOOKAHEAD = 4;
 
 function reconcile(article: HTMLElement, html: string): void {
+	// The agent marks wrap rendered text (src/lib/agent/mark-read.ts). Remove
+	// them first, so that an unchanged block stays equal and keeps its node.
+	const marks = article.querySelectorAll('.mdsh-agent-mark');
+	for (const mark of marks) mark.replaceWith(...mark.childNodes);
+	if (marks.length) article.normalize();
 	const template = document.createElement('template');
 	// Only complete sanitized renderer output enters this action.
 	template.innerHTML = html;

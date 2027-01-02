@@ -8,7 +8,7 @@
 	import '../render/preview.css';
 	import { filesStore } from '#lib/files.svelte.js';
 	import { decodeWikiTarget } from '#lib/wiki-links.js';
-	import { t, type MessageKey } from '#lib/i18n/index.js';
+	import { i18n, t, type MessageKey } from '#lib/i18n/index.js';
 	import { mermaidThemeFromDataTheme } from '#lib/theme.js';
 	import { themeStore } from '#lib/ui/theme.svelte.js';
 	import { notify } from '#lib/notify.svelte.js';
@@ -18,6 +18,12 @@
 	import { onDestroy, onMount, tick, untrack } from 'svelte';
 	import { createRenderInstanceId, nextRenderGeneration } from '../render/render-identity';
 	import { mountPreview, type PreviewMount } from '../render/preview-dom';
+	import {
+		fitTables,
+		markBrokenImage,
+		markImages,
+		markWikiLinks
+	} from '../render/preview-decorate';
 	import { ReadInkIndex, strokeWidth, type InkPoint, type InkStroke } from '#lib/read-ink.js';
 
 	interface Props {
@@ -412,6 +418,61 @@
 		mediaAbort?.abort();
 		mediaAbort = null;
 	});
+	// Each complete mount replaces the marked nodes, so the marks run again.
+	let mountedVersion = $state(0);
+	let failedImages = $state.raw<ReadonlySet<string>>(new Set());
+	$effect(() => {
+		void fileId;
+		failedImages = new Set();
+	});
+	const imageOptions = () => ({
+		failed: failedImages,
+		busy: mediaBusy,
+		load: (source: string) => void incorporateImages({ allowNetwork: true, only: source })
+	});
+
+	$effect(() => {
+		void mountedVersion;
+		const article = articleEl;
+		if (!article) return;
+		const id = fileId;
+		markWikiLinks(
+			article,
+			(target) => filesStore.wikiLinkMissing(target, id),
+			`${instanceId}-wiki-missing`
+		);
+	});
+
+	$effect(() => {
+		void mountedVersion;
+		if (articleEl) markImages(articleEl, imageOptions());
+	});
+
+	$effect(() => {
+		void mountedVersion;
+		const article = articleEl;
+		if (!article) return;
+		// An image error does not bubble, so listen in the capture phase.
+		const broken = (event: Event) => {
+			if (event.target instanceof HTMLImageElement)
+				markBrokenImage(event.target, untrack(imageOptions));
+		};
+		article.addEventListener('error', broken, true);
+		// The column width decides which tables scroll.
+		let width = 0;
+		const resize = new ResizeObserver(() => {
+			if (article.clientWidth === width) return;
+			width = article.clientWidth;
+			fitTables(article);
+		});
+		resize.observe(article);
+		fitTables(article);
+		return () => {
+			article.removeEventListener('error', broken, true);
+			resize.disconnect();
+		};
+	});
+
 	let retryVersion = $state(0);
 	let renderSeq = 0;
 
@@ -492,6 +553,7 @@
 				onRendered: (article, source, generation) => {
 					if (!isCurrent()) return;
 					renderedFileId = fid;
+					mountedVersion++;
 					hasBlockedRemoteImages = out.includes('data-mdsh-remote-');
 					if (filesStore.projectAnchor?.id !== fid) restoreReadPosition(fid);
 					onRendered?.(article, source, generation);
@@ -507,7 +569,11 @@
 		}
 	}
 
-	async function incorporateImages(options: { files?: readonly File[]; allowNetwork?: boolean }) {
+	async function incorporateImages(options: {
+		files?: readonly File[];
+		allowNetwork?: boolean;
+		only?: string;
+	}) {
 		if (mediaBusy) return;
 		const snapshot = content;
 		const id = fileId;
@@ -527,13 +593,17 @@
 				notify.error(t('read.imageContentChanged'));
 				return;
 			}
+			if (options.only && result.embedded === 0) {
+				failedImages = new Set([...failedImages, options.only]);
+				return;
+			}
 			if (result.embedded > 0) {
 				filesStore.updateContent(id, result.markdown);
 				notify.success(t('read.imagesEmbedded', { n: result.embedded }));
 			}
 			if (result.issues.length > 0) {
 				notify.error(
-					t('export.mediaFailed', {
+					t('read.imagesFailed', {
 						n: result.issues.length,
 						sources: result.issues
 							.map((issue) => issue.source)
@@ -576,6 +646,8 @@
 		void retryVersion;
 		// Subscribe to theme pref so light/dark toggles re-run Mermaid.
 		void themeStore.effective;
+		// The rendered HTML holds interface text, such as the alert titles.
+		void i18n.locale;
 		void doRender(c, f, projectId, relativePath);
 		return () => renderController?.abort();
 	});
@@ -658,6 +730,7 @@
 				onclick={handleWikiLinkClick}
 				onkeydown={handleWikiLinkKeydown}
 			></article>
+			<span id={`${instanceId}-wiki-missing`} hidden>{t('read.wikiLinkMissing')}</span>
 		{/if}
 	</div>
 	<div class="annotation-bar" role="toolbar" aria-label={t('annotations.toolbar')}>
@@ -872,13 +945,18 @@
 		justify-content: space-between;
 		gap: 1rem;
 		max-width: 720px;
-		margin: 0.75rem auto 0;
+		/* Without room at its side, the notice starts under the Annotate button. */
+		--annotate-h: 58px;
+		margin: clamp(0.75rem, (960px - 100%) * 99, var(--annotate-h)) auto 0;
 		padding: 0.65rem 0.8rem;
 		color: var(--color-ink);
 		background: var(--color-raised);
 		border: 1px solid var(--color-line);
 		border-radius: var(--radius-surface);
 		font-size: 13px;
+	}
+	:global(:root[data-touch-capable='true']) .mdsh-remote-images-notice {
+		--annotate-h: 70px;
 	}
 	.mdsh-remote-images-notice button {
 		flex: none;

@@ -44,6 +44,8 @@ function binaryPath(projectRoot, options) {
 function smokeEnvironment(home, dataStoreId, port, pdfPath) {
 	return {
 		...process.env,
+		// A panic then names its caller in application.log (#1028).
+		RUST_BACKTRACE: '1',
 		HOME: home,
 		CFFIXED_USER_HOME: home,
 		XDG_CONFIG_HOME: join(home, '.config'),

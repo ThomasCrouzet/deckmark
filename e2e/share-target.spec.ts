@@ -326,7 +326,7 @@ test('a no-referrer form of another site asks before import', async ({
 		}
 	);
 	await expect(dialog).toBeVisible();
-	await expect(dialog).toContainText('sent 1 document(s)');
+	await expect(dialog).toContainText('sent 1 document');
 	events.push('question');
 	await dialog.getByRole('button', { name: 'Refuse' }).click();
 	await expect(dialog).toBeHidden();
@@ -400,7 +400,7 @@ test('the installed app asks about a share that a closed tab left behind', async
 		{ title: 'Planted', text: 'Not mine' },
 		{ formUrl: foreign, referrerPolicy: 'no-referrer' }
 	);
-	await expect(dialog).toContainText('sent 1 document(s)');
+	await expect(dialog).toContainText('sent 1 document');
 	expect(await inboxes(page)).toHaveLength(1);
 
 	await page.evaluate(() => localStorage.setItem('test:standalone', '1'));

@@ -1,5 +1,5 @@
 export const backupVerifyFr = {
-	'settings.backupAge': 'Âge de la sauvegarde : {days} jour(s)',
+	'settings.backupAge': 'Âge de la sauvegarde : {days} {days|jour|jours}',
 	'settings.restoreCheckNone':
 		'Aucune vérification de restauration réussie enregistrée sur cet appareil.',
 	'settings.restoreCheckLast':
@@ -26,7 +26,7 @@ export const backupVerifyFr = {
 		'La sauvegarde peut être restaurée. La vérification a relevé ces points :',
 	'settings.backupCheckPassed':
 		'La sauvegarde peut être restaurée. Toutes les vérifications ont réussi.',
-	'settings.backupCheckMore': '{n} autre(s) élément(s) dans le rapport.',
+	'settings.backupCheckMore': '{n} {n|autre|autres} {n|élément|éléments} dans le rapport.',
 	'settings.backupReportSave': 'Enregistrer le rapport de vérification',
 	'settings.backupReportHint':
 		'Le rapport ne contient aucun titre, chemin ou texte de vos documents. DeckMark ne l’envoie pas.',

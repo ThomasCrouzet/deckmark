@@ -392,7 +392,7 @@ test.describe('Editor state isolation and restoration', () => {
 			.poll(() => page.evaluate(() => sessionStorage.getItem('cache-blocked-write') ?? ''))
 			.toContain('UNSAVED');
 		await page.evaluate(() => sessionStorage.setItem('cache-allow-save', '1'));
-		await warning.getByRole('button', { name: "Réessayer l'enregistrement" }).click();
+		await warning.getByRole('button', { name: 'Réessayer l’enregistrement' }).click();
 		await expect.poll(() => storedByName(page, 'failure-a.txt')).toBe(original + 'UNSAVED');
 		await info.attach('retry-text.txt', {
 			body: await storedByName(page, 'failure-a.txt'),
@@ -619,7 +619,7 @@ test.describe('Editor state isolation and restoration', () => {
 		await page.keyboard.press('ControlOrMeta+f');
 		await expect(page.locator('.cm-search input[name="search"]')).toHaveAttribute(
 			'placeholder',
-			'Rechercher'
+			'Rechercher dans ce document'
 		);
 		const searchInput = page.locator('.cm-search input[name="search"]');
 		const replaceInput = page.locator('.cm-search input[name="replace"]');
@@ -643,9 +643,9 @@ test.describe('Editor state isolation and restoration', () => {
 		);
 		await expect(page.locator('.cm-search input[name="search"]')).toHaveAttribute(
 			'placeholder',
-			'Find'
+			'Find in this document'
 		);
-		await expect(page.locator('.cm-search button[name="next"]')).toHaveText('next');
+		await expect(page.locator('.cm-search button[name="next"]')).toHaveAccessibleName('Next match');
 		await expect(searchInput).toHaveValue('line');
 		await expect(replaceInput).toHaveValue('row');
 		await expect(replaceInput).toHaveAttribute('placeholder', 'Replace');
@@ -689,14 +689,15 @@ test.describe('Editor state isolation and restoration', () => {
 			.getByRole('dialog', { name: 'Settings' })
 			.getByRole('button', { name: 'Close', exact: true })
 			.click();
-		await expect(replaceButton).toHaveText('replace');
+		await expect(replaceButton).toHaveText('Replace');
 		await expect(replaceButton).toBeFocused();
 		await expect(replaceInput).toHaveValue('BETA');
-		await page.keyboard.press('Space');
+		// The panel shows the first match, and Replace acts on it.
 		await expect(page.locator('.cm-searchMatch-selected')).toHaveText('ALPHA');
-		await expect(replaceButton).toBeFocused();
+		await expect(page.locator('.cm-search [role="status"]')).toHaveText('1/2');
 		await page.keyboard.press('Space');
 		await expect.poll(() => savedPositionContent(page)).toBe('BETA omega\nALPHA end');
+		await expect(replaceButton).toBeFocused();
 		await expect(replaceInput).toHaveValue('BETA');
 		await page.keyboard.press('Escape');
 		await expect(page.locator('.cm-search')).toBeHidden();

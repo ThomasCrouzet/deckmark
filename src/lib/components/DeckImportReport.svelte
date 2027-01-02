@@ -10,7 +10,7 @@
 	const messages = $derived(i18n.locale === 'fr' ? deckImportFr : deckImportEn);
 
 	function td(key: DeckImportMessageKey, params?: Record<string, string | number>): string {
-		return interpolate(messages[key], params);
+		return interpolate(messages[key], params, i18n.locale);
 	}
 </script>
 

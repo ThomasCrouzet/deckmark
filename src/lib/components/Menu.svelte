@@ -244,8 +244,9 @@
 	function run(item: MenuItem) {
 		if (item.disabled) return;
 		if (item.submenu) {
-			if (subParent?.id === item.id) closeSub(true);
-			else openSub(item, 'checked');
+			// The pointer opens the submenu before the click, so a click must not
+			// close it. Escape and ArrowLeft close it.
+			openSub(item, 'checked');
 			return;
 		}
 		close(true);

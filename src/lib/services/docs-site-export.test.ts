@@ -625,3 +625,28 @@ describe('documentation site output', () => {
 		expect(result.report.summary.searchIndex).toBe(false);
 	});
 });
+
+describe('documentation site footnote links', () => {
+	// The browser report shows a count only, so it cannot name an unchecked link.
+	it('checks a link that only has the class of a footnote link', async () => {
+		const codes = async (backref: string, ref: string) => {
+			const content = [
+				'# Home',
+				'',
+				`Text[^1] <a class="${backref}" href="missing.md">gone</a>`,
+				`<sup class="${ref}"><a href="../../outside.md">out</a></sup>`,
+				'',
+				'[^1]: Note.',
+				''
+			].join('\n');
+			const error = await buildDocsSite(
+				source({ documents: [{ id: 'home', relativePath: 'README.md', content }] })
+			).catch((failure: unknown) => failure);
+			expect(error).toBeInstanceOf(DocsSiteExportError);
+			return (error as DocsSiteExportError).report.issues.map((issue) => issue.code);
+		};
+		const plain = await codes('plain', 'plain');
+		expect(plain).toHaveLength(2);
+		expect(await codes('footnote-backref', 'footnote-ref')).toEqual(plain);
+	});
+});

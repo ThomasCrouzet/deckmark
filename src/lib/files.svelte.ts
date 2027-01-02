@@ -4,6 +4,7 @@ import { readPreference, writePreference } from './preferences';
 import { IMPORT_LIMITS } from './config';
 import type { SourceEdit } from './source-edit';
 import { browser } from '$app/env';
+import { SvelteSet } from 'svelte/reactivity';
 import { db, newId, setVersionChangeFlush } from './db';
 import type { DraftRow } from './db';
 import type { FileItem, TrashedFile } from './types';
@@ -20,6 +21,9 @@ import {
 import { isFSASupported, listDiskLinks, pickDirectoryFiles } from './fsa';
 import { isDiskLinkingAvailable } from './disk-linking';
 import { isDesktop } from './desktop';
+import { projectExplorer } from './project-explorer.svelte';
+import { diskConflictStore } from './disk-conflict.svelte';
+import { resolveStorageStatus, type StorageStatus } from './storage-status';
 import type { NativeDiskGrant } from './disk-tauri';
 import {
 	loadTrashRows,
@@ -194,6 +198,8 @@ class FilesStore {
 	// §B3.2 - `true` during the debounce (400 ms) + the IDB write. Shown by StatusBar.
 	hasPendingSave = $state(false);
 	saveErrorIds = $state<string[]>([]);
+	/** Documents whose own local write waits or runs. */
+	private savingIds = new SvelteSet<string>();
 	// §6.5 - Always reassigned (new Set) - Svelte 5 does not track in-place mutations.
 	selectedIds = $state<Set<string>>(new Set());
 
@@ -256,6 +262,10 @@ class FilesStore {
 		onPendingChange: (pending) => {
 			this.hasPendingSave = pending;
 		},
+		onSavingChange: (id, saving) => {
+			if (saving) this.savingIds.add(id);
+			else this.savingIds.delete(id);
+		},
 		onFailuresChange: (ids) => {
 			this.saveErrorIds = ids;
 		},
@@ -295,6 +305,7 @@ class FilesStore {
 			// Throttled: a backup limit warning never costs a keystroke.
 			scheduleBackupCapacityCheck();
 			this.crossTab.post({ type: 'draft-written', id, updatedAt });
+			void this.refreshDiskState([id]);
 		},
 		onDraftReconciled: (row) => {
 			const file = this.library.find((entry) => entry.id === row.id);
@@ -532,6 +543,65 @@ class FilesStore {
 	}
 
 	/**
+	 * Name of the folder on disk that owns the document through its project. The
+	 * native command writes these text extensions only.
+	 */
+	diskFolder(file: Pick<FileItem, 'projectId' | 'relativePath'>): string | undefined {
+		if (!file.projectId || !isDesktop()) return undefined;
+		if (file.relativePath && !/\.(md|markdown|mdx|txt)$/i.test(file.relativePath)) return undefined;
+		const project = projectExplorer.projects.find((entry) => entry.id === file.projectId);
+		return project?.nativeRootId ? project.name : undefined;
+	}
+
+	/** True when a file on disk holds, or must hold, the document. */
+	hasDiskFile(file: FileItem): boolean {
+		return !!file.linkedToDisk || this.diskFolder(file) !== undefined;
+	}
+
+	/** The one save state of a document. Each surface that shows it reads this. */
+	storageStatus(file: FileItem): StorageStatus {
+		return resolveStorageStatus({
+			origin: file.origin,
+			linkedToDisk: file.linkedToDisk,
+			inFolder: this.diskFolder(file) !== undefined,
+			brokenLink: file.brokenLink,
+			dirty: file.dirty,
+			saving: this.savingIds.has(file.id),
+			saveError: this.hasSaveError(file.id),
+			conflict: diskConflictStore.pending?.fileId === file.id
+		});
+	}
+
+	/**
+	 * Compares documents with the last known content of their disk file. After
+	 * it, `dirty` tells if that file contains the last change. Without `ids`,
+	 * the comparison covers the library.
+	 */
+	async refreshDiskState(ids?: readonly string[]): Promise<void> {
+		const wanted = ids && new Set(ids);
+		const files = this.library.filter(
+			(file) => (!wanted || wanted.has(file.id)) && this.hasDiskFile(file)
+		);
+		if (files.length === 0) return;
+		try {
+			const { refreshDiskState } = await import('./disk-state');
+			await refreshDiskState(files, {
+				getFile: (id) => this.library.find((file) => file.id === id),
+				inFolder: (file) => this.diskFolder(file) !== undefined
+			});
+		} catch (error) {
+			reportError('disk state', error);
+		}
+	}
+
+	/** The same comparison for each document of one project. */
+	refreshProjectDiskState(projectId: string): Promise<void> {
+		return this.refreshDiskState(
+			this.library.filter((file) => file.projectId === projectId).map((file) => file.id)
+		);
+	}
+
+	/**
 	 * §M3 - Receives a message from ANOTHER tab (never from the sender:
 	 * BroadcastChannel does not echo back to itself → no loop).
 	 *
@@ -634,6 +704,7 @@ class FilesStore {
 				this.saveQueue.trackPersisted(row);
 				this.metaIndex.invalidateMeta(id);
 				void this.refreshBrokenLinks();
+				void this.refreshDiskState([id]);
 				return;
 			}
 			if (![...this.files, ...this.closedFiles].some((entry) => entry === file)) return;
@@ -657,6 +728,7 @@ class FilesStore {
 			this.locallyDirty.delete(id);
 			this.saveQueue.trackPersisted(row);
 			this.metaIndex.invalidateMeta(id);
+			void this.refreshDiskState([id]);
 			if (row.open === false) {
 				this.detachFromView(id, file);
 				if (!this.closedFiles.some((entry) => entry.id === id)) this.closedFiles.push(file);
@@ -715,6 +787,8 @@ class FilesStore {
 		await this.metaIndex.load();
 		if (this.loadGeneration !== generation) return false;
 		const trash = await loadTrashRows();
+		// The first render must know which projects are folders on disk.
+		if (isDesktop()) await projectExplorer.load();
 		if (this.loadGeneration !== generation) return false;
 		for (const row of loaded.persistedRows) this.saveQueue.trackPersisted(row);
 		this.files = loaded.files;
@@ -730,6 +804,8 @@ class FilesStore {
 		void this.reclaimClosedBodies().catch(() => undefined);
 		// Background FSA check - no await (must not block the display).
 		void this.refreshBrokenLinks();
+		// A change that waited for a disk save in the last session still waits.
+		void this.refreshDiskState();
 		return true;
 	}
 
@@ -888,6 +964,7 @@ class FilesStore {
 		} = {}
 	): FileItem {
 		const kind = options.kind ?? documentKindForFile({ name, content });
+		const now = Date.now();
 		const file: FileItem = {
 			id: newId(),
 			name: uniqueName(
@@ -900,8 +977,8 @@ class FilesStore {
 			...(options.data ? { data: options.data } : {}),
 			...(options.sourceFileId ? { sourceFileId: options.sourceFileId } : {}),
 			origin: options.origin ?? (content.length > 0 || options.data ? 'imported' : 'created'),
-			createdAt: Date.now(),
-			updatedAt: Date.now(),
+			createdAt: now,
+			updatedAt: now,
 			dirty: content.length > 0 || !!options.data
 		};
 		this.rememberActive();
@@ -1520,6 +1597,7 @@ class FilesStore {
 						}
 					}
 					if (any) void this.refreshBrokenLinks();
+					void this.refreshDiskState(addedIds);
 				})
 				.catch((error: unknown) => reportPersistenceError(error, 'load'));
 		}
@@ -1884,6 +1962,17 @@ class FilesStore {
 				this.updateContent(change.file.id, rewrite(change.file.content));
 			}
 			if (changes.length) notify.success(t('files.linksUpdated', { n: changes.length }));
+			const onDisk = changes.map((change) => change.file).filter((file) => this.hasDiskFile(file));
+			if (onDisk.length)
+				notify.actionable(
+					t('disk.notWritten', { files: onDisk.map((file) => file.name).join(', ') }),
+					{
+						label: t('disk.writeNow'),
+						run: async () => {
+							for (const file of onDisk) await this.saveToDisk(file.id);
+						}
+					}
+				);
 			return true;
 		});
 		const settled = operation.then(
@@ -1958,6 +2047,7 @@ class FilesStore {
 		}
 		for (const row of rows) this.metaIndex.invalidateMeta(row.id);
 		this.crossTab.post({ type: 'reorder' });
+		void this.refreshDiskState(rows.map((row) => row.id));
 		return applied;
 	}
 
@@ -1987,7 +2077,8 @@ class FilesStore {
 	private get exportDeps() {
 		return {
 			getFiles: () => this.library,
-			scheduleSave: (id: string) => this.scheduleSave(id)
+			scheduleSave: (id: string) => this.scheduleSave(id),
+			hasDiskFile: (file: FileItem) => this.hasDiskFile(file)
 		};
 	}
 
@@ -2125,6 +2216,10 @@ class FilesStore {
 				this.detachFromView(id);
 				this.saveQueue.discard(id);
 				this.metaIndex.invalidateMeta(id);
+			},
+			onLocate: async (paths: readonly string[]) => {
+				const { locateProjectDocuments } = await import('./projects-native');
+				return locateProjectDocuments(paths);
 			}
 		};
 	}
@@ -2323,13 +2418,16 @@ class FilesStore {
 	}
 	/**
 	 * Saves the active document. A linked original receives the content through
-	 * its granted disk link. Every other document is downloaded as a copy. The
-	 * action never claims a disk write for an unlinked document.
+	 * its granted disk link, and a file of a disk folder through its project.
+	 * Every other document is downloaded as a copy. The action never claims a
+	 * disk write for an unlinked document.
 	 */
 	async saveActive(): Promise<boolean> {
 		if (!browser || !this.active) return false;
 		const active = this.active;
-		if (active.linkedToDisk && isDiskLinkingAvailable()) return this.saveToDisk(active.id);
+		const inFolder = this.diskFolder(active) !== undefined;
+		if (inFolder || (active.linkedToDisk && isDiskLinkingAvailable()))
+			return this.saveToDisk(active.id);
 		this.dispatchEditorFlush();
 		const { exportUnlinkedMarkdown } = await import('./draft-access');
 		return exportUnlinkedMarkdown(active.id, this.exportDeps);
@@ -2341,9 +2439,20 @@ class FilesStore {
 	}
 	async saveToDisk(id: string): Promise<boolean> {
 		this.dispatchEditorFlush();
+		const file = this.library.find((entry) => entry.id === id);
+		if (file && this.diskFolder(file)) {
+			// The project lock orders this write. The disk queue must not hold it:
+			// the project save waits for that queue before it reads the draft.
+			const { saveNativeProjectDocument } = await import('./projects-native');
+			return saveNativeProjectDocument(id);
+		}
 		return this.queueDiskOperation(id, async () => {
 			const { saveToDisk } = await import('./disk-sync');
-			return saveToDisk(id, this.diskDeps);
+			// A closed body can be out of memory. Its placeholder is not the text.
+			return this.pinned('operation', [id], async () => {
+				await this.ensureContent([id]);
+				return saveToDisk(id, this.diskDeps);
+			});
 		});
 	}
 
@@ -2396,7 +2505,7 @@ class FilesStore {
 	async editOriginal(id: string): Promise<boolean> {
 		const file = this.library.find((entry) => entry.id === id);
 		if (!browser || !file) return false;
-		if (file.linkedToDisk) {
+		if (this.hasDiskFile(file)) {
 			notify.info(t('files.alreadyOriginal', { name: file.name }));
 			return true;
 		}
@@ -2458,6 +2567,13 @@ class FilesStore {
 	resolveWikiLink(target: string, sourceId?: string): string | null {
 		void this.metaRev;
 		return this.metaIndex.resolveWikiLink(target, sourceId);
+	}
+	/** True when `openWikiLink` finds no document for the target. */
+	wikiLinkMissing(target: string, sourceId?: string): boolean {
+		void this.metaRev;
+		const source = this.library.find((file) => file.id === sourceId);
+		const scope = source?.projectId ? sourceId : undefined;
+		return this.metaIndex.wikiLinkCandidates(target, scope).length === 0;
 	}
 	/**
 	 * Opens a wiki-link target: activates the existing file, or creates a new one

@@ -358,6 +358,46 @@ test('keeps notes and presenter data out of the HTML export', async ({ page }) =
 	expect(html).not.toContain('durationMinutes');
 });
 
+// Issue #1028: WKWebView can lose its window when a request comes too early.
+test('the audience window waits for the end of a full-screen exit', async ({ page }) => {
+	const editor = await openTalk(page);
+	const audience = await openAudience(page, await openConsole(page, editor));
+	await audience.evaluate(() => {
+		const log: { type: string; at: number }[] = [];
+		Object.assign(window, { __fullscreenLog: log });
+		const original = Element.prototype.requestFullscreen;
+		Element.prototype.requestFullscreen = function (this: Element, options?: FullscreenOptions) {
+			log.push({ type: 'request', at: performance.now() });
+			return original.call(this, options);
+		};
+		const press = () =>
+			document
+				.querySelector('main')
+				?.dispatchEvent(
+					new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+				);
+		document.addEventListener('fullscreenchange', () => {
+			if (document.fullscreenElement) return;
+			log.push({ type: 'exit', at: performance.now() });
+			press();
+		});
+	});
+	const log = () =>
+		audience.evaluate(
+			() =>
+				(window as unknown as { __fullscreenLog: { type: string; at: number }[] }).__fullscreenLog
+		);
+	await audience.bringToFront();
+	await audience.locator('main').focus();
+	await audience.keyboard.press('Enter');
+	await expect.poll(() => audience.evaluate(() => !!document.fullscreenElement)).toBe(true);
+	await audience.keyboard.press('Enter');
+	await expect.poll(async () => (await log()).length).toBe(3);
+	const [, exit, second] = await log();
+	expect([exit!.type, second!.type]).toEqual(['exit', 'request']);
+	expect(second!.at - exit!.at).toBeGreaterThanOrEqual(490);
+});
+
 test('opens the audience window offline', async ({ page, context, browserName }) => {
 	test.skip(
 		browserName === 'webkit',

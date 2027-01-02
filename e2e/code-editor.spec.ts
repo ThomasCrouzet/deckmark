@@ -318,6 +318,26 @@ test('keeps cursor and undo history across code file switches', async ({ page })
 	await expect(page.locator('.cm-content')).not.toContainText('// edited');
 });
 
+test('the redo key with Caps Lock does not run undo', async ({ page }) => {
+	await resetAppState(page);
+	await page.locator('input[type="file"][accept*="text/markdown"]').setInputFiles({
+		name: 'one.js',
+		mimeType: 'text/javascript',
+		buffer: Buffer.from('const one = 1;\n')
+	});
+	const code = page.getByTestId('code-editor').locator('.cm-content');
+	await code.click();
+	await page.keyboard.press('ControlOrMeta+End');
+	await page.keyboard.insertText('// edited');
+	await page.keyboard.press('ControlOrMeta+z');
+	await expect(code).not.toContainText('// edited');
+	// The browser reports `z` for Shift+Z with Caps Lock on, as Playwright does.
+	await page.keyboard.press('ControlOrMeta+Shift+z');
+	await expect(code).toContainText('// edited');
+	await page.keyboard.press('ControlOrMeta+Shift+z');
+	await expect(code).toContainText('// edited');
+});
+
 test('reports and converts line endings without changing the extension', async ({
 	page
 }, info: TestInfo) => {

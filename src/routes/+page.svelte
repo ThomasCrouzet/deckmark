@@ -17,7 +17,6 @@
 	import Toolbar from '#lib/components/Toolbar.svelte';
 	import StatusBar from '#lib/components/StatusBar.svelte';
 	import AgentStopButton from '#lib/components/AgentStopButton.svelte';
-	import AgentSuggestionBar from '#lib/components/AgentSuggestionBar.svelte';
 	import Toast from '#lib/components/Toast.svelte';
 	import SpinnerToast from '#lib/components/SpinnerToast.svelte';
 	import Toasts from '#lib/components/Toasts.svelte';
@@ -188,10 +187,10 @@
 		kind === 'presentation'
 			? t('documents.presentation')
 			: mode === 'wysiwyg'
-				? t('page.modeWysiwyg')
+				? t('toolbar.wysiwygMode')
 				: mode === 'source'
-					? t('page.modeSourceMarkdown')
-					: t('page.modeReading')
+					? t('toolbar.sourceMode')
+					: t('toolbar.readingMode')
 	);
 	let contextAnnounce = $state('');
 	let contextTimer: ReturnType<typeof setTimeout> | null = null;
@@ -320,7 +319,7 @@
 		const open = modals.anyOpen || promptStore.open || projectsOpen || !!diskConflictStore.pending;
 		if (open && !hadDialog) {
 			dialogTrigger = document.activeElement as HTMLElement | null;
-			const editor = dialogTrigger?.closest('.cm-search')?.closest('.cm-editor');
+			const editor = dialogTrigger?.closest('.cm-search')?.closest('.cm-editor, .mdsh-content-col');
 			const name = dialogTrigger?.getAttribute('name');
 			const tagName = dialogTrigger?.localName;
 			const type = dialogTrigger?.getAttribute('type') ?? null;
@@ -371,6 +370,8 @@
 	// The agent confirmation dialog of the always-confirmed actions loads on
 	// demand on the desktop shell only.
 	let AgentConfirmDialog = $state<Component | null>(null);
+	// The suggestions and the marks of agent text load the same way.
+	let AgentSuggestionBar = $state<Component | null>(null);
 
 	onMount(() => {
 		keyboardStore.load();
@@ -381,14 +382,18 @@
 		// it before it plots the chunks, so the web build never emits them
 		// (scripts/check-edition-boundaries.mjs fails the web artifacts when
 		// a native bridge string is present). The imported IS_DESKTOP_EDITION
-		// constant is folded too late, after the chunks are plotted.
-		if (import.meta.env.VITE_EDITION === 'desktop') {
+		// constant is folded too late, after the chunks are plotted. The capture
+		// and audience windows have no agent role, so they load none of it.
+		if (import.meta.env.VITE_EDITION === 'desktop' && !separateSurface) {
 			void import('#lib/agent/live.js').then((module) => module.startAgentBridge());
 			void import('#lib/components/AgentConsentDialog.svelte').then((module) => {
 				AgentConsentDialog = module.default;
 			});
 			void import('#lib/components/AgentConfirmDialog.svelte').then((module) => {
 				AgentConfirmDialog = module.default;
+			});
+			void import('#lib/components/AgentSuggestionBar.svelte').then((module) => {
+				AgentSuggestionBar = module.default;
 			});
 		}
 		// The agent bridge routes the component-scoped actions through a window
@@ -498,16 +503,16 @@
 				getLabels: () => ({
 					file: t('desktopMenu.file'),
 					edit: t('desktopMenu.edit'),
-					newFile: t('desktopMenu.new'),
-					open: t('desktopMenu.open'),
-					save: t('desktopMenu.save'),
-					saveAs: t('desktopMenu.saveAs'),
-					saveToDisk: t('desktopMenu.saveToDisk'),
-					exportMarkdown: t('desktopMenu.exportMarkdown'),
-					exportPdf: t('desktopMenu.exportPdf'),
-					exportHtml: t('desktopMenu.exportHtml'),
-					exportZip: t('desktopMenu.exportZip'),
-					settings: t('desktopMenu.settings')
+					newFile: t('documents.new'),
+					open: t('palette.importMd'),
+					save: t('palette.save'),
+					saveAs: t('palette.saveAs'),
+					saveToDisk: t('palette.saveToDisk'),
+					exportMarkdown: t('palette.download'),
+					exportPdf: t('palette.exportPdf'),
+					exportHtml: t('palette.exportHtml'),
+					exportZip: t('palette.exportAll'),
+					settings: t('palette.settings')
 				})
 			});
 			if (disposed) dispose();
@@ -1097,18 +1102,8 @@
 		onSetEditorWidth: editorWidth.setEditorWidth,
 		onNew: handleNew,
 		onImport: () => void handleImport(),
-		onEditOriginal: () => void handleEditOriginal(),
-		onEditCopy: handleEditCopy,
 		onOpenLibrary: modals.openLibrary,
 		onOpenSnippets: () => openSnippetPanel(),
-		onSaveSnippetSelection: () => {
-			const capture = snippetCapture('selection');
-			if (capture) openSnippetPanel(capture);
-		},
-		onSaveSnippetFile: () => {
-			const capture = snippetCapture('file');
-			if (capture) openSnippetPanel(capture);
-		},
 		onOpenSearch: modals.openSearch,
 		onOpenInFileSearch: openInFileSearch,
 		onOpenOutline: openOutline,
@@ -1441,7 +1436,7 @@
 				{#if isDesktop()}
 					<div class="agent-live-bar" data-testid="agent-live-bar">
 						<AgentStopButton />
-						<AgentSuggestionBar />
+						{#if AgentSuggestionBar}<AgentSuggestionBar />{/if}
 					</div>
 				{/if}
 				{#if phoneDocumentBar}

@@ -13,6 +13,7 @@
 
 import { detectLocale, LOCALE_STORAGE_KEY, type Locale } from '#lib/i18n/index.js';
 import { formatKbd, modKey } from '#lib/platform.js';
+import { IS_DESKTOP_EDITION } from './edition';
 import { readPreference } from '#lib/preferences.js';
 import { db, type DraftRow } from './db';
 import { WELCOME_DECK_ID, WELCOME_NOTE_ID } from './files.svelte';
@@ -244,6 +245,7 @@ function sampleSlide(index: number, heading: string, body: string, notes: string
 
 function welcomeDocs(locale: Locale): [note: DemoDoc, deck: DemoDoc] {
 	const palette = key('⌘⇧P');
+	const desktop = IS_DESKTOP_EDITION;
 	if (locale === 'fr') {
 		return [
 			{
@@ -259,7 +261,7 @@ Cette note et la présentation [[Exemple de présentation]] sont dans la même b
 
 ## Ensuite
 
-- Modifiez cette note. DeckMark enregistre chaque changement dans ce navigateur.
+- Modifiez cette note. DeckMark enregistre chaque changement ${desktop ? 'sur cet ordinateur' : 'dans ce navigateur'}.
 - Écrivez \`[[\` et le nom d'un document pour créer un lien.
 - Supprimez les deux exemples en une action : ouvrez la palette de commandes (${palette}) et lancez **Supprimer les exemples de bienvenue**.
 `
@@ -307,7 +309,7 @@ This note and the deck [[Sample deck]] are in the same library. Each one is a pl
 
 ## Next
 
-- Edit this note. DeckMark saves each change in this browser.
+- Edit this note. DeckMark saves each change ${desktop ? 'on this computer' : 'in this browser'}.
 - Type \`[[\` and the name of a document to make a link.
 - Delete the two samples in one action: open the command palette (${palette}) and run **Delete the welcome samples**.
 `

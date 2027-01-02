@@ -60,6 +60,62 @@ export interface LayoutOptions {
 	iterations?: number;
 }
 
+/** Largest graph that the ring layout draws. */
+export const SMALL_GRAPH = 10;
+
+/** Node indexes in link order, so that linked nodes are often neighbors. */
+function linkOrder(data: GraphData): number[] {
+	const index = new Map(data.nodes.map((node, i) => [node.id, i]));
+	const links: number[][] = data.nodes.map(() => []);
+	for (const edge of data.edges) {
+		const source = index.get(edge.source);
+		const target = index.get(edge.target);
+		if (source === undefined || target === undefined) continue;
+		links[source]!.push(target);
+		links[target]!.push(source);
+	}
+	const order = new Set<number>();
+	const visit = (i: number) => {
+		if (order.has(i)) return;
+		order.add(i);
+		for (const next of links[i]!) visit(next);
+	};
+	// The sort is stable: equal nodes keep the order of the library.
+	[...links.keys()].sort((a, b) => links[b]!.length - links[a]!.length).forEach(visit);
+	return [...order];
+}
+
+/**
+ * Puts the nodes of a small graph on an ellipse, centered in the frame. No
+ * three points of an ellipse are on one line, so a link cannot cross a third
+ * node and read as two links.
+ */
+function ringLayout(data: GraphData, width: number, height: number): PositionedNode[] {
+	const n = data.nodes.length;
+	// The ellipse grows with the node count.
+	const grow = Math.max(0, n - 3) / (SMALL_GRAPH - 3);
+	const rx = n > 1 ? width * (0.18 + 0.11 * grow) : 0;
+	const ry = n > 2 ? height * (0.21 + 0.16 * grow) : 0;
+	// Two nodes are side by side.
+	const start = n === 2 ? Math.PI : -Math.PI / 2;
+	const points = data.nodes.map((node) => ({ ...node, x: 0, y: 0 }));
+	linkOrder(data).forEach((node, i) => {
+		const angle = start + (2 * Math.PI * i) / n;
+		points[node]!.x = Math.cos(angle) * rx;
+		points[node]!.y = Math.sin(angle) * ry;
+	});
+	// An odd count is not symmetrical. Center the drawn bounds.
+	for (const [axis, size] of [
+		['x', width],
+		['y', height]
+	] as const) {
+		const values = points.map((point) => point[axis]);
+		const shift = size / 2 - (Math.min(...values) + Math.max(...values)) / 2;
+		for (const point of points) point[axis] += shift;
+	}
+	return points;
+}
+
 /**
  * Computes a deterministic force-directed layout. Repulsion between all nodes +
  * attraction along edges, with linear cooling.
@@ -72,6 +128,7 @@ function* layoutSteps(
 	const { width, height } = opts;
 	const n = data.nodes.length;
 	if (n === 0) return [];
+	if (n <= SMALL_GRAPH) return ringLayout(data, width, height);
 
 	const iterations = opts.iterations ?? 120;
 	const area = width * height;

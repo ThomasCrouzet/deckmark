@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { createFirstFile, renameActiveFile, resetAppState } from './helpers';
 
-const retryLabel = "Réessayer l'enregistrement";
+const retryLabel = 'Réessayer l’enregistrement';
 const names = ['Recovery Alpha.md', 'Recovery Beta.md'];
 const contents = ['Alpha pending durable content', 'Beta pending durable content'];
 

@@ -177,33 +177,33 @@ test('library selection is accessible, scoped to results, and preserves retained
 	await checkbox.focus();
 	await page.keyboard.press('Space');
 	await expect(checkbox).toBeChecked();
-	await expect(library.getByRole('status').filter({ hasText: /document\(s\)/ })).toHaveText(
-		'1 document(s) sélectionné(s)'
+	await expect(library.getByRole('status').filter({ hasText: /documents? / })).toHaveText(
+		'1 document sélectionné'
 	);
 	await library.getByRole('textbox').fill('remove-');
-	await expect(library.getByRole('status').filter({ hasText: /document\(s\)/ })).toHaveText(
-		'0 document(s) sélectionné(s)'
+	await expect(library.getByRole('status').filter({ hasText: /documents? / })).toHaveText(
+		'0 document sélectionné'
 	);
 	await library
 		.getByRole('checkbox', { name: 'Sélectionner tous les résultats', exact: true })
 		.check();
-	await expect(library.getByRole('status').filter({ hasText: /document\(s\)/ })).toHaveText(
-		'2 document(s) sélectionné(s)'
+	await expect(library.getByRole('status').filter({ hasText: /documents? / })).toHaveText(
+		'2 documents sélectionnés'
 	);
 	await library.getByRole('button', { name: 'Supprimer la sélection', exact: true }).click();
-	const confirm = page.getByRole('dialog', { name: 'Supprimer 2 document(s) ?', exact: true });
+	const confirm = page.getByRole('dialog', { name: 'Supprimer 2 documents ?', exact: true });
 	await expect(confirm).toContainText('corbeille');
 	await expect(confirm.getByRole('button', { name: 'Annuler', exact: true })).toBeFocused();
 	await page.keyboard.press('Escape');
 	await expect(library).toBeVisible();
-	await expect(library.getByRole('status').filter({ hasText: /document\(s\)/ })).toHaveText(
-		'2 document(s) sélectionné(s)'
+	await expect(library.getByRole('status').filter({ hasText: /documents? / })).toHaveText(
+		'2 documents sélectionnés'
 	);
 	expect(await storedState(page)).toEqual(before);
 	await library.getByRole('button', { name: 'Supprimer la sélection', exact: true }).click();
 	await confirm.getByRole('button', { name: 'Supprimer la sélection', exact: true }).click();
-	await expect(library.getByRole('status').filter({ hasText: /document\(s\)/ })).toHaveText(
-		'0 document(s) sélectionné(s)'
+	await expect(library.getByRole('status').filter({ hasText: /documents? / })).toHaveText(
+		'0 document sélectionné'
 	);
 	await expect(library.getByRole('textbox')).toBeFocused();
 	await expect
@@ -248,11 +248,11 @@ test('deleting the active selection keeps the next open document active after re
 	await library.getByRole('checkbox', { name: 'Sélectionner closed.md', exact: true }).check();
 	await library.getByRole('button', { name: 'Supprimer la sélection', exact: true }).click();
 	await page
-		.getByRole('dialog', { name: 'Supprimer 2 document(s) ?', exact: true })
+		.getByRole('dialog', { name: 'Supprimer 2 documents ?', exact: true })
 		.getByRole('button', { name: 'Supprimer la sélection', exact: true })
 		.click();
-	await expect(library.getByRole('status').filter({ hasText: /document\(s\)/ })).toHaveText(
-		'0 document(s) sélectionné(s)'
+	await expect(library.getByRole('status').filter({ hasText: /documents? / })).toHaveText(
+		'0 document sélectionné'
 	);
 	await page.keyboard.press('Escape');
 	await expect(page.locator('#app-toolbar input')).toHaveValue('next');
@@ -279,12 +279,12 @@ test('Delete all confirms the whole library even with a filter and handles a lar
 	await library
 		.getByRole('checkbox', { name: 'Sélectionner tous les résultats', exact: true })
 		.check();
-	await expect(library.getByRole('status').filter({ hasText: /document\(s\)/ })).toHaveText(
-		'1 document(s) sélectionné(s)'
+	await expect(library.getByRole('status').filter({ hasText: /documents? / })).toHaveText(
+		'1 document sélectionné'
 	);
 	await library.getByRole('button', { name: 'Tout supprimer', exact: true }).click();
 	const confirm = page.getByRole('dialog', {
-		name: 'Supprimer les 200 document(s) de la bibliothèque ?',
+		name: 'Supprimer les 200 documents de la bibliothèque ?',
 		exact: true
 	});
 	await expect(confirm).toContainText('documents fermés');
@@ -324,10 +324,10 @@ test('trash selection and Empty trash preserve live ID collisions and retained h
 	const trash = await openTrash(page);
 	await trash.getByRole('checkbox', { name: 'Sélectionner remove-one.md', exact: true }).check();
 	await trash.getByRole('checkbox', { name: 'Sélectionner remove-two.md', exact: true }).check();
-	await expect(trash.getByRole('status')).toHaveText('2 document(s) sélectionné(s)');
+	await expect(trash.getByRole('status')).toHaveText('2 documents sélectionnés');
 	await trash.getByRole('button', { name: 'Supprimer la sélection', exact: true }).click();
 	const confirm = page.getByRole('dialog', {
-		name: 'Supprimer définitivement 2 document(s) ?',
+		name: 'Supprimer définitivement 2 documents ?',
 		exact: true
 	});
 	await expect(confirm).toContainText('historique');
@@ -335,7 +335,7 @@ test('trash selection and Empty trash preserve live ID collisions and retained h
 	expect(await storedState(page)).toEqual(before);
 	await trash.getByRole('button', { name: 'Supprimer la sélection', exact: true }).click();
 	await confirm.getByRole('button', { name: 'Supprimer définitivement', exact: true }).click();
-	await expect(trash.getByRole('status')).toHaveText('0 document(s) sélectionné(s)');
+	await expect(trash.getByRole('status')).toHaveText('0 document sélectionné');
 	await expect(trash.locator('summary')).toBeFocused();
 	await expect.poll(async () => (await storedState(page)).links).toEqual(['live', 'retained']);
 	expect((await storedState(page)).versions.map((row) => row.draftId).sort()).toEqual([
@@ -344,7 +344,7 @@ test('trash selection and Empty trash preserve live ID collisions and retained h
 	]);
 	await trash.getByRole('button', { name: 'Vider la corbeille', exact: true }).click();
 	const empty = page.getByRole('dialog', {
-		name: 'Vider la corbeille (2 document(s)) ?',
+		name: 'Vider la corbeille (2 documents) ?',
 		exact: true
 	});
 	await empty.getByRole('button', { name: 'Annuler', exact: true }).click();
@@ -385,9 +385,7 @@ for (const operation of ['put', 'delete'] as const) {
 		await panel.getByRole('checkbox', { name: 'Sélectionner two.md', exact: true }).check();
 		await failTrashWrite(page, operation);
 		const confirmName =
-			operation === 'put'
-				? 'Supprimer 2 document(s) ?'
-				: 'Supprimer définitivement 2 document(s) ?';
+			operation === 'put' ? 'Supprimer 2 documents ?' : 'Supprimer définitivement 2 documents ?';
 		const confirmLabel =
 			operation === 'put' ? 'Supprimer la sélection' : 'Supprimer définitivement';
 		await panel.getByRole('button', { name: 'Supprimer la sélection', exact: true }).click();
@@ -401,8 +399,8 @@ for (const operation of ['put', 'delete'] as const) {
 		await expect(
 			panel.getByRole('button', { name: 'Supprimer la sélection', exact: true })
 		).toBeEnabled();
-		await expect(panel.getByRole('status').filter({ hasText: /document\(s\)/ })).toHaveText(
-			'2 document(s) sélectionné(s)'
+		await expect(panel.getByRole('status').filter({ hasText: /documents? / })).toHaveText(
+			'2 documents sélectionnés'
 		);
 		expect(await storedState(page)).toEqual(before);
 		await panel.getByRole('button', { name: 'Supprimer la sélection', exact: true }).click();
@@ -414,8 +412,8 @@ for (const operation of ['put', 'delete'] as const) {
 			.poll(async () => (await storedState(page)).trash.length)
 			.toBe(operation === 'put' ? 2 : 0);
 		if (operation === 'put') {
-			await expect(panel.getByRole('status').filter({ hasText: /document\(s\)/ })).toHaveText(
-				'0 document(s) sélectionné(s)'
+			await expect(panel.getByRole('status').filter({ hasText: /documents? / })).toHaveText(
+				'0 document sélectionné'
 			);
 		} else await expect(panel).toHaveCount(0);
 		await page.reload();
@@ -435,7 +433,7 @@ test('bulk deletion keeps the latest edit before the 400 ms save and restores th
 	const library = await openLibrary(page);
 	await library.getByRole('button', { name: 'Tout supprimer', exact: true }).click();
 	await page
-		.getByRole('dialog', { name: 'Supprimer les 1 document(s) de la bibliothèque ?', exact: true })
+		.getByRole('dialog', { name: 'Supprimer le 1 document de la bibliothèque ?', exact: true })
 		.getByRole('button', { name: 'Tout supprimer', exact: true })
 		.click();
 	await expect(library.getByRole('heading')).toHaveText('Bibliothèque de documents (0)');
@@ -484,23 +482,23 @@ test('a failed pending save blocks deletion and retry keeps the retained edit', 
 		.getByRole('checkbox', { name: 'Sélectionner tous les résultats', exact: true })
 		.check();
 	await library.getByRole('button', { name: 'Supprimer la sélection', exact: true }).click();
-	const confirm = page.getByRole('dialog', { name: 'Supprimer 2 document(s) ?', exact: true });
+	const confirm = page.getByRole('dialog', { name: 'Supprimer 2 documents ?', exact: true });
 	await confirm.getByRole('button', { name: 'Supprimer la sélection', exact: true }).click();
 	const warning = page.getByRole('alert').filter({ hasText: 'keep.md:' });
 	await expect(warning).toBeVisible();
 	await expect(warning).toContainText('Échec de l’enregistrement local');
-	const retry = warning.getByRole('button', { name: "Réessayer l'enregistrement", exact: true });
+	const retry = warning.getByRole('button', { name: 'Réessayer l’enregistrement', exact: true });
 	await expect(retry).toBeVisible();
 	await expect(retry).toBeEnabled();
-	const selectionStatus = library.getByRole('status').filter({ hasText: /document\(s\)/ });
-	await expect(selectionStatus).toHaveText('2 document(s) sélectionné(s)');
+	const selectionStatus = library.getByRole('status').filter({ hasText: /documents? / });
+	await expect(selectionStatus).toHaveText('2 documents sélectionnés');
 	const failed = await storedState(page);
 	expect(failed.trash).toEqual([]);
 	expect(failed.drafts).toHaveLength(3);
 	expect(failed.drafts.find((row) => row.id === 'keep')?.content).toBe('Before');
 	await library.getByRole('button', { name: 'Supprimer la sélection', exact: true }).click();
 	await confirm.getByRole('button', { name: 'Supprimer la sélection', exact: true }).click();
-	await expect(selectionStatus).toHaveText('0 document(s) sélectionné(s)');
+	await expect(selectionStatus).toHaveText('0 document sélectionné');
 	await expect(warning).toHaveCount(0);
 	await page.clock.resume();
 	await page.reload();
@@ -520,15 +518,15 @@ test('English bulk controls and confirmations are localized', async ({ page }) =
 		.click();
 	const library = page.getByRole('dialog', { name: 'Document library', exact: true });
 	await library.getByRole('checkbox', { name: 'Select english.md', exact: true }).check();
-	await expect(library.getByRole('status').filter({ hasText: /document\(s\)/ })).toHaveText(
-		'1 document(s) selected'
+	await expect(library.getByRole('status').filter({ hasText: /documents? / })).toHaveText(
+		'1 document selected'
 	);
 	await library.getByRole('button', { name: 'Delete selected', exact: true }).click();
-	const confirm = page.getByRole('dialog', { name: 'Delete 1 document(s)?', exact: true });
+	const confirm = page.getByRole('dialog', { name: 'Delete 1 document?', exact: true });
 	await expect(confirm.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused();
 	await confirm.getByRole('button', { name: 'Delete selected', exact: true }).click();
-	await expect(library.getByRole('status').filter({ hasText: /document\(s\)/ })).toHaveText(
-		'0 document(s) selected'
+	await expect(library.getByRole('status').filter({ hasText: /documents? / })).toHaveText(
+		'0 documents selected'
 	);
 	await page.keyboard.press('Escape');
 	const trash = page
@@ -536,10 +534,10 @@ test('English bulk controls and confirmations are localized', async ({ page }) =
 		.filter({ has: page.locator('summary', { hasText: /^Trash/ }) });
 	await trash.locator('summary').click();
 	await trash.getByRole('checkbox', { name: 'Select all trash documents', exact: true }).check();
-	await expect(trash.getByRole('status')).toHaveText('1 document(s) selected');
+	await expect(trash.getByRole('status')).toHaveText('1 document selected');
 	await trash.getByRole('button', { name: 'Empty trash', exact: true }).click();
 	await page
-		.getByRole('dialog', { name: 'Empty trash (1 document(s))?', exact: true })
+		.getByRole('dialog', { name: 'Empty trash (1 document)?', exact: true })
 		.getByRole('button', { name: 'Empty trash', exact: true })
 		.click();
 	await expect(trash).toHaveCount(0);
@@ -550,7 +548,7 @@ async function prepareRemoteBatch(page: Page, operation: 'delete' | 'empty') {
 		const trash = await openTrash(page);
 		await trash.getByRole('button', { name: 'Vider la corbeille', exact: true }).click();
 		return page
-			.getByRole('dialog', { name: 'Vider la corbeille (2 document(s)) ?', exact: true })
+			.getByRole('dialog', { name: 'Vider la corbeille (2 documents) ?', exact: true })
 			.getByRole('button', { name: 'Vider la corbeille', exact: true });
 	}
 	const library = await openLibrary(page);
@@ -558,7 +556,7 @@ async function prepareRemoteBatch(page: Page, operation: 'delete' | 'empty') {
 	await library.getByRole('checkbox', { name: 'Sélectionner remove-two.md', exact: true }).check();
 	await library.getByRole('button', { name: 'Supprimer la sélection', exact: true }).click();
 	return page
-		.getByRole('dialog', { name: 'Supprimer 2 document(s) ?', exact: true })
+		.getByRole('dialog', { name: 'Supprimer 2 documents ?', exact: true })
 		.getByRole('button', { name: 'Supprimer la sélection', exact: true });
 }
 
@@ -584,7 +582,8 @@ for (const operation of ['delete', 'empty'] as const) {
 		await receiver.locator('button[data-mode="wysiwyg"]').click();
 		const editor = receiver.locator('.ProseMirror');
 		await expect(editor).toHaveText('Receiver base');
-		await expect(receiver.locator('#app-statusbar')).toContainText('Brouillon local :');
+		// Each seeded document has a disk link, so the bar tells about that file.
+		await expect(receiver.getByTestId('save-state')).toHaveText('Disque : enregistré');
 		await page.locator('aside button[data-file-id="sender"]').click();
 		const confirm = await prepareRemoteBatch(page, operation);
 
@@ -594,7 +593,8 @@ for (const operation of ['delete', 'empty'] as const) {
 		await receiver.keyboard.press('ControlOrMeta+a');
 		await receiver.keyboard.insertText(latest);
 		await expect(editor).toHaveText(latest);
-		await expect(receiver.locator('#app-statusbar')).toContainText('Brouillon local :');
+		// Each seeded document has a disk link, so the bar tells about that file.
+		await expect(receiver.getByTestId('save-state')).toHaveText('Disque : enregistré');
 		const beforeBroadcast = await storedState(receiver);
 		expect(beforeBroadcast.drafts.find((row) => row.id === 'receiver')?.content).toBe(
 			'Receiver base\n'
@@ -607,7 +607,7 @@ for (const operation of ['delete', 'empty'] as const) {
 		).toBeVisible();
 		await expect(receiver.locator('#app-toolbar input')).toHaveValue('receiver');
 		await expect(editor).toHaveText(latest);
-		await expect(receiver.locator('#app-statusbar')).toContainText('enregistrement…');
+		await expect(receiver.getByTestId('save-state')).toHaveText('Disque : non enregistré');
 		expect((await storedState(receiver)).drafts.find((row) => row.id === 'receiver')?.content).toBe(
 			'Receiver base\n'
 		);
@@ -694,7 +694,7 @@ for (const operation of ['delete', 'empty'] as const) {
 		await library.getByRole('checkbox', { name: 'Sélectionner receiver.md', exact: true }).check();
 		await library.getByRole('button', { name: 'Supprimer la sélection', exact: true }).click();
 		await page
-			.getByRole('dialog', { name: 'Supprimer 1 document(s) ?', exact: true })
+			.getByRole('dialog', { name: 'Supprimer 1 document ?', exact: true })
 			.getByRole('button', { name: 'Supprimer la sélection', exact: true })
 			.click();
 		await expect(receiver.locator('aside button[data-file-id]')).toHaveCount(1);

@@ -204,7 +204,7 @@ test('counts the current selection in Source, Edit and Read', async ({ page }, i
 	await expect(selection).toBeVisible();
 	await expect(status).toContainText(`${expected.words} mots`);
 	await expect(status).toContainText(`${expected.chars} car.`);
-	await expect(status).toContainText(`${expected.lines} lignes`);
+	await expect(status).toContainText(`${expected.lines} ligne${expected.lines > 1 ? 's' : ''}`);
 
 	await page.keyboard.press('ArrowRight');
 	await expect(selection).toHaveCount(0);
@@ -645,7 +645,7 @@ test('image-heavy edits send only the changed span to the statistics Worker', as
 	const expected = baselineStats(edited);
 	await expect(status).toContainText(`${expected.chars} car.`, { timeout: 30_000 });
 	await expect(status).toContainText(`${expected.words} mots`);
-	await expect(status).toContainText(`${expected.lines} lignes`);
+	await expect(status).toContainText(`${expected.lines} ligne${expected.lines > 1 ? 's' : ''}`);
 	const posts = await statsWorkerPosts(page);
 	const documents = posts.filter((post) => post.mode === 'document');
 	expect(documents.length).toBeGreaterThanOrEqual(2);
@@ -740,7 +740,7 @@ test('selection storms read a long selection once per frame', async ({ page }, i
 	const status = page.getByTestId('document-stats');
 	await expect(status).toContainText(`${expected.words} mots`);
 	await expect(status).toContainText(`${expected.chars} car.`);
-	await expect(status).toContainText(`${expected.lines} lignes`);
+	await expect(status).toContainText(`${expected.lines} ligne${expected.lines > 1 ? 's' : ''}`);
 	expect(
 		after - sample.before,
 		'one Selection.toString per frame, not one per raw selectionchange event'

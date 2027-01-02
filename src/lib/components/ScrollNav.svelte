@@ -280,11 +280,11 @@
 		flex-direction: column;
 		gap: 0.25rem;
 	}
-	/* The Source find panel fills the pane bottom (editor/find-replace.jsx)
+	/* The Source find panel is open (editor/find-replace.jsx)
 	   and has its own next and previous, so the scroll buttons step aside.
 	   The :has() subject is the one content column: an unanchored :has()
 	   slowed style updates in Firefox (offline-review.spec.ts:279). */
-	:global(.mdsh-content-col:has(.cm-panels-bottom)) .mdsh-scroll-nav {
+	:global(.mdsh-content-col:has(.cm-search)) .mdsh-scroll-nav {
 		display: none;
 	}
 	.mdsh-scroll-nav button {

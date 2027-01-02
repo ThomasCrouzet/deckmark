@@ -54,7 +54,10 @@ export function byteFaithfulTextHandler(upstream: TextHandler | undefined): Text
 				before = '\n';
 				continue;
 			}
-			const lead = leadingRun.exec(part)?.[0] ?? '';
+			// A leaf of spaces only, such as the space typed after a link or bold
+			// text, is the end of its line and not the start of one.
+			const isEnd = index === 0 && !isLineEnd(before) && /^[ \t]+$/.test(part);
+			const lead = isEnd ? '' : (leadingRun.exec(part)?.[0] ?? '');
 			const rest = part.slice(lead.length);
 			const trail = trailingRun.exec(rest)?.[0] ?? '';
 			const core = rest.slice(0, rest.length - trail.length);

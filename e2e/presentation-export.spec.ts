@@ -190,6 +190,21 @@ test('downloads a standalone presentation that works offline', async ({
 	});
 });
 
+test('two slides with the same footnote keep separate link targets', async ({ page }, testInfo) => {
+	await resetEnglishApp(page);
+	const editor = await createPresentation(page);
+	await addText(editor, 'Claim[^1]\n\n[^1]: Source.');
+	await editor.getByTestId('slide-add').click();
+	await addText(editor, 'Claim[^1]\n\n[^1]: Source.');
+	const path = testInfo.outputPath('footnotes.html');
+	await saveDownload(page, () => exportPresentation(editor, 'html'), path);
+	const ids = [...(await readFile(path, 'utf8')).matchAll(/ id="([^"]*mdsh-fn[^"]*)"/g)].map(
+		(match) => match[1]
+	);
+	expect(ids).toHaveLength(4);
+	expect(new Set(ids).size).toBe(4);
+});
+
 test('prints exactly one fixed-ratio PDF page for each slide', async ({
 	page,
 	browser,

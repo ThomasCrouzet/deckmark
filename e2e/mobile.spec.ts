@@ -350,7 +350,7 @@ test.describe('Touch-only multi-file selection', () => {
 		expect(download.suggestedFilename()).toMatch(/\.zip$/);
 
 		await group.getByRole('button', { name: 'Désélectionner tout' }).click();
-		await expect(page.getByTestId('selection-count')).toHaveText('0 sélectionnés');
+		await expect(page.getByTestId('selection-count')).toHaveText('0 sélectionné');
 		await expect(rows.nth(0)).toHaveAttribute('aria-pressed', 'false');
 
 		await rows.nth(0).click();
@@ -376,7 +376,7 @@ test.describe('Touch-only multi-file selection', () => {
 		await rows.nth(1).focus();
 		await page.keyboard.press(' ');
 		await expect(rows.nth(1)).toHaveAttribute('aria-pressed', 'true');
-		await expect(page.getByTestId('selection-count')).toHaveText('1 sélectionnés');
+		await expect(page.getByTestId('selection-count')).toHaveText('1 sélectionné');
 		await page.keyboard.press(' ');
 		await expect(rows.nth(1)).toHaveAttribute('aria-pressed', 'false');
 
@@ -492,7 +492,8 @@ test.describe('Touch-only project document actions', () => {
 });
 
 test('mobile actions expose export and the document library with a neutral keyboard icon', async ({
-	page
+	page,
+	isMobile
 }) => {
 	await resetAppState(page);
 	await page.getByTestId('welcome-new').click();
@@ -504,7 +505,9 @@ test('mobile actions expose export and the document library with a neutral keybo
 	await expect(page.locator('#app-toolbar .lucide-command')).toHaveCount(0);
 	await page.getByRole('button', { name: 'Actions', exact: true }).click();
 	const actions = page.getByRole('menu', { name: 'Actions', exact: true });
-	await expect(actions.getByRole('menuitem', { name: 'Exporter en PDF' })).toBeVisible();
+	// The phone sheet lists the exports. A narrow window puts them in a submenu.
+	if (!isMobile) await actions.locator('[data-menu-item="group-save-export"]').click();
+	await expect(page.getByRole('menuitem', { name: 'Exporter en PDF' })).toBeVisible();
 	await actions.getByRole('menuitem', { name: 'Bibliothèque de documents', exact: true }).click();
 	await expect(page.getByRole('dialog', { name: 'Bibliothèque de documents' })).toBeVisible();
 });

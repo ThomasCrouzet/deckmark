@@ -1373,9 +1373,10 @@ async function runAuditRows() {
 		);
 		throw new Error(`${error.message}; dom: ${dump}`, { cause: error });
 	}
-	// The Agents panel shows the version and the hash of the skill the app
-	// verifies downloads against (issue #994), read through the real
-	// command of the running app.
+	// The Agents panel shows the version of the skill that the app verifies
+	// downloads against (issue #994), read through the real command of the
+	// running app. The hash is a developer detail (issue #1048): only
+	// `mcp doctor` shows it.
 	await execute(
 		`const tab = document.querySelector('[data-settings-section="agents"]');
 		if (!tab) return false;
@@ -1394,8 +1395,8 @@ async function runAuditRows() {
 		skillLine.includes(skillEntry.version),
 		`the panel names the skill version ${skillEntry.version}: ${skillLine}`
 	);
-	assert.ok(skillLine.includes(skillEntry.sha256), `the panel names the skill hash: ${skillLine}`);
-	passed('the Agents panel shows the skill version and hash of the embedded index');
+	assert.ok(!skillLine.includes(skillEntry.sha256), `the panel hides the skill hash: ${skillLine}`);
+	passed('the Agents panel shows the skill version of the embedded index and no hash');
 	await act('report-problem');
 	await until(
 		async () => await visible('[data-testid="diagnostics-section"]'),

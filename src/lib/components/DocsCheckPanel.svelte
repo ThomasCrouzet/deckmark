@@ -35,7 +35,7 @@
 	};
 	function td(key: DocsCheckMessageKey, params?: Record<string, string | number>): string {
 		const dictionary = MESSAGES[i18n.locale] ?? docsCheckEn;
-		return interpolate(dictionary[key] ?? docsCheckEn[key] ?? key, params);
+		return interpolate(dictionary[key] ?? docsCheckEn[key] ?? key, params, i18n.locale);
 	}
 
 	let projects = $state<ProjectRow[]>([]);

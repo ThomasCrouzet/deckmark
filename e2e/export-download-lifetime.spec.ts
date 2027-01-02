@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
-import { exportFromToolbar, openPalette, resetAppState, seedFiles } from './helpers';
+import { exportFromToolbar, openPalette, resetAppState, runAction, seedFiles } from './helpers';
 
 test.use({ locale: 'fr-FR', reducedMotion: 'reduce' });
 
@@ -297,12 +297,7 @@ test('keeps the binary object URL for a larger image and exact bytes', async ({ 
 	});
 
 	const bytes = await saveDownload(page, info, 'large.png', async () => {
-		// Save As moved to the labeled Actions menu (issue #721).
-		await page.locator('[data-actions-trigger]').click();
-		await page
-			.getByRole('menu', { name: 'Actions', exact: true })
-			.locator(`[role="menuitem"][data-label="Enregistrer sous"]`)
-			.click();
+		await runAction(page, 'save-as');
 	});
 	expect(bytes.equals(largeImage)).toBe(true);
 	expect(sha256(bytes)).toBe(expectedHashes['large.png']);

@@ -114,6 +114,33 @@ milkdown-editor,
 	background: var(--color-edge);
 }
 
+/* GitHub alerts (milkdown-alerts.ts). The title names the type. */
+.milkdown .ProseMirror blockquote.mdsh-alert {
+	--alert: var(--color-accent);
+}
+.milkdown .ProseMirror blockquote.mdsh-alert-important {
+	--alert: var(--syntax-keyword);
+}
+.milkdown .ProseMirror blockquote.mdsh-alert-warning {
+	--alert: var(--syntax-number);
+}
+.milkdown .ProseMirror blockquote.mdsh-alert-caution {
+	--alert: var(--color-danger);
+}
+.milkdown .ProseMirror blockquote.mdsh-alert::before {
+	width: 3px;
+	background: var(--alert);
+}
+.milkdown .ProseMirror .mdsh-alert-title {
+	margin: 0.3em 0;
+	color: var(--alert);
+	font-weight: 600;
+	user-select: none;
+}
+.milkdown .ProseMirror .mdsh-alert p:not(.mdsh-alert-editing) .mdsh-alert-marker {
+	display: none;
+}
+
 /* Task items: a 16 px box with radius 4 (Accent when done), done text Dim. */
 .milkdown .milkdown-list-item-block li .label-wrapper {
 	color: var(--color-dim);

@@ -9,6 +9,7 @@
 		type AudienceMessage,
 		type PresenterMessage
 	} from './audience.svelte';
+	import { exitFullscreen, requestFullscreenWhenSettled } from './fullscreen';
 	import SlideContent from './SlideContent.svelte';
 	import { createScreenWakeLock } from './wake-lock';
 
@@ -75,11 +76,14 @@
 	});
 
 	function toggleFullscreen() {
-		if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+		if (document.fullscreenElement) exitFullscreen();
 		// The native window is full screen already. A second full-screen state in the
 		// page changes nothing on the display and would use the first Escape.
 		else if (frame?.fullscreen) return;
-		else void document.documentElement.requestFullscreen?.().catch(() => {});
+		else
+			requestFullscreenWhenSettled(
+				() => void document.documentElement.requestFullscreen?.().catch(() => {})
+			);
 	}
 
 	function handleKey(event: KeyboardEvent) {

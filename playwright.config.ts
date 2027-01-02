@@ -161,6 +161,7 @@ const webkitCore = [
 	'**/shell-scroll-lock.spec.ts',
 	'**/read-data-uri-image.spec.ts',
 	'**/table-dividers.spec.ts',
+	'**/typed-markdown.spec.ts',
 	'**/performance-dashboard.spec.ts',
 	'**/share-target.spec.ts'
 ];

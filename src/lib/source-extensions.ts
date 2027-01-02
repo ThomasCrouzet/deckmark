@@ -38,16 +38,6 @@ export function markdown(): Extension {
 
 export function codeMirrorPhrases(): Record<string, string> {
 	return {
-		Find: t('source.cmFind'),
-		Replace: t('source.cmReplace'),
-		next: t('source.cmNext'),
-		previous: t('source.cmPrevious'),
-		all: t('source.cmAll'),
-		'match case': t('source.cmMatchCase'),
-		regexp: t('source.cmRegexp'),
-		'by word': t('source.cmByWord'),
-		replace: t('source.cmReplaceAction'),
-		'replace all': t('source.cmReplaceAll'),
 		close: t('source.cmClose'),
 		'Go to line': t('source.cmGoToLine'),
 		go: t('source.cmGo'),
@@ -340,9 +330,9 @@ export class SourceText {
 /** Theme for the source editor. It stays in this lazy module so the boot
  * bundle does not carry CodeMirror theme data. */
 /**
- * CodeMirror search panel in the DeckMark 4 look: a Chrome panel with a find
- * row and a replace row, 32 px fields and buttons, 16 px check boxes. Source
- * mode and code files share it. The CodeMirror panel DOM stays as it is.
+ * Layout of the search panel (source-search-panel.ts): the Chrome bar of the
+ * Edit mode find bar, with a second row for replacement. Source mode and code
+ * files share it. The controls use the shared `ui-*` classes.
  */
 export const searchPanelTheme = {
 	'.cm-panels': {
@@ -350,107 +340,61 @@ export const searchPanelTheme = {
 		color: 'var(--color-ink)',
 		borderTop: '1px solid var(--color-line)'
 	},
-	'.cm-panels.cm-panels-bottom': { borderTop: '1px solid var(--color-line)' },
 	'.cm-panels.cm-panels-top': {
 		borderTop: 'none',
 		borderBottom: '1px solid var(--color-line)'
 	},
-	'.cm-search': {
-		position: 'relative',
+	// `.cm-panel` outranks the panel rules of the CodeMirror base theme.
+	'.cm-panel.cm-search input, .cm-panel.cm-search button, .cm-panel.cm-search label': {
+		margin: 0
+	},
+	'.cm-panel.cm-search button[name=close]': { position: 'static' },
+	'.cm-panel.cm-search': {
+		padding: '0 12px',
+		fontFamily: 'var(--font-sans)',
+		fontSize: '13px'
+	},
+	'.cm-search .mdsh-search-row': {
 		display: 'flex',
 		flexWrap: 'wrap',
 		alignItems: 'center',
-		// The empty line-break item sits between two row gaps: 4 + 4 = 8.
-		gap: '4px 8px',
-		padding: '8px 48px 8px 8px',
-		fontFamily: 'var(--font-sans)',
-		fontSize: '13px'
+		gap: '8px'
 	},
-	// Two rows without new markup: a full width flex item breaks the line and
-	// the replace controls come after it.
-	'.cm-search br': { display: 'none' },
-	'.cm-search::after': { content: '""', flexBasis: '100%', height: 0, order: 1 },
-	'.cm-search input[name=replace], .cm-search button[name=replace], .cm-search button[name=replaceAll]':
-		{ order: 2 },
-	'.cm-search input.cm-textfield': {
-		boxSizing: 'border-box',
-		width: '240px',
-		maxWidth: '100%',
-		height: '32px',
-		margin: 0,
-		padding: '0 10px',
-		backgroundColor: 'var(--color-raised)',
-		color: 'var(--color-ink)',
-		border: '1px solid var(--color-edge)',
-		borderRadius: 'var(--radius-control)',
-		fontFamily: 'var(--font-sans)',
-		fontSize: '13px'
+	'.cm-search [data-search-row=find]': { flexWrap: 'nowrap', minHeight: '48px' },
+	'.cm-search [data-search-row=replace]': { paddingBottom: '8px' },
+	'.cm-search .mdsh-search-input': {
+		position: 'relative',
+		display: 'flex',
+		alignItems: 'center',
+		flex: 1,
+		minWidth: 0
 	},
-	'.cm-search input.cm-textfield::placeholder': { color: 'var(--color-dim)' },
-	'.cm-search input.cm-textfield:focus': {
-		outline: 'none',
-		borderColor: 'var(--color-focus)',
-		boxShadow: 'inset 0 0 0 1px var(--color-focus)'
+	'.cm-search .mdsh-search-input svg': {
+		position: 'absolute',
+		left: '10px',
+		color: 'var(--color-dim)',
+		pointerEvents: 'none'
 	},
-	'.cm-search button.cm-button': {
-		boxSizing: 'border-box',
-		height: '32px',
-		margin: 0,
-		padding: '0 12px',
-		backgroundColor: 'var(--color-raised)',
-		backgroundImage: 'none',
-		color: 'var(--color-ink)',
-		border: '1px solid var(--color-edge)',
-		borderRadius: 'var(--radius-control)',
-		fontFamily: 'var(--font-sans)',
-		fontSize: '13px',
-		fontWeight: '500',
-		cursor: 'pointer'
+	'.cm-search .mdsh-search-input input': { width: '100%', minWidth: 0, paddingLeft: '34px' },
+	'.cm-search input[name=replace]': { flex: '1 1 160px', minWidth: 0 },
+	'.cm-search .mdsh-search-count': {
+		flexShrink: 0,
+		minWidth: '40px',
+		color: 'var(--color-muted)',
+		font: '400 12px/1.4 var(--font-mono)',
+		textAlign: 'center'
 	},
-	'.cm-search button.cm-button:hover': { backgroundColor: 'var(--color-hover)' },
-	'.cm-search button.cm-button:active': {
-		backgroundColor: 'var(--color-selected)',
-		backgroundImage: 'none'
-	},
-	'.cm-search label': {
+	'.cm-panel.cm-search label': {
 		display: 'inline-flex',
 		alignItems: 'center',
 		gap: '6px',
-		height: '32px',
-		margin: 0,
-		color: 'var(--color-ink)',
 		fontSize: '13px'
-	},
-	'.cm-search input[type=checkbox]': {
-		width: '16px',
-		height: '16px',
-		margin: '0 0 0 4px',
-		accentColor: 'var(--color-accent)'
-	},
-	'.cm-search button[name=close]': {
-		position: 'absolute',
-		top: '8px',
-		right: '8px',
-		width: '32px',
-		height: '32px',
-		padding: 0,
-		border: 'none',
-		borderRadius: 'var(--radius-control)',
-		backgroundColor: 'transparent',
-		color: 'var(--color-muted)',
-		fontSize: '20px',
-		lineHeight: '30px',
-		cursor: 'pointer'
-	},
-	'.cm-search button[name=close]:hover': {
-		backgroundColor: 'var(--color-hover)',
-		color: 'var(--color-ink)'
 	},
 	'.cm-searchMatch': {
 		backgroundColor: 'var(--color-accent-tint)',
 		outline: 'none'
 	},
-	'.cm-searchMatch.cm-searchMatch-selected': {
+	'.cm-searchMatch-selected, .cm-searchMatch.cm-searchMatch-selected': {
 		backgroundColor: 'var(--color-text-sel)',
 		color: 'var(--color-ink)'
 	}
@@ -534,16 +478,6 @@ export function keyboardScrollMargin(): Extension {
 export function sourceLocaleExtensions(ariaLabel: string): Extension {
 	return [
 		EditorState.phrases.of({
-			Find: t('source.cmFind'),
-			Replace: t('source.cmReplace'),
-			next: t('source.cmNext'),
-			previous: t('source.cmPrevious'),
-			all: t('source.cmAll'),
-			'match case': t('source.cmMatchCase'),
-			regexp: t('source.cmRegexp'),
-			'by word': t('source.cmByWord'),
-			replace: t('source.cmReplaceAction'),
-			'replace all': t('source.cmReplaceAll'),
 			close: t('source.cmClose'),
 			'Go to line': t('source.cmGoToLine'),
 			go: t('source.cmGo'),
@@ -717,3 +651,5 @@ export function changeCreatesLongLine(
 	});
 	return risky;
 }
+
+export { createSearchPanel } from './source-search-panel';

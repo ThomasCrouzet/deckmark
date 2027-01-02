@@ -2282,6 +2282,31 @@ NATIVE_PROJECT_DESKTOP=1 npx playwright test --config=review-reports/native-move
 
 The fixture proves the frontend command sequence, not the Rust file system code.
 
+### Disk save state risks
+
+`e2e/native-disk-state.spec.ts` runs the Desktop build with the in-memory disk of
+`e2e/native-disk.ts`. Use the configuration and the variable of the section
+above. `e2e/file-storage-status.spec.ts` checks the Web edition. These specs
+retain these failure risks:
+
+- An open, a mode change or a reload can mark a file as changed when the text
+  is the text of the file. CRLF line ends and a byte order mark must not count
+  as an edit. A real edit must stay marked after a restart.
+- Save on a file of a disk folder can open a file picker and write a copy. It
+  must write the original file. An external change or a deleted file must open
+  the conflict dialog first. Cancel must write nothing and show no error.
+- A rename can change links in other files and leave those files old on disk.
+  Each of these files must be written or listed with a save action.
+- The top bar, the status bar, the sidebar and the disk icon can contradict each
+  other. They read `filesStore.storageStatus` only.
+- One file can open as two documents: alone first and then with its folder, or
+  in the other order. The edit of the open document must stay. Documents with
+  equal names must show a path in each list.
+
+`project_locate` maps an absolute path to an approved folder. The Rust test
+`locate_maps_only_files_inside_an_approved_root` covers it, because the browser
+suite cannot run Tauri commands.
+
 ## Collections saved views and ARIA indices
 
 `e2e/collection-views.spec.ts` and `e2e/collection-accessibility.spec.ts` retain
@@ -4670,36 +4695,12 @@ rows. A generic error from one file must disappear when a valid diff loads.
 These checks prove Chromium keyboard traversal, not native Tab traversal,
 screen-reader output, or a physical keyboard.
 
-The Desktop workflow is opt-in because the default Playwright server builds DeckMark Web, where the Git panel cannot mount. Use a concrete configuration file at
-the repository root as `playwright.desktop.config.ts`. Keep this local test file
-untracked and remove it after the run. For an external config, replace the import
-and test directory with the actual absolute repository paths:
-
-```ts
-import base from './playwright.config';
-
-export default {
-	...base,
-	testDir: './e2e',
-	webServer: undefined,
-	use: { ...base.use, baseURL: 'http://127.0.0.1:4206' },
-	projects: (base.projects ?? []).filter((project) => project.name === 'chromium')
-};
-```
-
-In one terminal at the repository root, build and serve the artifact:
-
-```sh
-npm run build:desktop
-node scripts/preview-build.mjs --host 127.0.0.1 --port 4206
-```
-
-In a second terminal at the same repository root, run the file with one worker
-and no retries:
+The Desktop workflow is opt-in because the default Playwright server builds DeckMark Web, where the Git panel cannot mount. `playwright.capture.config.ts` builds the Desktop
+edition and serves it. Run the file with one worker and no retries:
 
 ```sh
 GIT_REVIEW_DESKTOP=1 npx playwright test e2e/git-diff.spec.ts \
-  --config=playwright.desktop.config.ts --project=chromium --workers=1 --retries=0
+  --config=playwright.capture.config.ts --project=chromium --workers=1 --retries=0
 ```
 
 The default suite skips this file because the standard server is DeckMark Web. A
@@ -4959,8 +4960,9 @@ Run them from the repository root.
    empty, so a leg cannot skip the contract without a notice.
 3. The browser specs of the Desktop edition: `npm run build:desktop`, then
    `AGENT_DESKTOP=1 AGENT_E2E_PORT=4431 npx playwright test --config=playwright.agent.config.ts`.
-   The specs are `e2e/agent-actions.spec.ts` and `e2e/agent-live.spec.ts` and
-   run on Chromium and WebKit. They write `test-results/` and
+   The specs are the `e2e/agent-*.spec.ts` files. `agent-folders` covers the
+   folder and scope refusals, and `agent-changes` covers the suggestion preview
+   and the marks of agent text. They run on Chromium and WebKit. They write `test-results/` and
    `playwright-report/`.
 4. The native checks on macOS, after the native-smoke build:
    - `NATIVE_BINARY=<target>/debug/deckmark NATIVE_TEST_OUTPUT=native-test-results/agent-link node scripts/native-agent-link.mjs`
@@ -5502,3 +5504,69 @@ Settings About line and capability labels, the palette entries, the French home 
 and a scan of the French catalogs for a lowercase product name, the spelling
 `hors-ligne`, English terms, and an informal imperative. Run `npx playwright test
 e2e/fr-catalog.spec.ts --project=chromium --workers=1 --retries=0`.
+
+## Keyboard layouts
+
+Issue #1033. Risks: the chord that types `/` runs Focus mode or nothing on a French keyboard, a key
+beside `/` runs Source mode, or a recorded chord hides a conflict. `e2e/keyboard-layouts.spec.ts`
+dispatches the French, US and German events and attaches the chords. A synthetic event does not prove
+the event that a physical keyboard gives on macOS.
+
+## Quick capture recorder
+
+Issue #1058. Risks: an AZERTY chord registers another physical key, a refused shortcut removes the
+active one, or a global shortcut takes a chord of an app command.
+`src/lib/capture-accelerator.test.ts` and the Rust tests of `capture.rs` cover the native mapping.
+`e2e/capture-shortcut-desktop.spec.ts` covers the control with a mocked native layer. Run it with a
+Desktop build:
+
+```bash
+CAPTURE_REVIEW_DESKTOP=1 npx playwright test -c playwright.capture.config.ts e2e/capture-shortcut-desktop.spec.ts --project=chromium
+```
+
+A mock does not prove the system hotkey. Check it on the target system.
+
+## Native menus and system dialogs
+
+Issue #1039. Risks: a predefined menu item keeps its English label, or the macOS bundle does not
+declare a language, so the file and print dialogs stay in English. `src/lib/desktop-shell.test.ts`
+checks each predefined item in both languages. `scripts/desktop-release-policy.test.mjs` checks
+`src-tauri/Info.plist` and the `.lproj` files. Only a macOS bundle proves the dialog language.
+
+## Graph layout
+
+Issue #1051. Risk: a link passes through an unrelated node and reads as two links.
+`src/lib/graph.test.ts` checks many graphs of 3 to 10 nodes for crossings, label room, centering and
+repeatable positions. `e2e/graph-layout.spec.ts` measures the drawn graph and saves screenshots.
+
+## Specs of batch 2027-01-01
+
+| Spec in `e2e/` | Failure that it detects |
+| --- | --- |
+| `accessible-names.spec.ts` | A row button does not name its file, or one mode has two names. |
+| `actions-menu.spec.ts` | The Actions menu needs a scroll, repeats an Export command, or loses a command. |
+| `agent-accessibility.spec.ts` | An agent control has no keyboard access or no contrast. Desktop. |
+| `agent-changes.spec.ts` | An agent suggestion hides the text before or after the change. Desktop. |
+| `agent-folders.spec.ts` | The Agents panel gives a wrong folder or scope refusal. Desktop. |
+| `capture-shortcut-desktop.spec.ts` | The recorded capture shortcut differs from the keys. Desktop. |
+| `desktop-texts.spec.ts` | DeckMark Desktop shows a Web edition text or a developer detail. Desktop. |
+| `graph-layout.spec.ts` | A graph link crosses an unrelated node or labels overlap. |
+| `i18n-texts.spec.ts` | English text, a wrong plural or an English default name in the French interface. |
+| `keyboard-layouts.spec.ts` | A chord of a French or German keyboard runs the wrong command. |
+| `native-disk-state.spec.ts` | A disk file gets a wrong save state or changed bytes. Desktop. |
+| `projects-dialog.spec.ts` | A panel of Projects loses the focus, or the header or limits are wrong. |
+| `read-output.spec.ts` | Read mode or an export loses footnotes, alerts, links or images. |
+| `source-search.spec.ts` | Source search has no match count or differs from Edit search. |
+| `typed-markdown.spec.ts` | Typed Markdown is saved with escapes or loses text. |
+
+The Desktop specs skip in the default Web suite. Run them with these commands:
+
+```sh
+npm run build:desktop
+AGENT_DESKTOP=1 npx playwright test --config=playwright.agent.config.ts
+CAPTURE_REVIEW_DESKTOP=1 npx playwright test -c playwright.capture.config.ts e2e/capture-shortcut-desktop.spec.ts --project=chromium
+NATIVE_PROJECT_DESKTOP=1 npx playwright test -c playwright.capture.config.ts e2e/native-disk-state.spec.ts --project=chromium
+E2E_EDITION=desktop npx playwright test -c playwright.capture.config.ts e2e/desktop-texts.spec.ts --project=chromium
+GIT_REVIEW_DESKTOP=1 DESKTOP_MENU_REVIEW=1 npx playwright test -c playwright.capture.config.ts e2e/git-diff.spec.ts e2e/projects-dialog.spec.ts e2e/actions-menu.spec.ts --project=chromium
+```
+

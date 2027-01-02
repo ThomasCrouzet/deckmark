@@ -123,7 +123,8 @@ test('keeps the query and keyboard selection when initial saved commands load', 
 		await page.keyboard.press('ControlOrMeta+Shift+p');
 		await expect(input).toBeFocused();
 		await input.pressSequentially('Export as');
-		await expect(page.getByRole('option', { selected: true })).toContainText('Export as PDF');
+		await expect(page.getByRole('option', { selected: true })).toContainText('Export as Markdown');
+		await input.press('ArrowDown');
 		await input.press('ArrowDown');
 		await expect(htmlOption).toHaveAttribute('aria-selected', 'true');
 		await expect(loadedWorkspace).toHaveCount(0);

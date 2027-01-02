@@ -18,6 +18,7 @@ import { promptStore } from './prompt.svelte';
 import type { MediaExportOptions } from './services/export';
 import { checkAborted } from './abort';
 
+/** Asks before a network request and before an export without failed images. */
 async function withMediaConsent<T>(
 	operation: (options?: MediaExportOptions) => Promise<T>,
 	options: MediaExportOptions = {}
@@ -27,18 +28,35 @@ async function withMediaConsent<T>(
 	} catch (error) {
 		checkAborted(options.signal);
 		const { MediaPreparationError } = await import('./render/image-media');
-		if (!(error instanceof MediaPreparationError) || !error.needsNetworkConsent) throw error;
+		if (!(error instanceof MediaPreparationError)) throw error;
 		checkAborted(options.signal);
-		const allowed = await promptStore.confirm({
-			title: t('export.remoteImagesTitle'),
-			message: t('export.remoteImagesPrompt', {
-				n: error.issues.filter((issue) => issue.reason === 'blocked').length
+		if (error.needsNetworkConsent && !options.allowNetworkImages) {
+			const allowed = await promptStore.confirm({
+				title: t('export.remoteImagesTitle'),
+				message: t('export.remoteImagesPrompt', {
+					n: error.issues.filter((issue) => issue.reason === 'blocked').length
+				}),
+				confirmLabel: t('export.remoteImagesConfirm')
+			});
+			if (!allowed) return null;
+			checkAborted(options.signal);
+			return withMediaConsent(operation, { ...options, allowNetworkImages: true });
+		}
+		if (options.omitFailedImages || !error.canOmitImages) throw error;
+		const proceed = await promptStore.confirm({
+			title: t('export.failedImagesTitle'),
+			message: t('export.failedImagesPrompt', {
+				n: error.issues.length,
+				sources: error.issues
+					.map((issue) => issue.source)
+					.slice(0, 3)
+					.join(', ')
 			}),
-			confirmLabel: t('export.remoteImagesConfirm')
+			confirmLabel: t('export.failedImagesConfirm')
 		});
-		if (!allowed) return null;
+		if (!proceed) return null;
 		checkAborted(options.signal);
-		return operation({ ...options, allowNetworkImages: true });
+		return withMediaConsent(operation, { ...options, omitFailedImages: true });
 	}
 }
 
@@ -59,6 +77,8 @@ async function reportMediaFailure(error: unknown, fallback: string): Promise<voi
 export interface ExportDeps {
 	getFiles: () => readonly FileItem[];
 	scheduleSave: (id: string) => void;
+	/** True when a file on disk holds the document. */
+	hasDiskFile?: (file: FileItem) => boolean;
 }
 
 /**
@@ -125,7 +145,8 @@ export async function exportAllZip(deps: ExportDeps): Promise<void> {
 			f.mime !== file.mime
 		)
 			continue;
-		f.dirty = false;
+		// A copy does not put the change in the file on disk.
+		if (!deps.hasDiskFile?.(f)) f.dirty = false;
 		deps.scheduleSave(f.id);
 	}
 }

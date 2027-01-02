@@ -707,6 +707,9 @@
 				remarkPreserveEmptyLinePlugin,
 				syncHeadingIdPlugin,
 				incrementalHeadingIds,
+				agentMarksPlugin,
+				alertDisplay,
+				configureAlertMarker,
 				linkTooltipConfig: linkTooltipConfigCtx,
 				imageBlockConfig: imageBlockConfigCtx,
 				inlineImageConfig: inlineImageConfigCtx,
@@ -828,6 +831,30 @@
 		/** Returns the restore state. The first call parses the note. */
 		let fidelity: (() => SourceFidelity) | null = null;
 		/**
+		 * The editor text that each restore state holds. Undo can go back to a text
+		 * whose source is known, and the restore state then stays on the undone text.
+		 */
+		const heldMarkdown = new WeakMap<ImageMarkdownRoundTrip, string>();
+		/** The last accepted editor text. An edit hint starts from it. */
+		let previousMarkdown = '';
+		interface AcceptedState {
+			markdown: string;
+			/** The source without its front matter. */
+			body: string;
+			roundTrip: ImageMarkdownRoundTrip;
+			fidelity: (() => SourceFidelity) | null;
+		}
+		/** Each state holds a parsed note, so keep only the last ones. */
+		const MAX_AGENT_STATES = 10;
+		/** The texts that undo and redo of an agent change bring back. */
+		let agentStates: AcceptedState[] = [];
+		const baselineState = (): AcceptedState => ({
+			markdown: editorBaseline ?? '',
+			body: sourceMarkdown.slice(frontmatter.raw.length),
+			roundTrip,
+			fidelity
+		});
+		/**
 		 * Restore the accepted source for `markdown`.
 		 *
 		 * `abort` is checked between the image and source stages. A publish that
@@ -841,7 +868,9 @@
 			measureEditorStage('restoreMarkdown', () => {
 				lastRestoreSpan = null;
 				const hint =
-					commit && pendingHint?.markdown === markdown
+					commit &&
+					pendingHint?.markdown === markdown &&
+					heldMarkdown.get(roundTrip) === previousMarkdown
 						? {
 								previousFrom: pendingHint.previousFrom,
 								previousTo: pendingHint.previousTo,
@@ -849,8 +878,22 @@
 								nextTo: pendingHint.nextTo
 							}
 						: undefined;
-				if (commit) pendingHint = null;
+				if (commit) {
+					pendingHint = null;
+					previousMarkdown = markdown;
+				}
 				if (editorBaseline === null || markdown === editorBaseline) return sourceMarkdown;
+				const known = agentStates.find((state) => state.markdown === markdown);
+				if (known) {
+					const source = frontmatter.raw + known.body;
+					if (commit) {
+						agentStates = [baselineState(), ...agentStates.filter((state) => state !== known)];
+						({ roundTrip, fidelity } = known);
+						editorBaseline = markdown;
+						sourceMarkdown = source;
+					}
+					return source;
+				}
 				const restored = roundTrip.restore(markdown, commit, hint);
 				if (abort?.()) return null;
 				// The serializer hint uses editor Markdown offsets. It stays valid
@@ -858,6 +901,7 @@
 				// not put back an alternative text the editor does not hold yet.
 				const restoredHint = roundTrip.lastScopedHint ?? (restored === markdown ? hint : undefined);
 				const content = fidelity?.().restore(restored, commit, restoredHint) ?? restored;
+				if (commit) heldMarkdown.set(roundTrip, markdown);
 				const scoped = fidelity?.().lastScopedSpan;
 				if (commit && scoped) {
 					// Offsets in the restored body, shifted by the unchanged
@@ -1285,6 +1329,12 @@
 			],
 			previewLabel: t('editor.previewLabel'),
 			previewLoading: t('editor.previewLoading'),
+			copyText: t('editor.codeCopy'),
+			searchPlaceholder: t('editor.codeSearchLanguage'),
+			noResultText: t('editor.codeNoResult'),
+			noLanguageText: t('editor.codeNoLanguage'),
+			previewToggleText: (previewOnlyMode: boolean) =>
+				t(previewOnlyMode ? 'editor.codeEdit' : 'editor.codeHide'),
 			// A block of the opened note starts with its preview. Without a value,
 			// the block reads the editable state when its CodeMirror starts, and
 			// that can be before or after the end of the read-only mount.
@@ -1653,6 +1703,7 @@
 		await instance.editor.remove(syncHeadingIdPlugin);
 		instance.editor.use(incrementalHeadingIds);
 		instance.editor.use(wikiLinkPlugins);
+		instance.editor.use(alertDisplay);
 		installCompositionEnter(instance.editor);
 		installTableBreaks(instance.editor);
 		installTableParagraph(instance.editor);
@@ -1669,6 +1720,7 @@
 		instance.editor.use(wikiLinkNavigationPlugin);
 		instance.editor.use(noteTypePlugin);
 		instance.editor.use(markdownRevisionPlugin);
+		instance.editor.use(agentMarksPlugin(idForMount));
 		// Crepe builds the language loader when the first code block view starts.
 		// Add the plain text entry while the feature configuration is still open.
 		instance.editor.config((ctx) => {
@@ -1680,6 +1732,7 @@
 		// A space or a tab that touches a line end stays literal. The source
 		// restore compares the serializer form with the accepted source bytes.
 		instance.editor.config(configureByteFaithfulTextWhitespace);
+		instance.editor.config(configureAlertMarker);
 		instance.setReadonly(true);
 		try {
 			await instance.create();
@@ -1694,6 +1747,8 @@
 			await instance.destroy().catch(() => {});
 			return;
 		}
+		let acceptMarkdown:
+			((markdown: string, replace?: (editorMarkdown: string) => void) => void) | null = null;
 		// The live collaboration link (issue #976): the visual editor registers
 		// its adapter so an agent edit applies as one attributed ProseMirror
 		// transaction with its own undo step. The adapter module loads on
@@ -1702,13 +1757,20 @@
 			void import('#lib/milkdown-editor-plugins.js').then((plugins) => {
 				if (token !== mountToken) return;
 				unregisterAgentEditor = registerAgentEditor(
-					createWysiwygAdapter(idForMount, (run) => instance.editor.action(run as never) as never, {
-						editorViewCtx: plugins.editorViewCtx,
-						serializerCtx: plugins.serializerCtx,
-						closeHistory: plugins.closeHistory as never,
-						replaceAll: plugins.replaceAll as never,
-						TextSelection: plugins.TextSelection as never
-					})
+					instance.editor.action((ctx) =>
+						createWysiwygAdapter(idForMount, {
+							view: ctx.get(plugins.editorViewCtx),
+							parse: ctx.get(plugins.parserCtx),
+							closeHistory: plugins.closeHistory,
+							showRanges: (ranges) => {
+								const view = ctx.get(plugins.editorViewCtx);
+								if (!plugins.showsRanges(view.state, ranges))
+									view.dispatch(view.state.tr.setMeta(plugins.agentMarksKey, ranges));
+							},
+							createSelection: (doc, position) => plugins.TextSelection.create(doc, position),
+							acceptMarkdown: (markdown, replace) => acceptMarkdown?.(markdown, replace)
+						})
+					)
 				);
 			});
 		});
@@ -1746,8 +1808,12 @@
 				return result.state.markdown;
 			});
 		};
-		editorBaseline = resetIncrementalMarkdown();
-		let editorMarkdownSnapshot = editorBaseline;
+		const acceptBaseline = () => {
+			editorBaseline = previousMarkdown = resetIncrementalMarkdown();
+			heldMarkdown.set(roundTrip, editorBaseline);
+			return editorBaseline;
+		};
+		let editorMarkdownSnapshot = acceptBaseline();
 		serializeMountedMarkdown = serializeIncrementalMarkdown;
 		const resetFidelity = () => {
 			instance.editor.action((ctx) => {
@@ -1826,6 +1892,10 @@
 			imageBlockConfig.blockConfirmButton = t('prompt.confirm');
 			imageBlockConfig.inlineConfirmButton = t('prompt.confirm');
 			placeholderConfig.text = t('editor.placeholder');
+			codeMirrorConfig.copyText = t('editor.codeCopy');
+			codeMirrorConfig.searchPlaceholder = t('editor.codeSearchLanguage');
+			codeMirrorConfig.noResultText = t('editor.codeNoResult');
+			codeMirrorConfig.noLanguageText = t('editor.codeNoLanguage');
 			codeMirrorConfig.previewLabel = t('editor.previewLabel');
 			codeMirrorConfig.previewLoading = t('editor.previewLoading');
 
@@ -1855,6 +1925,10 @@
 						if (!config) continue;
 						config.previewLabel = codeMirrorConfig.previewLabel;
 						config.previewLoading = codeMirrorConfig.previewLoading;
+						config.copyText = codeMirrorConfig.copyText;
+						config.searchPlaceholder = codeMirrorConfig.searchPlaceholder;
+						config.noResultText = codeMirrorConfig.noResultText;
+						config.noLanguageText = codeMirrorConfig.noLanguageText;
 					}
 					return current;
 				});
@@ -2238,14 +2312,28 @@
 		updateExternalContent = async (markdown: string) => {
 			if (markdown === lastEditorMarkdown) return;
 			if (token !== mountToken || markdown !== content || idForMount !== fileId) return;
+			acceptMarkdown?.(markdown);
+		};
+		acceptMarkdown = (markdown, replace) => {
+			// Undo of an agent change gives the exact source back. Another program
+			// replaces the complete note, so its change starts again without states.
+			const source = lastEditorMarkdown.slice(frontmatter.raw.length);
+			agentStates = replace
+				? [
+						{ markdown: previousMarkdown, body: source, roundTrip, fidelity },
+						...(previousMarkdown === editorBaseline ? [] : [baselineState()]),
+						...agentStates
+					].slice(0, MAX_AGENT_STATES)
+				: [];
 			frontmatter = stripFrontmatter(markdown);
 			roundTrip = new ImageMarkdownRoundTrip(frontmatter.content);
 			lastEditorMarkdown = markdown;
 			sourceMarkdown = markdown;
 			editorBaseline = null;
 			fidelity = null;
-			instance.editor.action(replaceAll(roundTrip.editorMarkdown));
-			editorBaseline = resetIncrementalMarkdown();
+			if (replace) replace(roundTrip.editorMarkdown);
+			else instance.editor.action(replaceAll(roundTrip.editorMarkdown));
+			acceptBaseline();
 			resetFidelity();
 			applyImageAlternatives();
 		};

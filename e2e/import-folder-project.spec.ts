@@ -54,7 +54,7 @@ test('imports a folder as a project with its paths, assets and links', async ({ 
 	// The report lists the file that the project keeps only as an asset.
 	const panel = page.getByRole('dialog', { name: 'Projets Markdown' });
 	const report = panel.getByTestId('migration-report');
-	await expect(report).toContainText('3 document(s), 2 ressource(s)');
+	await expect(report).toContainText('3 documents, 2 ressources');
 	await expect(report).toContainText('tools/run.exe');
 	// An ignored tree is named once in the report.
 	await expect(report).toContainText('node_modules/');

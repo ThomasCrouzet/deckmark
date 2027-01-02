@@ -28,8 +28,8 @@ test('imports an Obsidian vault with a migration report', async ({ page }, info:
 	const report = page.getByTestId('migration-report');
 	await expect(report).toBeVisible({ timeout: 20_000 });
 	await expect(report).toContainText('obsidian');
-	await expect(report).toContainText('2 document(s)');
-	await expect(report).toContainText(/2 asset\(s\)|2 ressource\(s\)/);
+	await expect(report).toContainText('2 documents');
+	await expect(report).toContainText(/2 assets|2 ressources/);
 
 	await page.keyboard.press('Escape');
 	const imported = await page.evaluate(

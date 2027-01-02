@@ -203,9 +203,7 @@ test.describe('bounded diff workflows', () => {
 			.click();
 		await expect(history.locator('[data-diff-kind="add"]')).toContainText('First stored line');
 		await expect(history.locator('[data-diff-kind="remove"]')).toHaveCount(0);
-		await expect(history.getByRole('status')).toContainText(
-			'1 ligne(s) ajoutée(s) et 0 supprimée(s).'
-		);
+		await expect(history.getByRole('status')).toContainText('1 ligne ajoutée et 0 supprimée.');
 		await attachEvidence(testInfo, page, 'empty-document-diff');
 	});
 

@@ -13,6 +13,7 @@
 	import { onMount } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { i18n } from '#lib/i18n/index.js';
+	import { interpolate } from '#lib/i18n/locale.js';
 	import { agentEn, type AgentMessageKey } from '#lib/i18n/messages/agent-en.js';
 	import { agentFr } from '#lib/i18n/messages/agent-fr.js';
 	import { agentPanel, type AgentPendingRequest } from '#lib/agent/panel.js';
@@ -24,7 +25,7 @@
 	const messages: Record<string, Record<string, string>> = { en: agentEn, fr: agentFr };
 	function td(key: AgentMessageKey, params?: Record<string, string | number>): string {
 		const template = messages[i18n.locale]?.[key] ?? agentEn[key] ?? key;
-		return template.replace(/\{(\w+)\}/g, (_, name) => String(params?.[name] ?? `{${name}}`));
+		return interpolate(template, params, i18n.locale);
 	}
 
 	const POLL_MS = 2000;

@@ -63,7 +63,7 @@
 	>
 		<button
 			onclick={() => onSetMode('wysiwyg')}
-			title={withShortcut(t('toolbar.wysiwygEdit'), keyboardStore.label('mode-wysiwyg'))}
+			title={withShortcut(t('toolbar.wysiwygMode'), keyboardStore.label('mode-wysiwyg'))}
 			aria-label={t('toolbar.wysiwygMode')}
 			aria-keyshortcuts={keyboardStore.aria('mode-wysiwyg')}
 			role="radio"
@@ -75,7 +75,7 @@
 		</button>
 		<button
 			onclick={() => onSetMode('source')}
-			title={withShortcut(t('toolbar.sourceMarkdown'), keyboardStore.label('mode-source'))}
+			title={withShortcut(t('toolbar.sourceMode'), keyboardStore.label('mode-source'))}
 			aria-label={t('toolbar.sourceMode')}
 			aria-keyshortcuts={keyboardStore.aria('mode-source')}
 			role="radio"
@@ -87,7 +87,7 @@
 		</button>
 		<button
 			onclick={() => onSetMode('read')}
-			title={withShortcut(t('toolbar.reading'), keyboardStore.label('mode-read'))}
+			title={withShortcut(t('toolbar.readingMode'), keyboardStore.label('mode-read'))}
 			aria-label={t('toolbar.readingMode')}
 			aria-keyshortcuts={keyboardStore.aria('mode-read')}
 			role="radio"

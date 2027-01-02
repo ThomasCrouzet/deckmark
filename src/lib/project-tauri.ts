@@ -163,6 +163,21 @@ export async function renameNativeProjectEntry(
 	);
 }
 
+export interface NativeProjectLocation {
+	rootId: string;
+	relativePath: string;
+}
+
+/** Finds the approved project folder that holds each absolute path. */
+export async function locateNativeProjectFiles(
+	paths: readonly string[]
+): Promise<Array<NativeProjectLocation | null>> {
+	const found = await invokeProject<Array<NativeProjectLocation | null> | null>('project_locate', {
+		paths: [...paths]
+	});
+	return Array.isArray(found) ? found : [];
+}
+
 export async function revokeNativeProject(token: string): Promise<void> {
 	await invokeProject('project_revoke', { token });
 }

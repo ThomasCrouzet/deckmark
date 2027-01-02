@@ -12,7 +12,7 @@ test.use({ locale: 'en-US', reducedMotion: 'reduce' });
 
 const toolbarStatus = (page: Page) => page.locator('#app-toolbar [data-testid^="storage-status-"]');
 
-test('labels a created note as a local draft and marks pending changes', async ({
+test('labels a created note as a local draft and agrees with the status bar after an edit', async ({
 	page
 }, info: TestInfo) => {
 	await resetAppState(page);
@@ -22,8 +22,18 @@ test('labels a created note as a local draft and marks pending changes', async (
 	await expect(toolbarStatus(page)).toHaveAttribute('aria-label', /Brouillon local/);
 
 	await writeSourceContent(page, 'Local content');
-	await expect(toolbarStatus(page)).toHaveAttribute('data-sync', 'pending');
-	await expect(toolbarStatus(page)).toHaveAttribute('aria-label', /Modifications en attente/);
+	// The draft has no disk file. The local write holds the last change, so no
+	// surface can say that a change waits (#1038).
+	await expect(toolbarStatus(page)).toHaveAttribute('data-sync', 'saved');
+	await expect(toolbarStatus(page)).toHaveAttribute(
+		'aria-label',
+		/^Brouillon local\. Enregistré\./
+	);
+	await expect(page.getByTestId('save-state')).toHaveText(/^Brouillon local : enregistré/);
+	await expect(page.locator('aside [data-file-id]')).toHaveAttribute(
+		'aria-label',
+		/modifications non exportées/
+	);
 	await expect(page.locator('aside [data-testid^="storage-status-"]')).toHaveAttribute(
 		'data-origin',
 		'draft'
@@ -108,10 +118,13 @@ test('follows link, save, conflict and unlink transitions', async ({ page }, inf
 	await expect(toolbarStatus(page)).toHaveAttribute('aria-label', /Lié au disque/);
 	// op/shell.jsx SaveState: the origin, then the state in words when it is not saved.
 	await expect(toolbarStatus(page)).toHaveText('Lié au disque');
+	await expect(toolbarStatus(page)).toHaveAttribute('aria-label', /Enregistré sur le disque/);
+	await expect(page.getByTestId('save-state')).toHaveText('Disque : enregistré');
 
 	await writeSourceContent(page, 'Local change');
 	await expect(toolbarStatus(page)).toHaveAttribute('data-sync', 'pending');
-	await expect(toolbarStatus(page)).toHaveText('Lié au disque · Modifications en attente');
+	await expect(toolbarStatus(page)).toHaveText('Lié au disque · Non enregistré sur le disque');
+	await expect(page.getByTestId('save-state')).toHaveText('Disque : non enregistré');
 	await page.evaluate(async () => {
 		const root = await navigator.storage.getDirectory();
 		const writer = await (await root.getFileHandle('status.md')).createWritable();
@@ -124,6 +137,7 @@ test('follows link, save, conflict and unlink transitions', async ({ page }, inf
 	await expect(toolbarStatus(page)).toHaveAttribute('data-sync', 'conflict');
 	await expect(toolbarStatus(page)).toHaveAttribute('aria-label', /Conflit disque/);
 	await expect(toolbarStatus(page)).toHaveText('Lié au disque · Conflit disque');
+	await expect(page.getByTestId('save-state')).toHaveText('Conflit disque');
 	await page.keyboard.press('Escape');
 	await expect(conflict).toBeHidden();
 	await expect(toolbarStatus(page)).toHaveAttribute('data-sync', 'pending');
@@ -152,3 +166,56 @@ test('follows link, save, conflict and unlink transitions', async ({ page }, inf
 	});
 	await info.attach('disk-status.png', { body: await page.screenshot() });
 });
+
+// Line ends and a byte order mark are in the file, but the editor and the
+// browser picker do not keep them. Neither is a change of the user (#1037).
+for (const [name, content] of [
+	['mixed syntax', '# A\n\n- a\n  - b\n\n* c\n\n---\n\n__bold__  \nend\n\n|a|b|\n|-|:-:|\n|1|2|\n'],
+	['CRLF line ends', '# A\r\n\r\n* c\r\n\r\nend\r\n'],
+	['a byte order mark', '\uFEFF# A\n\nend\n']
+] as const) {
+	test(`a linked file with ${name} stays saved after each mode and a reload`, async ({ page }) => {
+		await resetAppState(page);
+		await page.evaluate(async (content) => {
+			const root = await navigator.storage.getDirectory();
+			const handle = await root.getFileHandle('opened.md', { create: true });
+			const writer = await handle.createWritable();
+			await writer.write(content);
+			await writer.close();
+			Object.defineProperty(window, 'showOpenFilePicker', {
+				configurable: true,
+				value: async () => [handle]
+			});
+		}, content);
+		await openPalette(page);
+		await page
+			.getByRole('dialog', { name: 'Palette de commandes' })
+			.getByRole('option', { name: /Importer \.md/ })
+			.first()
+			.click();
+		await expect(toolbarStatus(page)).toHaveAttribute('data-origin', 'disk');
+		const expectSaved = async () => {
+			await expect(toolbarStatus(page)).toHaveAttribute('data-sync', 'saved');
+			await expect(page.getByTestId('save-state')).toHaveText('Disque : enregistré');
+		};
+		await expectSaved();
+		for (const mode of ['source', 'read', 'wysiwyg', 'source']) {
+			await page.locator(`button[data-mode="${mode}"]`).click();
+			await page.waitForTimeout(600);
+			await expectSaved();
+		}
+		await page.reload();
+		await page.locator('.mdsh-shell[aria-busy="false"]:not([inert])').waitFor();
+		await page.waitForTimeout(600);
+		await expectSaved();
+
+		await page.locator('.cm-content').first().click();
+		await page.keyboard.press('ControlOrMeta+End');
+		await page.keyboard.insertText('edit');
+		await expect(toolbarStatus(page)).toHaveAttribute('data-sync', 'pending');
+		await page.waitForTimeout(600);
+		await page.reload();
+		await page.locator('.mdsh-shell[aria-busy="false"]:not([inert])').waitFor();
+		await expect(toolbarStatus(page)).toHaveAttribute('data-sync', 'pending');
+	});
+}

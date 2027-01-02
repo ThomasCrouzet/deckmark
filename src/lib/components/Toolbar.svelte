@@ -21,6 +21,7 @@
 	import { withShortcut } from '#lib/shortcut-title.js';
 	import { projectExplorer } from '#lib/project-explorer.svelte.js';
 	import FileStatusBadge from './FileStatusBadge.svelte';
+	import { isDiskOrigin, storageSyncKey } from '#lib/storage-status.js';
 	import ModeSwitch from './PhoneDocumentBar.svelte';
 	import MoreMenu, { type ShellCommands } from './MoreMenu.svelte';
 	import ExportMenu from './ExportMenu.svelte';
@@ -64,8 +65,15 @@
 	}: Props = $props();
 
 	const phone = $derived(layout === 'phone');
-	// The tablet portrait frame has a compact top bar: no Export button.
-	const compact = $derived(layout === 'tablet' && drawer);
+	let barWidth = $state(0);
+	// The tablet portrait frame has a compact top bar: no Export button. A bar
+	// next to the docked sidebar has the same width, so the same rule.
+	const compact = $derived(layout === 'tablet' && (drawer || barWidth < 560));
+
+	// The control that holds the export commands, so Actions does not repeat them.
+	const exportControl = $derived(
+		kind === 'presentation' ? 'slides' : phone || compact ? 'none' : 'button'
+	);
 
 	let moreOpen = $state(false);
 	let exportOpen = $state(false);
@@ -77,14 +85,14 @@
 	let exportButton = $state<HTMLButtonElement | null>(null);
 
 	const editModeKey = $derived(
-		filesStore.active?.linkedToDisk
+		filesStore.active && filesStore.hasDiskFile(filesStore.active)
 			? 'editing.original'
 			: filesStore.active?.origin === 'imported'
 				? 'editing.copy'
 				: 'editing.draft'
 	);
 	const editModeValue = $derived(
-		filesStore.active?.linkedToDisk
+		filesStore.active && filesStore.hasDiskFile(filesStore.active)
 			? 'in-place'
 			: filesStore.active?.origin === 'imported'
 				? 'copy'
@@ -154,15 +162,14 @@
 		}
 	}
 
-	const saveText = $derived(
-		!filesStore.active
-			? ''
-			: filesStore.saveErrorIds.includes(filesStore.active.id)
-				? t('statusBar.saveFailed')
-				: filesStore.hasPendingSave
-					? t('statusBar.saving')
-					: t('stats.saved')
-	);
+	const saveText = $derived.by(() => {
+		if (!filesStore.active) return '';
+		const status = filesStore.storageStatus(filesStore.active);
+		if (isDiskOrigin(status)) return t(storageSyncKey(status));
+		if (status.sync === 'error') return t('statusBar.saveFailed');
+		if (status.sync === 'saving') return t('statusBar.saving');
+		return status.sync === 'saved' ? t('stats.saved') : t(storageSyncKey(status));
+	});
 </script>
 
 <header
@@ -173,6 +180,7 @@
 	data-kind={kind}
 	data-layout={layout}
 	aria-label={t('toolbar.toolbarLabel')}
+	bind:clientWidth={barWidth}
 >
 	<div class="toolbar-layout">
 		{#if phone || drawer}
@@ -350,7 +358,13 @@
 		>
 			<Ellipsis size={touch ? 20 : 16} />
 		</button>
-		<MoreMenu bind:open={moreOpen} anchor={moreButton} {commands} initialFocus={moreFocus} />
+		<MoreMenu
+			bind:open={moreOpen}
+			anchor={moreButton}
+			{commands}
+			{exportControl}
+			initialFocus={moreFocus}
+		/>
 		<!-- Decision D4: the command palette keeps one visible control. -->
 		<button
 			class="palette-trigger mdsh-icon-button ui-icon-btn"
@@ -414,9 +428,10 @@
 		gap: 6px;
 		padding-left: 4px;
 	}
+	/* The crumb is the first item that a narrow bar hides. */
 	.document-crumb {
 		flex: none;
-		max-width: 12rem;
+		max-width: 8rem;
 		overflow: hidden;
 		color: var(--color-dim);
 		font-size: 13px;
@@ -435,6 +450,7 @@
 	}
 	.document-identity {
 		display: flex;
+		flex: 1;
 		min-width: 0;
 		align-items: center;
 		gap: 6px;
@@ -469,11 +485,13 @@
 	.document-title input.renamed {
 		border-color: var(--color-accent);
 	}
+	/* The title keeps its width. The storage badge shows the words that fit in
+	   the rest (FileStatusBadge.svelte), and at least its icon and dot. */
 	.document-meta {
 		display: flex;
-		flex: none;
+		flex: 1 1 0;
 		align-items: center;
-		gap: 6px;
+		min-width: 35px;
 		padding-left: 8px;
 		white-space: nowrap;
 	}
@@ -514,9 +532,21 @@
 		font-weight: 600;
 		line-height: 22px;
 	}
+	/* The save state hides whole when it does not fit: it wraps to a hidden
+	   line after an item with no width. The status bar has the same state. */
 	.is-touch .document-meta,
 	.is-phone .document-meta {
+		flex: none;
+		flex-wrap: wrap;
+		align-items: flex-start;
+		height: 17px;
 		padding-left: 0;
+		overflow: clip;
+	}
+	.is-touch .document-meta::before,
+	.is-phone .document-meta::before {
+		content: '';
+		height: 17px;
 	}
 	/* The save line sits inside the lower part of the 44 px title target.
 	   It is decorative, so a tap there reaches the title. */
@@ -529,10 +559,8 @@
 		position: static;
 		width: auto;
 		height: auto;
-		overflow: hidden;
 		clip-path: none;
 		color: var(--color-dim);
-		text-overflow: ellipsis;
 	}
 	.is-touch .document-meta :global(.file-status),
 	.is-phone .document-meta :global(.file-status) {
@@ -611,15 +639,16 @@
 			width: auto;
 			margin-inline: 0;
 		}
-	}
-	@container (max-width: 639px) {
-		.document-crumb,
-		.document-title :global(.document-crumb-chevron),
-		.document-meta :global(.file-status-label) {
-			display: none;
+		/* Each segment has the width of its label, so no label is cut. */
+		#app-toolbar.is-touch .toolbar-layout :global(.mdsh-mode-switch button) {
+			flex: auto;
+			min-width: 44px;
 		}
-		.document-meta :global(.file-status.labelled .file-status-dot) {
-			display: block;
+	}
+	@container (max-width: 999px) {
+		.document-crumb,
+		.document-title :global(.document-crumb-chevron) {
+			display: none;
 		}
 	}
 	/* A very narrow window (320 px at 200 percent zoom gives 160 CSS px): the
@@ -640,39 +669,50 @@
 			display: none;
 		}
 	}
-	/* The save state words need about 120 px more. Below 960 px of top bar
-	   the origin stays and the dot marks the state again. */
-	@container (max-width: 959px) {
-		.document-meta :global(:is(.file-status-sep, .file-status-sync)) {
-			display: none;
-		}
-		.document-meta :global(.file-status.labelled .file-status-dot) {
-			display: block;
-		}
-	}
 	/* Find stays in Actions (search in this document) and on Ctrl+F. */
 	@container (max-width: 559px) {
 		.find-action {
 			display: none;
 		}
+		#app-toolbar.is-touch .toolbar-layout :global(.mdsh-mode-switch button) {
+			padding-inline: 4px;
+		}
 	}
 	@container (max-width: 799px) {
-		.document-meta :global(.file-status-label),
-		.focus-action span {
-			display: none;
-		}
-		.document-meta :global(.file-status.labelled .file-status-dot) {
-			display: block;
-		}
+		.focus-action span,
 		.export-action span {
 			display: none;
 		}
-		.export-action {
+		#app-toolbar .toolbar-btn {
 			padding: 0;
 			width: var(--control-h, 32px);
 		}
-		.is-touch .export-action {
+		#app-toolbar.is-touch .toolbar-btn {
 			width: 44px;
+		}
+	}
+	/* The controls of agent changes (AgentChanges.svelte) use the space of
+	   commands that are also in Actions, so the top bar keeps one row. */
+	@container (max-width: 959px) {
+		.toolbar-layout:has(:global(.agent-changes)) > .toolbar-btn span {
+			display: none;
+		}
+	}
+	@container (max-width: 759px) {
+		.toolbar-layout:has(:global(.agent-changes)) {
+			gap: 2px;
+		}
+		.toolbar-layout:has(:global(.agent-changes))
+			> :is(.find-action, .focus-action, .palette-trigger, .toolbar-divider) {
+			display: none;
+		}
+	}
+	@container (max-width: 559px) {
+		.toolbar-layout:has(:global(.agent-changes)) {
+			gap: 0;
+		}
+		.toolbar-layout:has(:global(.agent-changes)) :is(.document-title, .document-identity) {
+			padding-left: 2px;
 		}
 	}
 </style>

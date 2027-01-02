@@ -217,7 +217,7 @@ test('keeps a newer remote binary payload when the stale local row moves to tras
 	await dialog.getByRole('checkbox', { name: `Sélectionner ${local.name}`, exact: true }).check();
 	await dialog.getByRole('button', { name: 'Supprimer la sélection', exact: true }).click();
 	await page
-		.getByRole('dialog', { name: 'Supprimer 1 document(s) ?', exact: true })
+		.getByRole('dialog', { name: 'Supprimer 1 document ?', exact: true })
 		.getByRole('button', { name: 'Supprimer la sélection', exact: true })
 		.click();
 

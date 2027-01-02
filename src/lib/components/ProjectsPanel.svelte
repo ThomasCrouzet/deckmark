@@ -16,6 +16,8 @@
 	import { readProjectFolder, readProjectZip } from '#lib/project-io.js';
 	import { normalizeImportedProject, type MigrationReport } from '#lib/import-vault.js';
 	import ProjectTree from './ProjectTree.svelte';
+	import { MAX_IMAGE_BYTES } from '#lib/config.js';
+	import { PROJECT_SCALE_LIMITS } from '#lib/project-limits.js';
 	import {
 		Archive,
 		Check,
@@ -52,7 +54,8 @@
 		resolveNativeProjectMissingEntry,
 		saveNativeProject,
 		type NativeProjectFailure,
-		type NativeProjectMissingEntry
+		type NativeProjectMissingEntry,
+		type NativeProjectReport
 	} from '#lib/projects-native.js';
 	import { gitActionLabel, loadGitPanel } from '#lib/git-panel.js';
 	import { projectFolderImport } from '#lib/project-folder-import.svelte.js';
@@ -76,10 +79,13 @@
 	let errorDetail = $state('');
 	let issues = $state<ProjectLinkIssue[] | null>(null);
 	let nativeFailures = $state<NativeProjectFailure[]>([]);
+	/** One neutral line for the files that the user left in a conflict review. */
+	let cancelled = $state('');
 	let missing = $state<NativeProjectMissingEntry[]>([]);
 	let migration = $state<MigrationReport | null>(null);
 	let deckReport = $state.raw<DeckImportReport | null>(null);
 	let gitOpen = $state(false);
+	let gitButton = $state<HTMLButtonElement | null>(null);
 	let zipInput: HTMLInputElement;
 	let deckInput: HTMLInputElement;
 	let folderInput: HTMLInputElement;
@@ -110,7 +116,7 @@
 	}
 	function td(key: DocsSiteMessageKey, params?: Record<string, string | number>): string {
 		const dictionary = DOCS_SITE_MESSAGES[i18n.locale] ?? docsSiteEn;
-		return interpolate(dictionary[key] ?? docsSiteEn[key] ?? key, params);
+		return interpolate(dictionary[key] ?? docsSiteEn[key] ?? key, params, i18n.locale);
 	}
 
 	async function load() {
@@ -138,6 +144,7 @@
 		errorDetail = '';
 		issues = null;
 		nativeFailures = [];
+		cancelled = '';
 		try {
 			await operation();
 			await load();
@@ -148,6 +155,7 @@
 			if (failure instanceof NativeProjectOperationError) {
 				nativeFailures = failure.report.failed;
 				missing = failure.report.missing;
+				showCancelled(failure.report, nativeFailures[0]?.operation === 'refresh');
 				if (nativeFailures.length) reportWarning('project disk failures', nativeFailures);
 			}
 			reportError('project operation', failure);
@@ -167,6 +175,14 @@
 		});
 	});
 
+	function showCancelled(report: NativeProjectReport, refresh = false): boolean {
+		if (!report.cancelled.length) return false;
+		cancelled = t(refresh ? 'disk.notRefreshed' : 'disk.notWritten', {
+			files: report.cancelled.join(', ')
+		});
+		return true;
+	}
+
 	async function openNativeFolder() {
 		await run(async () => {
 			const project = await pickAndImportNativeProject();
@@ -178,7 +194,7 @@
 		const projectId = selected;
 		if (!projectId) return;
 		await run(async () => {
-			await saveNativeProject(projectId);
+			if (showCancelled(await saveNativeProject(projectId))) return;
 			notify.success(t('projects.saved'));
 		});
 	}
@@ -191,6 +207,7 @@
 				authoritative: true
 			});
 			missing = report.missing;
+			if (showCancelled(report, true)) return;
 			if (report.missing.length)
 				notify.info(t('projects.missingOnDiskMessage', { n: report.missing.length }));
 			else notify.success(t('projects.refreshedVerified'));
@@ -297,6 +314,23 @@
 				onClose();
 			});
 	}
+
+	// The Git panel loads after this dialog becomes inert, so its focus trap
+	// cannot know the opener. Return the focus when the dialog is active again.
+	async function closeGit() {
+		gitOpen = false;
+		await tick();
+		gitButton?.focus();
+	}
+
+	const megabyte = 1024 * 1024;
+	const limits = $derived(
+		t('projects.limits', {
+			documents: PROJECT_SCALE_LIMITS.maxDocuments.toLocaleString(i18n.locale),
+			size: PROJECT_SCALE_LIMITS.maxBytes / megabyte,
+			image: MAX_IMAGE_BYTES / megabyte
+		})
+	);
 
 	async function openDocument(id: string) {
 		const opening = filesStore.openDocument(id);
@@ -454,7 +488,8 @@
 				{/if}
 			</section>
 		{/if}
-		{#if error}<p role="alert" class="projects-alert">
+		<!-- A list of failed files says more than the general message. -->
+		{#if error && !nativeFailures.length}<p role="alert" class="projects-alert">
 				{errorDetail || t('projects.operationFailed')}
 			</p>{/if}
 		{#if nativeFailures.length}
@@ -465,6 +500,11 @@
 					</li>
 				{/each}
 			</ul>
+		{/if}
+		{#if cancelled}
+			<p data-native-project-cancelled role="status" class="projects-box break-words">
+				{cancelled}
+			</p>
 		{/if}
 		{#if missing.length}
 			<section
@@ -603,6 +643,7 @@
 							{t('projects.save')}
 						</button>
 						<button
+							bind:this={gitButton}
 							class="ui-btn"
 							disabled={busy}
 							onclick={() => (gitOpen = true)}
@@ -649,35 +690,42 @@
 		</div>
 		<footer class="projects-foot">
 			<p>{t('projects.local')}</p>
-			<p>{t('projects.limits')}</p>
+			<p>{limits}</p>
 		</footer>
 	</div>
 	{#if gitOpen && gitRootId}
 		{#await loadGitPanel() then GitPanel}
-			<GitPanel
-				rootId={gitRootId}
-				projectName={selectedProject?.name ?? ''}
-				onClose={() => (gitOpen = false)}
-			/>
+			<GitPanel rootId={gitRootId} projectName={selectedProject?.name ?? ''} onClose={closeGit} />
 		{:catch _error}
 			<div role="alert" class="fixed inset-0 z-[var(--z-dialog-raised)] bg-bg p-6 text-fg">
 				{t('projects.operationFailed')}
-				<button class="ui-btn" onclick={() => (gitOpen = false)}>{t('projects.close')}</button>
+				<button class="ui-btn" onclick={closeGit}>{t('projects.close')}</button>
 			</div>
 		{/await}
 	{/if}
 </div>
 
 <style>
+	/* The title and Close share the first line at every width. The tools use the
+	   lines below. The tab order stays: tools, then Close. */
 	.projects-head {
-		flex-wrap: wrap;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: center;
 		padding-bottom: 12px;
 		border-bottom: 1px solid var(--color-line);
 	}
 	.projects-head .ui-dialog-title {
-		flex-basis: 10rem;
+		grid-row: 1;
+		grid-column: 1;
+	}
+	.projects-head > :global(.ui-icon-btn) {
+		grid-row: 1;
+		grid-column: 2;
 	}
 	.projects-tools {
+		grid-row: 2;
+		grid-column: 1 / -1;
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
@@ -685,27 +733,6 @@
 	}
 	.projects-new {
 		min-width: 136px;
-	}
-	/* On a phone the title and Close share the first line. The tools wrap on
-	   the lines below. The tab order stays: tools, then Close. */
-	@media (max-width: 599.98px) {
-		.projects-head {
-			display: grid;
-			grid-template-columns: minmax(0, 1fr) auto;
-			align-items: center;
-		}
-		.projects-head .ui-dialog-title {
-			grid-row: 1;
-			grid-column: 1;
-		}
-		.projects-head > :global(.ui-icon-btn) {
-			grid-row: 1;
-			grid-column: 2;
-		}
-		.projects-tools {
-			grid-row: 2;
-			grid-column: 1 / -1;
-		}
 	}
 	.projects-box {
 		margin: 12px 24px 0;

@@ -1160,6 +1160,11 @@ mod tests {
     use super::*;
     use crate::mcp::consent::tests::{unique_temp_dir, ENV_LOCK};
 
+    /// A directory that exists on each system.
+    fn system_temp_dir() -> String {
+        std::env::temp_dir().to_string_lossy().into_owned()
+    }
+
     fn with_temp_dir(test: impl FnOnce(&PathBuf)) {
         let _guard = ENV_LOCK.lock().unwrap_or_else(|error| error.into_inner());
         let directory = unique_temp_dir("cmd-test");
@@ -1283,7 +1288,7 @@ mod tests {
                 },
             );
             consent::save(&file).unwrap();
-            consent::pin_roots(std::slice::from_ref(&folder)).unwrap();
+            consent::tests::pin_roots(std::slice::from_ref(&folder)).unwrap();
             // Replace the directory: the same path, a different identity.
             fs::remove_dir_all(&root).unwrap();
             fs::create_dir_all(&root).unwrap();
@@ -1560,7 +1565,7 @@ mod tests {
         with_temp_dir(|_| {
             let mut file = consent::ConsentFile {
                 allow_agents: true,
-                folders: vec!["/tmp".to_string()],
+                folders: vec![system_temp_dir()],
                 ..consent::ConsentFile::default()
             };
             file.clients.insert(
@@ -1576,7 +1581,7 @@ mod tests {
             consent::save(&file).unwrap();
             // The consent approves the folder object: the pin is written
             // at the consent, like the panel command that sets the folders.
-            consent::pin_roots(&["/tmp".to_string()]).unwrap();
+            consent::tests::pin_roots(&[system_temp_dir()]).unwrap();
             let report = doctor_report(Some("hermes"));
             let codes: Vec<&str> = report
                 .get("problems")
@@ -1600,7 +1605,7 @@ mod tests {
         with_temp_dir(|_| {
             let mut file = consent::ConsentFile {
                 allow_agents: true,
-                folders: vec!["/tmp".to_string()],
+                folders: vec![system_temp_dir()],
                 ..consent::ConsentFile::default()
             };
             file.clients.insert(
@@ -1616,7 +1621,7 @@ mod tests {
             consent::save(&file).unwrap();
             // The consent approves the folder object: the pin is written
             // at the consent, like the panel command that sets the folders.
-            consent::pin_roots(&["/tmp".to_string()]).unwrap();
+            consent::tests::pin_roots(&[system_temp_dir()]).unwrap();
             let report = doctor_report(Some("hermes"));
             let codes: Vec<&str> = report
                 .get("problems")
@@ -1644,7 +1649,7 @@ mod tests {
         with_temp_dir(|_| {
             let mut file = consent::ConsentFile {
                 allow_agents: true,
-                folders: vec!["/tmp".to_string()],
+                folders: vec![system_temp_dir()],
                 ..consent::ConsentFile::default()
             };
             file.clients.insert(
@@ -1660,7 +1665,7 @@ mod tests {
             consent::save(&file).unwrap();
             // The consent approves the folder object: the pin is written
             // at the consent, like the panel command that sets the folders.
-            consent::pin_roots(&["/tmp".to_string()]).unwrap();
+            consent::tests::pin_roots(&[system_temp_dir()]).unwrap();
             let report = doctor_report(Some("hermes"));
             let problems = report.get("problems").and_then(Value::as_array).unwrap();
             // Only the app-not-running problem can remain in a test process.

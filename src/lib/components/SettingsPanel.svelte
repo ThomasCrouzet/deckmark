@@ -18,7 +18,12 @@
 	import { isComposingKey, isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import { pwaInstall } from '#lib/pwa-install.svelte.js';
 	import { coreCommands } from '#lib/ui/commands.js';
-	import { keyboardStore, type ShortcutError } from '#lib/ui/keyboard.svelte.js';
+	import {
+		eventBindings,
+		isReservedShortcut,
+		keyboardStore,
+		type ShortcutError
+	} from '#lib/ui/keyboard.svelte.js';
 	import { formatKbd, isMac } from '#lib/platform.js';
 	import { isDesktop } from '#lib/desktop.js';
 	import { EDITOR, IMPORT_LIMITS } from '#lib/config.js';
@@ -47,6 +52,7 @@
 	import { publicHostInfo } from '#lib/host.js';
 	import { editionManifest } from '#lib/edition.js';
 	import { captureSettings } from '#lib/capture-settings.svelte.js';
+	import { acceleratorFromEvent } from '#lib/capture-accelerator.js';
 	import { offlineState } from '#lib/ui/offline.svelte.js';
 	import { retryOfflineSetup } from '#lib/ui/pwa-update.js';
 	import type { TemplateRow } from '#lib/db.js';
@@ -264,7 +270,11 @@
 	}
 	const sectionIds = $derived(
 		(layout === 'desktop' ? PRODUCT_ORDER : TOUCH_ORDER).filter(
-			(id) => (id !== 'capture' || IS_DESKTOP_EDITION) && (id !== 'agents' || isDesktop())
+			(id) =>
+				(id !== 'capture' || IS_DESKTOP_EDITION) &&
+				(id !== 'agents' || isDesktop()) &&
+				// This section describes the web hosts of the Web edition.
+				(id !== 'host' || !IS_DESKTOP_EDITION)
 		)
 	);
 	function showSection(id: SectionId): void {
@@ -349,6 +359,10 @@
 		}
 	} as const;
 	const hc = $derived(hostCopy[i18n.locale === 'fr' ? 'fr' : 'en']);
+	/** Key names of the shortcut list in the interface language. */
+	function keyNames(binding: string): string {
+		return binding.replace('Escape', t('keys.escape')).replace('Enter', t('keys.enter'));
+	}
 	function showShortcutResult(error: ShortcutError | null, ownerId?: string): void {
 		const owner = ownerId ? coreCommands.find((command) => command.id === ownerId) : undefined;
 		shortcutFeedback = t(
@@ -381,8 +395,48 @@
 			showShortcutResult('invalid');
 			return;
 		}
-		const binding = { key: event.key.toLowerCase(), shift: event.shiftKey };
+		// A chord of some layouts can mean two bindings. A command that owns
+		// one of them is a conflict.
+		const bindings = eventBindings(event);
+		const binding =
+			bindings.find((entry) => keyboardStore.conflictOwner(id, entry)) ?? bindings[0]!;
 		showShortcutResult(keyboardStore.set(id, binding), keyboardStore.conflictOwner(id, binding));
+	}
+	function recordCaptureShortcut(event: KeyboardEvent): void {
+		const bare = !event.ctrlKey && !event.metaKey && !event.altKey;
+		if (((event.key === 'Tab' || event.key === 'Escape') && bare) || isComposingKey(event)) return;
+		if (['Control', 'Meta', 'Shift', 'Alt', 'AltGraph'].includes(event.key)) return;
+		event.preventDefault();
+		event.stopPropagation();
+		if (event.repeat || captureSettings.busy) return;
+		captureSettings.error = '';
+		const recorded = acceleratorFromEvent(event, isMac());
+		if (recorded === 'invalid') {
+			captureSettings.error = t('settings.captureShortcutInvalid');
+			return;
+		}
+		if (recorded === 'unsupported') {
+			captureSettings.error = t('settings.captureShortcutUnavailable', { shortcut: event.key });
+			return;
+		}
+		// A global shortcut takes the chord from the app. Refuse the chords of
+		// the app commands and of text editing.
+		if (!event.altKey && !(isMac() ? event.ctrlKey : event.metaKey)) {
+			const binding = { key: recorded.key.toLowerCase(), shift: event.shiftKey };
+			const owner = coreCommands.find(
+				(entry) => entry.id === keyboardStore.conflictOwner('', binding)
+			);
+			if (owner) {
+				captureSettings.error = t('settings.shortcutConflict', { command: t(owner.label) });
+				return;
+			}
+			const primary = isMac() ? event.metaKey : event.ctrlKey;
+			if (primary && !binding.shift && isReservedShortcut(binding, true)) {
+				captureSettings.error = t('settings.shortcutReserved');
+				return;
+			}
+		}
+		void captureSettings.setShortcut(recorded);
 	}
 	let storageHealth: StorageHealth | null = $state(null);
 	let backupBusy = $state(false);
@@ -533,7 +587,9 @@
 	const captureStatusText = $derived(
 		captureSettings.status.registered
 			? t('settings.captureRegistered', {
-					shortcut: captureSettings.status.shortcut ?? captureSettings.shortcut
+					shortcut: captureSettings.display(
+						captureSettings.status.shortcut ?? captureSettings.shortcut
+					)
 				})
 			: t('settings.captureNotRegistered')
 	);
@@ -1077,7 +1133,7 @@
 						>
 							<ArrowLeft aria-hidden="true" />
 							<span>{t('settings.close')}</span>
-							<kbd class="ui-btn-kbd" aria-hidden="true">Esc</kbd>
+							<kbd class="ui-btn-kbd" aria-hidden="true">{t('keys.esc')}</kbd>
 						</button>
 					</header>
 					<h2 id="settings-title" class="set-nav-label">{t('settings.title')}</h2>
@@ -1210,7 +1266,7 @@
 									data-testid="capture-enabled"
 								/>
 							</label>
-							<label class="set-row">
+							<label class="set-row set-capture-row">
 								<span class="set-row-text">
 									<span class="set-row-label">{t('settings.captureShortcut')}</span>
 									<span id="capture-shortcut-help" class="set-row-desc">
@@ -1218,16 +1274,16 @@
 									</span>
 								</span>
 								<input
-									type="text"
 									class="ui-field set-mono set-capture-field"
-									value={captureSettings.shortcut}
-									disabled={captureSettings.busy}
+									readonly
+									value={captureSettings.display()}
 									aria-describedby="capture-shortcut-help"
-									onchange={(event) => void captureSettings.setShortcut(event.currentTarget.value)}
+									data-shortcut-capture
+									onkeydown={recordCaptureShortcut}
 									data-testid="capture-shortcut"
 								/>
 							</label>
-							<div class="set-row">
+							<div class="set-row set-capture-row">
 								<span class="set-row-text">
 									<span class="set-row-label" role="status" data-testid="capture-settings-status">
 										{captureStatusText}
@@ -1355,7 +1411,7 @@
 											<span class="set-writing-context">{shortcut.context}</span>
 											<span class="set-keys">
 												{#each shortcut.shortcuts as binding (binding)}
-													<kbd class="set-key">{binding}</kbd>
+													<kbd class="set-key">{keyNames(binding)}</kbd>
 												{/each}
 											</span>
 										</dd>

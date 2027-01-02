@@ -107,6 +107,18 @@ function normalizedImagePath(value: string): string | null {
 	return normalizedRelativePath(path.normalize('NFC').replace(/\\/g, '/')) || null;
 }
 
+/** The rendered URL and the Markdown destination can differ in encoding. */
+function sameSource(left: string, right: string): boolean {
+	const href = (value: string) => {
+		try {
+			return new URL(value.trim(), 'https://relative.invalid/').href;
+		} catch {
+			return value;
+		}
+	};
+	return href(left) === href(right);
+}
+
 /** Selected file names are filesystem names, not URI references. */
 function normalizedSelectedPath(file: File): string | null {
 	const path = normalizedRelativePath(
@@ -160,12 +172,21 @@ function createFileMatcher(files: readonly File[]): FileMatcher {
 
 export async function incorporateDocumentImages(
 	markdown: string,
-	opts: { files?: readonly File[]; allowNetwork?: boolean; signal?: AbortSignal }
+	opts: {
+		files?: readonly File[];
+		allowNetwork?: boolean;
+		/** Include this source only. */
+		only?: string;
+		signal?: AbortSignal;
+	}
 ): Promise<{ markdown: string; embedded: number; issues: MediaIssue[] }> {
 	const replacements = new Map<string, string>();
 	const issues: MediaIssue[] = [];
 	let totalBytes = 0;
-	const destinations = markdownImageDestinations(markdown);
+	const only = opts.only;
+	const destinations = markdownImageDestinations(markdown).filter(
+		(destination) => !only || sameSource(destination.source, only)
+	);
 	const matcher = opts.files ? createFileMatcher(opts.files) : null;
 	for (const { source } of destinations) {
 		checkAborted(opts.signal);

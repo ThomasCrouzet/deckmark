@@ -273,6 +273,8 @@ provides this API. Firefox and Safari use a download fallback. A browser link
 covers only the file that you select and does not give the app unrestricted
 filesystem access.
 
+The top bar and the status bar tell if the file on disk contains your last change. A file from an open disk folder saves to its original place with `Cmd+S` (`Ctrl+S` on Windows and Linux).
+
 Before saving a linked file, the app compares its content with the last saved reference. If the check fails, it stops the save.
 An older link without a reference requires an explicit decision before the first write. Use a new target if you cannot verify the file.
 
@@ -465,8 +467,11 @@ This is the same format as the benchmark reports in
 [the performance documentation](PERFORMANCE.md#user-interaction-budgets).
 **Download Markdown report** writes the same summary as text. You can attach
 either file to an issue by hand. **Read a benchmark report** reads a file you
-select and compares it with the local samples only when the corpus and the
-browser match.
+select, for example a report of `scripts/benchmark-interactions.mjs`. It compares
+it with the local samples only when the corpus, the machine class and the browser
+engine match. DeckMark Desktop stores the samples on the computer. The Settings
+texts of DeckMark Desktop do not show the corpus hash or the budget classes of
+[the performance documentation](PERFORMANCE.md#user-interaction-budgets).
 
 The dashboard measures your own library on your own device. Its values are not
 benchmark results and do not replace them.
@@ -673,7 +678,9 @@ The panel does not provide clone, fetch, push, or pull actions.
 Enable global quick capture in Settings to register its shortcut. The default
 is `Cmd+Shift+Space` on macOS and `Ctrl+Shift+Space` on Windows and Linux.
 The capture window saves a note or snippet without opening the main editor.
-The shortcut is disabled by default and can be changed in Settings.
+The shortcut is disabled by default. To change it, select the shortcut field in
+Settings and press the new keys. If the system refuses the keys, the previous
+shortcut stays active.
 
 The [CLI](CLI.md) and [local MCP server](MCP.md) run as separate Node processes
 from a source checkout. The MCP server accepts explicit roots and provides

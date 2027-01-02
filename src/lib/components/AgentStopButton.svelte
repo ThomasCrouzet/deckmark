@@ -7,9 +7,7 @@
 	// every new call answers stopped. A call already running can still take
 	// effect; its answer says that the outcome is unknown. The button is
 	// keyboard reachable and carries an aria label for screen readers.
-	import { i18n } from '#lib/i18n/index.js';
-	import { agentEn, type AgentMessageKey } from '#lib/i18n/messages/agent-en.js';
-	import { agentFr } from '#lib/i18n/messages/agent-fr.js';
+	import { t } from '#lib/i18n/index.js';
 	import {
 		agentEditState,
 		rejectQueuedAgentCalls,
@@ -18,11 +16,6 @@
 	import { isDesktop } from '#lib/desktop.js';
 	import { onMount } from 'svelte';
 	import { Square, Play } from '@lucide/svelte';
-
-	const messages: Record<string, Record<string, string>> = { en: agentEn, fr: agentFr };
-	function td(key: AgentMessageKey): string {
-		return messages[i18n.locale]?.[key] ?? agentEn[key] ?? key;
-	}
 
 	// The app keeps the stop flag across a web view reload, so the mount
 	// reads it back: the control shows while the app reports stopped.
@@ -59,17 +52,17 @@
 		type="button"
 		class="agent-stop-button"
 		class:stopped={agentEditState.stopped}
-		aria-label={agentEditState.stopped ? td('agent.resumeAgent') : td('agent.stopAgent')}
+		aria-label={agentEditState.stopped ? t('agentStop.resumeAgent') : t('agentStop.stopAgent')}
 		aria-pressed={agentEditState.stopped}
 		data-testid="agent-stop-button"
 		onclick={toggle}
 	>
 		{#if agentEditState.stopped}
 			<Play size={14} aria-hidden="true" />
-			{td('agent.resumeAgent')}
+			{t('agentStop.resumeAgent')}
 		{:else}
 			<Square size={14} aria-hidden="true" />
-			{td('agent.stopAgent')}
+			{t('agentStop.stopAgent')}
 		{/if}
 	</button>
 {/if}
@@ -80,22 +73,23 @@
 		align-items: center;
 		gap: 4px;
 		padding: 2px 8px;
-		border: 1px solid var(--mds-border, #313244);
+		border: 1px solid var(--color-edge);
 		border-radius: 4px;
 		background: transparent;
-		color: var(--mds-error, #f38ba8);
+		color: var(--color-danger);
 		font-size: 12px;
 		cursor: pointer;
 		min-height: 24px;
+		margin: 4px 12px;
 	}
 	.agent-stop-button.stopped {
-		color: var(--mds-success, #a6e3a1);
+		color: var(--color-success);
 	}
 	.agent-stop-button:hover {
-		background: var(--mds-bg-raised, #1e1e2e);
+		background: var(--color-danger-tint);
 	}
 	.agent-stop-button:focus-visible {
-		outline: 2px solid var(--mds-accent, #89b4fa);
+		outline: 2px solid var(--color-focus);
 		outline-offset: 2px;
 	}
 </style>

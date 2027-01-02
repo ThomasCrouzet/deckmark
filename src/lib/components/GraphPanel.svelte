@@ -10,10 +10,12 @@
 	import { isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import { t } from '#lib/i18n/index.js';
 	import { filesStore } from '#lib/files.svelte.js';
+	import { sameNamePaths } from '#lib/same-name-paths.js';
 	import { documentKindForFile } from '#lib/document-kind.js';
 	import {
 		buildGraph,
 		computeLayoutAsync,
+		SMALL_GRAPH,
 		type GraphData,
 		type PositionedNode,
 		type GraphEdge
@@ -35,6 +37,8 @@
 	// and each link end of a large library for no later change.
 	let positions = $state.raw<PositionedNode[]>([]);
 	let edges = $state.raw<GraphEdge[]>([]);
+	/** Paths of the documents whose label another node also has. */
+	let paths = $state.raw<ReadonlyMap<string, string>>(new Map());
 	let closeButton: HTMLButtonElement | null = $state(null);
 	let coarsePointer = $state(false);
 	let svgEl = $state<SVGSVGElement | null>(null);
@@ -62,9 +66,16 @@
 		return () => query.removeEventListener('change', update);
 	});
 
-	// The graph scales its viewBox to the panel, so a viewBox radius is not a
-	// CSS pixel target. Scale the invisible hit circle to 24 CSS px on fine
-	// pointers and 44 CSS px on touch pointers.
+	// A small graph has one unit for each CSS pixel, so its labels keep their
+	// size in each panel. A large graph scales its viewBox to the panel.
+	let panel = $state.raw({ width: WIDTH, height: HEIGHT });
+	const small = $derived(positions.length <= SMALL_GRAPH);
+	const view = $derived(small ? panel : { width: WIDTH, height: HEIGHT });
+	/** Half the height that keeps the labels of a small graph apart. */
+	const smallHalf = $derived(80 + 12 * positions.length);
+
+	// A viewBox radius is not a CSS pixel target. Scale the invisible hit circle
+	// to 24 CSS px on fine pointers and 44 CSS px on touch pointers.
 	$effect(() => {
 		const coarse = coarsePointer;
 		const svg = svgEl;
@@ -75,7 +86,8 @@
 		const update = () => {
 			const rect = svg.getBoundingClientRect();
 			if (!rect.width || !rect.height) return;
-			const scale = Math.min(rect.width / WIDTH, rect.height / HEIGHT);
+			panel = { width: rect.width, height: rect.height };
+			const scale = Math.min(rect.width / view.width, rect.height / view.height);
 			nodeHitRadius = (coarse ? 22 : 12) / Math.max(scale, 0.05);
 		};
 		update();
@@ -152,6 +164,11 @@
 					id: f.id,
 					label: filesStore.displayTitle(f.id)
 				}));
+			const labels = new Map(files.map((file) => [file.id, file.label]));
+			paths = sameNamePaths(
+				filesStore.library.filter((file) => labels.has(file.id)),
+				(file) => labels.get(file.id)!
+			);
 			const data = buildGraph(
 				files,
 				(id) =>
@@ -188,7 +205,23 @@
 		return () => controller.abort();
 	});
 
-	const posById = $derived(new Map(positions.map((p) => [p.id, p])));
+	/** The positions in the units of the view. */
+	const placed = $derived.by(() => {
+		if (!small) return positions;
+		const { width, height } = view;
+		// The ellipse has the shape of the panel. A scale on each axis keeps every
+		// link away from the other nodes.
+		const reach = (axis: 'x' | 'y', middle: number) =>
+			Math.max(1, ...positions.map((p) => Math.abs(p[axis] - middle)));
+		const scaleX = Math.min(width / 2 - 24, 100 + 16 * positions.length) / reach('x', WIDTH / 2);
+		const scaleY = Math.min(height / 2 - 36, smallHalf) / reach('y', HEIGHT / 2);
+		return positions.map((p) => ({
+			...p,
+			x: width / 2 + (p.x - WIDTH / 2) * scaleX,
+			y: height / 2 + (p.y - HEIGHT / 2) * scaleY
+		}));
+	});
+	const posById = $derived(new Map(placed.map((p) => [p.id, p])));
 	const edgesBySource = $derived.by(() => {
 		const groups: Record<string, GraphEdge[]> = Object.create(null);
 		for (const edge of edges) (groups[edge.source] ??= []).push(edge);
@@ -199,13 +232,66 @@
 		return id === filesStore.activeId ? 9 : 6;
 	}
 
+	function fullLabel(node: PositionedNode): string {
+		const path = paths.get(node.id);
+		return path ? `${node.label} (${path})` : node.label;
+	}
+
+	/** A path keeps its end, where equal names differ most often. */
+	function shortLabel(node: PositionedNode): string {
+		const path = paths.get(node.id);
+		if (path) return path.length > 24 ? '…' + path.slice(-23) : path;
+		return node.label.length > 24 ? node.label.slice(0, 23) + '…' : node.label;
+	}
+
 	function current(edge: GraphEdge): boolean {
 		return edge.source === filesStore.activeId || edge.target === filesStore.activeId;
 	}
 
-	// A label sits at the right of its dot, or at the left near the right edge.
-	function labelEnd(node: PositionedNode): boolean {
-		return node.x > WIDTH - 160;
+	let ruler: CanvasRenderingContext2D | null | undefined;
+	function textWidth(text: string): number {
+		ruler ??= document.createElement('canvas').getContext('2d');
+		if (!ruler) return text.length * 7;
+		ruler.font = `500 12px ${svgEl ? getComputedStyle(svgEl).fontFamily : 'sans-serif'}`;
+		return ruler.measureText(text).width;
+	}
+
+	interface Label {
+		x: number;
+		y: number;
+		anchor: 'start' | 'middle' | 'end';
+		text: string;
+	}
+
+	function labelOf(node: PositionedNode): Label {
+		const gap = radius(node.id) + 6;
+		let text = shortLabel(node);
+		if (!small) {
+			// At the right of the dot, or at the left near the right edge.
+			const end = node.x > WIDTH - 160;
+			return {
+				x: end ? node.x - gap : node.x + gap,
+				y: node.y + 4,
+				anchor: end ? 'end' : 'start',
+				text
+			};
+		}
+		// Above or under the dot, away from the center. Each side of the panel holds its own labels, so two labels of one
+		// height stay apart. A label on the axis has the full width.
+		const middle = view.width / 2;
+		const side = Math.abs(node.x - middle) < 1 ? 0 : Math.sign(node.x - middle);
+		const from = side > 0 ? middle + 4 : 4;
+		const to = side < 0 ? middle - 4 : view.width - 4;
+		const fromEnd = paths.has(node.id);
+		while (text.length > 4 && textWidth(text) > to - from)
+			text = fromEnd ? '…' + text.slice(2) : text.slice(0, -2) + '…';
+		const half = textWidth(text) / 2;
+		return {
+			x: Math.max(from + half, Math.min(to - half, node.x)),
+			y: node.y < view.height / 2 - 1 ? node.y - gap : node.y + gap + 9,
+			anchor: 'middle',
+			text
+		};
 	}
 
 	function openNode(id: string) {
@@ -259,7 +345,12 @@
 						     exposed to assistive technologies. A role="img" on the
 						     <svg> would instead make its descendants presentational. -->
 						<div class="graph-canvas" role="group" aria-label={t('graph.regionLabel')}>
-							<svg bind:this={svgEl} viewBox="0 0 {WIDTH} {HEIGHT}" class="h-full w-full">
+							<svg
+								bind:this={svgEl}
+								viewBox="0 0 {view.width} {view.height}"
+								class="h-full w-full"
+								style:min-height={small ? `${2 * smallHalf + 72}px` : undefined}
+							>
 								<!-- Edges -->
 								{#each edges as e (e.source + '|' + e.target)}
 									{@const a = posById.get(e.source)}
@@ -276,13 +367,14 @@
 									{/if}
 								{/each}
 								<!-- Nodes -->
-								{#each positions as p (p.id)}
+								{#each placed as p (p.id)}
 									{@const active = p.id === filesStore.activeId}
+									{@const label = labelOf(p)}
 									<g
 										class="graph-node cursor-pointer"
 										role="button"
 										tabindex="0"
-										aria-label={t('graph.openNode', { label: p.label })}
+										aria-label={t('graph.openNode', { label: fullLabel(p) })}
 										onclick={() => openNode(p.id)}
 										onkeydown={(ev) => {
 											if (ev.key === 'Enter' || ev.key === ' ') {
@@ -307,14 +399,14 @@
 											fill={active ? 'var(--color-accent)' : 'var(--color-edge)'}
 										/>
 										<text
-											x={labelEnd(p) ? p.x - radius(p.id) - 6 : p.x + radius(p.id) + 6}
-											y={p.y + 4}
-											text-anchor={labelEnd(p) ? 'end' : 'start'}
+											x={label.x}
+											y={label.y}
+											text-anchor={label.anchor}
 											font-size="12"
 											font-weight={active ? 500 : 400}
 											fill="var(--color-ink)"
 										>
-											{p.label.length > 24 ? p.label.slice(0, 23) + '…' : p.label}
+											{label.text}
 										</text>
 									</g>
 								{/each}
@@ -333,12 +425,15 @@
 								<li>
 									<button type="button" class="graph-link-source" onclick={() => openNode(node.id)}>
 										{node.label}
+										{#if paths.has(node.id)}
+											<span class="graph-link-path">{paths.get(node.id)}</span>
+										{/if}
 									</button>
 									{#each edgesBySource[node.id] ?? [] as edge (edge.target)}
 										<span class="graph-link-target">
 											<span class="graph-links-to">{t('graph.linksTo')}</span>
 											<button type="button" onclick={() => openNode(edge.target)}>
-												{posById.get(edge.target)?.label}
+												{posById.has(edge.target) ? fullLabel(posById.get(edge.target)!) : ''}
 											</button>
 										</span>
 									{/each}
@@ -501,6 +596,13 @@
 		color: var(--color-ink);
 		font-weight: 500;
 	}
+	.graph-link-path {
+		display: block;
+		overflow-wrap: anywhere;
+		color: var(--color-dim);
+		font-size: 12px;
+		font-weight: 400;
+	}
 	.graph-link-target {
 		display: flex;
 		align-items: center;
@@ -517,6 +619,13 @@
 		color: var(--color-muted);
 		text-overflow: ellipsis;
 		white-space: nowrap;
+	}
+	/* A label stays readable where a link passes under it. */
+	.graph-node text {
+		paint-order: stroke;
+		stroke: var(--color-page);
+		stroke-width: 4px;
+		stroke-linejoin: round;
 	}
 	.graph-node-dot.is-current {
 		stroke: var(--color-focus);

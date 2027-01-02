@@ -14,19 +14,16 @@
 	import {
 		Archive,
 		Braces,
-		Copy,
 		CopyPlus,
 		Download,
 		FileOutput,
 		FilePlus,
 		Files,
 		Focus,
-		FolderOpen,
 		HardDriveDownload,
 		History,
 		Keyboard,
 		Layers,
-		Link2,
 		List,
 		Moon,
 		MoveHorizontal,
@@ -54,12 +51,8 @@
 		onSetEditorWidth: (width: EditorWidth) => void;
 		onNew: () => void;
 		onImport: () => void;
-		onEditOriginal: () => void;
-		onEditCopy: () => void;
 		onOpenLibrary: () => void;
 		onOpenSnippets: () => void;
-		onSaveSnippetSelection: () => void;
-		onSaveSnippetFile: () => void;
 		onOpenSearch: () => void;
 		onOpenInFileSearch: () => void;
 		onOpenOutline: () => void;
@@ -91,8 +84,6 @@
 		'save',
 		'save-as',
 		'save-disk',
-		'edit-copy',
-		'edit-original',
 		'outline'
 	]);
 
@@ -101,10 +92,6 @@
 		if (NEEDS_DOCUMENT.has(id) && !active) return true;
 		if (id === 'export-all' && filesStore.library.length === 0) return true;
 		if (id.startsWith('export-') && spinnerStore.visible) return true;
-		if (id === 'edit-original')
-			return !active || !(isDiskLinkingAvailable() || !!active.sourceFileId);
-		if (id === 'snippet-save-selection' || id === 'snippet-save-file')
-			return !active || (commands.kind !== 'note' && commands.kind !== 'code');
 		return false;
 	}
 
@@ -211,31 +198,40 @@
 		};
 	}
 
-	/** Every group of the Actions view, then the theme and the command list. */
-	export function moreItems(commands: ShellCommands): MenuEntry[] {
+	/**
+	 * The control that already holds the export commands: the Export button of
+	 * the top bar, the Export menu of the slide editor, or none (phone and
+	 * compact top bar).
+	 */
+	export type ExportControl = 'button' | 'slides' | 'none';
+
+	// The Export menu of the slide editor writes these formats.
+	const SLIDE_EXPORTS = new Set(['export-md', 'export-pdf', 'export-html']);
+
+	// The Actions menu does not repeat an Export menu. Without one, one
+	// submenu keeps the menu short.
+	function exportSubmenu(commands: ShellCommands, control: ExportControl): MenuEntry[] {
+		if (control === 'button') return [];
+		const submenu = exportItems(commands).filter(
+			(entry): entry is MenuItem =>
+				entry.kind !== 'separator' &&
+				entry.kind !== 'group' &&
+				!(control === 'slides' && SLIDE_EXPORTS.has(entry.id))
+		);
+		return [{ id: 'group-save-export', label: t('actions.export'), icon: Download, submenu }];
+	}
+
+	/**
+	 * The document, navigation and view commands, then the command list. The
+	 * command palette holds every command.
+	 */
+	export function moreItems(commands: ShellCommands, exportControl: ExportControl): MenuEntry[] {
 		const dark = themeStore.effective === 'dark';
 		const entries: MenuEntry[] = [
 			item(commands, 'new', t('documents.new'), FilePlus, commands.onNew, 'new'),
 			item(commands, 'import', t('palette.importMd'), Upload, commands.onImport, 'import'),
-			item(commands, 'open-local', t('palette.openLocalFile'), FolderOpen, commands.onImport),
-			item(commands, 'edit-original', t('palette.editOriginal'), Link2, commands.onEditOriginal),
-			item(commands, 'edit-copy', t('palette.editCopy'), Copy, commands.onEditCopy),
 			item(commands, 'library', t('library.title'), Files, commands.onOpenLibrary),
 			item(commands, 'snippets', t('snippets.open'), Braces, commands.onOpenSnippets),
-			item(
-				commands,
-				'snippet-save-selection',
-				t('snippets.saveSelection'),
-				Braces,
-				commands.onSaveSnippetSelection
-			),
-			item(
-				commands,
-				'snippet-save-file',
-				t('snippets.saveFile'),
-				Braces,
-				commands.onSaveSnippetFile
-			),
 			item(
 				commands,
 				'search',
@@ -254,10 +250,7 @@
 			),
 			item(commands, 'outline', t('navigation.outline'), List, commands.onOpenOutline),
 			item(commands, 'history', t('palette.versionHistory'), History, commands.onOpenHistory),
-			{ kind: 'separator', id: 'sep-more-export' },
-			...exportItems(commands).filter(
-				(entry) => entry.kind !== 'separator' && entry.kind !== 'group'
-			),
+			...exportSubmenu(commands, exportControl),
 			{ kind: 'separator', id: 'sep-more-workspace' },
 			item(
 				commands,
@@ -319,16 +312,18 @@
 		open = $bindable(false),
 		anchor,
 		commands,
+		exportControl,
 		initialFocus = 'first'
 	}: {
 		open?: boolean;
 		anchor: HTMLElement | null;
 		commands: ShellCommands;
+		exportControl: ExportControl;
 		initialFocus?: 'first' | 'last';
 	} = $props();
 
 	// Build the rows when the menu opens, so labels and states are current.
-	const items = $derived(open ? moreItems(commands) : []);
+	const items = $derived(open ? moreItems(commands, exportControl) : []);
 </script>
 
 <Menu

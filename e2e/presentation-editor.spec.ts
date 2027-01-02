@@ -1304,7 +1304,7 @@ test('announces selection changes and restores focus after Present', async ({ pa
 	const rectangle = await addObject(editor, 'rectangle');
 	await expect(editor.getByTestId('slide-selection-status')).toContainText('Rectangle');
 	await selectObject(editor, text, true);
-	await expect(editor.getByTestId('slide-selection-status')).toContainText('2 object(s) selected');
+	await expect(editor.getByTestId('slide-selection-status')).toContainText('2 objects selected');
 	await expect(rectangle).toHaveAttribute('aria-pressed', 'true');
 
 	const trigger = editor.page().getByTestId('slide-present');

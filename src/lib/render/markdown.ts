@@ -28,6 +28,11 @@ export interface RenderOptions {
 	/** Reuse only within one mounted document instance. */
 	instanceId?: string;
 	fileId?: string;
+	/**
+	 * Prefix of footnote ids. The default is unique for each render. A caller
+	 * that writes one document to one page passes an empty string.
+	 */
+	idPrefix?: string;
 	/** Null means the captured file has no project, even before its draft save. */
 	projectContext?: import('../project-media').ProjectContext | null;
 	/** Receives sanitized HTML before costly diagrams are ready. */
@@ -199,13 +204,27 @@ async function renderMarkdownCore(
 		{ stage: 'frontmatter', durationMs: performance.now() - started, thread: 'main' },
 		opts.fileId
 	);
+	const namespace =
+		opts.instanceId && /^mdsh-render-\d+$/.test(opts.instanceId)
+			? opts.instanceId
+			: createRenderInstanceId();
 	const parsed = await parseMarkdownJob(
 		{
 			content: fm.content,
 			wikiLinks: opts.wikiLinks !== false,
 			headingPermalinks: opts.headingPermalinks === true,
 			codeLabel: t('read.codeBlock'),
-			codeLanguageLabel: t('read.codeBlockLang', { lang: '{lang}' })
+			codeLanguageLabel: t('read.codeBlockLang', { lang: '{lang}' }),
+			idPrefix: opts.idPrefix ?? `${namespace}-`,
+			alertLabels: {
+				note: t('read.alertNote'),
+				tip: t('read.alertTip'),
+				important: t('read.alertImportant'),
+				warning: t('read.alertWarning'),
+				caution: t('read.alertCaution')
+			},
+			footnotesLabel: t('read.footnotes'),
+			footnoteBackLabel: t('read.footnoteBack', { n: '{n}' })
 		},
 		signal,
 		opts.priority ?? 'background'
@@ -224,10 +243,6 @@ async function renderMarkdownCore(
 		checkAborted(signal);
 		await opts.onPartialHtml(partial);
 	}
-	const namespace =
-		opts.instanceId && /^mdsh-render-\d+$/.test(opts.instanceId)
-			? opts.instanceId
-			: createRenderInstanceId();
 	const diagrams: string[] = [];
 	started = performance.now();
 	const hits = diagramCache.hits;

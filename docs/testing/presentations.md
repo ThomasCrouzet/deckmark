@@ -312,6 +312,32 @@ that no window handle remains, and that the app stays responsive. It writes
 script needs a real GUI session and asserts macOS. It is a local check and does not run
 in CI.
 
+Stress the full-screen exit of Present (issue #1028, macOS):
+
+```bash
+npm run tauri -- build --debug --features native-smoke --no-bundle \
+  --config src-tauri/tauri.smoke.conf.json
+for mode in direct present; do
+  NATIVE_BINARY=<target>/debug/deckmark FULLSCREEN_MODE=$mode FULLSCREEN_CYCLES=200 \
+    NATIVE_TEST_OUTPUT=native-fullscreen-exit-$mode node scripts/native-fullscreen-exit.mjs
+done
+```
+
+A macOS benchmark run stopped with exit code 101, a Rust panic, near the last exit of
+Present. This script reproduced it on a Mac mini (M4, macOS 27.3.1). WebKit keeps a
+short time, near the event that reports an exit, in which a new full-screen request
+leaves the web view in no window for good. The application is then blank, and the next
+native call panics in wry, which reads that window. A wait from the exit request is not
+sufficient, because the event comes 0.5 s to 1.2 s later.
+`src/lib/presentation/fullscreen.ts` thus waits for the event and then 500 ms.
+
+`present` uses the buttons and must pass. `direct` makes the requests without that
+order. It shows the WebKit defect, so a failure on macOS is the expected result. Each run
+writes `native-fullscreen-exit.json` with the exit code, the count of full-screen entries
+and the panic text, and `application.log` with the backtrace. A Linux pass proves only
+that the script works. `e2e/presentation-prelaunch.spec.ts` and
+`e2e/presentation-console.spec.ts` check the order of the requests.
+
 `e2e/native-audience.spec.ts` checks the console text and the full-screen input for each
 native placement. It mocks the native commands. The Web suite skips it. Serve a Desktop
 build with the configuration of `docs/TESTING.md` for native project moves, then run:

@@ -8,6 +8,7 @@
 	import { docsSiteEn, type DocsSiteMessageKey } from '#lib/i18n/messages/docs-site-en.js';
 	import { docsSiteFr } from '#lib/i18n/messages/docs-site-fr.js';
 	import { filesStore, isWelcomeSample } from '#lib/files.svelte.js';
+	import { sameNamePaths } from '#lib/same-name-paths.js';
 	import { workspaceStore } from '#lib/workspaces.svelte.js';
 	import { templatesStore } from '#lib/templates.svelte.js';
 	import { themeStore } from '#lib/ui/theme.svelte.js';
@@ -86,7 +87,9 @@
 		id: string;
 		label: string;
 		hint?: string;
-		kbd?: string;
+		/** Place of a document whose name another document also has. */
+		path?: string | undefined;
+		kbd?: string | undefined;
 		keywords?: string;
 		enabled?: () => boolean;
 		icon: typeof FilePlus;
@@ -218,7 +221,7 @@
 	};
 	function td(key: DocsSiteMessageKey, params?: Record<string, string | number>): string {
 		const dictionary = DOCS_SITE_MESSAGES[i18n.locale] ?? docsSiteEn;
-		return interpolate(dictionary[key] ?? docsSiteEn[key] ?? key, params);
+		return interpolate(dictionary[key] ?? docsSiteEn[key] ?? key, params, i18n.locale);
 	}
 
 	function stripExt(name: string) {
@@ -404,15 +407,9 @@
 		{
 			id: 'import',
 			label: t('palette.importMd'),
+			keywords: t('palette.openLocalFileKeywords'),
 			kbd: formatKbd('⌘O'),
 			icon: Upload,
-			run: onImport
-		},
-		{
-			id: 'open-local',
-			label: t('palette.openLocalFile'),
-			keywords: t('palette.openLocalFileKeywords'),
-			icon: FolderOpen,
 			run: onImport
 		},
 		{
@@ -544,21 +541,24 @@
 		},
 		{
 			id: 'mode-wysiwyg',
-			label: t('palette.modeWysiwyg'),
+			label: t('toolbar.wysiwygMode'),
+			keywords: 'wysiwyg',
 			kbd: keyboardStore.label('mode-wysiwyg') ?? formatKbd('⌘⇧Y'),
 			icon: Pencil,
 			run: () => onSetMode('wysiwyg')
 		},
 		{
 			id: 'mode-source',
-			label: t('palette.modeSource'),
-			kbd: formatKbd('⌘/'),
+			label: t('toolbar.sourceMode'),
+			keywords: 'markdown',
+			kbd: keyboardStore.label('mode-source'),
 			icon: Code2,
 			run: () => onSetMode('source')
 		},
 		{
 			id: 'mode-read',
-			label: t('palette.modeRead'),
+			label: t('toolbar.readingMode'),
+			keywords: 'lecture reading',
 			kbd: formatKbd('⌘R'),
 			icon: Eye,
 			run: () => onSetMode('read')
@@ -589,7 +589,7 @@
 			id: 'focus',
 			label: focusMode ? t('palette.disableFocusMode') : t('palette.enableFocusMode'),
 			hint: t('palette.focusModeHint'),
-			kbd: formatKbd('⌘⇧.'),
+			kbd: keyboardStore.label('focus'),
 			icon: Focus,
 			run: onToggleFocus
 		},
@@ -851,12 +851,14 @@
 		}
 	]);
 
+	const paths = $derived(sameNamePaths(filesStore.library));
 	const reopenCommands: Command[] = $derived(
 		filesStore.closedFiles.map((file) => ({
 			id: `reopen-${file.id}`,
 			label: t('palette.reopenFile', { name: file.name }),
 			keywords: filesStore.documentTitle(file.id),
-			hint: t(documentKindLabelKey(documentKindForFile(file))),
+			hint: paths.get(file.id) ?? t(documentKindLabelKey(documentKindForFile(file))),
+			path: paths.get(file.id),
 			// A reopen row shows the history icon; the hint names the kind
 			// (op/screens/overlays/palette-documents.jsx).
 			icon: RotateCcw,
@@ -871,7 +873,8 @@
 			id: `file-${f.id}`,
 			label: stripExt(f.name),
 			keywords: filesStore.documentTitle(f.id),
-			hint: t(documentKindLabelKey(documentKindForFile(f))),
+			hint: paths.get(f.id) ?? t(documentKindLabelKey(documentKindForFile(f))),
+			path: paths.get(f.id),
 			icon:
 				documentKindForFile(f) === 'note'
 					? FileText
@@ -1129,7 +1132,9 @@
 								: cmd.hint}
 							aria-label={cmd.kbd
 								? t('palette.commandWithShortcut', { label: cmd.label, kbd: cmd.kbd })
-								: cmd.label}
+								: cmd.path
+									? `${cmd.label} (${cmd.path})`
+									: cmd.label}
 							class="palette-command"
 							class:is-unavailable={!isAvailable(cmd)}
 							onclick={() => {
@@ -1156,7 +1161,13 @@
 								{/if}
 							</span>
 							{#if cmd.hint && documentRow}
-								<span class="palette-command-note" aria-hidden="true">{cmd.hint}</span>
+								<span
+									class="palette-command-note"
+									class:path-tail={cmd.path !== undefined}
+									aria-hidden="true"
+								>
+									<bdi>{cmd.hint}</bdi>
+								</span>
 							{/if}
 							{#if cmd.kbd}
 								<kbd
@@ -1309,6 +1320,10 @@
 		color: var(--color-dim);
 		font-size: 12px;
 		font-weight: 400;
+	}
+	.palette-command-note.path-tail {
+		flex: 0 1 auto;
+		min-width: 40%;
 	}
 	.palette-command-kbd {
 		flex: none;

@@ -1,7 +1,25 @@
 import type { Node } from '@milkdown/kit/prose/model';
-import { Plugin, PluginKey, type EditorState } from '@milkdown/kit/prose/state';
+import { Plugin, PluginKey, TextSelection, type EditorState } from '@milkdown/kit/prose/state';
 import { headingIdGenerator } from '@milkdown/kit/preset/commonmark';
+import type { EditorView } from '@milkdown/kit/prose/view';
 import { $prose } from '@milkdown/kit/utils';
+
+/**
+ * The browser moves the caret at once, but the editor reads the new place on a
+ * later task. An update between the two puts the old selection back, and the
+ * next key then replaces the text that the user had left.
+ */
+function caretMovePending(view: EditorView): boolean {
+	const { selection } = view.state;
+	if (!view.hasFocus() || !(selection instanceof TextSelection)) return false;
+	const dom = view.dom.ownerDocument.getSelection();
+	if (!dom?.anchorNode || !dom.focusNode) return false;
+	if (!view.dom.contains(dom.anchorNode) || !view.dom.contains(dom.focusNode)) return false;
+	return (
+		view.posAtDOM(dom.anchorNode, dom.anchorOffset) !== selection.anchor ||
+		view.posAtDOM(dom.focusNode, dom.focusOffset) !== selection.head
+	);
+}
 
 // An ID update resets the DOM selection. Defer it until text input pauses,
 // so the browser does not revisit every offscreen block on each keystroke.
@@ -42,12 +60,20 @@ export const incrementalHeadingIds = $prose((ctx) => {
 			const tr = sync(view.state);
 			if (tr) view.dispatch(tr);
 			let timer: ReturnType<typeof setTimeout> | undefined;
+			let waits = 0;
 			const publish = () => {
 				timer = undefined;
 				if (view.composing) {
 					timer = setTimeout(publish, 200);
 					return;
 				}
+				// The limit covers a DOM position that has no equal in the document.
+				if (waits < 10 && caretMovePending(view)) {
+					waits++;
+					timer = setTimeout(publish, 20);
+					return;
+				}
+				waits = 0;
 				const update = sync(view.state);
 				if (update) view.dispatch(update);
 			};

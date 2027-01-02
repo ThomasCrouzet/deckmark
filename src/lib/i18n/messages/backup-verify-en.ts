@@ -1,5 +1,5 @@
 export const backupVerifyEn = {
-	'settings.backupAge': 'Backup age: {days} day(s)',
+	'settings.backupAge': 'Backup age: {days} {days|day|days}',
 	'settings.restoreCheckNone': 'No successful restore check recorded on this device.',
 	'settings.restoreCheckLast': 'Last successful restore check: {date} (backup from {backup}).',
 	'settings.restoreCheckPending': 'The latest backup is not checked yet.',
@@ -22,7 +22,7 @@ export const backupVerifyEn = {
 		'The backup check failed. Do not rely on this file. Export a new backup.',
 	'settings.backupCheckWarnings': 'The backup can be restored. The check found these points:',
 	'settings.backupCheckPassed': 'The backup can be restored. All checks passed.',
-	'settings.backupCheckMore': '{n} more item(s) are in the report.',
+	'settings.backupCheckMore': '{n} more {n|item is|items are} in the report.',
 	'settings.backupReportSave': 'Save the verification report',
 	'settings.backupReportHint':
 		'The report contains no title, path or text of your documents. DeckMark does not send it.',

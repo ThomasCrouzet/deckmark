@@ -4,6 +4,7 @@
 	import { focusTrap, visualViewportPanel } from '#lib/a11y/focusTrap.js';
 	import { isClosingEscape } from '#lib/ui/keyboard-escape.js';
 	import { filesStore } from '#lib/files.svelte.js';
+	import { sameNamePaths } from '#lib/same-name-paths.js';
 	import {
 		buildCollection,
 		collectionColumns,
@@ -57,6 +58,13 @@
 	let boardCardLimit = $state(BOARD_CARD_LIMIT);
 
 	const columns = $derived(collectionColumns(rows));
+	const titles = $derived(new Map(rows.map((row) => [row.id, row.title])));
+	const paths = $derived(
+		sameNamePaths(
+			filesStore.library.filter((file) => titles.has(file.id)),
+			(file) => titles.get(file.id)!
+		)
+	);
 	const filtered = $derived(filterRows(rows, query));
 	const sorted = $derived(sortRows(filtered, sortKey, sortDirection));
 	const rowWindow = $derived.by(() => {
@@ -490,7 +498,15 @@
 									<tr style={`height:${ROW_HEIGHT}px`} aria-rowindex={rowWindow.first + index + 2}>
 										<th scope="row" aria-colindex="1" style={`width:${TITLE_WIDTH}px`}>
 											<button type="button" onclick={() => openRow(row)}>
-												<FileText size={16} aria-hidden="true" />{row.title}
+												<FileText size={16} aria-hidden="true" />
+												{#if paths.has(row.id)}
+													<span class="row-title">
+														<span>{row.title}</span>
+														<span class="row-path path-tail" title={paths.get(row.id)}>
+															<bdi>{paths.get(row.id)}</bdi>
+														</span>
+													</span>
+												{:else}{row.title}{/if}
 											</button>
 										</th>
 										{#if columnWindow.left > 0}
@@ -537,6 +553,7 @@
 								{#each group.rows as row (row.id)}
 									<button type="button" class="board-card" onclick={() => openRow(row)}>
 										<strong>{row.title}</strong>
+										{#if paths.has(row.id)}<span class="row-path">{paths.get(row.id)}</span>{/if}
 										{#each columns.slice(0, 3) as column (column)}
 											<span>{column}: {cell(row, column)}</span>
 										{/each}
@@ -791,6 +808,25 @@
 		color: var(--color-dim);
 		font-size: 12px;
 		font-weight: 500;
+	}
+	.row-title {
+		display: flex;
+		min-width: 0;
+		flex-direction: column;
+		line-height: 1.25;
+	}
+	.row-title > span {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.row-title .row-path {
+		color: var(--color-dim);
+		font-size: 12px;
+		font-weight: 400;
+	}
+	.board-card .row-path {
+		overflow-wrap: anywhere;
 	}
 	.board-card {
 		display: flex;

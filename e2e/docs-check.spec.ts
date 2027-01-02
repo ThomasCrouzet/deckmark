@@ -189,9 +189,9 @@ test('documentation check reports issues, opens locations, and exports stable JS
 
 	const issues = panel.locator('[data-docs-check-issue]');
 	await expect(issues).toHaveCount(8, { timeout: 20_000 });
-	await expect(panel.locator('[data-docs-check-summary]')).toContainText('5 document(s)');
-	await expect(panel.locator('[data-docs-check-summary]')).toContainText('4 erreur(s)');
-	await expect(panel.locator('[data-docs-check-summary]')).toContainText('4 avertissement(s)');
+	await expect(panel.locator('[data-docs-check-summary]')).toContainText('5 documents');
+	await expect(panel.locator('[data-docs-check-summary]')).toContainText('4 erreurs');
+	await expect(panel.locator('[data-docs-check-summary]')).toContainText('4 avertissements');
 
 	// The report ends with the skipped-checks disclosure after the issue buttons.
 	const skipped = panel.locator('summary', { hasText: 'Non vérifié' });
@@ -372,7 +372,7 @@ test('documentation check report stays bound to the audited project', async ({
 
 	await selector.selectOption('alpha');
 	await panel.getByRole('button', { name: 'Lancer la vérification' }).click();
-	await expect(summary).toContainText('1 document(s)');
+	await expect(summary).toContainText('1 document');
 	await expect(issues).toHaveCount(1);
 	await expect(issues.first()).toHaveAttribute('data-path', 'README.md');
 
@@ -392,7 +392,7 @@ test('documentation check report stays bound to the audited project', async ({
 	await expect(exportButton).toBeDisabled();
 
 	await panel.getByRole('button', { name: 'Lancer la vérification' }).click();
-	await expect(summary).toContainText('2 document(s)');
+	await expect(summary).toContainText('2 documents');
 	await expect(issues).toHaveCount(0);
 	await expect(reportOrigin).toHaveText('Beta');
 	const betaDownload = await downloadReport(page, testInfo, 'beta-docs-check.json');
@@ -406,7 +406,7 @@ test('documentation check report stays bound to the audited project', async ({
 	await expect(summary).toHaveCount(0);
 	await expect(exportButton).toBeDisabled();
 	await panel.getByRole('button', { name: 'Lancer la vérification' }).click();
-	await expect(summary).toContainText('1 document(s)');
+	await expect(summary).toContainText('1 document');
 	await expect(reportOrigin).toHaveText('Alpha');
 
 	await testInfo.attach('docs-check-provenance.json', {

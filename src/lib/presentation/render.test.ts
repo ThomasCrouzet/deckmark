@@ -11,6 +11,8 @@ vi.mock('../project-media', () => ({
 	projectMediaEpoch: () => mocks.epoch
 }));
 
+import { i18n } from '../i18n';
+import { createElement } from './model';
 import { presentationContentCacheStats, renderPresentationElementContentCached } from './render';
 
 const context = { projectId: 'project', relativePath: 'notes/slide.md' };
@@ -192,5 +194,20 @@ describe('presentation content cancellation ownership', () => {
 			renderPresentationElementContentCached(element, { projectContext: context })
 		).resolves.toContain('data:image/png;base64,new');
 		expect(mocks.projectImageSource).toHaveBeenCalledTimes(2);
+	});
+});
+
+describe('presentation content language', () => {
+	it('does not reuse an alert title of the previous language', async () => {
+		const locale = i18n.locale;
+		const element = { ...createElement('text'), content: '> [!WARNING]\n> Body.' };
+		try {
+			await i18n.set('en');
+			expect(await renderPresentationElementContentCached(element)).toContain('>Warning<');
+			await i18n.set('fr');
+			expect(await renderPresentationElementContentCached(element)).toContain('>Avertissement<');
+		} finally {
+			await i18n.set(locale);
+		}
 	});
 });

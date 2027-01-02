@@ -1346,6 +1346,11 @@ export async function nativeProjects({
 		assets: database.assets.filter((asset) => asset.projectId === uiProject.id).length,
 		reopenRejected: true
 	});
+	// The panel ignores Escape until it has read the projects again.
+	await until(
+		() => execute(`return !document.querySelector('[data-testid="projects-busy"]')`),
+		'end the disconnect operation'
+	);
 	await execute(
 		`const dialog = document.getElementById('projects-title')?.closest('[role="dialog"]');
 		if (dialog) dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));`

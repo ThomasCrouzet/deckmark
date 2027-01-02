@@ -1862,12 +1862,10 @@ test.describe('Image optimization at import: privacy and failure paths', () => {
 				buffer: index < 4 ? large : small
 			}))
 		);
-		await expect(page.getByText('4 image(s) incorporée(s) dans le document.')).toBeVisible({
+		await expect(page.getByText('4 images incorporées dans le document.')).toBeVisible({
 			timeout: 45_000
 		});
-		await expect(
-			page.getByText(/1 image\(s\) n’ont pas pu être préparées : images\/e\.gif/)
-		).toBeVisible();
+		await expect(page.getByText(/1 image n’a pas pu être préparée : images\/e\.gif/)).toBeVisible();
 		expect(await decodes()).toBe(4);
 	});
 });
@@ -1924,7 +1922,7 @@ test.describe('Image optimization at import: review round 3', () => {
 		source.writeUInt32BE(0x7fffffff, iloc + 48);
 		test.skip(!(await canDecode(page, 'image/avif', source)), 'This engine rejects the fixture.');
 		await dropFiles(page, [{ name: 'broken.avif', type: 'image/avif', bytes: source }]);
-		await expect(page.getByText('1 image(s) illisible(s) ignorée(s).')).toBeVisible({
+		await expect(page.getByText('1 image illisible ignorée.')).toBeVisible({
 			timeout: 45_000
 		});
 		const { contents } = await storage(page);
@@ -2217,7 +2215,7 @@ async function expectRefusedAvif(page: Page, name: string, source: Buffer) {
 		expect(hasPrivateData(image!.bytes)).toBe(false);
 		return;
 	}
-	await expect(page.getByText('1 image(s) illisible(s) ignorée(s).')).toBeVisible({
+	await expect(page.getByText('1 image illisible ignorée.')).toBeVisible({
 		timeout: 45_000
 	});
 	const { contents } = await storage(page);

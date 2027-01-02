@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Download, type Page, type TestInfo } from '@playwright/test';
-import { openPalette, resetAppState } from './helpers';
+import { openPalette, resetAppState, runAction } from './helpers';
 
 test.use({ locale: 'fr-FR', reducedMotion: 'reduce' });
 
@@ -162,12 +162,7 @@ for (const fixture of fixtures) {
 				});
 			});
 			const result = await downloadBytes(page, info, `${action.id}-${fixture.name}`, async () => {
-				// Both actions live in the labeled Actions menu (issue #721).
-				await page.locator('[data-actions-trigger]').click();
-				await page
-					.getByRole('menu', { name: 'Actions', exact: true })
-					.locator(`[role="menuitem"][data-label="${action.label}"]`)
-					.click();
+				await runAction(page, action.id === 'save-to-disk' ? 'save-disk' : action.id);
 			});
 			expect(result.name).toBe(fixture.name);
 			expect(result.bytes.equals(fixture.buffer)).toBe(true);

@@ -13,6 +13,12 @@ export const agentEn = {
 	'agent.addFolder': 'Add folder',
 	'agent.removeFolder': 'Remove folder {name}',
 	'agent.noFolders': 'No folder is available to agents.',
+	'agent.folderRelative': 'Enter the full path of the folder. “{folder}” is not a full path.',
+	'agent.folderMissing': 'The folder “{folder}” does not exist.',
+	'agent.folderNotDirectory': '“{folder}” is a file, not a folder.',
+	'agent.folderUnreadable': 'DeckMark cannot read the folder “{folder}”. Check its permissions.',
+	'agent.folderNotApproved':
+		'“{folder}” is not in the folders available to agents. Add the folder first.',
 	'agent.clients': 'Connected clients',
 	'agent.noClients': 'No client has connected yet.',
 	'agent.level': 'Level',
@@ -30,18 +36,17 @@ export const agentEn = {
 	'agent.noLog': 'No calls yet.',
 	'agent.connect': 'Connect',
 	'agent.connectHint': 'Show the command or the config block for this client.',
-	'agent.skillInfo':
-		'Agent skill: {name} version {version}, sha256 {hash}. The app reads this index only; verify a downloaded copy with deckmark mcp skill verify.',
+	'agent.skillInfo': 'Agent skill: {name} version {version}.',
 	'agent.skillCopyVerified':
-		'Installed copy at {path}: version {version}, sha256 {hash}. State: verified. The copy matches the published index.',
+		'Installed copy at {path}: version {version}. State: verified. The copy matches the published index.',
 	'agent.skillCopyChanged':
-		'Installed copy at {path}: version {version}, sha256 {hash}. State: changed. The copy does not match the published index. Reinstall the published skill, or allow the client again.',
+		'Installed copy at {path}: version {version}. State: changed. The copy does not match the published index. Reinstall the published skill, or allow the client again.',
 	'agent.skillCopyMissing': 'No installed copy at {path}. State: missing.',
 	'agent.skillCopyUnreadable':
 		'The installed copy at {path} is not readable by DeckMark. State: not readable. Check it with: {check}. Replace the copy with a regular file, or install the skill again.',
 	'agent.testConnection': 'Test connection',
 	'agent.testing': 'Testing the connection.',
-	'agent.testOk': 'The connection works. {n} tools are available.',
+	'agent.testOk': 'The connection works. {n} {n|tool is|tools are} available.',
 	'agent.testFailed': 'The connection failed. Run the doctor for the cause.',
 	'agent.copy': 'Copy',
 	'agent.copied': 'Copied.',
@@ -78,14 +83,14 @@ export const agentEn = {
 	'agent.removeScope': 'Remove scope {name}',
 	'agent.startSession': 'Start session',
 	'agent.sessionTokenMissingHint':
-		'The session of {client} has no usable token file. Start a new session in Settings, Agents, then connect again. A hand-written token file must be a regular file you own with mode 0600.',
+		'The session of {client} has no usable token file. Start a new session in Settings, Agents, then connect again. A hand-written token file must be a regular file that only you can read.',
 	'agent.sessionTokenHint':
 		'Token for {client} (shown once): {token}. The Connect command references the token file {file}; a hand-written configuration sets DECKMARK_CLIENT_TOKEN to the token.',
 	'agent.sessionExpiry': 'Expires {date}',
 	'agent.copyToken': 'Copy token',
 	'agent.consentOrigin': 'Requested at {time} by {binary}',
 	'agent.sameUserLimit':
-		'A process of the same user that reads the 0600 files stays outside this protection.',
+		'This protection does not stop another program that runs with your user account.',
 	'agent.announceSuggested': 'Agent suggestion received.',
 	'agent.announceApplied': 'Agent change applied.',
 	'agent.announceAccepted': 'Suggestion accepted.',
@@ -97,7 +102,19 @@ export const agentEn = {
 	'agent.rejectSuggestion': 'Reject suggestion',
 	'agent.suggestionStale':
 		'This suggestion is stale: the document changed since the agent read it.',
-	'agent.suggestionsPending': '{count} agent suggestion(s) waiting',
+	'agent.closeStale': 'Close this message',
+	'agent.currentText': 'Current text',
+	'agent.newText': 'New text',
+	'agent.suggestionPosition': 'Suggestion {n} of {count}',
+	'agent.previousSuggestion': 'Previous suggestion',
+	'agent.nextSuggestion': 'Next suggestion',
+	'agent.showSuggestion': 'Show in the document',
+	'agent.notInView': 'This view cannot show the change in place. The full text is here.',
+	'agent.markLabel': 'Agent text: ',
+	'agent.showChanges': 'Show agent changes',
+	'agent.previousChange': 'Previous agent change',
+	'agent.nextChange': 'Next agent change',
+	'agent.changePosition': 'Agent change {n} of {count}: {text}',
 	'agent.stopAgent': 'Stop the agent',
 	'agent.resumeAgent': 'Resume the agent',
 	'agent.stoppedLabel': 'Agent stopped'

@@ -988,6 +988,53 @@ fn setup_prints_the_skill_version_and_hash() {
     );
 }
 
+#[cfg(debug_assertions)]
+#[test]
+fn setup_shows_the_claude_desktop_change_and_names_the_backup() {
+    // Issue #975: the user sees the previous and the new config before the
+    // write, and learns where the previous file is. The unit tests check the
+    // files only, so a silent write passes them.
+    let directory =
+        std::env::temp_dir().join(format!("deckmark-setup-claude-{}", std::process::id()));
+    fs::create_dir_all(&directory).unwrap();
+    let config = directory.join("claude_desktop_config.json");
+    let original = r#"{"mcpServers":{"other":{"command":"other"}}}"#;
+    fs::write(&config, original).unwrap();
+    let setup = |extra: &[&str]| {
+        let output = Command::new(env!("CARGO_BIN_EXE_deckmark"))
+            .args(["mcp", "setup", "--client", "claude-desktop"])
+            .args(extra)
+            .env("MDSH_AGENT_DATA_DIR", &directory)
+            .env("DECKMARK_CLAUDE_CONFIG", &config)
+            .output()
+            .expect("the binary runs");
+        assert!(output.status.success(), "setup exits 0: {output:?}");
+        String::from_utf8_lossy(&output.stdout).into_owned()
+    };
+    let assert_change = |stdout: &str| {
+        let (previous, next) = stdout
+            .split_once("--- new")
+            .expect("the output separates the previous and the new config");
+        assert!(previous.contains("--- previous") && previous.contains(original));
+        assert!(!previous.contains("deckmark\""));
+        assert!(next.contains("\"deckmark\"") && next.contains("\"other\""));
+    };
+
+    let preview = setup(&["--print"]);
+    assert_change(&preview);
+    assert_eq!(fs::read_to_string(&config).unwrap(), original);
+
+    let written = setup(&[]);
+    assert_change(&written);
+    let backup = written
+        .lines()
+        .find_map(|line| line.strip_prefix("Backup: "))
+        .expect("the output names the backup");
+    assert_eq!(fs::read_to_string(backup).unwrap(), original);
+    assert!(fs::read_to_string(&config).unwrap().contains("deckmark"));
+    let _ = fs::remove_dir_all(&directory);
+}
+
 /// Writes a consent record with an active session for the named client.
 /// The record stores only the SHA-256 of the token.
 fn fixture_with_session(client: &str, token: &str) -> Fixture {

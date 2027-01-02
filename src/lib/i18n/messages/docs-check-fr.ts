@@ -9,7 +9,8 @@ export const docsCheckFr: Record<DocsCheckMessageKey, string> = {
 	'docsCheck.running': 'Vérification des documents...',
 	'docsCheck.empty': 'Créez un projet avant de lancer une vérification de la documentation.',
 	'docsCheck.noIssues': 'Aucun problème de documentation détecté.',
-	'docsCheck.summary': '{documents} document(s), {errors} erreur(s), {warnings} avertissement(s)',
+	'docsCheck.summary':
+		'{documents} {documents|document|documents}, {errors} {errors|erreur|erreurs}, {warnings} {warnings|avertissement|avertissements}',
 	'docsCheck.export': 'Exporter le JSON',
 	'docsCheck.exported': 'Rapport JSON téléchargé.',
 	'docsCheck.exportFailed': 'Le rapport JSON ne peut pas être enregistré.',

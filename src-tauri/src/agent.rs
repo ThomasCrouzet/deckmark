@@ -14,6 +14,7 @@ use std::collections::HashMap;
 use std::fs;
 use std::sync::{Arc, Mutex};
 use tauri::Emitter;
+use tauri_plugin_dialog::DialogExt;
 
 /// The stop state of the live link (docs/AGENT-THREAT-MODEL.md, Stop row). The Stop button sets
 /// it; every new request is rejected while it is set, and the pending queries
@@ -457,42 +458,52 @@ pub fn agent_revoke(client: String) -> Result<(), String> {
     Ok(())
 }
 
-/// Sets the folders available to agents. The identities of the folders are
-/// pinned at approval time.
+/// Opens the system folder dialog and returns the full path of the selected
+/// folder, or nothing when the user cancels. It changes no approval.
+#[tauri::command]
+pub async fn agent_pick_folder(
+    app: tauri::AppHandle,
+    title: String,
+) -> Result<Option<String>, String> {
+    let selected = tauri::async_runtime::spawn_blocking(move || {
+        app.dialog().file().set_title(title).blocking_pick_folder()
+    })
+    .await
+    .map_err(|error| error.to_string())?;
+    selected
+        .map(|path| {
+            path.into_path()
+                .map(|path| crate::disk::display_path(&path))
+                .map_err(|error| error.to_string())
+        })
+        .transpose()
+}
+
+/// The answer of a refused folder: the code of the cause. The panel holds the
+/// text in each language. A store error keeps its own message.
+fn folder_error(error: crate::mcp::paths::PathError) -> String {
+    if error.code.starts_with("folder-") {
+        error.code.to_string()
+    } else {
+        error.to_string()
+    }
+}
+
+/// Sets the folders available to agents. The identity of each new folder is
+/// pinned at approval time. A refused folder changes nothing.
 #[tauri::command]
 pub fn agent_set_folders(folders: Vec<String>) -> Result<(), String> {
-    consent::update(|file| file.folders = folders.clone()).map_err(|error| error.to_string())?;
-    consent::pin_roots(&folders).map_err(|error| error.to_string())
+    consent::set_folders(&folders).map_err(folder_error)
 }
 
-/// Sets the per-project scopes of one client (issue #994).
-/// The scopes are normalized at write time; an empty list means every
-/// approved folder is in scope.
+/// Sets the per-project scopes of one client (issue #994). Each scope is an
+/// approved folder; an empty list means every approved folder is in scope.
+/// A refused scope changes nothing.
 #[tauri::command]
 pub fn agent_set_scopes(client: String, scopes: Vec<String>) -> Result<(), String> {
-    let normalized: Vec<String> = scopes.iter().map(|scope| normalize_scope(scope)).collect();
-    consent::update(|file| {
-        let entry = file.clients.entry(client.clone()).or_insert(ClientConsent {
-            level: Level::Suggest,
-            consented_at: consent::now_seconds(),
-            revoked: false,
-            scopes: Vec::new(),
-            session: None,
-        });
-        entry.scopes = normalized.clone();
-    })
-    .map_err(|error| error.to_string())?;
+    consent::set_scopes(&client, &scopes).map_err(folder_error)?;
     consent::append_log(&client, "consent", "scopes").map_err(|error| error.to_string())?;
     Ok(())
-}
-
-/// Normalizes one scope at write time: canonical when the
-/// path exists, trailing separators stripped.
-fn normalize_scope(scope: &str) -> String {
-    let trimmed = scope.trim_end_matches(['/', '\\']);
-    fs::canonicalize(trimmed)
-        .map(|real| real.to_string_lossy().into_owned())
-        .unwrap_or_else(|_| trimmed.to_string())
 }
 
 /// Starts a session for one client (issue #994). The
@@ -800,13 +811,15 @@ mod tests {
         agent_set_allow(true).expect("the master switch is on");
         agent_set_level("hermes".to_string(), "suggest".to_string()).expect("the level is set");
         // Scopes are normalized at write time.
-        agent_set_scopes("hermes".to_string(), vec!["/projects/a/".to_string()])
+        let project = real_folder(&directory, "project");
+        agent_set_folders(vec![project.clone()]).expect("the folder is approved");
+        agent_set_scopes("hermes".to_string(), vec![format!("{project}/")])
             .expect("the scopes are set");
         let file = consent::load();
         let entry = file.clients.get("hermes").expect("the client exists");
         assert_eq!(
             entry.scopes,
-            vec!["/projects/a".to_string()],
+            vec![project],
             "the scope is normalized at write time"
         );
         // A session: the token works, a wrong or missing token fails, and an
@@ -856,6 +869,144 @@ mod tests {
         );
         std::env::remove_var(consent::DATA_DIR_ENV);
         let _ = fs::remove_dir_all(&directory);
+    }
+
+    /// Creates one folder and returns its full path as the panel shows it.
+    fn real_folder(directory: &std::path::Path, name: &str) -> String {
+        let folder = directory.join("folders").join(name);
+        fs::create_dir_all(&folder).expect("the folder is created");
+        crate::disk::display_path(&fs::canonicalize(&folder).expect("the folder resolves"))
+    }
+
+    /// The bytes of the consent file and of the pin file.
+    fn store_bytes() -> (Option<Vec<u8>>, Option<Vec<u8>>) {
+        (
+            fs::read(consent::consent_path()).ok(),
+            fs::read(consent::data_dir().join(consent::ROOTS_FILE)).ok(),
+        )
+    }
+
+    /// Runs one test on an empty data directory.
+    fn with_store(test: impl FnOnce(&std::path::Path)) {
+        let _guard = ENV_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+        let directory = unique_temp_dir("agent-folders-test");
+        std::env::set_var(consent::DATA_DIR_ENV, &directory);
+        test(&directory);
+        std::env::remove_var(consent::DATA_DIR_ENV);
+        let _ = fs::remove_dir_all(&directory);
+    }
+
+    #[test]
+    fn a_refused_folder_changes_neither_consent_file() {
+        with_store(|directory| {
+            let approved = real_folder(directory, "approved");
+            agent_set_folders(vec![approved.clone()]).expect("a real folder is approved");
+            let file = directory.join("folders").join("note.md");
+            fs::write(&file, "text").expect("the file is written");
+            let missing = directory.join("folders").join("missing");
+            let before = store_bytes();
+            // "src" exists in the working directory of the tests: a relative
+            // path is refused even when it resolves by accident.
+            for (folder, code) in [
+                ("src".to_string(), "folder-relative"),
+                ("notes".to_string(), "folder-relative"),
+                (missing.to_string_lossy().into_owned(), "folder-missing"),
+                (file.to_string_lossy().into_owned(), "folder-not-directory"),
+            ] {
+                assert_eq!(
+                    agent_set_folders(vec![approved.clone(), folder.clone()]),
+                    Err(code.to_string()),
+                    "{folder} is refused with its cause"
+                );
+                assert_eq!(
+                    store_bytes(),
+                    before,
+                    "the refusal of {folder} changes no file"
+                );
+            }
+        });
+    }
+
+    #[test]
+    fn a_missing_approved_folder_does_not_block_the_other_folders() {
+        with_store(|directory| {
+            let disk = real_folder(directory, "disk");
+            let other = real_folder(directory, "other");
+            agent_set_folders(vec![disk.clone()]).expect("the disk folder is approved");
+            // The disk goes away: its folder is missing for a time.
+            let unmounted = directory.join("unmounted");
+            fs::rename(&disk, &unmounted).expect("the disk goes away");
+            agent_set_folders(vec![disk.clone(), other.clone()]).expect("a folder is added");
+            assert!(consent::verify_root(&other).is_ok());
+            agent_set_folders(vec![disk.clone()]).expect("a folder is removed");
+            assert_eq!(consent::load().folders, vec![disk.clone()]);
+            // The disk comes back: the approval still holds.
+            fs::rename(&unmounted, &disk).expect("the disk comes back");
+            assert!(
+                consent::verify_root(&disk).is_ok(),
+                "the approval of the missing folder is kept"
+            );
+        });
+    }
+
+    #[test]
+    fn a_change_to_one_folder_does_not_approve_another_that_was_replaced() {
+        with_store(|directory| {
+            let replaced = real_folder(directory, "replaced");
+            let other = real_folder(directory, "other");
+            agent_set_folders(vec![replaced.clone()]).expect("the folder is approved");
+            fs::rename(&replaced, directory.join("original")).expect("the folder moves");
+            fs::create_dir(&replaced).expect("another folder takes its path");
+            agent_set_folders(vec![replaced.clone(), other.clone()]).expect("a folder is added");
+            assert!(
+                consent::verify_root(&replaced).is_err(),
+                "only an explicit approval pins the new folder"
+            );
+            // The user adds the same folder again: that is a new approval.
+            agent_set_folders(vec![replaced.clone(), other.clone(), replaced.clone()])
+                .expect("the folder is approved again");
+            assert!(consent::verify_root(&replaced).is_ok());
+            assert_eq!(consent::load().folders, vec![replaced, other]);
+        });
+    }
+
+    #[test]
+    fn a_scope_that_reaches_no_approved_folder_is_refused() {
+        with_store(|directory| {
+            let approved = real_folder(directory, "approved");
+            let outside = real_folder(directory, "outside");
+            agent_set_folders(vec![approved.clone()]).expect("the folder is approved");
+            agent_set_level("hermes".to_string(), "suggest".to_string()).expect("the level is set");
+            let file = directory.join("folders").join("note.md");
+            fs::write(&file, "text").expect("the file is written");
+            let missing = directory.join("folders").join("missing");
+            let before = store_bytes();
+            for (scope, code) in [
+                ("notes".to_string(), "folder-relative"),
+                (missing.to_string_lossy().into_owned(), "folder-missing"),
+                (file.to_string_lossy().into_owned(), "folder-not-directory"),
+                (outside, "folder-not-approved"),
+            ] {
+                assert_eq!(
+                    agent_set_scopes("hermes".to_string(), vec![scope.clone()]),
+                    Err(code.to_string()),
+                    "{scope} is refused with its cause"
+                );
+                assert_eq!(
+                    store_bytes(),
+                    before,
+                    "the refusal of {scope} changes no file"
+                );
+            }
+            agent_set_scopes("hermes".to_string(), vec![approved.clone()])
+                .expect("an approved folder is a valid scope");
+            // A scope whose folder is missing for a time blocks no change.
+            fs::rename(&approved, directory.join("unmounted")).expect("the disk goes away");
+            agent_set_scopes("hermes".to_string(), vec![approved.clone()])
+                .expect("the stored scope is kept");
+            agent_set_scopes("hermes".to_string(), Vec::new()).expect("the scope is removed");
+            assert!(consent::load().clients["hermes"].scopes.is_empty());
+        });
     }
 
     #[test]

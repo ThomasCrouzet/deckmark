@@ -12,6 +12,7 @@
 	import { focusTrap } from '#lib/a11y/focusTrap.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import { filesStore } from '#lib/files.svelte.js';
+	import { isDiskOrigin, storageSyncKey } from '#lib/storage-status.js';
 	import { notify } from '#lib/notify.svelte.js';
 	import { promptStore } from '#lib/prompt.svelte.js';
 	import { spinnerStore } from '#lib/spinner.svelte.js';
@@ -23,6 +24,11 @@
 	import { isFilesDrag } from '#lib/ui/image-drop.svelte.js';
 	import { templatesStore } from '#lib/templates.svelte.js';
 	import { nativeAudienceAvailable } from '#lib/presentation/audience-native.js';
+	import {
+		cancelFullscreenRequest,
+		exitFullscreen,
+		requestFullscreenWhenSettled
+	} from './fullscreen';
 	import { createPresentationGestures } from './gestures.svelte';
 	import { createScreenWakeLock } from './wake-lock';
 	import { createPresentationTextEdit } from './text-edit.svelte';
@@ -82,6 +88,10 @@
 	let { onPresentingChange = () => {} }: { onPresentingChange?: (value: boolean) => void } =
 		$props();
 	const fileId = filesStore.active!.id;
+	const fileStatus = $derived.by(() => {
+		const file = filesStore.library.find((entry) => entry.id === fileId);
+		return file ? filesStore.storageStatus(file) : null;
+	});
 	const guidanceId = $props.id();
 	const editor =
 		pendingEditors.get(fileId) ??
@@ -1111,22 +1121,24 @@
 	}
 	function enterFullscreen() {
 		const element = root;
-		// This call runs in the click handler. A deferred request loses user
-		// activation and rejects, leaving the overlay as the fallback.
+		// This call runs in the click handler. A request without user activation
+		// rejects, leaving the overlay as the fallback.
 		if (!element || typeof element.requestFullscreen !== 'function') return;
-		// Claim the session before the request settles. WebKit can report the
-		// entry and the exit in one task, after the fullscreen element is already
-		// null, so a loss must not depend on having seen the entry notification.
-		fullscreenActive = true;
-		element.requestFullscreen().catch(() => {
-			fullscreenActive = false;
+		requestFullscreenWhenSettled(() => {
+			// Claim the session before the request settles. WebKit can report the
+			// entry and the exit in one task, after the fullscreen element is already
+			// null, so a loss must not depend on having seen the entry notification.
+			fullscreenActive = true;
+			element.requestFullscreen().catch(() => {
+				fullscreenActive = false;
+			});
 		});
 	}
 	function leaveFullscreen() {
+		cancelFullscreenRequest();
 		if (document.fullscreenElement !== root) return;
 		selfExitAt = performance.now();
-		const request = document.exitFullscreen?.();
-		if (request) void request.catch(() => {});
+		exitFullscreen();
 	}
 	function toggleFullscreen() {
 		if (document.fullscreenElement === root) leaveFullscreen();
@@ -2203,9 +2215,11 @@
 			<span class="save-state" role="status">
 				{editor.saveError || filesStore.saveErrorIds.includes(fileId)
 					? t('statusBar.saveFailed')
-					: editor.pending || filesStore.hasPendingSave
-						? t('statusBar.saving')
-						: t('stats.saved')}
+					: fileStatus && isDiskOrigin(fileStatus)
+						? t(editor.pending ? 'storage.syncPending' : storageSyncKey(fileStatus))
+						: editor.pending || fileStatus?.sync === 'saving'
+							? t('statusBar.saving')
+							: t('stats.saved')}
 			</span>
 			{#if editor.saveError || filesStore.saveErrorIds.includes(fileId)}<button
 					data-testid="slide-retry-save"

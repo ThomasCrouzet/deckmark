@@ -163,8 +163,31 @@ export function actionsMenu(page: Page) {
 	return page.getByRole('menu', { name: 'Actions', exact: true });
 }
 
-/** Run one command from the Actions menu. `id` is the command palette id. */
+// The Export menu holds these commands, and the document row menu holds the
+// copy and original commands (issue #1057). The Actions menu holds the rest.
+const EXPORT_MENU_IDS = [
+	'save',
+	'save-as',
+	'save-disk',
+	'export-md',
+	'export-pdf',
+	'export-html',
+	'export-all',
+	'backup'
+];
+
+/** Run one command from its menu of the shell. `id` is the command palette id. */
 export async function runAction(page: Page, id: string) {
+	if (EXPORT_MENU_IDS.includes(id)) {
+		await page.locator('#app-toolbar .export-action').click();
+		await page.locator(`#export-menu [data-menu-item="${id}"]`).click();
+		return;
+	}
+	if (id === 'edit-copy' || id === 'edit-original') {
+		const menu = await openRowMenu(page);
+		await menu.locator(`[data-menu-item="${id}"]`).click();
+		return;
+	}
 	await openActions(page);
 	await actionsMenu(page).locator(`[data-menu-item="${id}"]`).click();
 }

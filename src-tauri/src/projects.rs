@@ -3,6 +3,7 @@
 //! A native picker creates each persistent root grant. Rust stores the grant in
 //! its private registry. The webview uses opaque identifiers and session tokens.
 
+use crate::disk::display_path;
 use crate::native_error::NativeError;
 use cap_fs_ext::{DirExt, FollowSymlinks, OpenOptionsFollowExt};
 use cap_std::ambient_authority;
@@ -28,6 +29,7 @@ const MAX_MARKDOWN_BYTES: u64 = 16 * 1024 * 1024;
 const MAX_ASSET_BYTES: u64 = 2 * 1024 * 1024;
 const MAX_SNAPSHOT_BYTES: u64 = 256 * 1024 * 1024;
 const MAX_REGISTRY_BYTES: u64 = 1024 * 1024;
+const MAX_LOCATED_PATHS: usize = 10_000;
 
 #[cfg(feature = "native-smoke")]
 mod smoke_calls {
@@ -111,6 +113,14 @@ pub struct ProjectManifest {
     root_id: String,
     token: String,
     entries: Vec<ProjectManifestEntry>,
+}
+
+/// The project entry that a disk path names.
+#[derive(Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectLocation {
+    root_id: String,
+    relative_path: String,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -206,6 +216,43 @@ impl ProjectStore {
             path: grant.path,
             identity: grant.identity,
         })
+    }
+
+    /// Find the approved folder that holds each path. The comparison reads
+    /// only the registry, so it gives no access and reads no file. The deepest
+    /// folder owns a path that is inside two approved folders.
+    fn locate(&self, paths: &[String]) -> Result<Vec<Option<ProjectLocation>>, String> {
+        if paths.len() > MAX_LOCATED_PATHS {
+            return Err("native project locate exceeds the entry limit".to_string());
+        }
+        let grants = {
+            let state = self.0.lock().map_err(|_| "project store unavailable")?;
+            load_registry(&state)?
+        };
+        // The webview holds display paths, without the Windows verbatim prefix.
+        let mut roots = grants
+            .into_iter()
+            .map(|grant| (PathBuf::from(display_path(&grant.path)), grant.root_id))
+            .collect::<Vec<_>>();
+        roots.sort_by_key(|(root, _)| std::cmp::Reverse(root.components().count()));
+        Ok(paths
+            .iter()
+            .map(|path| {
+                roots.iter().find_map(|(root, root_id)| {
+                    let relative = Path::new(path).strip_prefix(root).ok()?;
+                    let relative_path = relative
+                        .components()
+                        .map(|component| component.as_os_str().to_str())
+                        .collect::<Option<Vec<_>>>()?
+                        .join("/");
+                    relative_components(&relative_path).ok()?;
+                    Some(ProjectLocation {
+                        root_id: root_id.clone(),
+                        relative_path,
+                    })
+                })
+            })
+            .collect())
     }
 
     fn revoke(&self, token: &str) -> Result<(), NativeError> {
@@ -1794,6 +1841,14 @@ pub async fn project_rename(
 }
 
 #[tauri::command]
+pub async fn project_locate(
+    projects: tauri::State<'_, ProjectStore>,
+    paths: Vec<String>,
+) -> Result<Vec<Option<ProjectLocation>>, NativeError> {
+    Ok(projects.locate(&paths)?)
+}
+
+#[tauri::command]
 pub async fn project_revoke(
     projects: tauri::State<'_, ProjectStore>,
     token: String,
@@ -1828,6 +1883,67 @@ mod tests {
             path: project.path.clone(),
             identity: directory_identity(&project.path).expect("read root identity"),
         }
+    }
+
+    /// A file that the user opens alone can also belong to an approved folder.
+    /// The result must name the exact file, or the frontend makes two
+    /// documents, or joins two different files.
+    #[test]
+    fn locate_maps_only_files_inside_an_approved_root() {
+        let project = temporary_project();
+        let registry = temporary_project();
+        let store = ProjectStore::default();
+        store
+            .set_registry(registry.path.join("roots.json"))
+            .expect("set registry");
+        let (_, outer) = store
+            .selected_root(project.path.clone())
+            .expect("approve the outer root");
+        // The webview sends display paths, without the Windows verbatim prefix.
+        let shown = PathBuf::from(display_path(&project.path));
+        let inside = shown.join("notes").join("guide.md");
+        let sibling = PathBuf::from(format!("{}-copy", shown.display())).join("guide.md");
+        let paths = [
+            shown.join("README.md"),
+            inside.clone(),
+            sibling,
+            shown.join("notes").join("..").join("README.md"),
+            shown.clone(),
+            PathBuf::from("notes/guide.md"),
+        ]
+        .map(|path| path.to_string_lossy().into_owned());
+
+        let found = store.locate(&paths).expect("locate paths");
+        let relative = found
+            .iter()
+            .map(|entry| entry.as_ref().map(|entry| entry.relative_path.as_str()))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            relative,
+            [
+                Some("README.md"),
+                Some("notes/guide.md"),
+                None,
+                None,
+                None,
+                None
+            ]
+        );
+        assert_eq!(found[0].as_ref().unwrap().root_id, outer.root_id);
+
+        // The deepest approved folder owns the file.
+        let (token, nested) = store
+            .selected_root(project.path.join("notes"))
+            .expect("approve the nested root");
+        let found = store.locate(&paths[1..2]).expect("locate the nested path");
+        let entry = found[0].as_ref().expect("nested entry");
+        assert_eq!(entry.root_id, nested.root_id);
+        assert_eq!(entry.relative_path, "guide.md");
+
+        // A revoked folder owns nothing.
+        store.revoke(&token).expect("revoke the nested root");
+        let found = store.locate(&paths[1..2]).expect("locate after revoke");
+        assert_eq!(found[0].as_ref().unwrap().root_id, outer.root_id);
     }
 
     /// A refresh reads every body and refuses a project with an invalid
